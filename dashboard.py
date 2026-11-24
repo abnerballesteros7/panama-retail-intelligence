@@ -1,371 +1,607 @@
-
 import streamlit as st
 import pandas as pd
 
-from src.history import agregar_ventas, cargar_historial
-
-from src.login_view import show_login
-from src.auth import logout
-
-from src.super_admin import show_super_admin
+from src.supabase_client import get_supabase_client
 
 
-# ==========================================
+# ==========================================================
 # CONFIGURACIÓN
-# ==========================================
+# ==========================================================
 
-st.set_page_config(
-    page_title="PRI | Panama Retail Intelligence",
-    page_icon="📊",
-    layout="wide"
-)
+APP_NAME = "PRI"
+APP_SUBTITLE = "Panama Retail Intelligence"
 
-# ==========================================
-# AUTENTICACIÓN Y CONTROL DE ACCESO
-# ==========================================
+HIDE_COLS = {"id", "supermarket_id"}
 
-if "profile" not in st.session_state:
-    show_login()
-    st.stop()
-
-profile = st.session_state["profile"]
-
-st.sidebar.success(
-    f"Sesión: {profile['full_name'] or 'Usuario'}"
-)
-st.sidebar.caption(f"Rol: {profile['role']}")
-
-if st.sidebar.button("Cerrar sesión"):
-    logout()
-    st.rerun()
-
-if profile["role"] == "super_admin":
-    show_super_admin()
-    st.stop()
+TEAL = "#14B8A6"
+INK = "#102A43"
+MUTED = "#52677D"
 
 
-# ==========================================
-# CARGA DE DATOS
-# ==========================================
+# ==========================================================
+# ESTILOS
+# ==========================================================
 
-@st.cache_data
-def cargar_datos():
-    return pd.read_csv("data/raw/ventas.csv")
+CSS = """
+<style>
+.stApp {
+    background: #F4F7FA;
+    color: #102A43;
+}
+
+[data-testid="stSidebar"] {
+    background: linear-gradient(
+        180deg, #0B1F33 0%, #0A2D40 100%
+    );
+    border-right: 1px solid #12314A;
+}
+
+[data-testid="stSidebar"] * {
+    color: #D5E3EE;
+}
+
+.pri-brand {
+    color: #FFFFFF;
+    font-size: 27px;
+    font-weight: 800;
+    letter-spacing: 2px;
+}
+
+.pri-subtitle {
+    color: #8FA9C0;
+    font-size: 11px;
+    letter-spacing: 1px;
+}
+
+.pri-heading {
+    color: #0F4C5C;
+    font-size: 30px;
+    font-weight: 700;
+}
+
+.pri-description {
+    color: #52677D;
+    font-size: 14px;
+}
+
+.pri-kpi {
+    background: #FFFFFF;
+    border: 1px solid #E3EAF1;
+    border-radius: 14px;
+    padding: 20px;
+    min-height: 125px;
+    box-shadow: 0 2px 5px rgba(16,42,67,.04);
+}
+
+.pri-kpi-label {
+    color: #52677D;
+    font-size: 13px;
+}
+
+.pri-kpi-value {
+    color: #0F766E;
+    font-size: 30px;
+    font-weight: 700;
+    margin-top: 10px;
+}
+
+[data-testid="stVerticalBlockBorderWrapper"] {
+    background: #FFFFFF;
+    border-radius: 14px;
+    border-color: #E3EAF1;
+}
+
+[data-testid="stSidebar"] [role="radiogroup"] {
+    gap: 5px;
+}
+
+[data-testid="stSidebar"] [role="radiogroup"] label {
+    padding: 10px 12px;
+    border-radius: 10px;
+}
+
+[data-testid="stSidebar"] [role="radiogroup"] label:hover {
+    background: #12304A;
+}
+
+[data-testid="stSidebar"] .stButton button {
+    background: transparent;
+    border: 1px solid #1B3A57;
+    color: #FFFFFF;
+    border-radius: 10px;
+}
+
+[data-testid="stSidebar"] .stButton button:hover {
+    border-color: #2DD4BF;
+    color: #2DD4BF;
+}
+
+div.stButton > button {
+    border-radius: 9px;
+}
+
+.block-container {
+    padding-top: 2rem;
+    padding-bottom: 3rem;
+    max-width: 1450px;
+}
+</style>
+"""
 
 
-def validar_datos(df):
-    columnas = [
-        "fecha",
-        "producto",
-        "departamento",
-        "cantidad",
-        "ingreso_total"
-    ]
+# ==========================================================
+# CONEXIÓN Y DATOS
+# ==========================================================
 
-    faltantes = [c for c in columnas if c not in df.columns]
+def load_supermarkets():
 
-    if faltantes:
-        st.error("Faltan columnas obligatorias: " + ", ".join(faltantes))
-        st.stop()
+    supabase = get_supabase_client()
 
-    df = df[columnas].copy()
-
-    df["fecha"] = pd.to_datetime(df["fecha"], errors="coerce")
-    df["cantidad"] = pd.to_numeric(df["cantidad"], errors="coerce")
-    df["ingreso_total"] = pd.to_numeric(
-        df["ingreso_total"], errors="coerce"
+    response = (
+        supabase.table("Supermarkets")
+        .select(
+            "id, name, slug, contact_email, "
+            "is_active, subscription_plan, created_at"
+        )
+        .order("id")
+        .execute()
     )
 
-    df = df.dropna(subset=columnas)
+    columns = [
+        "id", "name", "slug", "contact_email",
+        "is_active", "subscription_plan", "created_at"
+    ]
 
-    return df
-
-
-# ==========================================
-# ENCABEZADO
-# ==========================================
-
-st.title("📊 Panama Retail Intelligence")
-st.subheader("Sistema inteligente de análisis para supermercados")
-
-st.info("Datos sintéticos de demostración. No representan ventas reales.")
+    return pd.DataFrame(
+        response.data or [],
+        columns=columns
+    )
 
 
-# ==========================================
-# CARGA DE ARCHIVOS E HISTORIAL
-# ==========================================
+def load_profiles():
 
-st.divider()
-st.header("📂 Carga de datos")
+    supabase = get_supabase_client()
 
-archivo = st.file_uploader(
-    "Sube el archivo de ventas del supermercado",
-    type=["csv"]
-)
+    response = (
+        supabase.table("profiles")
+        .select(
+            "id, full_name, role, is_active, "
+            "supermarket_id, created_at"
+        )
+        .order("created_at", desc=True)
+        .execute()
+    )
 
-if archivo is not None:
+    columns = [
+        "id", "full_name", "role",
+        "is_active", "supermarket_id", "created_at"
+    ]
 
-    try:
-        nuevas_ventas = pd.read_csv(archivo)
-        st.success("Archivo cargado correctamente.")
+    return pd.DataFrame(
+        response.data or [],
+        columns=columns
+    )
 
-        if st.button("Agregar ventas al historial"):
 
-            nuevas_ventas = validar_datos(nuevas_ventas)
+# ==========================================================
+# COMPONENTES
+# ==========================================================
 
-            df = agregar_ventas(nuevas_ventas)
+def page_header(title, subtitle):
 
-            st.success(
-                f"Historial actualizado: {len(df):,} registros."
+    st.markdown(
+        f"""
+        <div class="pri-heading">{title}</div>
+        <div class="pri-description">{subtitle}</div>
+        """,
+        unsafe_allow_html=True
+    )
+
+
+def kpi_card(label, value):
+
+    st.markdown(
+        f"""
+        <div class="pri-kpi">
+            <div class="pri-kpi-label">{label}</div>
+            <div class="pri-kpi-value">{value}</div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+
+def prepare_table(df):
+
+    if df.empty:
+        return df
+
+    result = df.drop(
+        columns=[
+            c for c in df.columns
+            if c.lower() in HIDE_COLS
+        ],
+        errors="ignore"
+    )
+
+    return result.rename(
+        columns=lambda c: str(c).replace("_", " ").capitalize()
+    )
+
+
+def filter_table(df, key, active_filter=False):
+
+    filtered = df.copy()
+
+    col1, col2 = st.columns([2, 1])
+
+    search = col1.text_input(
+        "Buscar",
+        placeholder="Buscar...",
+        key=f"search_{key}"
+    )
+
+    if active_filter and "is_active" in filtered.columns:
+
+        status = col2.selectbox(
+            "Estado",
+            ["Todos", "Activos", "Inactivos"],
+            key=f"status_{key}"
+        )
+
+        if status == "Activos":
+            filtered = filtered[
+                filtered["is_active"] == True
+            ]
+
+        elif status == "Inactivos":
+            filtered = filtered[
+                filtered["is_active"] == False
+            ]
+
+    if search:
+
+        mask = filtered.astype(str).apply(
+            lambda column: column.str.contains(
+                search,
+                case=False,
+                na=False
+            )
+        ).any(axis=1)
+
+        filtered = filtered[mask]
+
+    return filtered
+
+
+# ==========================================================
+# VISTA GENERAL
+# ==========================================================
+
+def view_overview(df_s, df_p):
+
+    page_header(
+        "Panel global",
+        "Vista general de Panama Retail Intelligence"
+    )
+
+    total_supermarkets = len(df_s)
+    total_users = len(df_p)
+
+    active_supermarkets = (
+        int(df_s["is_active"].sum())
+        if "is_active" in df_s.columns else 0
+    )
+
+    active_users = (
+        int(df_p["is_active"].sum())
+        if "is_active" in df_p.columns else 0
+    )
+
+    st.write("")
+
+    col1, col2, col3, col4 = st.columns(4)
+
+    with col1:
+        kpi_card("Supermercados", total_supermarkets)
+
+    with col2:
+        kpi_card("Usuarios registrados", total_users)
+
+    with col3:
+        kpi_card("Supermercados activos", active_supermarkets)
+
+    with col4:
+        kpi_card("Usuarios activos", active_users)
+
+    st.write("")
+    st.divider()
+
+    left, right = st.columns(2)
+
+    with left:
+
+        with st.container(border=True):
+
+            st.subheader("Altas de supermercados")
+
+            if (
+                not df_s.empty
+                and "created_at" in df_s.columns
+            ):
+
+                dates = pd.to_datetime(
+                    df_s["created_at"],
+                    errors="coerce",
+                    utc=True
+                ).dt.tz_localize(None)
+
+                monthly = (
+                    dates.dropna()
+                    .dt.to_period("M")
+                    .astype(str)
+                    .value_counts()
+                    .sort_index()
+                )
+
+                if not monthly.empty:
+                    st.line_chart(
+                        monthly,
+                        use_container_width=True
+                    )
+                else:
+                    st.info("Todavía no hay fechas disponibles.")
+
+            else:
+                st.info("No hay supermercados registrados.")
+
+    with right:
+
+        with st.container(border=True):
+
+            st.subheader("Usuarios por rol")
+
+            if (
+                not df_p.empty
+                and "role" in df_p.columns
+            ):
+
+                roles = df_p["role"].value_counts()
+
+                st.bar_chart(
+                    roles,
+                    horizontal=True,
+                    use_container_width=True
+                )
+
+            else:
+                st.info("Todavía no hay usuarios registrados.")
+
+    st.divider()
+
+    st.subheader("Supermercados recientes")
+
+    if not df_s.empty:
+
+        recent = df_s.sort_values(
+            "created_at",
+            ascending=False
+        ).head(5)
+
+        st.dataframe(
+            prepare_table(recent),
+            use_container_width=True,
+            hide_index=True
+        )
+
+    else:
+        st.info("Todavía no hay supermercados registrados.")
+
+
+# ==========================================================
+# SUPERMERCADOS
+# ==========================================================
+
+def view_supermarkets(df_s):
+
+    page_header(
+        "Supermercados",
+        "Listado de empresas registradas en PRI"
+    )
+
+    with st.container(border=True):
+
+        st.subheader("Directorio de supermercados")
+
+        filtered = filter_table(
+            df_s,
+            "supermarkets",
+            active_filter=True
+        )
+
+        st.caption(f"{len(filtered)} resultado(s)")
+
+        if not filtered.empty:
+
+            st.dataframe(
+                prepare_table(filtered),
+                use_container_width=True,
+                hide_index=True
             )
 
         else:
-            df = validar_datos(nuevas_ventas)
-
-    except Exception as e:
-        st.error(f"Error al procesar el archivo: {e}")
-        st.stop()
-
-else:
-
-    historial = cargar_historial()
-
-    if not historial.empty:
-        df = historial.copy()
-        st.caption("Mostrando historial acumulado.")
-
-    else:
-        df = cargar_datos()
-        st.caption("Mostrando datos de demostración.")
+            st.info("No hay supermercados para mostrar.")
 
 
-# ==========================================
-# PREPARACIÓN DE DATOS
-# ==========================================
+# ==========================================================
+# USUARIOS
+# ==========================================================
 
-df = validar_datos(df)
+def view_profiles(df_p):
 
-if df.empty:
-    st.warning("No hay registros válidos para analizar.")
-    st.stop()
-
-df_completo = df.copy()
-
-
-# ==========================================
-# FILTRO POR PERÍODO
-# ==========================================
-
-st.divider()
-st.header("📅 Análisis por período")
-
-periodo = st.selectbox(
-    "Selecciona el período de análisis",
-    [
-        "Último día con ventas",
-        "Últimos 7 días",
-        "Últimos 30 días",
-        "Últimos 90 días",
-        "Todo el historial"
-    ]
-)
-
-fecha_maxima = df["fecha"].max().normalize()
-
-if periodo == "Último día con ventas":
-
-    df = df[df["fecha"].dt.normalize() == fecha_maxima]
-
-elif periodo == "Últimos 7 días":
-
-    fecha_inicio = fecha_maxima - pd.Timedelta(days=6)
-    df = df[df["fecha"] >= fecha_inicio]
-
-elif periodo == "Últimos 30 días":
-
-    fecha_inicio = fecha_maxima - pd.Timedelta(days=29)
-    df = df[df["fecha"] >= fecha_inicio]
-
-elif periodo == "Últimos 90 días":
-
-    fecha_inicio = fecha_maxima - pd.Timedelta(days=89)
-    df = df[df["fecha"] >= fecha_inicio]
-
-st.caption(
-    f"Período seleccionado: {periodo} | "
-    f"Registros analizados: {len(df):,}"
-)
-
-
-# ==========================================
-# INDICADORES GENERALES
-# ==========================================
-
-st.divider()
-st.header("📈 Indicadores generales")
-
-total_ventas = df["ingreso_total"].sum()
-total_unidades = df["cantidad"].sum()
-total_productos = df["producto"].nunique()
-total_departamentos = df["departamento"].nunique()
-
-col1, col2, col3, col4 = st.columns(4)
-
-col1.metric("Ingresos", f"${total_ventas:,.2f}")
-col2.metric("Unidades vendidas", f"{total_unidades:,.0f}")
-col3.metric("Productos", total_productos)
-col4.metric("Departamentos", total_departamentos)
-
-
-# ==========================================
-# RENDIMIENTO POR DEPARTAMENTO
-# ==========================================
-
-st.divider()
-st.header("🏪 Rendimiento por departamento")
-
-ventas_departamento = (
-    df.groupby("departamento")["ingreso_total"]
-    .sum()
-    .sort_values(ascending=False)
-)
-
-st.bar_chart(ventas_departamento)
-
-
-# ==========================================
-# EVOLUCIÓN DE INGRESOS
-# ==========================================
-
-st.divider()
-st.header("📉 Evolución diaria de ingresos")
-
-ventas_diarias = (
-    df.groupby(df["fecha"].dt.normalize())["ingreso_total"]
-    .sum()
-    .sort_index()
-)
-
-st.line_chart(ventas_diarias)
-
-
-# ==========================================
-# RANKING DE PRODUCTOS
-# ==========================================
-
-st.divider()
-st.header("🏆 Top 10 productos por ingresos")
-
-ranking = (
-    df.groupby("producto")
-    .agg(
-        unidades=("cantidad", "sum"),
-        ingresos=("ingreso_total", "sum")
+    page_header(
+        "Usuarios y perfiles",
+        "Administración de los perfiles de PRI"
     )
-    .sort_values("ingresos", ascending=False)
-    .head(10)
-)
 
-st.dataframe(ranking, use_container_width=True)
+    with st.container(border=True):
+
+        st.subheader("Directorio de usuarios")
+
+        filtered = filter_table(
+            df_p,
+            "profiles",
+            active_filter=True
+        )
+
+        st.caption(f"{len(filtered)} resultado(s)")
+
+        if not filtered.empty:
+
+            st.dataframe(
+                prepare_table(filtered),
+                use_container_width=True,
+                hide_index=True
+            )
+
+        else:
+            st.info("No hay perfiles para mostrar.")
 
 
-# ==========================================
-# COMPARACIÓN MENSUAL
-# ==========================================
+# ==========================================================
+# SUSCRIPCIONES
+# ==========================================================
 
-st.divider()
-st.header("📊 Comparación mensual")
+def view_subscriptions():
 
-meses_disponibles = sorted(
-    df_completo["fecha"].dt.to_period("M").unique()
-)
-
-if len(meses_disponibles) < 2:
+    page_header(
+        "Suscripciones",
+        "Planes comerciales de Panama Retail Intelligence"
+    )
 
     st.info(
-        "Se necesitan al menos dos meses de ventas "
-        "para realizar una comparación."
+        "Este módulo todavía está en desarrollo. "
+        "Más adelante permitirá administrar los planes "
+        "y las suscripciones de cada supermercado."
     )
 
-else:
 
-    col1, col2 = st.columns(2)
+# ==========================================================
+# CONFIGURACIÓN
+# ==========================================================
 
-    with col1:
-        mes_anterior = st.selectbox(
-            "Mes anterior",
-            meses_disponibles,
-            index=len(meses_disponibles) - 2,
-            format_func=lambda x: x.strftime("%B %Y")
-        )
+def view_settings():
 
-    with col2:
-        mes_actual = st.selectbox(
-            "Mes actual",
-            meses_disponibles,
-            index=len(meses_disponibles) - 1,
-            format_func=lambda x: x.strftime("%B %Y")
-        )
-
-    ventas_mes_actual = df_completo[
-        df_completo["fecha"].dt.to_period("M") == mes_actual
-    ]
-
-    ventas_mes_anterior = df_completo[
-        df_completo["fecha"].dt.to_period("M") == mes_anterior
-    ]
-
-    ingresos_actual = ventas_mes_actual["ingreso_total"].sum()
-    ingresos_anterior = ventas_mes_anterior["ingreso_total"].sum()
-
-    unidades_actual = ventas_mes_actual["cantidad"].sum()
-    unidades_anterior = ventas_mes_anterior["cantidad"].sum()
-
-    variacion_ingresos = (
-        ((ingresos_actual - ingresos_anterior) / ingresos_anterior) * 100
-        if ingresos_anterior != 0 else 0
+    page_header(
+        "Configuración",
+        "Configuración global de la plataforma"
     )
 
-    variacion_unidades = (
-        ((unidades_actual - unidades_anterior) / unidades_anterior) * 100
-        if unidades_anterior != 0 else 0
+    st.info(
+        "Este módulo se desarrollará posteriormente."
     )
 
-    st.subheader("Resultados de la comparación")
 
-    col1, col2 = st.columns(2)
+# ==========================================================
+# PANEL PRINCIPAL
+# ==========================================================
 
-    with col1:
-        st.metric(
-            "Ingresos",
-            f"${ingresos_actual:,.2f}",
-            f"{variacion_ingresos:+.2f}%"
+def show_super_admin():
+
+    st.markdown(CSS, unsafe_allow_html=True)
+
+    profile = st.session_state.get("profile", {})
+
+    with st.sidebar:
+
+        st.markdown(
+            f"""
+            <div class="pri-brand">PRI</div>
+            <div class="pri-subtitle">
+                PANAMA RETAIL INTELLIGENCE
+            </div>
+            """,
+            unsafe_allow_html=True
         )
 
-        st.metric(
-            "Unidades vendidas",
-            f"{unidades_actual:,.0f}",
-            f"{variacion_unidades:+.2f}%"
+        st.divider()
+
+        st.caption("NAVEGACIÓN")
+
+        page = st.radio(
+            "Menú principal",
+            [
+                "Resumen global",
+                "Supermercados",
+                "Usuarios y perfiles",
+                "Suscripciones",
+                "Configuración"
+            ],
+            label_visibility="collapsed",
+            key="pri_admin_navigation"
         )
 
-    with col2:
-        st.metric(
-            "Ingresos del mes anterior",
-            f"${ingresos_anterior:,.2f}"
+        st.divider()
+
+        st.caption("SESIÓN ACTUAL")
+
+        st.markdown(
+            f"**{profile.get('full_name') or 'Super Admin'}**"
         )
 
-        st.metric(
-            "Unidades del mes anterior",
-            f"{unidades_anterior:,.0f}"
+        st.caption("super_admin")
+
+    st.markdown(
+        f"""
+        <div class="pri-heading">
+            {page}
+        </div>
+        <div class="pri-description">
+            {APP_SUBTITLE}
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    st.write("")
+
+    try:
+
+        df_s = load_supermarkets()
+        df_p = load_profiles()
+
+    except Exception:
+
+        st.error(
+            "No se pudieron consultar los datos de Supabase. "
+            "Revisa la conexión y los permisos."
         )
 
+        st.stop()
 
-# ==========================================
-# PIE DE PÁGINA
-# ==========================================
+    if page == "Resumen global":
 
-st.divider()
+        view_overview(df_s, df_p)
 
-st.caption(
-    "PRI — Panama Retail Intelligence | Prototipo en desarrollo 🇵🇦"
-)
+    elif page == "Supermercados":
+
+        view_supermarkets(df_s)
+
+    elif page == "Usuarios y perfiles":
+
+        view_profiles(df_p)
+
+    elif page == "Suscripciones":
+
+        view_subscriptions()
+
+    elif page == "Configuración":
+
+        view_settings()
+
+    st.divider()
+
+    st.caption(
+        "PRI · Panama Retail Intelligence · "
+        "Centro de administración global"
+    )
