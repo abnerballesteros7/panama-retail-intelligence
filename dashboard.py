@@ -7,6 +7,8 @@ from src.history import agregar_ventas, cargar_historial
 from src.login_view import show_login
 from src.auth import logout
 
+from src.super_admin import show_super_admin
+
 
 # ==========================================
 # CONFIGURACIÓN
