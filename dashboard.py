@@ -4,6 +4,9 @@ import pandas as pd
 
 from src.history import agregar_ventas, cargar_historial
 
+from src.login_view import show_login
+from src.auth import logout
+
 
 # ==========================================
 # CONFIGURACIÓN
@@ -14,6 +17,25 @@ st.set_page_config(
     page_icon="📊",
     layout="wide"
 )
+
+# ==========================================
+# AUTENTICACIÓN Y CONTROL DE ACCESO
+# ==========================================
+
+if "profile" not in st.session_state:
+    show_login()
+    st.stop()
+
+profile = st.session_state["profile"]
+
+st.sidebar.success(
+    f"Sesión: {profile['full_name'] or 'Usuario'}"
+)
+st.sidebar.caption(f"Rol: {profile['role']}")
+
+if st.sidebar.button("Cerrar sesión"):
+    logout()
+    st.rerun()
 
 
 # ==========================================
