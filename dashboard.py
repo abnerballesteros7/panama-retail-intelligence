@@ -30,6 +30,10 @@ if "profile" not in st.session_state:
 
 profile = st.session_state["profile"]
 
+if profile["role"] == "super_admin":
+    show_super_admin()
+    st.stop()
+
 st.sidebar.success(
     f"Sesión: {profile['full_name'] or 'Usuario'}"
 )
