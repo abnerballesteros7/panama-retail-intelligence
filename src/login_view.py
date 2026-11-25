@@ -6,30 +6,51 @@ from src.auth import login
 def show_login():
 
     # ======================================================
-    # ESTILOS VISUALES
+    # ESTILOS PRINCIPALES
     # ======================================================
 
     st.markdown(
         """
         <style>
 
-        /* Fondo general */
+        @import url(
+            'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap'
+        );
+
+        :root {
+            --background: #07111F;
+            --surface: #101E30;
+            --surface-input: #0A1727;
+            --border: #23384F;
+            --primary: #14B8A6;
+            --primary-light: #2DD4BF;
+            --text: #F1F5F9;
+            --muted: #8DA1B5;
+        }
+
+        /* ==============================================
+           FONDO
+        ============================================== */
+
+        html, body, [class*="css"] {
+            font-family: 'Inter', sans-serif;
+        }
 
         .stApp {
             background:
                 radial-gradient(
-                    circle at 15% 15%,
-                    rgba(20, 184, 166, 0.13),
-                    transparent 32%
+                    ellipse at 15% 20%,
+                    rgba(20, 184, 166, 0.12),
+                    transparent 36%
                 ),
                 radial-gradient(
-                    circle at 85% 85%,
+                    ellipse at 90% 85%,
                     rgba(14, 116, 144, 0.12),
                     transparent 35%
                 ),
-                #07111F;
+                var(--background);
 
-            color: #E2E8F0;
+            color: var(--text);
         }
 
         [data-testid="stHeader"] {
@@ -37,34 +58,46 @@ def show_login():
         }
 
         [data-testid="stMainBlockContainer"] {
-            max-width: 540px;
-            padding-top: 7vh;
-            padding-bottom: 3rem;
+            max-width: 1120px;
+            padding-top: 6vh;
+            padding-bottom: 2rem;
         }
 
-        /* Ocultar elementos innecesarios */
-
-        #MainMenu {
+        #MainMenu, footer {
             visibility: hidden;
         }
 
-        footer {
-            visibility: hidden;
-        }
+        /* ==============================================
+           CONTENEDOR PRINCIPAL
+        ============================================== */
 
-        /* Logo */
-
-        .pri-logo {
+        .pri-layout {
             display: flex;
             justify-content: center;
             align-items: center;
-            margin-bottom: 18px;
+            min-height: 590px;
+            gap: 65px;
+            padding: 20px;
         }
 
-        .pri-logo-box {
+        .pri-brand-panel {
+            flex: 1;
+            max-width: 420px;
+        }
+
+        .pri-login-panel {
+            width: 100%;
+            max-width: 430px;
+        }
+
+        /* ==============================================
+           IDENTIDAD PRI
+        ============================================== */
+
+        .pri-logo {
             width: 76px;
             height: 76px;
-            border-radius: 22px;
+            border-radius: 21px;
 
             display: flex;
             align-items: center;
@@ -72,51 +105,101 @@ def show_login():
 
             background: linear-gradient(
                 145deg,
-                #153B50,
-                #0B2435
+                #153D50,
+                #0C2639
             );
 
-            border: 1px solid rgba(45, 212, 191, 0.35);
+            border: 1px solid rgba(45, 212, 191, 0.4);
 
             box-shadow:
-                0 0 35px rgba(20, 184, 166, 0.16),
+                0 0 35px rgba(20, 184, 166, 0.15),
                 inset 0 1px 0 rgba(255,255,255,0.08);
+
+            margin-bottom: 28px;
         }
 
-        .pri-logo-box svg {
-            width: 48px;
-            height: 48px;
+        .pri-logo-text {
+            color: #2DD4BF;
+            font-size: 29px;
+            font-weight: 800;
+            letter-spacing: -2px;
         }
 
-        /* Marca */
-
-        .pri-brand {
-            text-align: center;
-            font-size: 34px;
+        .pri-brand-name {
+            font-size: 45px;
             font-weight: 800;
             letter-spacing: 5px;
             color: #F8FAFC;
-            margin-bottom: 2px;
+            margin: 0;
+            line-height: 1.2;
         }
 
-        .pri-brand span {
+        .pri-brand-name span {
             color: #2DD4BF;
         }
 
-        .pri-subtitle {
-            text-align: center;
-            color: #7890A8;
+        .pri-brand-subtitle {
+            color: #8299AF;
             font-size: 11px;
-            letter-spacing: 3px;
             font-weight: 600;
-            margin-bottom: 38px;
+            letter-spacing: 3px;
+            margin-top: 9px;
         }
 
-        /* Encabezado del login */
+        .pri-brand-line {
+            width: 55px;
+            height: 3px;
+            background: #14B8A6;
+            border-radius: 5px;
+            margin-top: 35px;
+            margin-bottom: 25px;
+        }
 
-        .login-title {
+        .pri-brand-heading {
+            color: #EAF2F8;
+            font-size: 26px;
+            font-weight: 700;
+            line-height: 1.4;
+            max-width: 390px;
+        }
+
+        .pri-brand-description {
+            color: #91A4B8;
+            font-size: 14px;
+            line-height: 1.9;
+            max-width: 360px;
+            margin-top: 13px;
+        }
+
+        .pri-brand-tag {
+            display: inline-block;
+            margin-top: 28px;
+            padding: 9px 13px;
+            border: 1px solid #24465A;
+            border-radius: 8px;
+            color: #2DD4BF;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 1.5px;
+        }
+
+        /* ==============================================
+           TARJETA DE LOGIN
+        ============================================== */
+
+        [data-testid="stForm"] {
+            background: rgba(16, 30, 48, 0.96);
+            border: 1px solid #263B50;
+            border-radius: 20px;
+            padding: 34px 30px 28px 30px;
+
+            box-shadow:
+                0 25px 65px rgba(0,0,0,0.30),
+                inset 0 1px 0 rgba(255,255,255,0.035);
+        }
+
+        .login-heading {
             color: #F8FAFC;
-            text-align: center;
             font-size: 25px;
             font-weight: 700;
             margin-bottom: 7px;
@@ -124,68 +207,68 @@ def show_login():
 
         .login-description {
             color: #91A4B8;
-            text-align: center;
-            font-size: 14px;
-            margin-bottom: 25px;
+            font-size: 13px;
+            line-height: 1.7;
+            margin-bottom: 26px;
         }
 
-        /* Tarjeta del formulario */
-
-        [data-testid="stForm"] {
-            background: rgba(15, 30, 48, 0.94);
-            border: 1px solid #20384D;
-            border-radius: 20px;
-            padding: 30px 28px 24px 28px;
-
-            box-shadow:
-                0 20px 60px rgba(0,0,0,0.30),
-                inset 0 1px 0 rgba(255,255,255,0.03);
+        .login-overline {
+            color: #2DD4BF;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            margin-bottom: 19px;
         }
 
-        /* Etiquetas */
+        /* ==============================================
+           CAMPOS
+        ============================================== */
 
         [data-testid="stForm"] label {
             color: #CBD5E1 !important;
-            font-size: 13px !important;
+            font-size: 12px !important;
             font-weight: 600 !important;
         }
 
-        /* Campos */
-
         [data-testid="stForm"] input {
-            background: #0A1929 !important;
+            background: #091726 !important;
             color: #F8FAFC !important;
-            border: 1px solid #29445C !important;
-            border-radius: 10px !important;
+            border: 1px solid #2A4055 !important;
+            border-radius: 9px !important;
             min-height: 46px;
+            font-family: 'Inter', sans-serif !important;
+            font-size: 13px !important;
         }
 
         [data-testid="stForm"] input:focus {
-            border-color: #2DD4BF !important;
-            box-shadow: 0 0 0 1px #2DD4BF !important;
+            border-color: #14B8A6 !important;
+            box-shadow: 0 0 0 1px #14B8A6 !important;
         }
 
         [data-testid="stForm"] input::placeholder {
-            color: #60758A !important;
+            color: #64798E !important;
         }
 
-        /* Botón de acceso */
+        /* ==============================================
+           BOTÓN
+        ============================================== */
 
         [data-testid="stFormSubmitButton"] button {
             width: 100%;
-            min-height: 48px;
+            min-height: 47px;
 
             background: linear-gradient(
                 100deg,
-                #0D9488,
+                #0F9488,
                 #14B8A6
             ) !important;
 
-            color: #FFFFFF !important;
+            color: white !important;
             border: none !important;
-            border-radius: 10px !important;
+            border-radius: 9px !important;
 
-            font-size: 14px !important;
+            font-family: 'Inter', sans-serif !important;
+            font-size: 13px !important;
             font-weight: 700 !important;
 
             transition: all 0.2s ease;
@@ -198,49 +281,90 @@ def show_login():
                 #0D9488
             ) !important;
 
-            box-shadow: 0 5px 22px rgba(20,184,166,0.25);
+            box-shadow: 0 5px 20px rgba(20,184,166,0.22);
             transform: translateY(-1px);
         }
 
-        /* Separador */
+        /* ==============================================
+           SEGURIDAD Y FOOTER
+        ============================================== */
 
         .login-security {
+            color: #8195A9;
             text-align: center;
-            color: #71869B;
-            font-size: 12px;
-            margin-top: 22px;
+            font-size: 11px;
+            margin-top: 21px;
         }
 
         .login-security span {
             color: #2DD4BF;
         }
 
-        /* Pie de página */
-
         .pri-footer {
+            color: #526A80;
             text-align: center;
-            color: #536A80;
-            font-size: 11px;
-            margin-top: 38px;
-            letter-spacing: 0.5px;
+            font-size: 10px;
+            letter-spacing: 0.7px;
+            margin-top: 65px;
         }
 
-        /* Móvil */
+        /* ==============================================
+           RESPONSIVE
+        ============================================== */
 
-        @media (max-width: 600px) {
+        @media (max-width: 800px) {
 
             [data-testid="stMainBlockContainer"] {
-                padding-top: 4vh;
-                padding-left: 1rem;
-                padding-right: 1rem;
+                padding-top: 3vh;
+                padding-left: 15px;
+                padding-right: 15px;
             }
+
+            .pri-layout {
+                display: block;
+                min-height: auto;
+                padding: 5px;
+            }
+
+            .pri-brand-panel {
+                text-align: center;
+                margin: 0 auto 35px auto;
+            }
+
+            .pri-logo {
+                margin-left: auto;
+                margin-right: auto;
+            }
+
+            .pri-brand-name {
+                font-size: 36px;
+            }
+
+            .pri-brand-line,
+            .pri-brand-heading,
+            .pri-brand-description,
+            .pri-brand-tag {
+                display: none;
+            }
+
+            .pri-login-panel {
+                margin: auto;
+            }
+
+            .pri-footer {
+                margin-top: 35px;
+            }
+        }
+
+        @media (max-width: 480px) {
 
             [data-testid="stForm"] {
-                padding: 23px 18px;
+                padding: 25px 19px;
             }
 
-            .pri-brand {
-                font-size: 29px;
+            .pri-brand-subtitle {
+                font-size: 9px;
+                letter-spacing: 2px;
             }
 
         }
@@ -251,137 +375,134 @@ def show_login():
     )
 
     # ======================================================
-    # IDENTIDAD PRI
+    # ESTRUCTURA DE MARCA
     # ======================================================
 
     st.markdown(
         """
-        <div class="pri-logo">
-            <div class="pri-logo-box">
+        <div class="pri-layout">
 
-                <svg
-                    viewBox="0 0 100 100"
-                    fill="none"
-                    xmlns="http://www.w3.org/2000/svg"
-                >
+            <div class="pri-brand-panel">
 
-                    <path
-                        d="M17 73V27H43C56 27 64 34 64 45C64 57 56 64 43 64H29"
-                        stroke="#2DD4BF"
-                        stroke-width="8"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                    />
+                <div class="pri-logo">
+                    <div class="pri-logo-text">PRI</div>
+                </div>
 
-                    <path
-                        d="M29 64V80"
-                        stroke="#2DD4BF"
-                        stroke-width="8"
-                        stroke-linecap="round"
-                    />
+                <div class="pri-brand-name">
+                    P<span>R</span>I
+                </div>
 
-                    <path
-                        d="M67 27V73"
-                        stroke="#F8FAFC"
-                        stroke-width="8"
-                        stroke-linecap="round"
-                    />
+                <div class="pri-brand-subtitle">
+                    PANAMA RETAIL INTELLIGENCE
+                </div>
 
-                    <path
-                        d="M67 27L84 73"
-                        stroke="#F8FAFC"
-                        stroke-width="8"
-                        stroke-linecap="round"
-                    />
+                <div class="pri-brand-line"></div>
 
-                </svg>
+                <div class="pri-brand-heading">
+                    Inteligencia comercial
+                    para el retail del futuro.
+                </div>
+
+                <div class="pri-brand-description">
+                    Centraliza tus operaciones, comprende
+                    tus datos y transforma la información
+                    de tu supermercado en decisiones
+                    estratégicas.
+                </div>
+
+                <div class="pri-brand-tag">
+                    RETAIL INTELLIGENCE PLATFORM
+                </div>
 
             </div>
-        </div>
 
-        <div class="pri-brand">
-            P<span>R</span>I
-        </div>
+            <div class="pri-login-panel">
+            </div>
 
-        <div class="pri-subtitle">
-            PANAMA RETAIL INTELLIGENCE
-        </div>
-
-        <div class="login-title">
-            Bienvenido de nuevo
-        </div>
-
-        <div class="login-description">
-            Accede a tu centro de inteligencia comercial.
         </div>
         """,
         unsafe_allow_html=True
     )
 
     # ======================================================
-    # FORMULARIO DE ACCESO
+    # FORMULARIO
     # ======================================================
 
-    with st.form("login_form"):
+    # Se presenta después de la identidad visual.
+    # Streamlit administra el formulario y la autenticación.
 
-        st.markdown(
-            """
-            <div style="
-                color:#2DD4BF;
-                font-size:11px;
-                font-weight:700;
-                letter-spacing:2px;
-                margin-bottom:20px;
-            ">
-                ACCESO A LA PLATAFORMA
+    st.markdown(
+        """
+        <div style="
+            max-width:430px;
+            margin: -10px auto 0 auto;
+        ">
+            <div class="login-heading">
+                Bienvenido de nuevo
             </div>
-            """,
-            unsafe_allow_html=True
-        )
 
-        email = st.text_input(
-            "Correo electrónico",
-            placeholder="nombre@empresa.com"
-        )
+            <div class="login-description">
+                Ingresa tus credenciales para acceder
+                a tu espacio de trabajo.
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
 
-        password = st.text_input(
-            "Contraseña",
-            placeholder="Introduce tu contraseña",
-            type="password"
-        )
+    with st.container():
 
-        submitted = st.form_submit_button(
-            "Iniciar sesión  →",
-            use_container_width=True
-        )
+        with st.form("login_form"):
 
-        if submitted:
+            st.markdown(
+                '<div class="login-overline">'
+                'ACCESO A LA PLATAFORMA'
+                '</div>',
+                unsafe_allow_html=True
+            )
 
-            if not email or not password:
+            email = st.text_input(
+                "Correo electrónico",
+                placeholder="nombre@empresa.com"
+            )
 
-                st.warning(
-                    "Introduce tu correo electrónico "
-                    "y contraseña."
-                )
+            password = st.text_input(
+                "Contraseña",
+                placeholder="Introduce tu contraseña",
+                type="password"
+            )
 
-            else:
+            submitted = st.form_submit_button(
+                "Iniciar sesión  →",
+                use_container_width=True
+            )
 
-                try:
+            if submitted:
 
-                    login(email.strip(), password)
+                if not email or not password:
 
-                    st.rerun()
-
-                except Exception:
-
-                    st.error(
-                        "No se pudo iniciar sesión. "
-                        "Verifica tus credenciales o "
-                        "el estado de tu cuenta."
+                    st.warning(
+                        "Introduce tu correo electrónico "
+                        "y contraseña."
                     )
 
+                else:
+
+                    try:
+
+                        login(email.strip(), password)
+                        st.rerun()
+
+                    except Exception:
+
+                        st.error(
+                            "No se pudo iniciar sesión. "
+                            "Verifica tus credenciales o "
+                            "el estado de tu cuenta."
+                        )
+
     # ======================================================
-    # SEGURIDAD Y FOOTER
+    # PIE DE PÁGINA
     # ======================================================
 
     st.markdown(
@@ -391,8 +512,9 @@ def show_login():
         </div>
 
         <div class="pri-footer">
-            PANAMA RETAIL INTELLIGENCE<br><br>
-            © 2026 PRI · Todos los derechos reservados
+            PANAMA RETAIL INTELLIGENCE
+            <br><br>
+            © 2026 PRI · TODOS LOS DERECHOS RESERVADOS
         </div>
         """,
         unsafe_allow_html=True
