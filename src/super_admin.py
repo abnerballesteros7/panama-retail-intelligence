@@ -36,14 +36,14 @@ def show_super_admin():
             background-color: #55C5B4 !important;
         }
 
-        [data-testid="stMainBlockContainer"] {
-            max-width: 1500px;
-            padding-top: 1.5rem !important;
-            padding-bottom: 1rem !important;
-            padding-left: 2rem !important;
-            padding-right: 2rem !important;
-            box-sizing: border-box;
-        }
+       [data-testid="stMainBlockContainer"] {
+    max-width: 1500px;
+    padding-top: 3.5rem !important;
+    padding-bottom: 1rem !important;
+    padding-left: 2rem !important;
+    padding-right: 2rem !important;
+    box-sizing: border-box;
+}
 
         /* SCROLLBAR */
 
