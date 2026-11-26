@@ -30,7 +30,8 @@ def show_super_admin():
 
         .material-symbols-rounded,
         .material-symbols-outlined,
-        [class*="material-symbols"] {
+        [class*="material-symbols"],
+        [data-testid="stIconMaterial"] {
             font-family: 'Material Symbols Rounded' !important;
             font-weight: normal !important;
             font-style: normal !important;
@@ -44,20 +45,6 @@ def show_super_admin():
             font-feature-settings: 'liga' !important;
             -webkit-font-feature-settings: 'liga' !important;
             -webkit-font-smoothing: antialiased !important;
-            /* CORREGIR ICONOS DE EXPANSIÓN DEL SIDEBAR */
-[data-testid="stIconMaterial"] {
-    font-family: "Material Symbols Rounded" !important;
-    font-weight: normal !important;
-    font-style: normal !important;
-    font-size: 24px !important;
-    line-height: 1 !important;
-    letter-spacing: normal !important;
-    text-transform: none !important;
-    white-space: nowrap !important;
-    direction: ltr !important;
-    font-feature-settings: "liga" !important;
-    -webkit-font-feature-settings: "liga" !important;
-}
         }
 
         /* ======================================
