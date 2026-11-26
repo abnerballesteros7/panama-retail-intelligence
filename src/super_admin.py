@@ -1,7 +1,21 @@
 
+import re
+import unicodedata
+
 import streamlit as st
 
 from src.supabase_client import get_supabase_client
+
+
+def generar_slug(nombre):
+
+    texto = unicodedata.normalize("NFKD", nombre)
+    texto = texto.encode("ascii", "ignore").decode("ascii")
+    texto = texto.lower().strip()
+    texto = re.sub(r"[^a-z0-9]+", "-", texto)
+    texto = texto.strip("-")
+
+    return texto
 
 
 def show_super_admin():
@@ -383,6 +397,7 @@ def show_super_admin():
 
         pages = [
             ("Inicio", "🏠 Inicio"),
+            ("Organizaciones", "🏢 Organizaciones"),
             ("Supermercados", "🏬 Supermercados"),
             ("Usuarios", "👥 Usuarios"),
             ("Suscripciones", "💳 Suscripciones"),
@@ -507,6 +522,20 @@ def show_super_admin():
         with col1:
 
             st.info(
+                "🏢 **Organizaciones**\n\n"
+                "Registra y administra las empresas clientes de PRI."
+            )
+
+            if st.button(
+                "Ver organizaciones",
+                use_container_width=True
+            ):
+                st.session_state["admin_page"] = "Organizaciones"
+                st.rerun()
+
+        with col2:
+
+            st.info(
                 "🏬 **Supermercados**\n\n"
                 "Consulta los supermercados registrados."
             )
@@ -518,7 +547,9 @@ def show_super_admin():
                 st.session_state["admin_page"] = "Supermercados"
                 st.rerun()
 
-        with col2:
+        col3, col4 = st.columns(2, gap="medium")
+
+        with col3:
 
             st.info(
                 "👥 **Usuarios**\n\n"
@@ -532,9 +563,7 @@ def show_super_admin():
                 st.session_state["admin_page"] = "Usuarios"
                 st.rerun()
 
-        col3, col4 = st.columns(2, gap="medium")
-
-        with col3:
+        with col4:
 
             st.info(
                 "💳 **Suscripciones**\n\n"
@@ -548,7 +577,9 @@ def show_super_admin():
                 st.session_state["admin_page"] = "Suscripciones"
                 st.rerun()
 
-        with col4:
+        col5, col6 = st.columns(2, gap="medium")
+
+        with col5:
 
             st.info(
                 "⚙️ **Configuración**\n\n"
@@ -561,6 +592,203 @@ def show_super_admin():
             ):
                 st.session_state["admin_page"] = "Configuración"
                 st.rerun()
+
+    # ==========================================
+    # PÁGINA ORGANIZACIONES
+    # ==========================================
+
+    elif current_page == "Organizaciones":
+
+        st.subheader("🏢 Gestión de organizaciones")
+
+        st.write(
+            "Registra las empresas que utilizarán "
+            "Panama Retail Intelligence."
+        )
+
+        st.divider()
+
+        st.markdown("### Registrar nueva organización")
+
+        with st.form("form_nueva_organizacion"):
+
+            nombre = st.text_input(
+                "Nombre de la organización",
+                placeholder="Ej. Supermercados Panamá"
+            )
+
+            correo = st.text_input(
+                "Correo electrónico de contacto",
+                placeholder="contacto@empresa.com"
+            )
+
+            plan = st.selectbox(
+                "Plan de suscripción",
+                [
+                    "free",
+                    "basic",
+                    "professional",
+                    "enterprise"
+                ],
+                format_func=lambda x: {
+                    "free": "Free",
+                    "basic": "Basic",
+                    "professional": "Professional",
+                    "enterprise": "Enterprise"
+                }[x]
+            )
+
+            st.caption(
+                "El identificador interno y las fechas "
+                "se generan automáticamente."
+            )
+
+            registrar = st.form_submit_button(
+                "Registrar organización",
+                use_container_width=True
+            )
+
+            if registrar:
+
+                nombre = nombre.strip()
+                correo = correo.strip()
+
+                if not nombre:
+
+                    st.error(
+                        "Debes ingresar el nombre de la organización."
+                    )
+
+                elif correo and (
+                    not re.fullmatch(
+                        r"[^@\s]+@[^@\s]+\.[^@\s]+",
+                        correo
+                    )
+                ):
+
+                    st.error(
+                        "Ingresa un correo electrónico válido."
+                    )
+
+                else:
+
+                    slug = generar_slug(nombre)
+
+                    if not slug:
+
+                        st.error(
+                            "No se pudo generar un identificador válido "
+                            "a partir del nombre."
+                        )
+
+                    else:
+
+                        try:
+
+                            existente = (
+                                supabase.table("organizations")
+                                .select("id")
+                                .eq("slug", slug)
+                                .execute()
+                            )
+
+                            if existente.data:
+
+                                st.error(
+                                    f"Ya existe una organización "
+                                    f"con el identificador '{slug}'. "
+                                    "Utiliza otro nombre."
+                                )
+
+                            else:
+
+                                datos = {
+                                    "name": nombre,
+                                    "slug": slug,
+                                    "subscription_plan": plan,
+                                    "is_active": True
+                                }
+
+                                if correo:
+                                    datos["contact_email"] = correo
+
+                                resultado = (
+                                    supabase.table("organizations")
+                                    .insert(datos)
+                                    .execute()
+                                )
+
+                                if resultado.data:
+
+                                    st.success(
+                                        f"¡Organización '{nombre}' "
+                                        "registrada correctamente!"
+                                    )
+
+                                    st.info(
+                                        f"Identificador generado: {slug}"
+                                    )
+
+                                    st.rerun()
+
+                                else:
+
+                                    st.error(
+                                        "No se recibió confirmación "
+                                        "del registro."
+                                    )
+
+                        except Exception as e:
+
+                            st.error(
+                                "No se pudo registrar la organización."
+                            )
+
+                            st.caption(str(e))
+
+        st.divider()
+
+        st.markdown("### Organizaciones registradas")
+
+        try:
+
+            organizaciones = (
+                supabase.table("organizations")
+                .select(
+                    "id, name, slug, contact_email, "
+                    "is_active, subscription_plan, created_at"
+                )
+                .order("id")
+                .execute()
+            )
+
+            if organizaciones.data:
+
+                st.dataframe(
+                    organizaciones.data,
+                    use_container_width=True,
+                    hide_index=True
+                )
+
+                st.caption(
+                    f"Total de organizaciones: "
+                    f"{len(organizaciones.data)}"
+                )
+
+            else:
+
+                st.info(
+                    "Todavía no hay organizaciones registradas. "
+                    "Puedes crear la primera desde el formulario."
+                )
+
+        except Exception as e:
+
+            st.error(
+                "No se pudieron cargar las organizaciones."
+            )
+
+            st.caption(str(e))
 
     # ==========================================
     # PÁGINA SUPERMERCADOS
