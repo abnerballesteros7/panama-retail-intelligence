@@ -26,6 +26,26 @@ def show_super_admin():
             font-family: 'Inter', sans-serif !important;
         }
 
+        /* RESTAURAR FUENTE DE ICONOS STREAMLIT */
+
+        .material-symbols-rounded,
+        .material-symbols-outlined,
+        [class*="material-symbols"] {
+            font-family: 'Material Symbols Rounded' !important;
+            font-weight: normal !important;
+            font-style: normal !important;
+            font-size: 24px !important;
+            line-height: 1 !important;
+            letter-spacing: normal !important;
+            text-transform: none !important;
+            display: inline-block !important;
+            white-space: nowrap !important;
+            direction: ltr !important;
+            font-feature-settings: 'liga' !important;
+            -webkit-font-feature-settings: 'liga' !important;
+            -webkit-font-smoothing: antialiased !important;
+        }
+
         /* ======================================
            FONDO GENERAL
         ====================================== */
@@ -36,7 +56,7 @@ def show_super_admin():
             color: #EAF1F8 !important;
         }
 
-        /* Barra superior */
+        /* BARRA SUPERIOR */
 
         header[data-testid="stHeader"] {
             background-color: #101B2B !important;
@@ -47,7 +67,7 @@ def show_super_admin():
             background-color: transparent !important;
         }
 
-        /* Contenedor principal */
+        /* CONTENEDOR PRINCIPAL */
 
         [data-testid="stMainBlockContainer"] {
             max-width: 1500px;
@@ -143,32 +163,35 @@ def show_super_admin():
            ENCABEZADOS
         ====================================== */
 
-        .pri-heading /* TÍTULO PRINCIPAL */
-.pri-heading {
-    font-size: 40px !important;
-    font-weight: 800 !important;
-}
+        .pri-heading {
+            color: #EAF1F8 !important;
+            font-size: 42px !important;
+            font-weight: 800 !important;
+            letter-spacing: -1px !important;
+            line-height: 1.25 !important;
+        }
 
-/* DESCRIPCIÓN DEBAJO DEL TÍTULO */
-.pri-description {
-    font-size: 17px !important;
-}
+        .pri-description {
+            color: #9FB2C6 !important;
+            font-size: 18px !important;
+            font-weight: 400 !important;
+        }
 
-/* SUBTÍTULOS Y ENCABEZADOS */
-h2, h3 {
-    font-size: 28px !important;
-    font-weight: 700 !important;
-}
+        .stApp h1 {
+            font-size: 42px !important;
+            font-weight: 800 !important;
+        }
 
-/* TÍTULOS DE LAS TARJETAS KPI */
-.pri-card-title {
-    font-size: 14px !important;
-}
+        .stApp h2 {
+            font-size: 32px !important;
+            font-weight: 750 !important;
+        }
 
-/* VALORES DE LAS TARJETAS KPI */
-.pri-card-value {
-    font-size: 36px !important;
-}
+        .stApp h3 {
+            font-size: 28px !important;
+            font-weight: 700 !important;
+        }
+
         /* ======================================
            TARJETAS KPI
         ====================================== */
@@ -202,14 +225,14 @@ h2, h3 {
 
         .pri-card-title {
             color: #9FB2C6 !important;
-            font-size: 11px;
+            font-size: 14px !important;
             font-weight: 600;
             letter-spacing: 1px;
         }
 
         .pri-card-value {
             color: #55C5B4 !important;
-            font-size: 30px;
+            font-size: 36px !important;
             font-weight: 800;
             margin-top: 8px;
         }
@@ -269,16 +292,16 @@ h2, h3 {
         [data-testid="stAlert"] p,
         [data-testid="stAlert"] [data-testid="stMarkdownContainer"] * {
             color: #DCE7F2 !important;
-            font-size: 13px !important;
+            font-size: 15px !important;
             background: transparent !important;
         }
 
         [data-testid="stAlertContainer"] strong {
             color: #FFFFFF !important;
-            font-size: 14px !important;
+            font-size: 16px !important;
         }
 
-        /* Aviso de rol en la barra lateral */
+        /* AVISO DE ROL EN BARRA LATERAL */
 
         [data-testid="stSidebar"] [data-testid="stAlertContainer"],
         [data-testid="stSidebar"] [data-testid="stAlert"] > div {
@@ -320,6 +343,15 @@ h2, h3 {
 
         [data-testid="stCaptionContainer"] {
             color: #7F93A8 !important;
+        }
+
+        /* ======================================
+           CONTROL DE BARRA LATERAL
+        ====================================== */
+
+        [data-testid="stSidebarCollapsedControl"] button,
+        [data-testid="stSidebarCollapseButton"] button {
+            color: #55C5B4 !important;
         }
 
         </style>
