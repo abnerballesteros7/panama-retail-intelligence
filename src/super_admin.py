@@ -9,7 +9,25 @@ def show_super_admin():
     supabase = get_supabase_client()
 
     # ==========================================
-    # DISEÑO VISUAL PRI - TIPOGRAFÍA Y COLORES
+    # ESTADO DE NAVEGACIÓN
+    # ==========================================
+
+    pages = [
+        "Inicio",
+        "Supermercados",
+        "Usuarios",
+        "Suscripciones",
+        "Configuración"
+    ]
+
+    if "pri_admin_page" not in st.session_state:
+        st.session_state["pri_admin_page"] = "Inicio"
+
+    if st.session_state["pri_admin_page"] not in pages:
+        st.session_state["pri_admin_page"] = "Inicio"
+
+    # ==========================================
+    # DISEÑO VISUAL PRI
     # ==========================================
 
     st.markdown("""
@@ -17,9 +35,7 @@ def show_super_admin():
 
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
-    /* ======================================
-       CONFIGURACIÓN GENERAL
-    ====================================== */
+    /* CONFIGURACIÓN GENERAL */
 
     .stApp,
     .stApp * {
@@ -38,9 +54,7 @@ def show_super_admin():
         max-width: 1500px;
     }
 
-    /* ======================================
-       SIDEBAR
-    ====================================== */
+    /* SIDEBAR */
 
     [data-testid="stSidebar"] {
         background-color: #0B1523;
@@ -56,6 +70,8 @@ def show_super_admin():
         color: #D7E2EF !important;
         font-size: 15px !important;
     }
+
+    /* BOTONES DEL MENÚ LATERAL */
 
     [data-testid="stSidebar"] div.stButton > button {
         width: 100%;
@@ -76,9 +92,22 @@ def show_super_admin():
         color: #55C5B4;
     }
 
-    /* ======================================
-       MARCA PRI
-    ====================================== */
+    /* BOTÓN ACTIVO DEL MENÚ */
+
+    [data-testid="stSidebar"] div.stButton > button[kind="primary"] {
+        background-color: #55C5B4;
+        border: 1px solid #55C5B4;
+        color: #101B2B !important;
+        font-weight: 700;
+    }
+
+    [data-testid="stSidebar"] div.stButton > button[kind="primary"]:hover {
+        background-color: #70D8C8;
+        border-color: #70D8C8;
+        color: #101B2B !important;
+    }
+
+    /* MARCA PRI */
 
     .pri-brand {
         color: #55C5B4;
@@ -96,9 +125,7 @@ def show_super_admin():
         text-transform: uppercase;
     }
 
-    /* ======================================
-       TÍTULOS
-    ====================================== */
+    /* TÍTULOS */
 
     .pri-heading {
         color: #F1F5F9;
@@ -133,9 +160,7 @@ def show_super_admin():
         font-size: 17px;
     }
 
-    /* ======================================
-       TARJETAS KPI
-    ====================================== */
+    /* TARJETAS KPI */
 
     .pri-kpi {
         background: linear-gradient(145deg, #1C2E44, #162538);
@@ -160,9 +185,7 @@ def show_super_admin():
         letter-spacing: -1px;
     }
 
-    /* ======================================
-       CONTENEDORES Y SEPARADORES
-    ====================================== */
+    /* CONTENEDORES */
 
     .pri-section {
         background-color: #162538;
@@ -178,9 +201,7 @@ def show_super_admin():
         margin: 25px 0;
     }
 
-    /* ======================================
-       BOTONES PRINCIPALES
-    ====================================== */
+    /* BOTONES GENERALES */
 
     div.stButton > button {
         min-height: 44px;
@@ -202,9 +223,7 @@ def show_super_admin():
         color: #101B2B;
     }
 
-    /* ======================================
-       TABLAS
-    ====================================== */
+    /* TABLAS */
 
     [data-testid="stDataFrame"] {
         border: 1px solid #293D53;
@@ -212,9 +231,7 @@ def show_super_admin():
         overflow: hidden;
     }
 
-    /* ======================================
-       CAMPOS
-    ====================================== */
+    /* CAMPOS */
 
     input, textarea {
         font-size: 16px !important;
@@ -224,18 +241,14 @@ def show_super_admin():
         font-size: 16px !important;
     }
 
-    /* ======================================
-       MENSAJES
-    ====================================== */
+    /* MENSAJES */
 
     [data-testid="stAlert"] {
         border-radius: 10px;
         font-size: 15px;
     }
 
-    /* ======================================
-       PIE DE PÁGINA
-    ====================================== */
+    /* PIE DE PÁGINA */
 
     .pri-footer {
         color: #71869D;
@@ -245,9 +258,7 @@ def show_super_admin():
         padding-bottom: 10px;
     }
 
-    /* ======================================
-       RESPONSIVE
-    ====================================== */
+    /* RESPONSIVE */
 
     @media (max-width: 768px) {
         .pri-heading {
@@ -294,6 +305,10 @@ def show_super_admin():
         </div>
         """, unsafe_allow_html=True)
 
+    def navigate_to(destination):
+        st.session_state["pri_admin_page"] = destination
+        st.rerun()
+
     # ==========================================
     # DATOS GENERALES
     # ==========================================
@@ -319,17 +334,19 @@ def show_super_admin():
 
         st.markdown("### Centro de control")
 
-        page = st.radio(
-            "Navegación",
-            [
-                "Inicio",
-                "Supermercados",
-                "Usuarios",
-                "Suscripciones",
-                "Configuración"
-            ],
-            label_visibility="collapsed"
-        )
+        # MENÚ CON BOTONES REALES
+
+        current_page = st.session_state["pri_admin_page"]
+
+        for menu_page in pages:
+
+            if st.button(
+                menu_page,
+                key=f"nav_{menu_page}",
+                type="primary" if current_page == menu_page else "secondary",
+                use_container_width=True
+            ):
+                navigate_to(menu_page)
 
         st.markdown("---")
 
@@ -349,6 +366,12 @@ def show_super_admin():
             </div>
         </div>
         """, unsafe_allow_html=True)
+
+    # ==========================================
+    # PÁGINA ACTUAL
+    # ==========================================
+
+    page = st.session_state["pri_admin_page"]
 
     # ==========================================
     # ENCABEZADO PRINCIPAL
@@ -398,7 +421,10 @@ def show_super_admin():
                 total_users
             )
 
-        st.markdown('<hr class="pri-divider">', unsafe_allow_html=True)
+        st.markdown(
+            '<hr class="pri-divider">',
+            unsafe_allow_html=True
+        )
 
         st.subheader("Administración de la plataforma")
 
@@ -410,6 +436,7 @@ def show_super_admin():
         col1, col2 = st.columns(2)
 
         with col1:
+
             st.markdown("""
             <div class="pri-section">
                 <h3>🏢 Supermercados</h3>
@@ -425,10 +452,10 @@ def show_super_admin():
                 key="go_supermarkets",
                 use_container_width=True
             ):
-                st.session_state["pri_admin_page"] = "Supermercados"
-                st.rerun()
+                navigate_to("Supermercados")
 
         with col2:
+
             st.markdown("""
             <div class="pri-section">
                 <h3>👥 Usuarios</h3>
@@ -444,12 +471,12 @@ def show_super_admin():
                 key="go_users",
                 use_container_width=True
             ):
-                st.session_state["pri_admin_page"] = "Usuarios"
-                st.rerun()
+                navigate_to("Usuarios")
 
         col3, col4 = st.columns(2)
 
         with col3:
+
             st.markdown("""
             <div class="pri-section">
                 <h3>💳 Suscripciones</h3>
@@ -465,10 +492,10 @@ def show_super_admin():
                 key="go_subscriptions",
                 use_container_width=True
             ):
-                st.session_state["pri_admin_page"] = "Suscripciones"
-                st.rerun()
+                navigate_to("Suscripciones")
 
         with col4:
+
             st.markdown("""
             <div class="pri-section">
                 <h3>⚙️ Configuración</h3>
@@ -484,8 +511,7 @@ def show_super_admin():
                 key="go_settings",
                 use_container_width=True
             ):
-                st.session_state["pri_admin_page"] = "Configuración"
-                st.rerun()
+                navigate_to("Configuración")
 
     # ==========================================
     # PÁGINA: SUPERMERCADOS
@@ -500,6 +526,7 @@ def show_super_admin():
         )
 
         try:
+
             response = (
                 supabase
                 .table("Supermarkets")
@@ -524,15 +551,9 @@ def show_super_admin():
                     use_container_width=True,
                     hide_index=True,
                     column_config={
-                        "id": st.column_config.NumberColumn(
-                            "ID"
-                        ),
-                        "name": st.column_config.TextColumn(
-                            "Nombre"
-                        ),
-                        "slug": st.column_config.TextColumn(
-                            "Identificador"
-                        ),
+                        "id": st.column_config.NumberColumn("ID"),
+                        "name": st.column_config.TextColumn("Nombre"),
+                        "slug": st.column_config.TextColumn("Identificador"),
                         "contact_email": st.column_config.TextColumn(
                             "Correo de contacto"
                         ),
@@ -551,6 +572,7 @@ def show_super_admin():
                 )
 
         except Exception as e:
+
             st.error(
                 f"No se pudieron cargar los supermercados: {e}"
             )
@@ -568,6 +590,7 @@ def show_super_admin():
         )
 
         try:
+
             response = (
                 supabase
                 .table("profiles")
@@ -596,9 +619,7 @@ def show_super_admin():
                         "full_name": st.column_config.TextColumn(
                             "Nombre completo"
                         ),
-                        "role": st.column_config.TextColumn(
-                            "Rol"
-                        ),
+                        "role": st.column_config.TextColumn("Rol"),
                         "is_active": st.column_config.CheckboxColumn(
                             "Activo"
                         ),
@@ -614,6 +635,7 @@ def show_super_admin():
                 )
 
         except Exception as e:
+
             st.error(
                 f"No se pudieron cargar los usuarios: {e}"
             )
@@ -670,7 +692,10 @@ def show_super_admin():
     # PIE DE PÁGINA
     # ==========================================
 
-    st.markdown('<hr class="pri-divider">', unsafe_allow_html=True)
+    st.markdown(
+        '<hr class="pri-divider">',
+        unsafe_allow_html=True
+    )
 
     st.markdown("""
     <div class="pri-footer">
