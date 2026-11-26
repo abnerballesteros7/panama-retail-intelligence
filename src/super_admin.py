@@ -15,12 +15,15 @@ def show_super_admin():
     st.markdown("""
         <style>
 
-        /* FONDO GENERAL */
+        /* ======================================
+           FONDO GENERAL
+        ====================================== */
 
         .stApp,
         [data-testid="stAppViewContainer"] {
             background-color: #101B2B !important;
             color: #EAF1F8 !important;
+            font-size: 16px !important;
         }
 
         header[data-testid="stHeader"] {
@@ -36,20 +39,22 @@ def show_super_admin():
             background-color: #55C5B4 !important;
         }
 
-       [data-testid="stMainBlockContainer"] {
-    max-width: 1500px;
-    padding-top: 3.5rem !important;
-    padding-bottom: 1rem !important;
-    padding-left: 2rem !important;
-    padding-right: 2rem !important;
-    box-sizing: border-box;
-}
+        [data-testid="stMainBlockContainer"] {
+            max-width: 1500px;
+            padding-top: 3.5rem !important;
+            padding-bottom: 1.5rem !important;
+            padding-left: 2rem !important;
+            padding-right: 2rem !important;
+            box-sizing: border-box;
+        }
 
-        /* SCROLLBAR */
+        /* ======================================
+           SCROLLBAR
+        ====================================== */
 
         ::-webkit-scrollbar {
-            width: 8px;
-            height: 8px;
+            width: 9px;
+            height: 9px;
         }
 
         ::-webkit-scrollbar-track {
@@ -65,7 +70,9 @@ def show_super_admin():
             background: #55C5B4;
         }
 
-        /* BARRA LATERAL */
+        /* ======================================
+           BARRA LATERAL
+        ====================================== */
 
         [data-testid="stSidebar"] {
             background: linear-gradient(
@@ -81,19 +88,19 @@ def show_super_admin():
         [data-testid="stSidebar"] [data-testid="stCaptionContainer"],
         [data-testid="stSidebar"] [data-testid="stCaptionContainer"] * {
             color: #91A6BA !important;
-            font-size: 11px !important;
+            font-size: 13px !important;
             font-weight: 600;
             letter-spacing: 1px;
         }
 
         [data-testid="stSidebar"] .stButton {
-            margin-bottom: -7px;
+            margin-bottom: -5px;
         }
 
         [data-testid="stSidebar"] div.stButton > button {
-            min-height: 38px !important;
-            padding: 5px 12px !important;
-            font-size: 13px !important;
+            min-height: 44px !important;
+            padding: 8px 14px !important;
+            font-size: 15px !important;
             background-color: transparent !important;
             border: 1px solid #1E3047 !important;
         }
@@ -104,11 +111,13 @@ def show_super_admin():
             transform: translateX(3px);
         }
 
-        /* MARCA PRI */
+        /* ======================================
+           MARCA PRI
+        ====================================== */
 
         .pri-brand {
             color: #55C5B4 !important;
-            font-size: 28px;
+            font-size: 32px;
             font-weight: 800;
             letter-spacing: 3px;
             line-height: 1.2;
@@ -116,26 +125,28 @@ def show_super_admin():
 
         .pri-subtitle {
             color: #7F93A8 !important;
-            font-size: 10px;
+            font-size: 12px;
             letter-spacing: 1.6px;
-            margin-top: 2px;
+            margin-top: 4px;
         }
 
-        /* ENCABEZADOS */
+        /* ======================================
+           ENCABEZADOS
+        ====================================== */
 
         .pri-heading {
             color: #FFFFFF !important;
-            font-size: 30px;
+            font-size: 34px;
             font-weight: 750;
-            line-height: 1.25;
-            margin-bottom: 4px;
+            line-height: 1.3;
+            margin-bottom: 6px;
             letter-spacing: -0.3px;
         }
 
         .pri-description {
             color: #A8B9CA !important;
-            font-size: 13px;
-            margin-bottom: 14px;
+            font-size: 16px;
+            margin-bottom: 18px;
         }
 
         h1, h2, h3,
@@ -146,19 +157,29 @@ def show_super_admin():
             color: #FFFFFF !important;
         }
 
+        h1 {
+            font-size: 34px !important;
+        }
+
         h2, h3 {
-            font-size: 21px !important;
+            font-size: 24px !important;
             font-weight: 700 !important;
-            margin-top: 0.5rem !important;
-            margin-bottom: 0.8rem !important;
+            margin-top: 0.7rem !important;
+            margin-bottom: 1rem !important;
             letter-spacing: -0.2px;
         }
 
-        p, label {
+        p, label,
+        [data-testid="stMarkdownContainer"] p,
+        [data-testid="stMarkdownContainer"] li {
             color: #D5E0EB;
+            font-size: 16px !important;
+            line-height: 1.6 !important;
         }
 
-        /* TARJETAS KPI */
+        /* ======================================
+           TARJETAS KPI
+        ====================================== */
 
         .pri-card {
             position: relative;
@@ -169,8 +190,8 @@ def show_super_admin():
             );
             border: 1px solid #2B4058;
             border-radius: 12px;
-            padding: 14px 16px;
-            min-height: 95px;
+            padding: 18px 20px;
+            min-height: 112px;
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.20);
             transition: transform 0.2s ease, border-color 0.2s ease;
         }
@@ -192,29 +213,31 @@ def show_super_admin():
 
         .pri-card-title {
             color: #9FB2C6 !important;
-            font-size: 10px;
+            font-size: 13px;
             font-weight: 600;
             letter-spacing: 0.8px;
         }
 
         .pri-card-value {
             color: #55C5B4 !important;
-            font-size: 26px;
+            font-size: 30px;
             font-weight: 800;
-            margin-top: 5px;
+            margin-top: 7px;
         }
 
-        /* BOTONES */
+        /* ======================================
+           BOTONES
+        ====================================== */
 
         div.stButton > button {
             background-color: #1A2A3D !important;
             color: #FFFFFF !important;
             border: 1px solid #30445B !important;
             border-radius: 8px !important;
-            min-height: 38px !important;
-            padding: 5px 12px !important;
-            font-size: 13px !important;
-            font-weight: 500 !important;
+            min-height: 44px !important;
+            padding: 8px 16px !important;
+            font-size: 15px !important;
+            font-weight: 600 !important;
             transition: all 0.2s ease;
         }
 
@@ -231,9 +254,12 @@ def show_super_admin():
 
         div.stButton > button p {
             color: #FFFFFF !important;
+            font-size: 15px !important;
         }
 
-        /* TARJETAS INFORMATIVAS */
+        /* ======================================
+           TARJETAS INFORMATIVAS
+        ====================================== */
 
         [data-testid="stAlert"] {
             background-color: transparent !important;
@@ -249,7 +275,7 @@ def show_super_admin():
             border: 1px solid #2B4058 !important;
             border-left: 4px solid #55C5B4 !important;
             border-radius: 12px !important;
-            padding: 12px 15px !important;
+            padding: 15px 18px !important;
             box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
         }
 
@@ -257,13 +283,13 @@ def show_super_admin():
         [data-testid="stAlert"] p,
         [data-testid="stAlert"] [data-testid="stMarkdownContainer"] * {
             color: #DCE7F2 !important;
-            font-size: 13px !important;
+            font-size: 15px !important;
             background: transparent !important;
         }
 
         [data-testid="stAlertContainer"] strong {
             color: #FFFFFF !important;
-            font-size: 14px !important;
+            font-size: 16px !important;
         }
 
         [data-testid="stSidebar"] [data-testid="stAlertContainer"],
@@ -271,7 +297,7 @@ def show_super_admin():
             background: rgba(85, 197, 180, 0.12) !important;
             border: 1px solid rgba(85, 197, 180, 0.45) !important;
             border-left: 4px solid #55C5B4 !important;
-            padding: 10px 14px !important;
+            padding: 12px 15px !important;
         }
 
         [data-testid="stSidebar"] [data-testid="stAlertContainer"] * {
@@ -279,7 +305,9 @@ def show_super_admin():
             font-weight: 600 !important;
         }
 
-        /* TABLAS */
+        /* ======================================
+           TABLAS
+        ====================================== */
 
         [data-testid="stDataFrame"] {
             border: 1px solid #30445B;
@@ -288,18 +316,58 @@ def show_super_admin():
             box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
         }
 
-        /* SEPARADORES */
+        /* ======================================
+           INPUTS Y SELECTORES
+        ====================================== */
+
+        [data-testid="stTextInput"] input,
+        [data-testid="stNumberInput"] input,
+        [data-testid="stSelectbox"] div,
+        [data-testid="stTextArea"] textarea {
+            font-size: 15px !important;
+        }
+
+        /* ======================================
+           PIE DE PÁGINA Y CAPTIONS
+        ====================================== */
+
+        [data-testid="stCaptionContainer"] {
+            color: #91A6BA !important;
+            font-size: 13px !important;
+        }
+
+        /* ======================================
+           SEPARADORES
+        ====================================== */
 
         hr {
             border-color: #243850 !important;
-            margin-top: 0.7rem !important;
-            margin-bottom: 0.7rem !important;
+            margin-top: 0.9rem !important;
+            margin-bottom: 0.9rem !important;
         }
 
-        /* PIE DE PÁGINA */
+        /* ======================================
+           RESPONSIVE
+        ====================================== */
 
-        [data-testid="stCaptionContainer"] {
-            color: #7F93A8 !important;
+        @media (max-width: 768px) {
+
+            [data-testid="stMainBlockContainer"] {
+                padding: 2rem 1rem 1rem 1rem !important;
+            }
+
+            .pri-heading {
+                font-size: 28px;
+            }
+
+            .pri-description {
+                font-size: 15px;
+            }
+
+            .pri-card-value {
+                font-size: 26px;
+            }
+
         }
 
         </style>
