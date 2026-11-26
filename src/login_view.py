@@ -1,6 +1,8 @@
 
 import streamlit as st
+
 from src.auth import login
+from src.turnstile import show_turnstile
 
 
 def show_login():
@@ -275,6 +277,25 @@ def show_login():
 
         st.write("")
 
+        # ----------------------------------------------
+        # CLOUDFLARE TURNSTILE
+        # ----------------------------------------------
+
+        st.markdown(
+            '<div class="login-overline">'
+            'VERIFICACIÓN DE SEGURIDAD'
+            '</div>',
+            unsafe_allow_html=True
+        )
+
+        captcha_token = show_turnstile()
+
+        st.write("")
+
+        # ----------------------------------------------
+        # CREDENCIALES
+        # ----------------------------------------------
+
         with st.form("login_form"):
 
             st.markdown(
@@ -313,19 +334,35 @@ def show_login():
                         "y contraseña."
                     )
 
+                elif not captcha_token:
+
+                    st.warning(
+                        "Completa la verificación de seguridad "
+                        "antes de continuar."
+                    )
+
                 else:
 
                     try:
 
-                        login(email.strip(), password)
+                        login(
+                            email.strip(),
+                            password,
+                            captcha_token
+                        )
+
                         st.rerun()
 
-                    except Exception:
+                    except Exception as error:
 
                         st.error(
                             "No se pudo iniciar sesión. "
                             "Verifica tus credenciales o "
                             "el estado de tu cuenta."
+                        )
+
+                        print(
+                            f"Error de autenticación PRI: {error}"
                         )
 
         st.caption("● Acceso seguro · Plataforma PRI")
