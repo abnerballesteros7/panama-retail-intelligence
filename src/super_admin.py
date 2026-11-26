@@ -1,4 +1,9 @@
+import re
+import unicodedata
+import streamlit as st
 
+from src.supabase_client import get_supabase_client
+    
     # ==========================================
     # USUARIOS
     # ==========================================
@@ -17,8 +22,6 @@
         # ======================================
         # CLIENTE ADMINISTRATIVO
         # ======================================
-
-        from src.supabase_client import get_supabase_admin_client
 
         try:
 
