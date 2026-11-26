@@ -143,41 +143,32 @@ def show_super_admin():
            ENCABEZADOS
         ====================================== */
 
-        .pri-heading {
-            color: #FFFFFF !important;
-            font-size: 36px !important;
-            font-weight: 800 !important;
-            line-height: 1.25;
-            margin-bottom: 4px;
-            letter-spacing: -0.7px;
-        }
+        .pri-heading /* TÍTULO PRINCIPAL */
+.pri-heading {
+    font-size: 40px !important;
+    font-weight: 800 !important;
+}
 
-        .pri-description {
-            color: #A8B9CA !important;
-            font-size: 15px !important;
-            margin-bottom: 14px;
-        }
+/* DESCRIPCIÓN DEBAJO DEL TÍTULO */
+.pri-description {
+    font-size: 17px !important;
+}
 
-        h1, h2, h3,
-        [data-testid="stMarkdownContainer"] h1,
-        [data-testid="stMarkdownContainer"] h2,
-        [data-testid="stMarkdownContainer"] h3,
-        [data-testid="stSubheader"] {
-            color: #FFFFFF !important;
-        }
+/* SUBTÍTULOS Y ENCABEZADOS */
+h2, h3 {
+    font-size: 28px !important;
+    font-weight: 700 !important;
+}
 
-        h2, h3 {
-            font-size: 25px !important;
-            font-weight: 700 !important;
-            margin-top: 0.5rem !important;
-            margin-bottom: 0.8rem !important;
-            letter-spacing: -0.4px;
-        }
+/* TÍTULOS DE LAS TARJETAS KPI */
+.pri-card-title {
+    font-size: 14px !important;
+}
 
-        p, label {
-            color: #D5E0EB;
-        }
-
+/* VALORES DE LAS TARJETAS KPI */
+.pri-card-value {
+    font-size: 36px !important;
+}
         /* ======================================
            TARJETAS KPI
         ====================================== */
