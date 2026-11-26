@@ -9,372 +9,381 @@ def show_super_admin():
     supabase = get_supabase_client()
 
     # ==========================================
-    # ESTADO DE NAVEGACIÓN
-    # ==========================================
-
-    pages = [
-        "Inicio",
-        "Supermercados",
-        "Usuarios",
-        "Suscripciones",
-        "Configuración"
-    ]
-
-    if "pri_admin_page" not in st.session_state:
-        st.session_state["pri_admin_page"] = "Inicio"
-
-    if st.session_state["pri_admin_page"] not in pages:
-        st.session_state["pri_admin_page"] = "Inicio"
-
-    # ==========================================
     # DISEÑO VISUAL PRI
     # ==========================================
 
     st.markdown("""
-    <style>
+        <style>
 
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
-    /* CONFIGURACIÓN GENERAL */
+        /* ======================================
+           TIPOGRAFÍA PRI
+        ====================================== */
 
-    .stApp,
-    .stApp * {
-        font-family: 'Inter', sans-serif !important;
-    }
+        .stApp,
+        .stApp * {
+            font-family: 'Inter', sans-serif !important;
+        }
 
-    .stApp,
-    [data-testid="stAppViewContainer"] {
-        background-color: #101B2B;
-        color: #F1F5F9;
-    }
+        /* ======================================
+           FONDO GENERAL
+        ====================================== */
 
-    [data-testid="stMainBlockContainer"] {
-        padding-top: 3.5rem;
-        padding-bottom: 3rem;
-        max-width: 1500px;
-    }
+        .stApp,
+        [data-testid="stAppViewContainer"] {
+            background-color: #101B2B !important;
+            color: #EAF1F8 !important;
+        }
 
-    /* SIDEBAR */
+        /* Barra superior */
 
-    [data-testid="stSidebar"] {
-        background-color: #0B1523;
-        border-right: 1px solid #24364B;
-    }
+        header[data-testid="stHeader"] {
+            background-color: #101B2B !important;
+            border-bottom: 1px solid #1E3047;
+        }
 
-    [data-testid="stSidebar"] > div:first-child {
-        background-color: #0B1523;
-    }
+        [data-testid="stToolbar"] {
+            background-color: transparent !important;
+        }
 
-    [data-testid="stSidebar"] p,
-    [data-testid="stSidebar"] label {
-        color: #D7E2EF !important;
-        font-size: 15px !important;
-    }
+        /* Contenedor principal */
 
-    /* BOTONES DEL MENÚ LATERAL */
+        [data-testid="stMainBlockContainer"] {
+            max-width: 1500px;
+            padding-top: 4.5rem !important;
+            padding-bottom: 2rem !important;
+            padding-left: 2.5rem !important;
+            padding-right: 2.5rem !important;
+        }
 
-    [data-testid="stSidebar"] div.stButton > button {
-        width: 100%;
-        min-height: 46px;
-        background-color: transparent;
-        border: 1px solid #263A50;
-        border-radius: 10px;
-        color: #D7E2EF;
-        font-size: 15px !important;
-        font-weight: 600;
-        text-align: left;
-        transition: 0.2s ease;
-    }
+        /* ======================================
+           SCROLLBAR
+        ====================================== */
 
-    [data-testid="stSidebar"] div.stButton > button:hover {
-        background-color: #1C2E44;
-        border-color: #55C5B4;
-        color: #55C5B4;
-    }
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
 
-    /* BOTÓN ACTIVO DEL MENÚ */
+        ::-webkit-scrollbar-track {
+            background: #0B1523;
+        }
 
-    [data-testid="stSidebar"] div.stButton > button[kind="primary"] {
-        background-color: #55C5B4;
-        border: 1px solid #55C5B4;
-        color: #101B2B !important;
-        font-weight: 700;
-    }
+        ::-webkit-scrollbar-thumb {
+            background: #30445B;
+            border-radius: 8px;
+        }
 
-    [data-testid="stSidebar"] div.stButton > button[kind="primary"]:hover {
-        background-color: #70D8C8;
-        border-color: #70D8C8;
-        color: #101B2B !important;
-    }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #55C5B4;
+        }
 
-    /* MARCA PRI */
+        /* ======================================
+           BARRA LATERAL
+        ====================================== */
 
-    .pri-brand {
-        color: #55C5B4;
-        font-size: 34px;
-        font-weight: 800;
-        letter-spacing: -1px;
-        margin-bottom: -8px;
-    }
+        [data-testid="stSidebar"] {
+            background: linear-gradient(
+                180deg, #0B1523 0%, #0E1A2B 100%
+            ) !important;
+            border-right: 1px solid #1E3047;
+        }
 
-    .pri-subtitle {
-        color: #94A8BD;
-        font-size: 12px;
-        font-weight: 600;
-        letter-spacing: 2px;
-        text-transform: uppercase;
-    }
+        [data-testid="stSidebar"] * {
+            color: #EAF1F8;
+        }
 
-    /* TÍTULOS */
+        [data-testid="stSidebar"] [data-testid="stCaptionContainer"],
+        [data-testid="stSidebar"] [data-testid="stCaptionContainer"] * {
+            color: #6F869C !important;
+            font-size: 11px !important;
+            font-weight: 600;
+            letter-spacing: 1.2px;
+        }
 
-    .pri-heading {
-        color: #F1F5F9;
-        font-size: 38px !important;
-        font-weight: 800 !important;
-        letter-spacing: -0.8px;
-        margin-bottom: 5px;
-    }
+        [data-testid="stSidebar"] .stButton {
+            margin-bottom: -7px;
+        }
 
-    .pri-description {
-        color: #9FB0C3;
-        font-size: 17px !important;
-        line-height: 1.6;
-        margin-bottom: 25px;
-    }
+        [data-testid="stSidebar"] div.stButton > button {
+            min-height: 40px !important;
+            padding: 5px 14px !important;
+            font-size: 13px !important;
+            background-color: transparent !important;
+            border: 1px solid #1E3047 !important;
+        }
 
-    h1, h2, h3,
-    [data-testid="stSubheader"] {
-        color: #F1F5F9 !important;
-        font-weight: 750 !important;
-        letter-spacing: -0.4px;
-    }
+        [data-testid="stSidebar"] div.stButton > button:hover {
+            background-color: #16293D !important;
+            border-color: #55C5B4 !important;
+            transform: translateX(3px);
+        }
 
-    h2, h3,
-    [data-testid="stSubheader"] {
-        font-size: 27px !important;
-    }
+        /* ======================================
+           MARCA PRI
+        ====================================== */
 
-    p, label,
-    [data-testid="stMarkdownContainer"] p,
-    [data-testid="stMarkdownContainer"] li {
-        font-size: 17px;
-    }
+        .pri-brand {
+            color: #55C5B4 !important;
+            font-size: 28px;
+            font-weight: 800;
+            letter-spacing: 3px;
+            line-height: 1.2;
+        }
 
-    /* TARJETAS KPI */
+        .pri-subtitle {
+            color: #7F93A8 !important;
+            font-size: 10px;
+            letter-spacing: 1.6px;
+            margin-top: 2px;
+        }
 
-    .pri-kpi {
-        background: linear-gradient(145deg, #1C2E44, #162538);
-        border: 1px solid #2B4058;
-        border-radius: 15px;
-        padding: 22px;
-        min-height: 125px;
-        margin-bottom: 10px;
-    }
+        /* ======================================
+           ENCABEZADOS
+        ====================================== */
 
-    .pri-card-title {
-        color: #9FB0C3;
-        font-size: 14px;
-        font-weight: 600;
-        margin-bottom: 12px;
-    }
-
-    .pri-card-value {
-        color: #55C5B4;
-        font-size: 32px;
-        font-weight: 800;
-        letter-spacing: -1px;
-    }
-
-    /* CONTENEDORES */
-
-    .pri-section {
-        background-color: #162538;
-        border: 1px solid #293D53;
-        border-radius: 14px;
-        padding: 22px;
-        margin-bottom: 18px;
-    }
-
-    .pri-divider {
-        border: none;
-        border-top: 1px solid #293D53;
-        margin: 25px 0;
-    }
-
-    /* BOTONES GENERALES */
-
-    div.stButton > button {
-        min-height: 44px;
-        border-radius: 9px;
-        font-size: 16px !important;
-        font-weight: 600 !important;
-        transition: 0.2s ease;
-    }
-
-    div.stButton > button[kind="primary"] {
-        background-color: #55C5B4;
-        border: 1px solid #55C5B4;
-        color: #101B2B;
-    }
-
-    div.stButton > button[kind="primary"]:hover {
-        background-color: #70D8C8;
-        border-color: #70D8C8;
-        color: #101B2B;
-    }
-
-    /* TABLAS */
-
-    [data-testid="stDataFrame"] {
-        border: 1px solid #293D53;
-        border-radius: 10px;
-        overflow: hidden;
-    }
-
-    /* CAMPOS */
-
-    input, textarea {
-        font-size: 16px !important;
-    }
-
-    [data-baseweb="select"] {
-        font-size: 16px !important;
-    }
-
-    /* MENSAJES */
-
-    [data-testid="stAlert"] {
-        border-radius: 10px;
-        font-size: 15px;
-    }
-
-    /* PIE DE PÁGINA */
-
-    .pri-footer {
-        color: #71869D;
-        font-size: 12px;
-        text-align: center;
-        padding-top: 25px;
-        padding-bottom: 10px;
-    }
-
-    /* RESPONSIVE */
-
-    @media (max-width: 768px) {
         .pri-heading {
-            font-size: 28px !important;
+            color: #FFFFFF !important;
+            font-size: 36px !important;
+            font-weight: 800 !important;
+            line-height: 1.25;
+            margin-bottom: 4px;
+            letter-spacing: -0.7px;
+        }
+
+        .pri-description {
+            color: #A8B9CA !important;
+            font-size: 15px !important;
+            margin-bottom: 14px;
+        }
+
+        h1, h2, h3,
+        [data-testid="stMarkdownContainer"] h1,
+        [data-testid="stMarkdownContainer"] h2,
+        [data-testid="stMarkdownContainer"] h3,
+        [data-testid="stSubheader"] {
+            color: #FFFFFF !important;
         }
 
         h2, h3 {
-            font-size: 23px !important;
+            font-size: 25px !important;
+            font-weight: 700 !important;
+            margin-top: 0.5rem !important;
+            margin-bottom: 0.8rem !important;
+            letter-spacing: -0.4px;
         }
 
-        .pri-kpi {
-            padding: 17px;
+        p, label {
+            color: #D5E0EB;
+        }
+
+        /* ======================================
+           TARJETAS KPI
+        ====================================== */
+
+        .pri-card {
+            position: relative;
+            overflow: hidden;
+            background: linear-gradient(145deg, #1C2E44 0%, #162538 100%);
+            border: 1px solid #2B4058;
+            border-radius: 14px;
+            padding: 18px 20px;
+            min-height: 108px;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+            transition: transform 0.2s ease, border-color 0.2s ease;
+        }
+
+        .pri-card::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 3px;
+            background: linear-gradient(90deg, #55C5B4, #3A8FB7);
+        }
+
+        .pri-card:hover {
+            transform: translateY(-3px);
+            border-color: #55C5B4;
+        }
+
+        .pri-card-title {
+            color: #9FB2C6 !important;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 1px;
         }
 
         .pri-card-value {
-            font-size: 27px;
+            color: #55C5B4 !important;
+            font-size: 30px;
+            font-weight: 800;
+            margin-top: 8px;
         }
-    }
 
-    </style>
+        /* ======================================
+           BOTONES
+        ====================================== */
+
+        div.stButton > button {
+            background-color: #1A2A3D !important;
+            color: #FFFFFF !important;
+            border: 1px solid #30445B !important;
+            border-radius: 8px !important;
+            min-height: 40px !important;
+            padding: 5px 12px !important;
+            font-size: 13px !important;
+            font-weight: 500 !important;
+            transition: all 0.2s ease;
+        }
+
+        div.stButton > button:hover {
+            background-color: #245064 !important;
+            color: #FFFFFF !important;
+            border-color: #55C5B4 !important;
+            box-shadow: 0 4px 14px rgba(85, 197, 180, 0.18);
+        }
+
+        div.stButton > button:active {
+            transform: scale(0.98);
+        }
+
+        div.stButton > button p {
+            color: #FFFFFF !important;
+        }
+
+        /* ======================================
+           TARJETAS INFORMATIVAS
+        ====================================== */
+
+        [data-testid="stAlert"] {
+            background-color: transparent !important;
+            border: none !important;
+            padding: 0 !important;
+        }
+
+        [data-testid="stAlertContainer"],
+        [data-testid="stAlert"] > div {
+            background: linear-gradient(145deg, #1C2E44 0%, #162538 100%) !important;
+            border: 1px solid #2B4058 !important;
+            border-left: 4px solid #55C5B4 !important;
+            border-radius: 12px !important;
+            padding: 14px 18px !important;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+        }
+
+        [data-testid="stAlertContainer"] *,
+        [data-testid="stAlert"] p,
+        [data-testid="stAlert"] [data-testid="stMarkdownContainer"] * {
+            color: #DCE7F2 !important;
+            font-size: 13px !important;
+            background: transparent !important;
+        }
+
+        [data-testid="stAlertContainer"] strong {
+            color: #FFFFFF !important;
+            font-size: 14px !important;
+        }
+
+        /* Aviso de rol en la barra lateral */
+
+        [data-testid="stSidebar"] [data-testid="stAlertContainer"],
+        [data-testid="stSidebar"] [data-testid="stAlert"] > div {
+            background: rgba(85, 197, 180, 0.12) !important;
+            border: 1px solid rgba(85, 197, 180, 0.45) !important;
+            border-left: 4px solid #55C5B4 !important;
+            padding: 10px 14px !important;
+        }
+
+        [data-testid="stSidebar"] [data-testid="stAlertContainer"] * {
+            color: #7FE0D0 !important;
+            font-weight: 600 !important;
+        }
+
+        /* ======================================
+           TABLAS
+        ====================================== */
+
+        [data-testid="stDataFrame"] {
+            border: 1px solid #30445B;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+        }
+
+        /* ======================================
+           SEPARADORES
+        ====================================== */
+
+        hr {
+            border-color: #243850 !important;
+            margin-top: 1rem !important;
+            margin-bottom: 1rem !important;
+        }
+
+        /* ======================================
+           PIE DE PÁGINA
+        ====================================== */
+
+        [data-testid="stCaptionContainer"] {
+            color: #7F93A8 !important;
+        }
+
+        </style>
     """, unsafe_allow_html=True)
 
     # ==========================================
-    # FUNCIONES AUXILIARES
+    # NAVEGACIÓN
     # ==========================================
 
-    def get_count(table_name):
-        try:
-            response = (
-                supabase
-                .table(table_name)
-                .select("id", count="exact")
-                .execute()
-            )
-            return response.count or 0
-        except Exception:
-            return 0
-
-    def show_kpi(title, value):
-        st.markdown(f"""
-        <div class="pri-kpi">
-            <div class="pri-card-title">{title}</div>
-            <div class="pri-card-value">{value}</div>
-        </div>
-        """, unsafe_allow_html=True)
-
-    def navigate_to(destination):
-        st.session_state["pri_admin_page"] = destination
-        st.rerun()
-
-    # ==========================================
-    # DATOS GENERALES
-    # ==========================================
-
-    total_organizations = get_count("organizations")
-    total_supermarkets = get_count("Supermarkets")
-    total_users = get_count("profiles")
-
-    # ==========================================
-    # SIDEBAR - IDENTIDAD PRI
-    # ==========================================
+    if "admin_page" not in st.session_state:
+        st.session_state["admin_page"] = "Inicio"
 
     with st.sidebar:
 
-        st.markdown("""
-        <div style="padding: 10px 0 25px 0;">
-            <div class="pri-brand">PRI</div>
-            <div class="pri-subtitle">Panama Retail Intelligence</div>
-        </div>
-        """, unsafe_allow_html=True)
+        st.markdown(
+            '<div class="pri-brand">PRI</div>',
+            unsafe_allow_html=True
+        )
 
-        st.markdown("---")
+        st.markdown(
+            '<div class="pri-subtitle">PANAMA RETAIL INTELLIGENCE</div>',
+            unsafe_allow_html=True
+        )
 
-        st.markdown("### Centro de control")
+        st.divider()
 
-        # MENÚ CON BOTONES REALES
+        st.caption("MENÚ PRINCIPAL")
 
-        current_page = st.session_state["pri_admin_page"]
+        pages = [
+            ("Inicio", "🏠 Inicio"),
+            ("Supermercados", "🏬 Supermercados"),
+            ("Usuarios", "👥 Usuarios"),
+            ("Suscripciones", "💳 Suscripciones"),
+            ("Configuración", "⚙️ Configuración")
+        ]
 
-        for menu_page in pages:
+        for page, label in pages:
 
             if st.button(
-                menu_page,
-                key=f"nav_{menu_page}",
-                type="primary" if current_page == menu_page else "secondary",
+                label,
+                key=f"nav_{page}",
                 use_container_width=True
             ):
-                navigate_to(menu_page)
+                st.session_state["admin_page"] = page
+                st.rerun()
 
-        st.markdown("---")
+        st.divider()
 
-        st.markdown("""
-        <div style="
-            background-color:#162538;
-            border:1px solid #293D53;
-            border-radius:10px;
-            padding:13px;
-            margin-top:10px;
-        ">
-            <div style="color:#55C5B4;font-weight:700;font-size:13px;">
-                SESIÓN ADMINISTRATIVA
-            </div>
-            <div style="color:#9FB0C3;font-size:12px;margin-top:5px;">
-                Super Administrador PRI
-            </div>
-        </div>
-        """, unsafe_allow_html=True)
+        st.caption("PANEL GLOBAL")
+        st.success("Super Admin")
+
+    current_page = st.session_state["admin_page"]
 
     # ==========================================
-    # PÁGINA ACTUAL
-    # ==========================================
-
-    page = st.session_state["pri_admin_page"]
-
-    # ==========================================
-    # ENCABEZADO PRINCIPAL
+    # ENCABEZADO
     # ==========================================
 
     st.markdown(
@@ -384,152 +393,163 @@ def show_super_admin():
 
     st.markdown(
         '<div class="pri-description">'
-        'Administración general de la plataforma Panama Retail Intelligence.'
+        'Administración global de Panama Retail Intelligence'
         '</div>',
         unsafe_allow_html=True
     )
 
     # ==========================================
-    # PÁGINA: INICIO
+    # OBTENER ESTADÍSTICAS
     # ==========================================
 
-    if page == "Inicio":
+    try:
 
-        st.subheader("Resumen general")
-
-        st.caption(
-            "Indicadores generales de la plataforma PRI."
+        supermarkets = (
+            supabase.table("Supermarkets")
+            .select("id", count="exact")
+            .execute()
         )
 
-        col1, col2, col3 = st.columns(3)
+        profiles = (
+            supabase.table("profiles")
+            .select("id", count="exact")
+            .execute()
+        )
+
+        total_supermarkets = supermarkets.count or 0
+        total_users = profiles.count or 0
+
+    except Exception:
+
+        total_supermarkets = 0
+        total_users = 0
+
+        st.warning(
+            "No se pudieron actualizar las estadísticas."
+        )
+
+    # ==========================================
+    # PÁGINA INICIO
+    # ==========================================
+
+    if current_page == "Inicio":
+
+        st.subheader("Resumen de la plataforma")
+
+        col1, col2, col3 = st.columns(3, gap="medium")
 
         with col1:
-            show_kpi(
-                "Organizaciones registradas",
-                total_organizations
-            )
+            st.markdown(f"""
+                <div class="pri-card">
+                    <div class="pri-card-title">
+                        SUPERMERCADOS
+                    </div>
+                    <div class="pri-card-value">
+                        {total_supermarkets}
+                    </div>
+                </div>
+            """, unsafe_allow_html=True)
 
         with col2:
-            show_kpi(
-                "Supermercados registrados",
-                total_supermarkets
-            )
+            st.markdown(f"""
+                <div class="pri-card">
+                    <div class="pri-card-title">
+                        USUARIOS REGISTRADOS
+                    </div>
+                    <div class="pri-card-value">
+                        {total_users}
+                    </div>
+                </div>
+            """, unsafe_allow_html=True)
 
         with col3:
-            show_kpi(
-                "Usuarios registrados",
-                total_users
-            )
+            st.markdown("""
+                <div class="pri-card">
+                    <div class="pri-card-title">
+                        NIVEL DE ACCESO
+                    </div>
+                    <div class="pri-card-value">
+                        ADMIN
+                    </div>
+                </div>
+            """, unsafe_allow_html=True)
 
-        st.markdown(
-            '<hr class="pri-divider">',
-            unsafe_allow_html=True
-        )
+        st.divider()
 
-        st.subheader("Administración de la plataforma")
+        st.subheader("Administración de PRI")
 
-        st.markdown(
-            "Desde este panel puedes administrar los principales "
-            "componentes de Panama Retail Intelligence."
-        )
-
-        col1, col2 = st.columns(2)
+        col1, col2 = st.columns(2, gap="medium")
 
         with col1:
 
-            st.markdown("""
-            <div class="pri-section">
-                <h3>🏢 Supermercados</h3>
-                <p style="color:#9FB0C3;">
-                    Consulta los supermercados registrados en PRI
-                    y supervisa su estado.
-                </p>
-            </div>
-            """, unsafe_allow_html=True)
+            st.info(
+                "🏬 **Supermercados**\n\n"
+                "Consulta los supermercados registrados."
+            )
 
             if st.button(
-                "Administrar supermercados",
-                key="go_supermarkets",
+                "Ver supermercados",
                 use_container_width=True
             ):
-                navigate_to("Supermercados")
+                st.session_state["admin_page"] = "Supermercados"
+                st.rerun()
 
         with col2:
 
-            st.markdown("""
-            <div class="pri-section">
-                <h3>👥 Usuarios</h3>
-                <p style="color:#9FB0C3;">
-                    Consulta los perfiles y el estado de los usuarios
-                    registrados en la plataforma.
-                </p>
-            </div>
-            """, unsafe_allow_html=True)
+            st.info(
+                "👥 **Usuarios**\n\n"
+                "Consulta las cuentas y sus roles."
+            )
 
             if st.button(
-                "Administrar usuarios",
-                key="go_users",
+                "Ver usuarios",
                 use_container_width=True
             ):
-                navigate_to("Usuarios")
+                st.session_state["admin_page"] = "Usuarios"
+                st.rerun()
 
-        col3, col4 = st.columns(2)
+        col3, col4 = st.columns(2, gap="medium")
 
         with col3:
 
-            st.markdown("""
-            <div class="pri-section">
-                <h3>💳 Suscripciones</h3>
-                <p style="color:#9FB0C3;">
-                    Sección destinada a la administración de los
-                    planes y suscripciones de las organizaciones.
-                </p>
-            </div>
-            """, unsafe_allow_html=True)
+            st.info(
+                "💳 **Suscripciones**\n\n"
+                "Consulta los planes comerciales."
+            )
 
             if st.button(
                 "Ver suscripciones",
-                key="go_subscriptions",
                 use_container_width=True
             ):
-                navigate_to("Suscripciones")
+                st.session_state["admin_page"] = "Suscripciones"
+                st.rerun()
 
         with col4:
 
-            st.markdown("""
-            <div class="pri-section">
-                <h3>⚙️ Configuración</h3>
-                <p style="color:#9FB0C3;">
-                    Espacio para las configuraciones generales
-                    y administrativas de PRI.
-                </p>
-            </div>
-            """, unsafe_allow_html=True)
+            st.info(
+                "⚙️ **Configuración**\n\n"
+                "Opciones generales de la plataforma."
+            )
 
             if st.button(
                 "Abrir configuración",
-                key="go_settings",
                 use_container_width=True
             ):
-                navigate_to("Configuración")
+                st.session_state["admin_page"] = "Configuración"
+                st.rerun()
 
     # ==========================================
-    # PÁGINA: SUPERMERCADOS
+    # PÁGINA SUPERMERCADOS
     # ==========================================
 
-    elif page == "Supermercados":
+    elif current_page == "Supermercados":
 
-        st.subheader("Gestión de supermercados")
-
-        st.caption(
-            "Consulta los supermercados registrados en la plataforma."
-        )
+        st.subheader("🏬 Gestión de supermercados")
 
         try:
 
             response = (
-                supabase
-                .table("Supermarkets")
+                supabase.table("Supermarkets")
                 .select(
                     "id, name, slug, contact_email, "
                     "is_active, subscription_plan"
@@ -538,169 +558,101 @@ def show_super_admin():
                 .execute()
             )
 
-            supermarkets = response.data or []
-
-            if supermarkets:
-
-                st.markdown(
-                    f"**Total de registros:** {len(supermarkets)}"
-                )
-
+            if response.data:
                 st.dataframe(
-                    supermarkets,
+                    response.data,
                     use_container_width=True,
-                    hide_index=True,
-                    column_config={
-                        "id": st.column_config.NumberColumn("ID"),
-                        "name": st.column_config.TextColumn("Nombre"),
-                        "slug": st.column_config.TextColumn("Identificador"),
-                        "contact_email": st.column_config.TextColumn(
-                            "Correo de contacto"
-                        ),
-                        "is_active": st.column_config.CheckboxColumn(
-                            "Activo"
-                        ),
-                        "subscription_plan": st.column_config.TextColumn(
-                            "Plan"
-                        )
-                    }
+                    hide_index=True
                 )
-
             else:
                 st.info(
                     "Todavía no hay supermercados registrados."
                 )
 
-        except Exception as e:
-
+        except Exception:
             st.error(
-                f"No se pudieron cargar los supermercados: {e}"
+                "No se pudieron cargar los supermercados."
             )
 
     # ==========================================
-    # PÁGINA: USUARIOS
+    # PÁGINA USUARIOS
     # ==========================================
 
-    elif page == "Usuarios":
+    elif current_page == "Usuarios":
 
-        st.subheader("Gestión de usuarios")
-
-        st.caption(
-            "Consulta los perfiles y estados de los usuarios de PRI."
-        )
+        st.subheader("👥 Gestión de usuarios")
 
         try:
 
             response = (
-                supabase
-                .table("profiles")
+                supabase.table("profiles")
                 .select(
-                    "id, full_name, role, is_active, supermarket_id"
+                    "id, full_name, role, "
+                    "is_active, supermarket_id"
                 )
                 .execute()
             )
 
-            users = response.data or []
-
-            if users:
-
-                st.markdown(
-                    f"**Total de usuarios:** {len(users)}"
-                )
-
+            if response.data:
                 st.dataframe(
-                    users,
+                    response.data,
                     use_container_width=True,
-                    hide_index=True,
-                    column_config={
-                        "id": st.column_config.TextColumn(
-                            "ID de usuario"
-                        ),
-                        "full_name": st.column_config.TextColumn(
-                            "Nombre completo"
-                        ),
-                        "role": st.column_config.TextColumn("Rol"),
-                        "is_active": st.column_config.CheckboxColumn(
-                            "Activo"
-                        ),
-                        "supermarket_id": st.column_config.NumberColumn(
-                            "ID del supermercado"
-                        )
-                    }
+                    hide_index=True
                 )
-
             else:
-                st.info(
-                    "Todavía no hay usuarios registrados."
-                )
+                st.info("No hay usuarios registrados.")
 
-        except Exception as e:
-
+        except Exception:
             st.error(
-                f"No se pudieron cargar los usuarios: {e}"
+                "No se pudieron cargar los usuarios."
             )
 
     # ==========================================
-    # PÁGINA: SUSCRIPCIONES
+    # PÁGINA SUSCRIPCIONES
     # ==========================================
 
-    elif page == "Suscripciones":
+    elif current_page == "Suscripciones":
 
-        st.subheader("Gestión de suscripciones")
-
-        st.markdown("""
-        <div class="pri-section">
-            <h3>Administración de planes</h3>
-            <p style="color:#9FB0C3;">
-                En esta sección se implementará la gestión comercial
-                de PRI: planes, límites, estados de suscripción,
-                renovaciones y facturación.
-            </p>
-        </div>
-        """, unsafe_allow_html=True)
+        st.subheader("💳 Planes y suscripciones")
 
         st.info(
-            "Módulo pendiente de implementación. "
-            "La estructura actual de organizaciones y supermercados "
-            "se mantiene intacta."
+            "Aquí construiremos la administración "
+            "de los planes comerciales de PRI."
+        )
+
+        st.write("Planes previstos:")
+
+        st.markdown("""
+        - **Free:** acceso inicial.
+        - **Basic:** herramientas esenciales.
+        - **Professional:** analítica avanzada.
+        - **Enterprise:** solución empresarial.
+        """)
+
+        st.caption(
+            "Estos planes son una propuesta inicial, "
+            "todavía no están implementados."
         )
 
     # ==========================================
-    # PÁGINA: CONFIGURACIÓN
+    # PÁGINA CONFIGURACIÓN
     # ==========================================
 
-    elif page == "Configuración":
+    elif current_page == "Configuración":
 
-        st.subheader("Configuración de PRI")
-
-        st.markdown("""
-        <div class="pri-section">
-            <h3>Configuración general</h3>
-            <p style="color:#9FB0C3;">
-                Aquí se incorporarán las herramientas de configuración
-                global de la plataforma, seguridad, parámetros generales
-                y mantenimiento administrativo.
-            </p>
-        </div>
-        """, unsafe_allow_html=True)
+        st.subheader("⚙️ Configuración de PRI")
 
         st.info(
-            "Módulo pendiente de implementación."
+            "Aquí construiremos los ajustes globales "
+            "y controles de la plataforma."
         )
 
     # ==========================================
     # PIE DE PÁGINA
     # ==========================================
 
-    st.markdown(
-        '<hr class="pri-divider">',
-        unsafe_allow_html=True
-    )
+    st.divider()
 
-    st.markdown("""
-    <div class="pri-footer">
-        PRI · Panama Retail Intelligence
-        <br>
-        Plataforma de inteligencia para el sector retail panameño
-    </div>
-    """, unsafe_allow_html=True)
+    st.caption(
+        "PRI · Panama Retail Intelligence · Panel de administración"
+    )
