@@ -1,3 +1,4 @@
+
 import streamlit as st
 
 from src.supabase_client import get_supabase_client
@@ -13,74 +14,203 @@ def show_super_admin():
 
     st.markdown("""
         <style>
-        .stApp {
-            background-color: #101B2B;
+
+        /* ======================================
+           FONDO GENERAL
+        ====================================== */
+
+        .stApp,
+        [data-testid="stAppViewContainer"] {
+            background-color: #101B2B !important;
+            color: #EAF1F8 !important;
         }
+
+        /* Barra superior */
+
+        header[data-testid="stHeader"] {
+            background-color: #101B2B !important;
+        }
+
+        [data-testid="stToolbar"] {
+            background-color: transparent !important;
+        }
+
+        /* Contenedor principal */
+
+        [data-testid="stMainBlockContainer"] {
+            max-width: 1500px;
+            padding-top: 1.4rem !important;
+            padding-bottom: 1rem !important;
+            padding-left: 2rem !important;
+            padding-right: 2rem !important;
+        }
+
+        /* ======================================
+           BARRA LATERAL
+        ====================================== */
 
         [data-testid="stSidebar"] {
-            background-color: #0B1523;
+            background-color: #0B1523 !important;
         }
 
+        [data-testid="stSidebar"] * {
+            color: #EAF1F8;
+        }
+
+        [data-testid="stSidebar"] [data-testid="stCaptionContainer"] {
+            color: #91A6BA !important;
+        }
+
+        [data-testid="stSidebar"] .stButton {
+            margin-bottom: -7px;
+        }
+
+        [data-testid="stSidebar"] div.stButton > button {
+            min-height: 39px !important;
+            padding: 5px 12px !important;
+            font-size: 13px !important;
+        }
+
+        /* ======================================
+           MARCA PRI
+        ====================================== */
+
         .pri-brand {
-            color: #55C5B4;
-            font-size: 27px;
+            color: #55C5B4 !important;
+            font-size: 26px;
             font-weight: 800;
             letter-spacing: 2px;
         }
 
         .pri-subtitle {
-            color: #9AABBC;
-            font-size: 12px;
+            color: #9AABBC !important;
+            font-size: 11px;
             letter-spacing: 1px;
         }
 
+        /* ======================================
+           ENCABEZADOS
+        ====================================== */
+
         .pri-heading {
-            color: #FFFFFF;
-            font-size: 30px;
-            font-weight: 700;
+            color: #FFFFFF !important;
+            font-size: 28px;
+            font-weight: 750;
+            margin-bottom: 3px;
         }
 
         .pri-description {
-            color: #A8B9CA;
-            font-size: 14px;
+            color: #A8B9CA !important;
+            font-size: 13px;
         }
+
+        h1, h2, h3,
+        [data-testid="stMarkdownContainer"] h1,
+        [data-testid="stMarkdownContainer"] h2,
+        [data-testid="stMarkdownContainer"] h3,
+        [data-testid="stSubheader"] {
+            color: #FFFFFF !important;
+        }
+
+        h2 {
+            font-size: 21px !important;
+            margin-top: 0.5rem !important;
+            margin-bottom: 0.8rem !important;
+        }
+
+        p, label {
+            color: #D5E0EB;
+        }
+
+        /* ======================================
+           TARJETAS KPI
+        ====================================== */
 
         .pri-card {
             background: #1A2A3D;
             border: 1px solid #30445B;
-            border-radius: 14px;
-            padding: 22px;
-            min-height: 125px;
+            border-radius: 12px;
+            padding: 16px 18px;
+            min-height: 100px;
         }
 
         .pri-card-title {
-            color: #9AABBC;
-            font-size: 13px;
+            color: #A8B9CA !important;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
         }
 
         .pri-card-value {
-            color: #55C5B4;
-            font-size: 29px;
-            font-weight: 700;
-            margin-top: 10px;
+            color: #55C5B4 !important;
+            font-size: 26px;
+            font-weight: 750;
+            margin-top: 7px;
         }
 
+        /* ======================================
+           BOTONES
+        ====================================== */
+
         div.stButton > button {
-            background-color: #1A2A3D;
-            color: white;
-            border: 1px solid #30445B;
-            border-radius: 9px;
-            min-height: 43px;
+            background-color: #1A2A3D !important;
+            color: #FFFFFF !important;
+            border: 1px solid #30445B !important;
+            border-radius: 8px !important;
+            min-height: 38px !important;
+            padding: 5px 12px !important;
+            font-size: 13px !important;
+            transition: 0.2s ease;
         }
 
         div.stButton > button:hover {
-            background-color: #245064;
-            color: white;
-            border-color: #55C5B4;
+            background-color: #245064 !important;
+            color: #FFFFFF !important;
+            border-color: #55C5B4 !important;
         }
 
-        h1, h2, h3 {
-            color: #FFFFFF;
+        /* ======================================
+           TARJETAS INFORMATIVAS
+        ====================================== */
+
+        [data-testid="stAlert"] {
+            background-color: #1A2A3D !important;
+            border: 1px solid #30445B !important;
+            border-radius: 10px !important;
+            padding: 12px 15px !important;
+        }
+
+        [data-testid="stAlert"] p {
+            color: #DCE7F2 !important;
+            font-size: 13px !important;
+        }
+
+        /* ======================================
+           TABLAS
+        ====================================== */
+
+        [data-testid="stDataFrame"] {
+            border: 1px solid #30445B;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        /* ======================================
+           SEPARADORES
+        ====================================== */
+
+        hr {
+            border-color: #30445B !important;
+            margin-top: 0.8rem !important;
+            margin-bottom: 0.8rem !important;
+        }
+
+        /* ======================================
+           PIE DE PÁGINA
+        ====================================== */
+
+        [data-testid="stCaptionContainer"] {
+            color: #91A6BA !important;
         }
 
         </style>
@@ -150,8 +280,6 @@ def show_super_admin():
         unsafe_allow_html=True
     )
 
-    st.write("")
-
     # ==========================================
     # OBTENER ESTADÍSTICAS
     # ==========================================
@@ -190,7 +318,7 @@ def show_super_admin():
 
         st.subheader("Resumen de la plataforma")
 
-        col1, col2, col3 = st.columns(3)
+        col1, col2, col3 = st.columns(3, gap="medium")
 
         with col1:
             st.markdown(f"""
@@ -228,14 +356,14 @@ def show_super_admin():
                 </div>
             """, unsafe_allow_html=True)
 
-        st.write("")
         st.divider()
 
         st.subheader("Administración de PRI")
 
-        col1, col2 = st.columns(2)
+        col1, col2 = st.columns(2, gap="medium")
 
         with col1:
+
             st.info(
                 "🏬 **Supermercados**\n\n"
                 "Consulta los supermercados registrados."
@@ -249,6 +377,7 @@ def show_super_admin():
                 st.rerun()
 
         with col2:
+
             st.info(
                 "👥 **Usuarios**\n\n"
                 "Consulta las cuentas y sus roles."
@@ -261,9 +390,10 @@ def show_super_admin():
                 st.session_state["admin_page"] = "Usuarios"
                 st.rerun()
 
-        col3, col4 = st.columns(2)
+        col3, col4 = st.columns(2, gap="medium")
 
         with col3:
+
             st.info(
                 "💳 **Suscripciones**\n\n"
                 "Consulta los planes comerciales."
@@ -277,6 +407,7 @@ def show_super_admin():
                 st.rerun()
 
         with col4:
+
             st.info(
                 "⚙️ **Configuración**\n\n"
                 "Opciones generales de la plataforma."
