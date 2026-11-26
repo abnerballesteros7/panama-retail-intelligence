@@ -602,11 +602,15 @@ def show_super_admin():
         st.subheader("🏢 Gestión de organizaciones")
 
         st.write(
-            "Registra las empresas que utilizarán "
-            "Panama Retail Intelligence."
+            "Registra, consulta y administra las empresas "
+            "que utilizarán Panama Retail Intelligence."
         )
 
         st.divider()
+
+        # ======================================
+        # REGISTRAR ORGANIZACIÓN
+        # ======================================
 
         st.markdown("### Registrar nueva organización")
 
@@ -638,11 +642,6 @@ def show_super_admin():
                 }[x]
             )
 
-            st.caption(
-                "El identificador interno y las fechas "
-                "se generan automáticamente."
-            )
-
             registrar = st.form_submit_button(
                 "Registrar organización",
                 use_container_width=True
@@ -659,11 +658,9 @@ def show_super_admin():
                         "Debes ingresar el nombre de la organización."
                     )
 
-                elif correo and (
-                    not re.fullmatch(
-                        r"[^@\s]+@[^@\s]+\.[^@\s]+",
-                        correo
-                    )
+                elif correo and not re.fullmatch(
+                    r"[^@\s]+@[^@\s]+\.[^@\s]+",
+                    correo
                 ):
 
                     st.error(
@@ -677,8 +674,7 @@ def show_super_admin():
                     if not slug:
 
                         st.error(
-                            "No se pudo generar un identificador válido "
-                            "a partir del nombre."
+                            "No se pudo generar un identificador válido."
                         )
 
                     else:
@@ -696,8 +692,7 @@ def show_super_admin():
 
                                 st.error(
                                     f"Ya existe una organización "
-                                    f"con el identificador '{slug}'. "
-                                    "Utiliza otro nombre."
+                                    f"con el identificador '{slug}'."
                                 )
 
                             else:
@@ -748,11 +743,15 @@ def show_super_admin():
 
         st.divider()
 
+        # ======================================
+        # CONSULTAR ORGANIZACIONES
+        # ======================================
+
         st.markdown("### Organizaciones registradas")
 
         try:
 
-            organizaciones = (
+            organizaciones_response = (
                 supabase.table("organizations")
                 .select(
                     "id, name, slug, contact_email, "
@@ -762,18 +761,453 @@ def show_super_admin():
                 .execute()
             )
 
-            if organizaciones.data:
+            organizaciones = organizaciones_response.data or []
 
-                st.dataframe(
-                    organizaciones.data,
-                    use_container_width=True,
-                    hide_index=True
-                )
+            if organizaciones:
+
+                # ==================================
+                # BUSCADOR
+                # ==================================
+
+                busqueda = st.text_input(
+                    "🔎 Buscar organización",
+                    placeholder="Nombre, correo o identificador..."
+                ).strip().lower()
+
+                organizaciones_filtradas = [
+                    org for org in organizaciones
+                    if busqueda in str(org.get("name", "")).lower()
+                    or busqueda in str(org.get("slug", "")).lower()
+                    or busqueda in str(
+                        org.get("contact_email") or ""
+                    ).lower()
+                ]
 
                 st.caption(
-                    f"Total de organizaciones: "
-                    f"{len(organizaciones.data)}"
+                    f"Mostrando {len(organizaciones_filtradas)} "
+                    f"de {len(organizaciones)} organizaciones."
                 )
+
+                if organizaciones_filtradas:
+
+                    tabla = []
+
+                    for org in organizaciones_filtradas:
+
+                        tabla.append({
+                            "ID": org["id"],
+                            "Organización": org["name"],
+                            "Identificador": org["slug"],
+                            "Correo": org.get("contact_email") or "—",
+                            "Plan": str(
+                                org.get("subscription_plan", "")
+                            ).upper(),
+                            "Estado": (
+                                "Activa"
+                                if org.get("is_active")
+                                else "Inactiva"
+                            )
+                        })
+
+                    st.dataframe(
+                        tabla,
+                        use_container_width=True,
+                        hide_index=True
+                    )
+
+                else:
+
+                    st.info(
+                        "No se encontraron organizaciones."
+                    )
+
+                st.divider()
+
+                # ==================================
+                # ADMINISTRAR ORGANIZACIÓN
+                # ==================================
+
+                st.markdown("### Administrar organización")
+
+                opciones = {
+                    org["id"]: (
+                        f'{org["name"]} '
+                        f'({"Activa" if org.get("is_active") else "Inactiva"})'
+                    )
+                    for org in organizaciones
+                }
+
+                org_id = st.selectbox(
+                    "Seleccionar organización",
+                    options=list(opciones.keys()),
+                    format_func=lambda x: opciones[x],
+                    key="admin_org_seleccionada"
+                )
+
+                organizacion = next(
+                    org for org in organizaciones
+                    if org["id"] == org_id
+                )
+
+                col1, col2, col3 = st.columns(3)
+
+                with col1:
+                    st.metric("ID", organizacion["id"])
+
+                with col2:
+                    st.metric(
+                        "Estado",
+                        "Activa"
+                        if organizacion.get("is_active")
+                        else "Inactiva"
+                    )
+
+                with col3:
+                    st.metric(
+                        "Plan",
+                        str(
+                            organizacion.get("subscription_plan", "")
+                        ).upper()
+                    )
+
+                # ==================================
+                # EDITAR ORGANIZACIÓN
+                # ==================================
+
+                st.markdown("#### ✏️ Editar información")
+
+                with st.form(f"form_editar_org_{org_id}"):
+
+                    nuevo_nombre = st.text_input(
+                        "Nombre",
+                        value=organizacion["name"]
+                    )
+
+                    nuevo_correo = st.text_input(
+                        "Correo de contacto",
+                        value=organizacion.get("contact_email") or ""
+                    )
+
+                    planes = [
+                        "free",
+                        "basic",
+                        "professional",
+                        "enterprise"
+                    ]
+
+                    plan_actual = organizacion.get(
+                        "subscription_plan",
+                        "free"
+                    )
+
+                    indice_plan = (
+                        planes.index(plan_actual)
+                        if plan_actual in planes
+                        else 0
+                    )
+
+                    nuevo_plan = st.selectbox(
+                        "Plan de suscripción",
+                        planes,
+                        index=indice_plan,
+                        format_func=lambda x: {
+                            "free": "Free",
+                            "basic": "Basic",
+                            "professional": "Professional",
+                            "enterprise": "Enterprise"
+                        }[x]
+                    )
+
+                    guardar = st.form_submit_button(
+                        "Guardar cambios",
+                        use_container_width=True
+                    )
+
+                    if guardar:
+
+                        nuevo_nombre = nuevo_nombre.strip()
+                        nuevo_correo = nuevo_correo.strip()
+
+                        if not nuevo_nombre:
+
+                            st.error("El nombre no puede estar vacío.")
+
+                        elif nuevo_correo and not re.fullmatch(
+                            r"[^@\s]+@[^@\s]+\.[^@\s]+",
+                            nuevo_correo
+                        ):
+
+                            st.error("El correo electrónico no es válido.")
+
+                        else:
+
+                            nuevo_slug = generar_slug(nuevo_nombre)
+
+                            if not nuevo_slug:
+
+                                st.error(
+                                    "No se pudo generar un identificador válido."
+                                )
+
+                            else:
+
+                                try:
+
+                                    duplicado = (
+                                        supabase.table("organizations")
+                                        .select("id")
+                                        .eq("slug", nuevo_slug)
+                                        .neq("id", org_id)
+                                        .execute()
+                                    )
+
+                                    if duplicado.data:
+
+                                        st.error(
+                                            "Otra organización ya utiliza "
+                                            "ese identificador."
+                                        )
+
+                                    else:
+
+                                        datos_actualizados = {
+                                            "name": nuevo_nombre,
+                                            "slug": nuevo_slug,
+                                            "contact_email": (
+                                                nuevo_correo or None
+                                            ),
+                                            "subscription_plan": nuevo_plan
+                                        }
+
+                                        resultado = (
+                                            supabase.table("organizations")
+                                            .update(datos_actualizados)
+                                            .eq("id", org_id)
+                                            .select("id")
+                                            .execute()
+                                        )
+
+                                        if resultado.data:
+
+                                            st.success(
+                                                "Organización actualizada "
+                                                "correctamente."
+                                            )
+
+                                            st.rerun()
+
+                                        else:
+
+                                            st.error(
+                                                "No se confirmó la actualización. "
+                                                "Verifica los permisos RLS."
+                                            )
+
+                                except Exception as e:
+
+                                    st.error(
+                                        "No se pudo actualizar la organización."
+                                    )
+
+                                    st.caption(str(e))
+
+                st.divider()
+
+                # ==================================
+                # ACTIVAR / DESACTIVAR
+                # ==================================
+
+                st.markdown("#### 🔄 Estado de la organización")
+
+                estado_actual = organizacion.get("is_active", False)
+
+                if estado_actual:
+
+                    st.success("Esta organización está activa.")
+
+                    if st.button(
+                        "Desactivar organización",
+                        key=f"desactivar_org_{org_id}",
+                        use_container_width=True
+                    ):
+
+                        try:
+
+                            resultado = (
+                                supabase.table("organizations")
+                                .update({"is_active": False})
+                                .eq("id", org_id)
+                                .select("id")
+                                .execute()
+                            )
+
+                            if resultado.data:
+
+                                st.success(
+                                    "Organización desactivada correctamente."
+                                )
+
+                                st.rerun()
+
+                            else:
+
+                                st.error(
+                                    "No se confirmó el cambio de estado."
+                                )
+
+                        except Exception as e:
+
+                            st.error(
+                                "No se pudo desactivar la organización."
+                            )
+
+                            st.caption(str(e))
+
+                else:
+
+                    st.warning("Esta organización está inactiva.")
+
+                    if st.button(
+                        "Activar organización",
+                        key=f"activar_org_{org_id}",
+                        use_container_width=True
+                    ):
+
+                        try:
+
+                            resultado = (
+                                supabase.table("organizations")
+                                .update({"is_active": True})
+                                .eq("id", org_id)
+                                .select("id")
+                                .execute()
+                            )
+
+                            if resultado.data:
+
+                                st.success(
+                                    "Organización activada correctamente."
+                                )
+
+                                st.rerun()
+
+                            else:
+
+                                st.error(
+                                    "No se confirmó el cambio de estado."
+                                )
+
+                        except Exception as e:
+
+                            st.error(
+                                "No se pudo activar la organización."
+                            )
+
+                            st.caption(str(e))
+
+                st.divider()
+
+                # ==================================
+                # ELIMINAR ORGANIZACIÓN
+                # ==================================
+
+                st.markdown("#### 🗑️ Eliminar organización")
+
+                st.warning(
+                    "La eliminación es permanente. "
+                    "No se eliminarán automáticamente sucursales, "
+                    "usuarios ni otros registros relacionados."
+                )
+
+                confirmar_eliminacion = st.checkbox(
+                    f"Confirmo que deseo eliminar permanentemente "
+                    f"'{organizacion['name']}'.",
+                    key=f"confirmar_eliminar_org_{org_id}"
+                )
+
+                if st.button(
+                    "Eliminar organización permanentemente",
+                    key=f"eliminar_org_{org_id}",
+                    disabled=not confirmar_eliminacion,
+                    use_container_width=True
+                ):
+
+                    try:
+
+                        # Verificar sucursales asociadas.
+
+                        sucursales = (
+                            supabase.table("Supermarkets")
+                            .select("id")
+                            .eq("organization_id", org_id)
+                            .execute()
+                        )
+
+                        # Verificar miembros asociados.
+
+                        miembros = (
+                            supabase.table("organization_members")
+                            .select("user_id")
+                            .eq("organization_id", org_id)
+                            .execute()
+                        )
+
+                        dependencias = []
+
+                        if sucursales.data:
+                            dependencias.append(
+                                f"{len(sucursales.data)} sucursal(es)"
+                            )
+
+                        if miembros.data:
+                            dependencias.append(
+                                f"{len(miembros.data)} miembro(s)"
+                            )
+
+                        if dependencias:
+
+                            st.error(
+                                "No se puede eliminar esta organización. "
+                                "Tiene registros asociados: "
+                                + ", ".join(dependencias)
+                                + ". Resuelve esas relaciones primero."
+                            )
+
+                        else:
+
+                            resultado = (
+                                supabase.table("organizations")
+                                .delete()
+                                .eq("id", org_id)
+                                .select("id")
+                                .execute()
+                            )
+
+                            if resultado.data:
+
+                                st.success(
+                                    "Organización eliminada correctamente."
+                                )
+
+                                st.rerun()
+
+                            else:
+
+                                st.error(
+                                    "No se confirmó la eliminación. "
+                                    "Puede existir otra dependencia o "
+                                    "una restricción de seguridad."
+                                )
+
+                    except Exception as e:
+
+                        st.error(
+                            "No se pudo eliminar la organización. "
+                            "Puede tener otras relaciones protegidas "
+                            "por la base de datos o faltar permisos."
+                        )
+
+                        st.caption(str(e))
 
             else:
 
