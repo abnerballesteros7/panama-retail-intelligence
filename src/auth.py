@@ -1,19 +1,29 @@
-
 import streamlit as st
 
 from src.supabase_client import get_supabase_client
 
 
-def login(email, password):
+def login(email, password, captcha_token):
+
+    if not captcha_token:
+        raise Exception(
+            "Debes completar la verificación de seguridad."
+        )
 
     supabase = get_supabase_client()
 
     response = supabase.auth.sign_in_with_password({
         "email": email,
-        "password": password
+        "password": password,
+        "options": {
+            "captcha_token": captcha_token
+        }
     })
 
     user = response.user
+
+    if not user:
+        raise Exception("No se pudo autenticar al usuario.")
 
     profile_response = (
         supabase.table("profiles")
@@ -27,7 +37,9 @@ def login(email, password):
 
     if not profile or not profile["is_active"]:
         supabase.auth.sign_out()
-        raise Exception("Tu cuenta está inactiva o no tiene perfil autorizado.")
+        raise Exception(
+            "Tu cuenta está inactiva o no tiene perfil autorizado."
+        )
 
     st.session_state["user"] = {
         "id": str(user.id),
