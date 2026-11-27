@@ -102,9 +102,15 @@ def _procesar_enlace_autenticacion():
 
     token_hash = st.query_params.get("token_hash")
     query_type = st.query_params.get("type")
+    code = st.query_params.get("code")
 
     try:
-        if (
+        if code:
+            # Supabase PKCE devuelve ?code=... y requiere intercambiarlo
+            # por una sesión autenticada antes de mostrar el formulario.
+            respuesta = supabase.auth.exchange_code_for_session(code)
+            tipo_validado = "recovery"
+        elif (
             access_token
             and refresh_token
             and auth_type in ("invite", "recovery")
