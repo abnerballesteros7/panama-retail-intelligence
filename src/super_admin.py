@@ -1393,7 +1393,7 @@ def show_super_admin():
     st.sidebar.caption("PANEL DE ADMINISTRACIÓN")
 
     # ======================================
-    # NAVEGACIÓN
+    # NAVEGACIÓN SIN CIRCULITOS
     # ======================================
 
     paginas = [
