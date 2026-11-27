@@ -750,6 +750,30 @@ def mostrar_organizaciones(supabase):
     try:
         organizaciones = obtener_organizaciones(supabase)
 
+        # Indicadores globales de organizaciones (independientes del filtro).
+        total_organizaciones = len(organizaciones)
+        organizaciones_activas = sum(
+            1 for organizacion in organizaciones
+            if organizacion.get("is_active")
+        )
+        organizaciones_inactivas = total_organizaciones - organizaciones_activas
+        planes_enterprise = sum(
+            1 for organizacion in organizaciones
+            if str(organizacion.get("subscription_plan") or "").lower() == "enterprise"
+        )
+
+        st.markdown("#### Resumen de organizaciones")
+        k1, k2, k3, k4 = st.columns(4)
+        with k1:
+            mostrar_tarjeta("TOTAL", total_organizaciones)
+        with k2:
+            mostrar_tarjeta("ACTIVAS", organizaciones_activas)
+        with k3:
+            mostrar_tarjeta("INACTIVAS", organizaciones_inactivas)
+        with k4:
+            mostrar_tarjeta("PLAN ENTERPRISE", planes_enterprise)
+        st.caption("Indicadores globales. La búsqueda solo filtra la tabla inferior.")
+
         if busqueda:
             termino = busqueda.lower()
 
@@ -1122,6 +1146,31 @@ def mostrar_supermercados(supabase):
             o["id"]: o.get("name", "Sin nombre")
             for o in organizaciones_todas
         }
+
+        # Indicadores globales de sucursales (independientes del filtro).
+        total_sucursales = len(supermercados)
+        sucursales_activas = sum(
+            1 for sucursal in supermercados
+            if sucursal.get("is_active")
+        )
+        sucursales_inactivas = total_sucursales - sucursales_activas
+        organizaciones_con_sucursales = len({
+            sucursal.get("organization_id")
+            for sucursal in supermercados
+            if sucursal.get("organization_id") is not None
+        })
+
+        st.markdown("#### Resumen de sucursales")
+        k1, k2, k3, k4 = st.columns(4)
+        with k1:
+            mostrar_tarjeta("TOTAL", total_sucursales)
+        with k2:
+            mostrar_tarjeta("ACTIVAS", sucursales_activas)
+        with k3:
+            mostrar_tarjeta("INACTIVAS", sucursales_inactivas)
+        with k4:
+            mostrar_tarjeta("ORGANIZACIONES CON SUCURSALES", organizaciones_con_sucursales)
+        st.caption("Indicadores globales. La búsqueda solo filtra la tabla inferior.")
 
         busqueda = st.text_input(
             "Buscar sucursal",
