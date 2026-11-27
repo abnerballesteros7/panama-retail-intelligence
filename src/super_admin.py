@@ -479,20 +479,33 @@ def mostrar_inicio(supabase):
         margin-bottom: 24px;
     }
     .pri-home-card {
-        background: linear-gradient(145deg, #17283B, #122235);
-        border: 1px solid #263C52; border-radius: 14px;
-        padding: 18px 20px; min-height: 124px;
+        position: relative;
+        background: linear-gradient(145deg, #172B40 0%, #112236 100%);
+        border: 1px solid #29445B;
+        border-top: 2px solid rgba(53, 208, 188, .8);
+        border-radius: 12px;
+        padding: 13px 16px 12px;
+        min-height: 96px;
+        box-shadow: 0 6px 18px rgba(0,0,0,.12);
+        transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+    }
+    .pri-home-card:hover {
+        transform: translateY(-2px);
+        border-color: #3B7880;
+        box-shadow: 0 9px 22px rgba(0,0,0,.18);
     }
     .pri-home-card-label {
-        color: #91A4B8; font-size: 11px; font-weight: 800;
-        letter-spacing: 1px; text-transform: uppercase;
+        color: #9CB2C5; font-size: 9px; font-weight: 800;
+        letter-spacing: .9px; line-height: 1.35; text-transform: uppercase;
     }
     .pri-home-card-value {
-        color: #F2F7FC; font-size: 31px; font-weight: 800;
-        line-height: 1.25; margin-top: 10px;
+        color: #F2F7FC; font-family: 'Manrope', sans-serif;
+        font-size: 26px; font-weight: 800;
+        line-height: 1.1; margin-top: 7px;
+        letter-spacing: -.5px;
     }
     .pri-home-card-note {
-        color: #71899F; font-size: 11px; margin-top: 5px;
+        color: #8198AC; font-size: 10px; line-height: 1.35; margin-top: 4px;
     }
     .pri-home-section {
         color: #DCE7F0; font-size: 17px; font-weight: 800;
