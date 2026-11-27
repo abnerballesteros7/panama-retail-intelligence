@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from typing import Any
+import time
 
 from .context import build_pri_ai_context, get_context_summary
 from .security import AuthorizationError, get_current_principal
@@ -39,6 +40,31 @@ REGLAS OBLIGATORIAS:
 
 class OrchestrationError(RuntimeError):
     """Raised when a PRI AI turn cannot be safely completed."""
+
+
+class GeminiServiceError(OrchestrationError):
+    """Provider error with a normalized status for safe fallback decisions."""
+
+    def __init__(self, message: str, status_code=None):
+        super().__init__(message)
+        self.status_code = status_code
+
+
+def _gemini_status_code(exc):
+    value = (
+        getattr(exc, "code", None)
+        or getattr(exc, "status_code", None)
+        or getattr(exc, "status", None)
+    )
+    if hasattr(value, "value"):
+        value = value.value
+    return value
+
+
+def _is_transient_gemini_status(status_code):
+    return str(status_code or "").upper() in {
+        "500", "502", "503", "504", "INTERNAL", "UNAVAILABLE",
+    }
 
 
 def _clean_text(value: Any, *, max_length: int) -> str:
@@ -189,16 +215,26 @@ def _run_gemini(supabase, request: dict, api_key: str, model: str) -> str:
         executed_calls = 0
 
         for _ in range(MAX_MODEL_ROUNDS):
-            response = client.models.generate_content(
-                model=model,
-                contents=contents,
-                config=types.GenerateContentConfig(
-                    system_instruction=system_instruction,
-                    tools=tools or None,
-                    temperature=0.25,
-                    max_output_tokens=1400,
-                ),
-            )
+            response = None
+            for attempt in range(3):
+                try:
+                    response = client.models.generate_content(
+                        model=model,
+                        contents=contents,
+                        config=types.GenerateContentConfig(
+                            system_instruction=system_instruction,
+                            tools=tools or None,
+                            temperature=0.25,
+                            max_output_tokens=1400,
+                        ),
+                    )
+                    break
+                except Exception as provider_exc:
+                    provider_status = _gemini_status_code(provider_exc)
+                    if not _is_transient_gemini_status(provider_status) or attempt == 2:
+                        raise
+                    # Short exponential backoff: 1s, then 2s.
+                    time.sleep(2 ** attempt)
 
             function_calls = list(response.function_calls or [])
             if not function_calls:
@@ -267,11 +303,7 @@ def _run_gemini(supabase, request: dict, api_key: str, model: str) -> str:
         raise
     except Exception as exc:
         # Registrar detalles útiles para diagnóstico sin exponer credenciales.
-        status_code = (
-            getattr(exc, "code", None)
-            or getattr(exc, "status_code", None)
-            or getattr(exc, "status", None)
-        )
+        status_code = _gemini_status_code(exc)
         raw_detail = str(exc) or "Sin descripción proporcionada por el SDK."
         safe_detail = raw_detail.replace(api_key, "[API_KEY_REDACTADA]")
         safe_detail = safe_detail[:1200]
@@ -311,7 +343,7 @@ def _run_gemini(supabase, request: dict, api_key: str, model: str) -> str:
                 "Gemini alcanzó un límite de uso o cuota (429). "
                 "Revisa los límites de tu proyecto en Google AI Studio."
             )
-        elif normalized_status in {"500", "502", "503", "504", "INTERNAL"}:
+        elif _is_transient_gemini_status(normalized_status):
             user_message = (
                 "El servicio de Gemini está presentando un problema temporal. "
                 "Inténtalo nuevamente más tarde."
@@ -322,7 +354,7 @@ def _run_gemini(supabase, request: dict, api_key: str, model: str) -> str:
                 f"Error técnico: {error_type}. "
                 "Consulta los logs de Streamlit para ver el detalle."
             )
-        raise OrchestrationError(user_message) from exc
+        raise GeminiServiceError(user_message, status_code) from exc
     finally:
         if client is not None:
             try:
@@ -338,6 +370,7 @@ def orchestrate_turn(
     history: list[dict] | None = None,
     api_key: str | None = None,
     model: str = "gemini-3.8-flash",
+    fallback_model: str | None = None,
 ) -> dict:
     """Prepare a secure turn and optionally run it through Gemini."""
     request = prepare_assistant_request(
@@ -359,16 +392,45 @@ def orchestrate_turn(
     if not isinstance(model, str) or not model.strip():
         raise OrchestrationError("El modelo de Gemini configurado no es válido.")
 
-    reply = _run_gemini(
-        supabase,
-        request,
-        api_key.strip(),
-        model.strip(),
+    primary_model = model.strip()
+    alternate_model = (
+        fallback_model.strip()
+        if isinstance(fallback_model, str) and fallback_model.strip()
+        else ""
     )
+    model_used = primary_model
+    try:
+        reply = _run_gemini(
+            supabase,
+            request,
+            api_key.strip(),
+            primary_model,
+        )
+    except GeminiServiceError as primary_error:
+        if (
+            not alternate_model
+            or alternate_model.lower() == primary_model.lower()
+            or not _is_transient_gemini_status(primary_error.status_code)
+        ):
+            raise
+        try:
+            reply = _run_gemini(
+                supabase,
+                request,
+                api_key.strip(),
+                alternate_model,
+            )
+            model_used = alternate_model
+        except GeminiServiceError as fallback_error:
+            raise OrchestrationError(
+                "Gemini no respondió con el modelo principal ni con el alternativo. "
+                "PRI AI agotó los reintentos; inténtalo nuevamente más tarde."
+            ) from fallback_error
 
     return {
         "status": "completed",
         "reply": reply,
+        "model_used": model_used,
         "request": {
             "identity": request["identity"],
             "context": request["context"],
