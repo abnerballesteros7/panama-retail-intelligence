@@ -385,353 +385,213 @@ def mostrar_tarjeta(titulo, valor):
 def mostrar_inicio(supabase):
 
     # ------------------------------------------------------
-    # TIPOGRAFÍA Y ESTILOS DEL CENTRO DE CONTROL
+    # CENTRO DE CONTROL GLOBAL PRI
     # ------------------------------------------------------
 
     st.markdown("""
     <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap');
-
-    .pri-dashboard-title {
-        font-family: 'Manrope', sans-serif;
-        font-size: 30px;
-        font-weight: 800;
-        letter-spacing: -1px;
-        color: #F0F5FA;
-        margin-bottom: 4px;
+    .pri-home-kicker {
+        color: #55C5B4; font-size: 11px; font-weight: 800;
+        letter-spacing: 2px; text-transform: uppercase; margin-bottom: 8px;
     }
-
-    .pri-dashboard-subtitle {
-        color: #91A4B8;
-        font-size: 16px;
+    .pri-home-title {
+        color: #F0F5FA; font-size: 32px; font-weight: 800;
+        letter-spacing: -1px; margin: 0;
+    }
+    .pri-home-subtitle {
+        color: #91A5B9; font-size: 14px; margin-top: 7px;
         margin-bottom: 24px;
     }
-
-    .pri-section-label {
-        color: #8DA2B7;
-        font-size: 13px;
-        font-weight: 700;
-        letter-spacing: 1.6px;
-        text-transform: uppercase;
-        margin: 24px 0 12px 0;
-    }
-
-    .pri-kpi {
+    .pri-home-card {
         background: linear-gradient(145deg, #17283B, #122235);
-        border: 1px solid #263C52;
-        border-radius: 15px;
-        padding: 20px;
-        min-height: 125px;
-        box-shadow: 0 8px 24px rgba(0,0,0,0.12);
-        transition: all .2s ease;
+        border: 1px solid #263C52; border-radius: 14px;
+        padding: 18px 20px; min-height: 124px;
     }
-
-    .pri-kpi:hover {
-        border-color: #55C5B4;
-        transform: translateY(-3px);
+    .pri-home-card-label {
+        color: #91A4B8; font-size: 11px; font-weight: 800;
+        letter-spacing: 1px; text-transform: uppercase;
     }
-
-    .pri-kpi-label {
-        color: #91A4B8;
-        font-size: 13px;
-        font-weight: 700;
-        letter-spacing: 1px;
-        margin-bottom: 13px;
+    .pri-home-card-value {
+        color: #F2F7FC; font-size: 31px; font-weight: 800;
+        line-height: 1.25; margin-top: 10px;
     }
-
-    .pri-kpi-value {
-        color: #F2F7FC;
-        font-family: 'Manrope', sans-serif;
-        font-size: 31px;
-        font-weight: 800;
-        line-height: 1;
+    .pri-home-card-note {
+        color: #71899F; font-size: 11px; margin-top: 5px;
     }
-
-    .pri-kpi-caption {
-        color: #71899F;
-        font-size: 12px;
-        margin-top: 12px;
+    .pri-home-section {
+        color: #DCE7F0; font-size: 17px; font-weight: 800;
+        margin: 26px 0 12px 0;
     }
-
-    .pri-panel {
-        background: linear-gradient(145deg, #17283B, #122235);
-        border: 1px solid #263C52;
-        border-radius: 15px;
-        padding: 21px;
-        min-height: 175px;
-        margin-bottom: 10px;
+    .pri-home-banner {
+        background: linear-gradient(110deg, #17394A, #17283B 70%, #192B42);
+        border: 1px solid #367B80; border-radius: 15px;
+        padding: 20px 22px; margin-top: 8px;
     }
-
-    .pri-panel-title {
-        color: #EAF1F8;
-        font-family: 'Manrope', sans-serif;
-        font-size: 18px;
-        font-weight: 800;
-        margin-bottom: 8px;
+    .pri-home-banner-title {
+        color: #EAFBFA; font-size: 18px; font-weight: 800;
+        margin-bottom: 6px;
     }
-
-    .pri-panel-description {
-        color: #91A4B8;
-        font-size: 14px;
-        line-height: 1.7;
-    }
-
-    .pri-status {
-        display: inline-block;
-        border-radius: 20px;
-        padding: 5px 10px;
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: .5px;
-        margin-top: 14px;
-    }
-
-    .pri-status-active {
-        color: #55C5B4;
-        background: rgba(85,197,180,.12);
-        border: 1px solid rgba(85,197,180,.25);
-    }
-
-    .pri-status-pending {
-        color: #E8BC75;
-        background: rgba(232,188,117,.10);
-        border: 1px solid rgba(232,188,117,.22);
-    }
-
-    .pri-ai-panel {
-        background: linear-gradient(115deg, #17394A, #17283B 65%, #192B42);
-        border: 1px solid #367B80;
-        border-radius: 16px;
-        padding: 23px;
-        margin-top: 8px;
-    }
-
-    .pri-ai-title {
-        font-family: 'Manrope', sans-serif;
-        font-size: 19px;
-        font-weight: 800;
-        color: #EAFBFA;
-        margin-bottom: 7px;
-    }
-
-    .pri-ai-description {
-        color: #A9C6CD;
-        font-size: 14px;
-        line-height: 1.7;
-    }
-
-    .pri-ai-tag {
-        display: inline-block;
-        color: #65D7C5;
-        background: rgba(85,197,180,.12);
-        border: 1px solid rgba(85,197,180,.25);
-        padding: 5px 10px;
-        border-radius: 20px;
-        font-size: 11px;
-        font-weight: 700;
-        margin-top: 12px;
+    .pri-home-banner-text {
+        color: #A9C6CD; font-size: 13px; line-height: 1.7;
     }
     </style>
     """, unsafe_allow_html=True)
 
-    # ------------------------------------------------------
-    # ENCABEZADO
-    # ------------------------------------------------------
-
-    st.markdown("""
-    <div class="pri-dashboard-title">PRI Control Center</div>
-    <div class="pri-dashboard-subtitle">
-        Centro de supervisión global de Panama Retail Intelligence.
-        Administra y supervisa el ecosistema PRI desde un solo lugar.
-    </div>
-    """, unsafe_allow_html=True)
+    encabezado, acciones = st.columns([5, 1])
+    with encabezado:
+        st.markdown('<div class="pri-home-kicker">PANAMA RETAIL INTELLIGENCE</div>', unsafe_allow_html=True)
+        st.markdown('<div class="pri-home-title">Centro de Control</div>', unsafe_allow_html=True)
+        st.markdown(
+            '<div class="pri-home-subtitle">Supervisión global del ecosistema PRI. '
+            'Aquí puedes conocer el crecimiento de organizaciones, sucursales y cuentas.</div>',
+            unsafe_allow_html=True
+        )
+    with acciones:
+        st.write("")
+        st.write("")
+        if st.button("↻ Actualizar", use_container_width=True, key="pri_home_refresh"):
+            st.rerun()
 
     try:
-        # --------------------------------------------------
-        # DATOS REALES DE SUPABASE
-        # --------------------------------------------------
-
         organizaciones = obtener_organizaciones(supabase)
         supermercados = obtener_supermercados(supabase)
         usuarios = consultar_tabla(supabase, "profiles")
 
-        organizaciones_activas = sum(
-            1 for x in organizaciones if x.get("is_active")
-        )
-        supermercados_activos = sum(
-            1 for x in supermercados if x.get("is_active")
-        )
-        usuarios_activos = sum(
-            1 for x in usuarios if x.get("is_active")
-        )
-
-        organizaciones_inactivas = len(organizaciones) - organizaciones_activas
-        supermercados_inactivos = len(supermercados) - supermercados_activos
-        usuarios_inactivos = len(usuarios) - usuarios_activos
+        organizaciones_activas = sum(bool(x.get("is_active")) for x in organizaciones)
+        sucursales_activas = sum(bool(x.get("is_active")) for x in supermercados)
+        usuarios_activos = sum(bool(x.get("is_active")) for x in usuarios)
 
         # --------------------------------------------------
         # INDICADORES PRINCIPALES
         # --------------------------------------------------
 
-        st.markdown(
-            '<div class="pri-section-label">Resumen global de PRI</div>',
-            unsafe_allow_html=True
-        )
+        st.markdown('<div class="pri-home-section">PRI en cifras</div>', unsafe_allow_html=True)
 
-        columnas = st.columns(4)
-        indicadores = [
-            ("ORGANIZACIONES", len(organizaciones), f"{organizaciones_activas} activas"),
-            ("SUCURSALES", len(supermercados), f"{supermercados_activos} activas"),
-            ("USUARIOS", len(usuarios), "Usuarios registrados"),
-            ("USUARIOS ACTIVOS", usuarios_activos, "Cuentas habilitadas")
+        metricas = [
+            ("Organizaciones", len(organizaciones), f"{organizaciones_activas} activas"),
+            ("Sucursales", len(supermercados), f"{sucursales_activas} activas"),
+            ("Cuentas de usuario", len(usuarios), "Cuentas registradas"),
+            ("Usuarios activos", usuarios_activos, f"{len(usuarios) - usuarios_activos} inactivas")
         ]
 
-        for columna, (titulo, valor, descripcion) in zip(columnas, indicadores):
-            with columna:
-                st.markdown(f"""
-                <div class="pri-kpi">
-                    <div class="pri-kpi-label">{titulo}</div>
-                    <div class="pri-kpi-value">{valor:,}</div>
-                    <div class="pri-kpi-caption">{descripcion}</div>
-                </div>
-                """, unsafe_allow_html=True)
+        for fila in range(0, len(metricas), 4):
+            columnas = st.columns(4)
+            for columna, (etiqueta, valor, detalle) in zip(columnas, metricas[fila:fila + 4]):
+                with columna:
+                    st.markdown(f"""
+                    <div class="pri-home-card">
+                        <div class="pri-home-card-label">{etiqueta}</div>
+                        <div class="pri-home-card-value">{valor:,}</div>
+                        <div class="pri-home-card-note">{detalle}</div>
+                    </div>
+                    """, unsafe_allow_html=True)
 
         # --------------------------------------------------
-        # ESTADO GENERAL
+        # ORGANIZACIONES Y SUCURSALES
         # --------------------------------------------------
 
-        st.markdown(
-            '<div class="pri-section-label">Estado de la plataforma</div>',
-            unsafe_allow_html=True
-        )
+        st.markdown('<div class="pri-home-section">Crecimiento de organizaciones</div>', unsafe_allow_html=True)
 
-        estados = [
-            ("Organizaciones activas", organizaciones_activas,
-             f"{organizaciones_inactivas} inactivas"),
-            ("Sucursales operativas", supermercados_activos,
-             f"{supermercados_inactivos} inactivas"),
-            ("Cuentas habilitadas", usuarios_activos,
-             f"{usuarios_inactivos} desactivadas")
-        ]
+        sucursales_por_org = {}
+        for sucursal in supermercados:
+            org_id = sucursal.get("organization_id")
+            if org_id is not None:
+                sucursales_por_org[org_id] = sucursales_por_org.get(org_id, 0) + 1
 
-        for columna, (titulo, valor, detalle) in zip(st.columns(3), estados):
-            with columna:
-                st.markdown(f"""
-                <div class="pri-kpi">
-                    <div class="pri-kpi-label">{titulo.upper()}</div>
-                    <div class="pri-kpi-value">{valor:,}</div>
-                    <div class="pri-kpi-caption">{detalle}</div>
-                </div>
-                """, unsafe_allow_html=True)
+        filas_org = []
+        for org in organizaciones:
+            org_id = org.get("id")
+            filas_org.append({
+                "Organización": org.get("name") or "Sin nombre",
+                "Sucursales": sucursales_por_org.get(org_id, 0),
+                "Plan": str(org.get("subscription_plan") or "free").upper(),
+                "Estado": "Activa" if org.get("is_active") else "Inactiva"
+            })
 
-        # --------------------------------------------------
-        # INFRAESTRUCTURA
-        # --------------------------------------------------
-
-        st.markdown(
-            '<div class="pri-section-label">Infraestructura PRI</div>',
-            unsafe_allow_html=True
-        )
-
-        i1, i2, i3 = st.columns(3)
-
-        with i1:
-            st.markdown("""
-            <div class="pri-panel">
-                <div class="pri-panel-title">Base de datos compartida</div>
-                <div class="pri-panel-description">
-                    Arquitectura multiempresa con aislamiento de datos
-                    y administración centralizada.
-                </div>
-                <span class="pri-status pri-status-pending">MONITOREO PENDIENTE</span>
-            </div>
-            """, unsafe_allow_html=True)
-
-        with i2:
-            st.markdown("""
-            <div class="pri-panel">
-                <div class="pri-panel-title">Bases de datos dedicadas</div>
-                <div class="pri-panel-description">
-                    Infraestructura prevista para organizaciones grandes
-                    que requieran alojamiento independiente.
-                </div>
-                <span class="pri-status pri-status-pending">INTEGRACIÓN PENDIENTE</span>
-            </div>
-            """, unsafe_allow_html=True)
-
-        with i3:
-            st.markdown("""
-            <div class="pri-panel">
-                <div class="pri-panel-title">Monitoreo técnico</div>
-                <div class="pri-panel-description">
-                    Preparado para integrar disponibilidad, rendimiento,
-                    errores y alertas de infraestructura.
-                </div>
-                <span class="pri-status pri-status-pending">POR IMPLEMENTAR</span>
-            </div>
-            """, unsafe_allow_html=True)
+        if filas_org:
+            st.dataframe(
+                filas_org,
+                use_container_width=True,
+                hide_index=True,
+                column_config={
+                    "Organización": st.column_config.TextColumn("Organización"),
+                    "Sucursales": st.column_config.NumberColumn("Sucursales", format="%d"),
+                    "Plan": st.column_config.TextColumn("Plan"),
+                    "Estado": st.column_config.TextColumn("Estado")
+                }
+            )
+        else:
+            st.info("Todavía no hay organizaciones registradas en PRI.")
 
         # --------------------------------------------------
-        # ACTIVIDAD GLOBAL
+        # DISTRIBUCIÓN DE USUARIOS
         # --------------------------------------------------
 
-        st.markdown(
-            '<div class="pri-section-label">Actividad global</div>',
-            unsafe_allow_html=True
-        )
+        st.markdown('<div class="pri-home-section">Cuentas por rol</div>', unsafe_allow_html=True)
+
+        roles = {}
+        for usuario in usuarios:
+            rol = str(usuario.get("role") or "sin_rol").strip().lower()
+            roles[rol] = roles.get(rol, 0) + 1
+
+        if roles:
+            columnas_roles = st.columns(min(len(roles), 4))
+            for indice, (rol, cantidad) in enumerate(sorted(roles.items())):
+                with columnas_roles[indice % len(columnas_roles)]:
+                    st.markdown(f"""
+                    <div class="pri-home-card">
+                        <div class="pri-home-card-label">{rol.replace('_', ' ')}</div>
+                        <div class="pri-home-card-value">{cantidad:,}</div>
+                        <div class="pri-home-card-note">Cuentas registradas</div>
+                    </div>
+                    """, unsafe_allow_html=True)
+        else:
+            st.info("No hay cuentas registradas para mostrar.")
+
+        # --------------------------------------------------
+        # ESTADO DEL ECOSISTEMA
+        # --------------------------------------------------
+
+        st.markdown('<div class="pri-home-section">Ecosistema PRI</div>', unsafe_allow_html=True)
+        estado_a, estado_b, estado_c = st.columns(3)
+
+        with estado_a:
+            st.markdown("**Organizaciones**")
+            st.progress(
+                organizaciones_activas / len(organizaciones) if organizaciones else 0,
+                text=f"{organizaciones_activas} de {len(organizaciones)} activas"
+            )
+        with estado_b:
+            st.markdown("**Sucursales**")
+            st.progress(
+                sucursales_activas / len(supermercados) if supermercados else 0,
+                text=f"{sucursales_activas} de {len(supermercados)} activas"
+            )
+        with estado_c:
+            st.markdown("**Usuarios**")
+            st.progress(
+                usuarios_activos / len(usuarios) if usuarios else 0,
+                text=f"{usuarios_activos} de {len(usuarios)} activos"
+            )
+
+        # --------------------------------------------------
+        # SIGUIENTE ETAPA
+        # --------------------------------------------------
 
         st.markdown("""
-        <div class="pri-panel">
-            <div class="pri-panel-title">Registro de actividad de la plataforma</div>
-            <div class="pri-panel-description">
-                Aquí se visualizarán los eventos administrativos,
-                cambios de configuración, operaciones de usuarios,
-                alertas de seguridad y actividad de las organizaciones.
-                <br><br>
-                La conexión con el sistema de auditoría se incorporará
-                en la siguiente etapa.
+        <div class="pri-home-banner">
+            <div class="pri-home-banner-title">✦ PRI AI · Inteligencia central</div>
+            <div class="pri-home-banner-text">
+                El asistente interno de PRI será desarrollado para apoyar al Super Admin
+                con diagnósticos, supervisión técnica y automatizaciones controladas.
+                Su integración vendrá después de consolidar el Centro de Control.
             </div>
-            <span class="pri-status pri-status-pending">
-                AUDITORÍA PENDIENTE DE INTEGRACIÓN
-            </span>
-        </div>
-        """, unsafe_allow_html=True)
-
-        # --------------------------------------------------
-        # PRI AI
-        # --------------------------------------------------
-
-        st.markdown(
-            '<div class="pri-section-label">Inteligencia central</div>',
-            unsafe_allow_html=True
-        )
-
-        st.markdown("""
-        <div class="pri-ai-panel">
-            <div class="pri-ai-title">✦ PRI AI</div>
-            <div class="pri-ai-description">
-                Inteligencia artificial central de PRI.
-                Diseñada para analizar el estado de la plataforma,
-                detectar anomalías, asistir en diagnósticos técnicos
-                y automatizar operaciones autorizadas.
-                <br><br>
-                Su integración incluirá herramientas controladas,
-                permisos, historial de acciones y aprobación humana
-                para operaciones críticas.
-            </div>
-            <span class="pri-ai-tag">
-                ASISTENTE CENTRAL · INTEGRACIÓN EN DESARROLLO
-            </span>
         </div>
         """, unsafe_allow_html=True)
 
     except Exception as error:
-        mostrar_error(error, "No se pudo cargar el Centro de Control")
+        mostrar_error(error, "No se pudo cargar el resumen global de PRI")
 
-
-# ==========================================================
-# ORGANIZACIONES
-# ==========================================================
 
 def mostrar_organizaciones(supabase):
 
