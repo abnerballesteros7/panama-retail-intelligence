@@ -172,8 +172,8 @@ def aplicar_diseno_pri():
         line-height: 1.1;
     }
     .pri-sidebar-sub {
-        color: #6F879D; font-size: 8px; font-weight: 700;
-        letter-spacing: 1.15px; margin-top: 5px;
+        color: #91A8BC; font-size: 10px; font-weight: 700;
+        letter-spacing: .85px; line-height: 1.45; margin-top: 6px;
     }
     [data-testid="stSidebar"] button {
         min-height: 44px; border-radius: 10px;
@@ -208,18 +208,18 @@ def aplicar_diseno_pri():
         box-shadow: 0 9px 30px rgba(0,0,0,.12);
     }
     .pri-topbar-label {
-        color: #6F8AA1; font-size: 9px; font-weight: 800;
-        letter-spacing: 1.7px; text-transform: uppercase;
+        color: #91A9BD; font-size: 10px; font-weight: 750;
+        letter-spacing: 1.35px; line-height: 1.5; text-transform: uppercase;
     }
     .pri-topbar-title {
         color: #EAF2F8; font-size: 14px; font-weight: 700; margin-top: 4px;
     }
     .pri-topbar-right { text-align: right; }
     .pri-topbar-role {
-        color: #53DCC8; font-size: 9px; font-weight: 800;
-        letter-spacing: 1.3px;
+        color: #63E0CF; font-size: 10px; font-weight: 800;
+        letter-spacing: 1.15px; line-height: 1.5;
     }
-    .pri-topbar-user { color: #A9BBCB; font-size: 11px; margin-top: 4px; }
+    .pri-topbar-user { color: #C0CFDB; font-size: 12px; line-height: 1.5; margin-top: 5px; }
 
     /* TITULOS Y SUPERFICIES */
     .pri-heading {
@@ -228,7 +228,29 @@ def aplicar_diseno_pri():
         margin-bottom: 5px; letter-spacing: -.6px;
     }
     .pri-description {
-        color: #8CA2B7; font-size: 13px; margin-bottom: 17px;
+        color: #A9BBCB; font-size: 14px; line-height: 1.65;
+        font-weight: 450; margin-top: 5px; margin-bottom: 19px;
+        max-width: 920px;
+    }
+    .pri-home-subtitle {
+        color: #A9BBCB !important; font-size: 14px !important;
+        line-height: 1.7 !important; font-weight: 450 !important;
+        max-width: 900px;
+    }
+    .pri-home-card-note {
+        color: #9AAFC1; font-size: 12px; line-height: 1.5; margin-top: 7px;
+    }
+    .pri-home-card-label {
+        color: #A9BDCE; font-size: 10px; font-weight: 800;
+        letter-spacing: 1.05px; text-transform: uppercase;
+    }
+    .pri-home-section {
+        color: #E3EDF5; font-size: 18px; font-weight: 800;
+        line-height: 1.4; margin: 29px 0 14px;
+    }
+    .pri-home-kicker {
+        color: #63E0CF; font-size: 11px; font-weight: 800;
+        letter-spacing: 1.8px; line-height: 1.5; text-transform: uppercase;
     }
     h1, h2, h3 { color: #EAF1F7 !important; font-family: 'Manrope', sans-serif !important; }
     h2 { font-size: 21px !important; font-weight: 750 !important; }
@@ -289,7 +311,17 @@ def aplicar_diseno_pri():
         border-radius: 12px; padding: 14px;
     }
     hr { border-color: #21364B; margin: 1.2rem 0; }
-    [data-testid="stCaptionContainer"] { color: #7890A6; }
+    [data-testid="stCaptionContainer"] {
+        color: #9AAFC1 !important; font-size: 12px;
+        line-height: 1.55;
+    }
+    [data-testid="stMarkdownContainer"] small,
+    [data-testid="stMarkdownContainer"] .stCaption {
+        color: #9AAFC1;
+    }
+    [data-testid="stWidgetLabel"] p {
+        color: #C3D0DC; font-size: 13px; font-weight: 550;
+    }
 
     /* SCROLLBAR */
     ::-webkit-scrollbar { width: 8px; height: 8px; }
