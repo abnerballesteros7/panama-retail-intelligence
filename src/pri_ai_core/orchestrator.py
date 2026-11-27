@@ -266,9 +266,63 @@ def _run_gemini(supabase, request: dict, api_key: str, model: str) -> str:
     except OrchestrationError:
         raise
     except Exception as exc:
-        raise OrchestrationError(
-            "Gemini no pudo completar la solicitud. Verifica la API Key, el modelo y los límites de uso."
-        ) from exc
+        # Registrar detalles útiles para diagnóstico sin exponer credenciales.
+        status_code = (
+            getattr(exc, "code", None)
+            or getattr(exc, "status_code", None)
+            or getattr(exc, "status", None)
+        )
+        raw_detail = str(exc) or "Sin descripción proporcionada por el SDK."
+        safe_detail = raw_detail.replace(api_key, "[API_KEY_REDACTADA]")
+        safe_detail = safe_detail[:1200]
+        error_type = type(exc).__name__
+
+        import logging
+        logging.getLogger(__name__).error(
+            "PRI AI Gemini error | type=%s | status=%s | detail=%s",
+            error_type,
+            status_code,
+            safe_detail,
+        )
+
+        normalized_status = str(status_code or "").upper()
+        if normalized_status in {"400", "INVALID_ARGUMENT"}:
+            user_message = (
+                "Gemini rechazó el formato de la solicitud (400). "
+                "El detalle técnico quedó registrado en los logs de Streamlit."
+            )
+        elif normalized_status in {"401", "UNAUTHENTICATED"}:
+            user_message = (
+                "Gemini rechazó la autenticación (401). Revisa que GEMINI_API_KEY "
+                "sea válida y esté guardada en los Secrets de Streamlit."
+            )
+        elif normalized_status in {"403", "PERMISSION_DENIED"}:
+            user_message = (
+                "Gemini denegó el acceso (403). Revisa permisos, disponibilidad "
+                "del modelo y restricciones de la API Key."
+            )
+        elif normalized_status in {"404", "NOT_FOUND"}:
+            user_message = (
+                f"Gemini no encontró el modelo configurado ({model}). "
+                "Revisa GEMINI_MODEL en los Secrets de Streamlit."
+            )
+        elif normalized_status in {"429", "RESOURCE_EXHAUSTED"}:
+            user_message = (
+                "Gemini alcanzó un límite de uso o cuota (429). "
+                "Revisa los límites de tu proyecto en Google AI Studio."
+            )
+        elif normalized_status in {"500", "502", "503", "504", "INTERNAL"}:
+            user_message = (
+                "El servicio de Gemini está presentando un problema temporal. "
+                "Inténtalo nuevamente más tarde."
+            )
+        else:
+            user_message = (
+                "Gemini no pudo completar la solicitud. "
+                f"Error técnico: {error_type}. "
+                "Consulta los logs de Streamlit para ver el detalle."
+            )
+        raise OrchestrationError(user_message) from exc
     finally:
         if client is not None:
             try:
