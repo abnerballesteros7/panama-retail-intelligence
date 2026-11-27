@@ -169,11 +169,14 @@ def _obtener_gemini_settings():
     try:
         api_key = st.secrets.get("GEMINI_API_KEY", "")
         model = st.secrets.get("GEMINI_MODEL", "gemini-3.8-flash")
-        fallback_model = st.secrets.get("GEMINI_FALLBACK_MODEL", "")
+        fallback_model = st.secrets.get(
+            "GEMINI_FALLBACK_MODEL",
+            "gemini-3.5-flash-lite",
+        )
     except Exception:
         api_key = ""
         model = "gemini-3.8-flash"
-        fallback_model = ""
+        fallback_model = "gemini-3.5-flash-lite"
     return (
         str(api_key or "").strip(),
         str(model or "gemini-3.8-flash").strip(),
