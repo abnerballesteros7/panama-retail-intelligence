@@ -1897,6 +1897,144 @@ def mostrar_configuracion():
 # FUNCIÓN PRINCIPAL
 # ==========================================================
 
+def mostrar_pri_ai(supabase):
+    """
+    Centro de operaciones de PRI AI.
+    Esta primera fase ofrece supervisión y diagnóstico de la plataforma.
+    No simula respuestas de un modelo de IA ni ejecuta acciones automáticas.
+    """
+
+    st.markdown(
+        '<div class="pri-home-kicker">PRI AI / OPERATIONS INTELLIGENCE</div>',
+        unsafe_allow_html=True
+    )
+    st.markdown(
+        '<div class="pri-home-title">Centro de Operaciones</div>',
+        unsafe_allow_html=True
+    )
+    st.markdown(
+        '<div class="pri-home-subtitle">Supervisión técnica y diagnóstico '
+        'del ecosistema Panama Retail Intelligence.</div>',
+        unsafe_allow_html=True
+    )
+
+    encabezado, accion = st.columns([5, 1])
+    with encabezado:
+        st.caption(
+            "Espacio privado del Super Admin. Las herramientas de diagnóstico "
+            "se irán habilitando por etapas y con controles de seguridad."
+        )
+    with accion:
+        if st.button("↻ Actualizar", key="pri_ai_refresh", use_container_width=True):
+            st.rerun()
+
+    st.markdown('<div class="pri-home-section">Estado general de la plataforma</div>', unsafe_allow_html=True)
+
+    errores = []
+    try:
+        organizaciones = obtener_organizaciones(supabase)
+        supermercados = obtener_supermercados(supabase)
+        usuarios = consultar_tabla(supabase, "profiles")
+        conexion_ok = True
+    except Exception as error:
+        organizaciones = []
+        supermercados = []
+        usuarios = []
+        conexion_ok = False
+        errores.append(f"Conexión o lectura de datos principales: {error}")
+
+    k1, k2, k3, k4 = st.columns(4)
+    with k1:
+        mostrar_tarjeta("BASE DE DATOS", "En línea" if conexion_ok else "Revisar")
+    with k2:
+        mostrar_tarjeta("ORGANIZACIONES", len(organizaciones))
+    with k3:
+        mostrar_tarjeta("SUCURSALES", len(supermercados))
+    with k4:
+        mostrar_tarjeta("CUENTAS", len(usuarios))
+
+    if conexion_ok:
+        st.success("La conexión con Supabase y las lecturas principales respondieron correctamente.")
+    else:
+        st.error("No se pudo completar la lectura de los datos principales. Revisa la conexión y los permisos.")
+
+    st.markdown('<div class="pri-home-section">Comprobaciones de servicios</div>', unsafe_allow_html=True)
+    servicios = [
+        {
+            "Servicio": "Supabase / PostgreSQL",
+            "Estado": "Operativo" if conexion_ok else "Error",
+            "Detalle": "Lectura de organizaciones, sucursales y perfiles"
+        },
+        {
+            "Servicio": "Autenticación",
+            "Estado": "Configurada" if conexion_ok else "No verificada",
+            "Detalle": "Las cuentas se administran desde el módulo Usuarios"
+        },
+        {
+            "Servicio": "Aislamiento multiempresa",
+            "Estado": "Pruebas iniciales aprobadas",
+            "Detalle": "La validación integral continúa pendiente"
+        },
+        {
+            "Servicio": "Motor de PRI AI",
+            "Estado": "En desarrollo",
+            "Detalle": "La integración de un modelo de IA todavía no está habilitada"
+        }
+    ]
+    st.dataframe(servicios, use_container_width=True, hide_index=True)
+
+    st.markdown('<div class="pri-home-section">Actividad reciente</div>', unsafe_allow_html=True)
+    try:
+        actividad = (
+            supabase.table("audit_logs")
+            .select("created_at,action,table_name,user_id")
+            .order("created_at", desc=True)
+            .limit(10)
+            .execute()
+            .data or []
+        )
+        if actividad:
+            st.dataframe(
+                [
+                    {
+                        "Fecha": fila.get("created_at") or "—",
+                        "Acción": fila.get("action") or "—",
+                        "Tabla": fila.get("table_name") or "—",
+                        "Usuario": fila.get("user_id") or "—"
+                    }
+                    for fila in actividad
+                ],
+                use_container_width=True,
+                hide_index=True
+            )
+        else:
+            st.info("Todavía no hay eventos de auditoría para mostrar.")
+    except Exception as error:
+        st.warning(
+            "No fue posible consultar la actividad de auditoría. "
+            "El resto del centro de operaciones sigue disponible."
+        )
+        errores.append(f"Lectura de audit_logs: {error}")
+
+    st.markdown('<div class="pri-home-section">Próximas capacidades</div>', unsafe_allow_html=True)
+    capacidades = [
+        ("Diagnóstico inteligente", "Identificar errores de conexión, configuración y permisos."),
+        ("Monitor de importaciones", "Supervisar cargas de productos, ventas, inventario y precios."),
+        ("Alertas operativas", "Detectar eventos anormales y problemas que requieran atención."),
+        ("Asistente administrativo", "Consultar el estado de PRI y proponer acciones bajo autorización."),
+        ("Automatizaciones controladas", "Ejecutar tareas permitidas con confirmación y registro de auditoría.")
+    ]
+    for titulo, detalle in capacidades:
+        with st.container(border=True):
+            st.markdown(f"**{titulo}**")
+            st.caption(detalle)
+
+    if errores:
+        with st.expander("Detalles técnicos de las comprobaciones"):
+            for detalle in errores:
+                st.code(detalle)
+
+
 def show_super_admin():
 
     aplicar_diseno_pri()
@@ -1924,6 +2062,7 @@ def show_super_admin():
 
     paginas = [
         ("⌂", "Inicio"),
+        ("✦", "PRI AI"),
         ("▦", "Organizaciones"),
         ("▤", "Supermercados"),
         ("♙", "Usuarios"),
@@ -1991,6 +2130,8 @@ def show_super_admin():
 
     if pagina_actual == "Inicio":
         mostrar_inicio(supabase)
+    elif pagina_actual == "PRI AI":
+        mostrar_pri_ai(supabase)
     elif pagina_actual == "Organizaciones":
         mostrar_organizaciones(supabase)
     elif pagina_actual == "Supermercados":
