@@ -10,6 +10,8 @@ behavior have dedicated tests.
 """
 from __future__ import annotations
 
+from datetime import date
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from .security import (
@@ -189,6 +191,159 @@ def _get_branch_permissions(principal: dict, arguments: dict) -> dict:
     }
 
 
+def _parse_iso_date(value: Any, argument_name: str) -> date:
+    if not isinstance(value, str):
+        raise ToolExecutionError(f"{argument_name} debe tener formato YYYY-MM-DD.")
+    try:
+        parsed = date.fromisoformat(value.strip())
+    except ValueError as exc:
+        raise ToolExecutionError(
+            f"{argument_name} debe tener formato YYYY-MM-DD."
+        ) from exc
+    if parsed.isoformat() != value.strip():
+        raise ToolExecutionError(f"{argument_name} debe tener formato YYYY-MM-DD.")
+    return parsed
+
+
+def _decimal_value(value: Any, field_name: str) -> Decimal:
+    try:
+        number = Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError) as exc:
+        raise ToolExecutionError(
+            f"Los datos de {field_name} contienen un valor no válido."
+        ) from exc
+    if not number.is_finite():
+        raise ToolExecutionError(
+            f"Los datos de {field_name} contienen un valor no válido."
+        )
+    return number
+
+
+def _get_sales_summary(supabase, principal: dict, arguments: dict) -> dict:
+    _reject_unknown_arguments(
+        arguments, {"branch_id", "start_date", "end_date"}
+    )
+    required = {"branch_id", "start_date", "end_date"}
+    missing = required - set(arguments)
+    if missing:
+        raise ToolExecutionError(
+            "Debes indicar branch_id, start_date y end_date."
+        )
+
+    branch_id = _parse_positive_id(arguments["branch_id"], "branch_id")
+    start_date = _parse_iso_date(arguments["start_date"], "start_date")
+    end_date = _parse_iso_date(arguments["end_date"], "end_date")
+
+    if end_date < start_date:
+        raise ToolExecutionError(
+            "end_date no puede ser anterior a start_date."
+        )
+    if (end_date - start_date).days > 365:
+        raise ToolExecutionError(
+            "El período máximo permitido por consulta es de 366 días."
+        )
+
+    branch = next(
+        (
+            item for item in principal.get("branches", [])
+            if isinstance(item, dict)
+            and str(item.get("id")) == str(branch_id)
+            and item.get("is_active") is True
+        ),
+        None,
+    )
+    if branch is None:
+        raise AuthorizationError(
+            "No tienes acceso a esa sucursal o no está disponible."
+        )
+
+    # The permission check is performed against the exact branch. Supabase
+    # RLS independently applies sales.read to every returned daily_sales row.
+    require_permission(principal, "sales.read", branch_id=branch_id)
+
+    try:
+        response = (
+            supabase.table("daily_sales")
+            .select("sale_date, quantity_sold, total_amount")
+            .eq("supermarket_id", branch_id)
+            .gte("sale_date", start_date.isoformat())
+            .lte("sale_date", end_date.isoformat())
+            .order("sale_date")
+            .limit(5001)
+            .execute()
+        )
+        rows = getattr(response, "data", None)
+    except Exception as exc:
+        raise ToolExecutionError(
+            "No se pudo consultar el resumen de ventas. Verifica el acceso y vuelve a intentarlo."
+        ) from exc
+
+    if not isinstance(rows, list):
+        raise ToolExecutionError(
+            "Supabase devolvió una respuesta de ventas no válida."
+        )
+    if len(rows) > 5000:
+        raise ToolExecutionError(
+            "El período contiene demasiados registros para una sola consulta. Reduce el rango de fechas."
+        )
+
+    total_units = Decimal("0")
+    total_revenue = Decimal("0")
+    daily_totals: dict[str, dict[str, Decimal | int]] = {}
+
+    for row in rows:
+        if not isinstance(row, dict) or not row.get("sale_date"):
+            raise ToolExecutionError(
+                "La consulta devolvió un registro de ventas incompleto."
+            )
+        day = str(row["sale_date"])
+        quantity = _decimal_value(row.get("quantity_sold"), "quantity_sold")
+        amount = _decimal_value(row.get("total_amount"), "total_amount")
+        total_units += quantity
+        total_revenue += amount
+
+        bucket = daily_totals.setdefault(
+            day,
+            {
+                "units": Decimal("0"),
+                "revenue": Decimal("0"),
+                "records": 0,
+            },
+        )
+        bucket["units"] += quantity
+        bucket["revenue"] += amount
+        bucket["records"] += 1
+
+    daily = [
+        {
+            "date": day,
+            "units_sold": float(values["units"]),
+            "sales_amount": float(values["revenue"]),
+            "records": values["records"],
+        }
+        for day, values in sorted(daily_totals.items())
+    ]
+
+    return {
+        "branch": {
+            "id": branch_id,
+            "name": branch.get("name") or f"Sucursal {branch_id}",
+            "organization_id": branch.get("organization_id"),
+        },
+        "period": {
+            "start_date": start_date.isoformat(),
+            "end_date": end_date.isoformat(),
+        },
+        "records_count": len(rows),
+        "units_sold": float(total_units),
+        "sales_amount": float(total_revenue),
+        "daily_breakdown": daily,
+        "currency": "USD",
+        "source": "daily_sales",
+        "read_only": True,
+    }
+
+
 # This registry is code-owned and immutable from model/user input. Add new
 # operations only after defining exact arguments, permission guards and tests.
 _TOOL_REGISTRY: dict[str, dict[str, Any]] = {
@@ -258,6 +413,32 @@ _TOOL_REGISTRY: dict[str, dict[str, Any]] = {
         "permission": None,
         "super_admin_only": False,
     },
+    "get_sales_summary": {
+        "description": "Consulta un resumen de ventas de una sucursal autorizada entre dos fechas. Solo lectura; requiere sales.read.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "branch_id": {
+                    "type": ["integer", "string"],
+                    "description": "ID positivo de una sucursal visible y autorizada.",
+                },
+                "start_date": {
+                    "type": "string",
+                    "description": "Fecha inicial inclusiva en formato YYYY-MM-DD.",
+                },
+                "end_date": {
+                    "type": "string",
+                    "description": "Fecha final inclusiva en formato YYYY-MM-DD.",
+                },
+            },
+            "required": ["branch_id", "start_date", "end_date"],
+            "additionalProperties": False,
+        },
+        "handler": None,
+        "permission": None,
+        "super_admin_only": False,
+        "business_data_read": True,
+    },
 }
 
 
@@ -326,7 +507,12 @@ def execute_tool(
         )
 
     try:
-        result = spec["handler"](principal, safe_arguments)
+        if tool_name == "get_sales_summary":
+            result = _get_sales_summary(
+                supabase, principal, safe_arguments
+            )
+        else:
+            result = spec["handler"](principal, safe_arguments)
     except (AuthorizationError, ToolExecutionError):
         raise
     except Exception as exc:
@@ -348,10 +534,10 @@ def get_tools_engine_status() -> dict:
     """Describe actual capabilities without implying business-data access."""
     return {
         "available": True,
-        "mode": "scope_metadata_only",
+        "mode": "scope_metadata_and_read_only_business_data",
         "registered_tools": sorted(_TOOL_REGISTRY),
         "registered_tool_count": len(_TOOL_REGISTRY),
-        "database_read_tools": 0,
+        "database_read_tools": 1,
         "database_write_tools": 0,
         "arbitrary_sql_enabled": False,
         "model_tool_calling_enabled": False,
