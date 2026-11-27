@@ -245,8 +245,8 @@ def _mostrar_configuracion_password():
                 )
                 st.error(
                     "No se pudo guardar la contraseña. "
-                    "Comprueba que el enlace siga vigente e inténtalo "
-                    "nuevamente."
+                    "Comprueba que la verificación siga vigente e "
+                    "inténtalo nuevamente."
                 )
 
 
