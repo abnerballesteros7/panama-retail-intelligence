@@ -31,6 +31,25 @@ def login(email, password, captcha_token):
         supabase.auth.sign_out()
         raise Exception("Tu cuenta está inactiva o no tiene perfil autorizado.")
 
+    # El Super Admin es una cuenta global y no necesita membresía de organización.
+    # Todos los demás usuarios deben tener al menos una membresía activa en PRI.
+    if str(profile.get("role", "")).strip().lower() != "super_admin":
+        membership_response = (
+            supabase.table("organization_members")
+            .select("organization_id")
+            .eq("user_id", str(user.id))
+            .eq("is_active", True)
+            .limit(1)
+            .execute()
+        )
+
+        if not membership_response.data:
+            supabase.auth.sign_out()
+            raise Exception(
+                "Tu cuenta no tiene una membresía activa en ninguna organización. "
+                "Contacta al Super Admin de PRI."
+            )
+
     st.session_state["user"] = {"id": str(user.id), "email": user.email}
     st.session_state["profile"] = profile
 
