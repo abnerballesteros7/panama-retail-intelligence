@@ -1,13 +1,13 @@
-
 import re
 import unicodedata
+
 import streamlit as st
 
 from src.supabase_client import get_supabase_client
 
 
 # ============================================================
-# FUNCIONES AUXILIARES
+# UTILIDADES
 # ============================================================
 
 def generar_slug(texto):
@@ -19,21 +19,34 @@ def generar_slug(texto):
 
 
 def correo_valido(correo):
-    return bool(re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", correo.strip()))
+    if not correo:
+        return True
+
+    patron = r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$"
+    return bool(re.match(patron, correo.strip()))
 
 
-def obtener_datos(tabla, columnas="*"):
-    response = (
-        get_supabase_client()
-        .table(tabla)
-        .select(columnas)
-        .execute()
-    )
-    return response.data or []
+def mostrar_error(error, contexto=""):
+    st.error(f"{contexto}: {error}" if contexto else str(error))
 
 
-def existe_registro(tabla, columna, valor):
-    response = (
+def obtener_datos(tabla, columnas="*", limite=1000):
+    try:
+        respuesta = (
+            get_supabase_client()
+            .table(tabla)
+            .select(columnas)
+            .limit(limite)
+            .execute()
+        )
+        return respuesta.data or []
+    except Exception as error:
+        mostrar_error(error, f"No se pudo consultar {tabla}")
+        return []
+
+
+def registro_existe(tabla, columna, valor):
+    respuesta = (
         get_supabase_client()
         .table(tabla)
         .select("*")
@@ -41,1187 +54,1256 @@ def existe_registro(tabla, columna, valor):
         .limit(1)
         .execute()
     )
-    return bool(response.data)
+    return bool(respuesta.data)
 
 
 def verificar_dependencias(tabla, columna, valor):
     """
-    Devuelve True si encuentra registros asociados.
-    Si la consulta falla, la excepción impide la eliminación.
+    Devuelve True si encuentra registros relacionados.
+    Si la consulta falla, bloquea la eliminación por seguridad.
     """
-    response = (
-        get_supabase_client()
-        .table(tabla)
-        .select("*")
-        .eq(columna, valor)
-        .limit(1)
-        .execute()
+    try:
+        respuesta = (
+            get_supabase_client()
+            .table(tabla)
+            .select("*")
+            .eq(columna, valor)
+            .limit(1)
+            .execute()
+        )
+        return bool(respuesta.data), None
+    except Exception as error:
+        return True, str(error)
+
+
+def puede_eliminar_sucursal(supermarket_id):
+    tablas_relacionadas = [
+        ("profiles", "supermarket_id"),
+        ("user_supermarket_access", "supermarket_id"),
+        ("products", "supermarket_id"),
+        ("sales", "supermarket_id"),
+        ("sale_items", "supermarket_id"),
+        ("daily_sales", "supermarket_id"),
+        ("inventory", "supermarket_id"),
+        ("csv_imports", "supermarket_id"),
+        ("price_history", "supermarket_id"),
+        ("audit_logs", "supermarket_id"),
+    ]
+
+    for tabla, columna in tablas_relacionadas:
+        existe, error = verificar_dependencias(
+            tabla, columna, supermarket_id
+        )
+
+        if error:
+            return False, (
+                f"No se pudo verificar la tabla {tabla}. "
+                f"Por seguridad, no se permite eliminar la sucursal. "
+                f"Detalle: {error}"
+            )
+
+        if existe:
+            return False, (
+                f"La sucursal tiene registros relacionados en "
+                f"la tabla {tabla}. No se puede eliminar."
+            )
+
+    return True, None
+
+
+def puede_eliminar_organizacion(organization_id):
+    tablas_relacionadas = [
+        ("Supermarkets", "organization_id"),
+        ("organization_members", "organization_id"),
+    ]
+
+    for tabla, columna in tablas_relacionadas:
+        existe, error = verificar_dependencias(
+            tabla, columna, organization_id
+        )
+
+        if error:
+            return False, (
+                f"No se pudo verificar {tabla}. "
+                f"Por seguridad, no se permite eliminar la organización. "
+                f"Detalle: {error}"
+            )
+
+        if existe:
+            return False, (
+                f"La organización tiene registros relacionados en "
+                f"{tabla}. No se puede eliminar."
+            )
+
+    return True, None
+
+
+def titulo_seccion(titulo, descripcion):
+    st.markdown(
+        f"""
+        <div class="pri-heading">{titulo}</div>
+        <div class="pri-description">{descripcion}</div>
+        """,
+        unsafe_allow_html=True,
     )
-    return bool(response.data)
 
 
-def mostrar_error(mensaje, error):
-    st.error(mensaje)
-    st.caption(str(error))
+def tarjeta_kpi(titulo, valor, detalle=""):
+    detalle_html = (
+        f'<div class="pri-card-detail">{detalle}</div>'
+        if detalle else ""
+    )
+
+    st.markdown(
+        f"""
+        <div class="pri-card">
+            <div class="pri-card-title">{titulo}</div>
+            <div class="pri-card-value">{valor}</div>
+            {detalle_html}
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def guardar_cambio(mensaje):
+    st.success(mensaje)
+    st.rerun()
 
 
 # ============================================================
-# PANEL PRINCIPAL
+# DISEÑO ORIGINAL PRI
 # ============================================================
 
-def show_super_admin():
-
-    supabase = get_supabase_client()
-
-    # ========================================================
-    # DISEÑO VISUAL PRI
-    # ========================================================
-
-    st.markdown("""
+def aplicar_estilos():
+    st.markdown(
+        """
         <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-
-        html, body, [class*="css"], button, input, textarea, select {
-            font-family: 'Inter', sans-serif !important;
-        }
-
         .stApp,
         [data-testid="stAppViewContainer"] {
-            background-color: #101B2B !important;
-            color: #EAF1F8 !important;
+            background: #101B2B;
+            color: #FFFFFF;
         }
 
-        [data-testid="stMain"] {
-            background-color: #101B2B !important;
-        }
-
-        header[data-testid="stHeader"] {
-            background-color: #101B2B !important;
+        [data-testid="stHeader"] {
+            background: #101B2B;
             border-bottom: 1px solid #1E3047;
+        }
+
+        [data-testid="stToolbar"] {
+            background: transparent;
         }
 
         [data-testid="stMainBlockContainer"] {
             max-width: 1500px;
-            padding: 2rem !important;
-            box-sizing: border-box;
+            padding-top: 4.5rem;
+            padding-bottom: 2rem;
+            padding-left: 2.5rem;
+            padding-right: 2.5rem;
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #0B1523;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #30445B;
+            border-radius: 10px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #55C5B4;
         }
 
         [data-testid="stSidebar"] {
             background: linear-gradient(
-                180deg, #0B1523 0%, #0E1A2B 100%
-            ) !important;
+                180deg,
+                #0B1523 0%,
+                #0E1A2B 100%
+            );
             border-right: 1px solid #1E3047;
         }
 
-        [data-testid="stSidebar"] * {
-            font-family: 'Inter', sans-serif !important;
-            color: #EAF1F8;
-        }
-
         [data-testid="stSidebar"] [data-testid="stCaptionContainer"] {
-            color: #91A6BA !important;
-            font-size: 11px !important;
+            color: #6F869C;
+            font-size: 11px;
             font-weight: 600;
-            letter-spacing: 1px;
+            letter-spacing: 1.2px;
         }
 
-        [data-testid="stSidebar"] div.stButton > button {
-            min-height: 42px !important;
-            background: transparent !important;
-            border: 1px solid #1E3047 !important;
-            border-radius: 8px !important;
+        [data-testid="stSidebar"] .stButton {
+            margin-bottom: -7px;
+        }
+
+        [data-testid="stSidebar"] .stButton button {
+            min-height: 40px;
+            padding: 5px 14px;
+            font-size: 13px;
+            color: #DCE6F0;
+            background: transparent;
+            border: 1px solid #1E3047;
+            border-radius: 8px;
             text-align: left;
-            font-size: 14px !important;
-            font-weight: 500 !important;
+            transition: all 0.2s ease;
         }
 
-        [data-testid="stSidebar"] div.stButton > button:hover {
-            background: #16293D !important;
-            border-color: #55C5B4 !important;
+        [data-testid="stSidebar"] .stButton button:hover {
+            background: #16293D;
+            border-color: #55C5B4;
+            transform: translateX(3px);
         }
 
         .pri-brand {
-            color: #55C5B4 !important;
-            font-size: 32px;
+            color: #55C5B4;
+            font-size: 28px;
             font-weight: 800;
             letter-spacing: 3px;
+            line-height: 1.2;
         }
 
         .pri-subtitle {
-            color: #7F93A8 !important;
+            color: #8FA4B9;
             font-size: 10px;
             letter-spacing: 1.6px;
-            font-weight: 600;
+            margin-top: 2px;
         }
 
         .pri-heading {
-            color: #FFFFFF !important;
-            font-size: 40px;
-            font-weight: 800;
-            line-height: 1.2;
-            margin-bottom: 8px;
-            letter-spacing: -1.2px;
+            color: #FFFFFF;
+            font-size: 30px;
+            font-weight: 750;
+            line-height: 1.25;
+            margin-bottom: 4px;
+            letter-spacing: -0.3px;
         }
 
         .pri-description {
-            color: #A8B9CA !important;
-            font-size: 17px;
-            font-weight: 400;
-            margin-bottom: 18px;
+            color: #91A4B8;
+            font-size: 13px;
+            margin-bottom: 14px;
         }
 
-        h1, h2, h3 {
-            font-family: 'Inter', sans-serif !important;
+        h2, h3 {
             color: #FFFFFF !important;
+            font-size: 21px !important;
             font-weight: 700 !important;
-        }
-
-        h1 {
-            font-size: 32px !important;
-        }
-
-        h2 {
-            font-size: 28px !important;
-        }
-
-        h3 {
-            font-size: 28px !important;
-        }
-
-        p, label, [data-testid="stMarkdownContainer"] p {
-            font-family: 'Inter', sans-serif !important;
-            color: #EAF1F8;
-        }
-
-        [data-testid="stCaptionContainer"] {
-            color: #91A6BA !important;
-            font-size: 12px !important;
+            margin-top: 0.5rem !important;
+            margin-bottom: 0.8rem !important;
+            letter-spacing: -0.2px;
         }
 
         .pri-card {
+            position: relative;
+            overflow: hidden;
             background: linear-gradient(
-                145deg, #1C2E44 0%, #162538 100%
+                135deg,
+                #1C2E44 0%,
+                #162538 100%
             );
             border: 1px solid #2B4058;
-            border-radius: 12px;
-            padding: 20px;
-            min-height: 120px;
-            box-shadow: 0 4px 12px rgba(0,0,0,.2);
-            transition: .2s ease;
+            border-radius: 14px;
+            padding: 18px 20px;
+            min-height: 108px;
+            box-shadow: 0 5px 18px rgba(0, 0, 0, 0.15);
+            transition: all 0.2s ease;
         }
 
         .pri-card:hover {
-            transform: translateY(-2px);
+            transform: translateY(-3px);
             border-color: #55C5B4;
         }
 
+        .pri-card::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(
+                90deg,
+                #55C5B4,
+                #3A8FB7
+            );
+        }
+
         .pri-card-title {
-            color: #9FB2C6 !important;
-            font-size: 14px;
+            color: #91A6BB;
+            font-size: 11px;
             font-weight: 600;
-            letter-spacing: .5px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
         }
 
         .pri-card-value {
-            color: #55C5B4 !important;
-            font-size: 36px;
+            color: #FFFFFF;
+            font-size: 30px;
             font-weight: 800;
             margin-top: 8px;
             line-height: 1.2;
         }
 
-        div.stButton > button,
-        div.stFormSubmitButton > button {
-            background: #1A2A3D !important;
-            color: #FFFFFF !important;
-            border: 1px solid #30445B !important;
-            border-radius: 8px !important;
-            min-height: 40px !important;
-            font-family: 'Inter', sans-serif !important;
-            font-size: 14px !important;
-            font-weight: 600 !important;
-            transition: .2s ease;
+        .pri-card-detail {
+            color: #8198AD;
+            font-size: 11px;
+            margin-top: 5px;
         }
 
-        div.stButton > button:hover,
-        div.stFormSubmitButton > button:hover {
-            background: #245064 !important;
-            border-color: #55C5B4 !important;
-            color: #FFFFFF !important;
+        .stButton button,
+        .stFormSubmitButton button {
+            color: #FFFFFF;
+            background: #1A2A3D;
+            border: 1px solid #30445B;
+            border-radius: 8px;
+            min-height: 40px;
+            padding: 5px 12px;
+            font-size: 13px;
+            font-weight: 500;
+            transition: all 0.2s ease;
         }
 
-        div[data-testid="stTextInput"] input,
-        div[data-testid="stTextArea"] textarea {
-            background: #162538 !important;
-            color: #EAF1F8 !important;
-            border: 1px solid #30445B !important;
-            border-radius: 8px !important;
+        .stButton button:hover,
+        .stFormSubmitButton button:hover {
+            color: #FFFFFF;
+            background: #245064;
+            border-color: #55C5B4;
+            box-shadow: 0 3px 12px rgba(85, 197, 180, 0.12);
         }
 
-        div[data-testid="stSelectbox"] div[data-baseweb="select"] > div {
-            background: #162538 !important;
-            border-color: #30445B !important;
-            color: #EAF1F8 !important;
+        .stButton button:active,
+        .stFormSubmitButton button:active {
+            transform: scale(0.98);
+        }
+
+        [data-testid="stAlert"] {
+            border-radius: 9px;
+            border: 1px solid #30445B;
         }
 
         [data-testid="stDataFrame"] {
-            border: 1px solid #30445B;
-            border-radius: 12px;
+            border: 1px solid #2B4058;
+            border-radius: 10px;
             overflow: hidden;
         }
 
-        [data-testid="stAlertContainer"] {
-            background: #1A2A3D !important;
-            border: 1px solid #30445B !important;
-            border-radius: 10px !important;
-        }
-
-        [data-testid="stForm"] {
-            background: #142337;
-            border: 1px solid #263B53;
-            border-radius: 12px;
-            padding: 18px;
-        }
-
         hr {
-            border-color: #243850 !important;
+            border-color: #263A50;
+            margin-top: 1.2rem;
+            margin-bottom: 1.2rem;
         }
 
+        .stCaption {
+            color: #7F93A8;
+        }
+
+        label, .stMarkdown p {
+            color: #D5DFE9;
+        }
+
+        input, textarea {
+            color: #FFFFFF !important;
+        }
+
+        [data-baseweb="select"] > div {
+            background: #162538;
+            border-color: #30445B;
+        }
+
+        [data-testid="stTextInput"] input,
+        [data-testid="stTextArea"] textarea {
+            background: #162538;
+            border-color: #30445B;
+        }
         </style>
-    """, unsafe_allow_html=True)
-
-    # ========================================================
-    # NAVEGACIÓN
-    # ========================================================
-
-    paginas = [
-        ("Inicio", "🏠 Inicio"),
-        ("Organizaciones", "🏢 Organizaciones"),
-        ("Supermercados", "🏬 Supermercados"),
-        ("Usuarios", "👥 Usuarios"),
-        ("Suscripciones", "💳 Suscripciones"),
-        ("Configuración", "⚙️ Configuración")
-    ]
-
-    if "admin_page" not in st.session_state:
-        st.session_state["admin_page"] = "Inicio"
-
-    with st.sidebar:
-
-        st.markdown(
-            '<div class="pri-brand">PRI</div>',
-            unsafe_allow_html=True
-        )
-
-        st.markdown(
-            '<div class="pri-subtitle">'
-            'PANAMA RETAIL INTELLIGENCE'
-            '</div>',
-            unsafe_allow_html=True
-        )
-
-        st.divider()
-        st.caption("MENÚ PRINCIPAL")
-
-        for page, label in paginas:
-
-            if st.button(
-                label,
-                key=f"nav_{page}",
-                use_container_width=True
-            ):
-                st.session_state["admin_page"] = page
-                st.rerun()
-
-        st.divider()
-        st.caption("PANEL GLOBAL")
-        st.success("Super Admin")
-
-    current_page = st.session_state["admin_page"]
-
-    # ========================================================
-    # ENCABEZADO Y ESTADÍSTICAS
-    # ========================================================
-
-    st.markdown(
-        '<div class="pri-heading">Centro de control</div>',
-        unsafe_allow_html=True
+        """,
+        unsafe_allow_html=True,
     )
 
-    st.markdown(
-        '<div class="pri-description">'
-        'Administración global de Panama Retail Intelligence'
-        '</div>',
-        unsafe_allow_html=True
+
+# ============================================================
+# INICIO
+# ============================================================
+
+def mostrar_inicio():
+    titulo_seccion(
+        "Panel de control",
+        "Resumen general de Panama Retail Intelligence.",
     )
 
-    total_organizaciones = 0
-    total_supermercados = 0
-    total_usuarios = 0
+    organizaciones = obtener_datos("organizations")
+    supermercados = obtener_datos("Supermarkets")
+    usuarios = obtener_datos("profiles")
 
-    try:
-        total_organizaciones = len(obtener_datos("organizations", "id"))
-        total_supermercados = len(obtener_datos("Supermarkets", "id"))
-        total_usuarios = len(obtener_datos("profiles", "id"))
+    org_activas = sum(
+        1 for org in organizaciones if org.get("is_active")
+    )
+    sucursales_activas = sum(
+        1 for suc in supermercados if suc.get("is_active")
+    )
+    usuarios_activos = sum(
+        1 for usuario in usuarios if usuario.get("is_active")
+    )
 
-    except Exception as e:
-        st.warning(
-            "No se pudieron actualizar todas las estadísticas."
-        )
-        st.caption(str(e))
+    columnas = st.columns(4)
 
-    # ========================================================
-    # INICIO
-    # ========================================================
+    with columnas[0]:
+        tarjeta_kpi("ORGANIZACIONES", len(organizaciones))
 
-    if current_page == "Inicio":
+    with columnas[1]:
+        tarjeta_kpi("ORGANIZACIONES ACTIVAS", org_activas)
 
-        st.subheader("Resumen de la plataforma")
+    with columnas[2]:
+        tarjeta_kpi("SUCURSALES", len(supermercados))
 
-        col1, col2, col3 = st.columns(3, gap="medium")
+    with columnas[3]:
+        tarjeta_kpi("USUARIOS ACTIVOS", usuarios_activos)
 
-        indicadores = [
-            (col1, "ORGANIZACIONES", total_organizaciones),
-            (col2, "SUCURSALES", total_supermercados),
-            (col3, "USUARIOS REGISTRADOS", total_usuarios)
-        ]
+    st.divider()
 
-        for columna, titulo, valor in indicadores:
-            with columna:
-                st.markdown(f"""
-                    <div class="pri-card">
-                        <div class="pri-card-title">{titulo}</div>
-                        <div class="pri-card-value">{valor}</div>
-                    </div>
-                """, unsafe_allow_html=True)
+    st.subheader("Actividad de la plataforma")
 
-        st.divider()
-        st.subheader("Administración de PRI")
+    columnas = st.columns(2)
 
-        accesos = st.columns(2)
-
-        accesos_data = [
-            ("Organizaciones", "🏢 Organizaciones"),
-            ("Supermercados", "🏬 Supermercados"),
-            ("Usuarios", "👥 Usuarios"),
-            ("Suscripciones", "💳 Suscripciones")
-        ]
-
-        for i, (pagina, titulo) in enumerate(accesos_data):
-
-            with accesos[i % 2]:
-                st.info(titulo)
-
-                if st.button(
-                    f"Abrir {pagina.lower()}",
-                    key=f"acceso_{pagina}",
-                    use_container_width=True
-                ):
-                    st.session_state["admin_page"] = pagina
-                    st.rerun()
-
-    # ========================================================
-    # ORGANIZACIONES
-    # ========================================================
-
-    elif current_page == "Organizaciones":
-
-        st.subheader("🏢 Gestión de organizaciones")
-
-        st.write(
-            "Administra las empresas clientes registradas en PRI."
+    with columnas[0]:
+        tarjeta_kpi(
+            "SUCURSALES ACTIVAS",
+            sucursales_activas,
+            "Sucursales habilitadas en PRI",
         )
 
-        st.divider()
-        st.markdown("### Registrar organización")
+    with columnas[1]:
+        tarjeta_kpi(
+            "USUARIOS REGISTRADOS",
+            len(usuarios),
+            "Perfiles existentes en la plataforma",
+        )
 
+
+# ============================================================
+# ORGANIZACIONES
+# ============================================================
+
+def mostrar_organizaciones():
+    titulo_seccion(
+        "Gestión de organizaciones",
+        "Registra, consulta y administra las empresas clientes de PRI.",
+    )
+
+    supabase = get_supabase_client()
+
+    with st.expander("＋ Registrar organización", expanded=False):
         with st.form("form_crear_organizacion"):
-
-            nombre = st.text_input(
-                "Nombre de la organización",
-                placeholder="Ej. Supermercados de Panamá"
-            )
-
-            correo = st.text_input(
-                "Correo de contacto",
-                placeholder="contacto@empresa.com"
-            )
-
+            nombre = st.text_input("Nombre de la organización")
+            correo = st.text_input("Correo de contacto")
             plan = st.selectbox(
-                "Plan",
-                ["free", "basic", "professional", "enterprise"]
+                "Plan de suscripción",
+                ["free", "basic", "pro", "enterprise"],
             )
+            activa = st.checkbox("Organización activa", value=True)
 
-            crear = st.form_submit_button(
+            enviar = st.form_submit_button(
                 "Registrar organización",
-                use_container_width=True
+                use_container_width=True,
             )
 
-            if crear:
-
+            if enviar:
                 nombre = nombre.strip()
                 correo = correo.strip().lower()
-                slug = generar_slug(nombre)
 
-                if not nombre or not slug:
-                    st.error("Ingresa un nombre válido.")
-
-                elif correo and not correo_valido(correo):
+                if not nombre:
+                    st.error("El nombre es obligatorio.")
+                elif not correo_valido(correo):
                     st.error("El correo electrónico no es válido.")
+                else:
+                    slug = generar_slug(nombre)
 
+                    try:
+                        if registro_existe("organizations", "slug", slug):
+                            st.error(
+                                "Ya existe una organización con ese nombre "
+                                "o identificador."
+                            )
+                        else:
+                            supabase.table("organizations").insert({
+                                "name": nombre,
+                                "slug": slug,
+                                "contact_email": correo or None,
+                                "subscription_plan": plan,
+                                "is_active": activa,
+                            }).execute()
+
+                            guardar_cambio(
+                                "Organización registrada correctamente."
+                            )
+
+                    except Exception as error:
+                        mostrar_error(error, "No se pudo crear la organización")
+
+    st.divider()
+
+    st.subheader("Organizaciones registradas")
+
+    organizaciones = obtener_datos("organizations")
+
+    busqueda = st.text_input(
+        "Buscar organización",
+        placeholder="Nombre, correo o slug...",
+        key="buscar_organizacion",
+    )
+
+    filtradas = organizaciones
+
+    if busqueda.strip():
+        termino = busqueda.strip().lower()
+        filtradas = [
+            org for org in organizaciones
+            if termino in str(org.get("name", "")).lower()
+            or termino in str(org.get("contact_email", "")).lower()
+            or termino in str(org.get("slug", "")).lower()
+        ]
+
+    if filtradas:
+        tabla = [
+            {
+                "ID": org.get("id"),
+                "Organización": org.get("name"),
+                "Slug": org.get("slug"),
+                "Correo": org.get("contact_email"),
+                "Plan": org.get("subscription_plan"),
+                "Estado": (
+                    "Activa" if org.get("is_active") else "Inactiva"
+                ),
+            }
+            for org in filtradas
+        ]
+
+        st.dataframe(
+            tabla,
+            use_container_width=True,
+            hide_index=True,
+        )
+    else:
+        st.info("No se encontraron organizaciones.")
+
+    st.divider()
+    st.subheader("Administrar organización")
+
+    if not organizaciones:
+        st.info("No hay organizaciones para administrar.")
+        return
+
+    opciones = {
+        f"{org.get('name')} (ID: {org.get('id')})": org
+        for org in organizaciones
+    }
+
+    seleccion = st.selectbox(
+        "Selecciona una organización",
+        list(opciones.keys()),
+        key="organizacion_seleccionada",
+    )
+
+    org = opciones[seleccion]
+    org_id = org.get("id")
+
+    pestañas = st.tabs([
+        "Editar",
+        "Estado",
+        "Eliminar",
+    ])
+
+    with pestañas[0]:
+        with st.form("form_editar_organizacion"):
+            nuevo_nombre = st.text_input(
+                "Nombre",
+                value=org.get("name") or "",
+            )
+            nuevo_correo = st.text_input(
+                "Correo",
+                value=org.get("contact_email") or "",
+            )
+            nuevo_slug = st.text_input(
+                "Slug",
+                value=org.get("slug") or "",
+            )
+            nuevo_plan = st.selectbox(
+                "Plan",
+                ["free", "basic", "pro", "enterprise"],
+                index=(
+                    ["free", "basic", "pro", "enterprise"].index(
+                        org.get("subscription_plan")
+                    )
+                    if org.get("subscription_plan")
+                    in ["free", "basic", "pro", "enterprise"]
+                    else 0
+                ),
+            )
+
+            guardar = st.form_submit_button(
+                "Guardar cambios",
+                use_container_width=True,
+            )
+
+            if guardar:
+                nuevo_nombre = nuevo_nombre.strip()
+                nuevo_correo = nuevo_correo.strip().lower()
+                nuevo_slug = generar_slug(nuevo_slug)
+
+                if not nuevo_nombre or not nuevo_slug:
+                    st.error("El nombre y el slug son obligatorios.")
+                elif not correo_valido(nuevo_correo):
+                    st.error("El correo electrónico no es válido.")
                 else:
                     try:
-                        supabase.table("organizations").insert({
-                            "name": nombre,
-                            "slug": slug,
-                            "contact_email": correo or None,
-                            "subscription_plan": plan,
-                            "is_active": True
-                        }).execute()
-
-                        st.success(
-                            "Organización registrada correctamente."
-                        )
-                        st.rerun()
-
-                    except Exception as e:
-                        mostrar_error(
-                            "No se pudo registrar la organización. "
-                            "Verifica que el slug no esté duplicado.",
-                            e
+                        duplicado = (
+                            supabase.table("organizations")
+                            .select("*")
+                            .eq("slug", nuevo_slug)
+                            .neq("id", org_id)
+                            .limit(1)
+                            .execute()
                         )
 
-        st.divider()
-        st.markdown("### Organizaciones registradas")
+                        if duplicado.data:
+                            st.error("Ese slug ya está siendo utilizado.")
+                        else:
+                            supabase.table("organizations").update({
+                                "name": nuevo_nombre,
+                                "slug": nuevo_slug,
+                                "contact_email": nuevo_correo or None,
+                                "subscription_plan": nuevo_plan,
+                            }).eq("id", org_id).execute()
 
-        try:
-            organizaciones = obtener_datos(
-                "organizations",
-                "id, name, slug, contact_email, "
-                "subscription_plan, is_active, created_at"
-            )
-
-            busqueda = st.text_input(
-                "🔎 Buscar organización",
-                key="buscar_organizacion",
-                placeholder="Nombre, slug o correo..."
-            ).strip().lower()
-
-            filtradas = [
-                org for org in organizaciones
-                if busqueda in str(org.get("name") or "").lower()
-                or busqueda in str(org.get("slug") or "").lower()
-                or busqueda in str(org.get("contact_email") or "").lower()
-            ]
-
-            st.caption(
-                f"Mostrando {len(filtradas)} "
-                f"de {len(organizaciones)} organizaciones."
-            )
-
-            st.dataframe(
-                [
-                    {
-                        "ID": o["id"],
-                        "Organización": o.get("name"),
-                        "Slug": o.get("slug"),
-                        "Correo": o.get("contact_email") or "—",
-                        "Plan": o.get("subscription_plan"),
-                        "Estado": (
-                            "Activa" if o.get("is_active") else "Inactiva"
-                        )
-                    }
-                    for o in filtradas
-                ],
-                use_container_width=True,
-                hide_index=True
-            )
-
-            if organizaciones:
-
-                st.divider()
-                st.markdown("### Editar organización")
-
-                opciones = {
-                    o["id"]: f'{o["name"]} (ID: {o["id"]})'
-                    for o in organizaciones
-                }
-
-                org_id = st.selectbox(
-                    "Seleccionar organización",
-                    list(opciones.keys()),
-                    format_func=lambda x: opciones[x],
-                    key="organizacion_editar"
-                )
-
-                org = next(o for o in organizaciones if o["id"] == org_id)
-
-                with st.form("form_editar_organizacion"):
-
-                    nuevo_nombre = st.text_input(
-                        "Nombre",
-                        value=org.get("name") or ""
-                    )
-
-                    nuevo_slug = st.text_input(
-                        "Slug",
-                        value=org.get("slug") or ""
-                    )
-
-                    nuevo_correo = st.text_input(
-                        "Correo",
-                        value=org.get("contact_email") or ""
-                    )
-
-                    planes = [
-                        "free", "basic", "professional", "enterprise"
-                    ]
-
-                    plan_actual = org.get("subscription_plan") or "free"
-
-                    indice = (
-                        planes.index(plan_actual)
-                        if plan_actual in planes else 0
-                    )
-
-                    nuevo_plan = st.selectbox(
-                        "Plan",
-                        planes,
-                        index=indice
-                    )
-
-                    guardar = st.form_submit_button(
-                        "Guardar cambios",
-                        use_container_width=True
-                    )
-
-                    if guardar:
-
-                        nuevo_nombre = nuevo_nombre.strip()
-                        nuevo_slug = generar_slug(nuevo_slug)
-                        nuevo_correo = nuevo_correo.strip().lower()
-
-                        if not nuevo_nombre or not nuevo_slug:
-                            st.error(
-                                "El nombre y el slug son obligatorios."
+                            guardar_cambio(
+                                "Organización actualizada correctamente."
                             )
 
-                        elif nuevo_correo and not correo_valido(nuevo_correo):
-                            st.error("El correo no es válido.")
+                    except Exception as error:
+                        mostrar_error(error, "No se pudo actualizar")
 
-                        else:
-                            try:
-                                supabase.table("organizations").update({
-                                    "name": nuevo_nombre,
-                                    "slug": nuevo_slug,
-                                    "contact_email": nuevo_correo or None,
-                                    "subscription_plan": nuevo_plan
-                                }).eq("id", org_id).execute()
-
-                                st.success("Organización actualizada.")
-                                st.rerun()
-
-                            except Exception as e:
-                                mostrar_error(
-                                    "No se pudo actualizar la organización.",
-                                    e
-                                )
-
-                # ACTIVAR / DESACTIVAR
-
-                st.markdown("### Estado de organización")
-
-                estado_actual = bool(org.get("is_active"))
-
-                if st.button(
-                    "Desactivar organización" if estado_actual
-                    else "Activar organización",
-                    key=f"estado_org_{org_id}"
-                ):
-
-                    try:
-                        supabase.table("organizations").update({
-                            "is_active": not estado_actual
-                        }).eq("id", org_id).execute()
-
-                        st.success("Estado actualizado.")
-                        st.rerun()
-
-                    except Exception as e:
-                        mostrar_error("No se pudo cambiar el estado.", e)
-
-                # ELIMINACIÓN SEGURA
-
-                st.markdown("### Eliminar organización")
-
-                confirmar_org = st.checkbox(
-                    "Confirmo que deseo eliminar esta organización.",
-                    key=f"confirmar_org_{org_id}"
-                )
-
-                if st.button(
-                    "Eliminar organización",
-                    key=f"eliminar_org_{org_id}",
-                    disabled=not confirmar_org
-                ):
-
-                    try:
-                        dependencias = [
-                            ("Supermarkets", "organization_id"),
-                            ("organization_members", "organization_id")
-                        ]
-
-                        encontrada = False
-
-                        for tabla, columna in dependencias:
-                            if verificar_dependencias(tabla, columna, org_id):
-                                encontrada = True
-                                break
-
-                        if encontrada:
-                            st.error(
-                                "No se puede eliminar: la organización "
-                                "tiene sucursales o miembros asociados."
-                            )
-
-                        else:
-                            supabase.table("organizations").delete().eq(
-                                "id", org_id
-                            ).execute()
-
-                            st.success("Organización eliminada.")
-                            st.rerun()
-
-                    except Exception as e:
-                        mostrar_error(
-                            "No se pudo verificar o eliminar la "
-                            "organización. No se realizó una eliminación "
-                            "insegura.",
-                            e
-                        )
-
-        except Exception as e:
-            mostrar_error("No se pudieron cargar las organizaciones.", e)
-
-    # ========================================================
-    # SUPERMERCADOS
-    # ========================================================
-
-    elif current_page == "Supermercados":
-
-        st.subheader("🏬 Gestión de supermercados")
+    with pestañas[1]:
+        estado_actual = bool(org.get("is_active"))
 
         st.write(
-            "Administra las sucursales asociadas a las organizaciones."
+            f"Estado actual: **{'Activa' if estado_actual else 'Inactiva'}**"
         )
 
-        st.divider()
+        if estado_actual:
+            if st.button(
+                "Desactivar organización",
+                key="desactivar_organizacion",
+            ):
+                try:
+                    supabase.table("organizations").update({
+                        "is_active": False
+                    }).eq("id", org_id).execute()
 
-        try:
+                    guardar_cambio("Organización desactivada.")
+                except Exception as error:
+                    mostrar_error(error)
+        else:
+            if st.button(
+                "Activar organización",
+                key="activar_organizacion",
+            ):
+                try:
+                    supabase.table("organizations").update({
+                        "is_active": True
+                    }).eq("id", org_id).execute()
 
-            organizaciones = obtener_datos(
-                "organizations",
-                "id, name, slug, subscription_plan, is_active"
+                    guardar_cambio("Organización activada.")
+                except Exception as error:
+                    mostrar_error(error)
+
+    with pestañas[2]:
+        st.warning(
+            "La eliminación es permanente. No se puede eliminar una "
+            "organización que tenga sucursales o miembros asociados."
+        )
+
+        confirmar = st.checkbox(
+            "Confirmo que deseo eliminar esta organización.",
+            key="confirmar_eliminar_organizacion",
+        )
+
+        if st.button(
+            "Eliminar organización",
+            disabled=not confirmar,
+            key="eliminar_organizacion",
+        ):
+            permitido, motivo = puede_eliminar_organizacion(org_id)
+
+            if not permitido:
+                st.error(motivo)
+            else:
+                try:
+                    supabase.table("organizations").delete().eq(
+                        "id", org_id
+                    ).execute()
+
+                    guardar_cambio("Organización eliminada.")
+                except Exception as error:
+                    mostrar_error(
+                        error,
+                        "No se pudo eliminar la organización",
+                    )
+
+
+# ============================================================
+# SUCURSALES / SUPERMERCADOS
+# ============================================================
+
+def mostrar_supermercados():
+    titulo_seccion(
+        "Gestión de sucursales",
+        "Administra las sucursales vinculadas a cada organización.",
+    )
+
+    supabase = get_supabase_client()
+
+    organizaciones = obtener_datos("organizations")
+    supermercados = obtener_datos("Supermarkets")
+
+    organizaciones_activas = [
+        org for org in organizaciones if org.get("is_active")
+    ]
+
+    with st.expander("＋ Registrar sucursal", expanded=False):
+        if not organizaciones_activas:
+            st.warning(
+                "Primero debes registrar y activar una organización."
             )
+        else:
+            opciones_org = {
+                f"{org.get('name')} (ID: {org.get('id')})": org
+                for org in organizaciones_activas
+            }
 
-            organizaciones_activas = [
-                o for o in organizaciones if o.get("is_active")
-            ]
+            with st.form("form_crear_sucursal"):
+                organizacion_label = st.selectbox(
+                    "Organización",
+                    list(opciones_org.keys()),
+                )
+                nombre = st.text_input("Nombre de la sucursal")
+                correo = st.text_input("Correo de contacto")
+                activa = st.checkbox("Sucursal activa", value=True)
 
-            if not organizaciones_activas:
-                st.warning(
-                    "No existen organizaciones activas. "
-                    "Registra o activa una organización primero."
+                enviar = st.form_submit_button(
+                    "Registrar sucursal",
+                    use_container_width=True,
                 )
 
-            else:
+                if enviar:
+                    nombre = nombre.strip()
+                    correo = correo.strip().lower()
+                    org = opciones_org[organizacion_label]
 
-                opciones_org = {
-                    o["id"]: o["name"] for o in organizaciones_activas
-                }
+                    if not nombre:
+                        st.error("El nombre de la sucursal es obligatorio.")
+                    elif not correo_valido(correo):
+                        st.error("El correo electrónico no es válido.")
+                    else:
+                        org_slug = generar_slug(org.get("slug") or org.get("name"))
+                        branch_slug = generar_slug(nombre)
+                        slug = f"{org_slug}-{branch_slug}"
 
-                st.markdown("### Registrar nueva sucursal")
-
-                with st.form("form_crear_sucursal"):
-
-                    nombre = st.text_input(
-                        "Nombre de la sucursal",
-                        placeholder="Ej. Sucursal Santiago"
-                    )
-
-                    correo = st.text_input(
-                        "Correo de contacto",
-                        placeholder="sucursal@empresa.com"
-                    )
-
-                    org_id = st.selectbox(
-                        "Organización",
-                        list(opciones_org.keys()),
-                        format_func=lambda x: opciones_org[x]
-                    )
-
-                    crear = st.form_submit_button(
-                        "Registrar sucursal",
-                        use_container_width=True
-                    )
-
-                    if crear:
-
-                        nombre = nombre.strip()
-                        correo = correo.strip().lower()
-
-                        if not nombre:
-                            st.error("Ingresa el nombre de la sucursal.")
-
-                        elif correo and not correo_valido(correo):
-                            st.error("El correo no es válido.")
-
-                        else:
-
-                            try:
-                                org = next(
-                                    o for o in organizaciones_activas
-                                    if o["id"] == org_id
+                        try:
+                            if registro_existe("Supermarkets", "slug", slug):
+                                st.error(
+                                    "Ya existe una sucursal con ese slug."
                                 )
-
-                                slug_sucursal = generar_slug(nombre)
-                                slug = f'{org["slug"]}-{slug_sucursal}'
-
+                            else:
                                 supabase.table("Supermarkets").insert({
                                     "name": nombre,
                                     "slug": slug,
                                     "contact_email": correo or None,
-                                    "organization_id": org_id,
+                                    "is_active": activa,
                                     "subscription_plan": (
                                         org.get("subscription_plan") or "free"
                                     ),
-                                    "is_active": True
+                                    "organization_id": org.get("id"),
                                 }).execute()
 
-                                st.success(
+                                guardar_cambio(
                                     "Sucursal registrada correctamente."
                                 )
-                                st.rerun()
 
-                            except Exception as e:
-                                mostrar_error(
-                                    "No se pudo registrar la sucursal. "
-                                    "Comprueba los datos y el slug.",
-                                    e
-                                )
+                        except Exception as error:
+                            mostrar_error(error, "No se pudo crear la sucursal")
 
-            st.divider()
-            st.markdown("### Sucursales registradas")
+    st.divider()
+    st.subheader("Sucursales registradas")
 
-            supermercados = obtener_datos(
-                "Supermarkets",
-                "id, name, slug, contact_email, "
-                "is_active, subscription_plan, organization_id"
-            )
+    busqueda = st.text_input(
+        "Buscar sucursal",
+        placeholder="Nombre, correo, slug u organización...",
+        key="buscar_sucursal",
+    )
 
-            mapa_org = {
-                o["id"]: o["name"] for o in organizaciones
+    org_por_id = {
+        org.get("id"): org.get("name")
+        for org in organizaciones
+    }
+
+    filtradas = supermercados
+
+    if busqueda.strip():
+        termino = busqueda.strip().lower()
+
+        filtradas = [
+            suc for suc in supermercados
+            if termino in str(suc.get("name", "")).lower()
+            or termino in str(suc.get("contact_email", "")).lower()
+            or termino in str(suc.get("slug", "")).lower()
+            or termino in str(
+                org_por_id.get(suc.get("organization_id"), "")
+            ).lower()
+        ]
+
+    if filtradas:
+        tabla = [
+            {
+                "ID": suc.get("id"),
+                "Sucursal": suc.get("name"),
+                "Organización": org_por_id.get(
+                    suc.get("organization_id"), "Sin organización"
+                ),
+                "Slug": suc.get("slug"),
+                "Correo": suc.get("contact_email"),
+                "Plan": suc.get("subscription_plan"),
+                "Estado": (
+                    "Activa" if suc.get("is_active") else "Inactiva"
+                ),
             }
+            for suc in filtradas
+        ]
 
-            busqueda = st.text_input(
-                "🔎 Buscar sucursal",
-                key="buscar_sucursal",
-                placeholder="Nombre, correo o slug..."
-            ).strip().lower()
+        st.dataframe(
+            tabla,
+            use_container_width=True,
+            hide_index=True,
+        )
+    else:
+        st.info("No se encontraron sucursales.")
 
-            filtrados = [
-                s for s in supermercados
-                if busqueda in str(s.get("name") or "").lower()
-                or busqueda in str(s.get("slug") or "").lower()
-                or busqueda in str(s.get("contact_email") or "").lower()
-                or busqueda in str(
-                    mapa_org.get(s.get("organization_id"), "")
-                ).lower()
-            ]
+    st.divider()
+    st.subheader("Administrar sucursal")
 
-            st.caption(
-                f"Mostrando {len(filtrados)} "
-                f"de {len(supermercados)} sucursales."
+    if not supermercados:
+        st.info("No hay sucursales registradas.")
+        return
+
+    opciones_suc = {
+        f"{suc.get('name')} (ID: {suc.get('id')})": suc
+        for suc in supermercados
+    }
+
+    seleccion = st.selectbox(
+        "Selecciona una sucursal",
+        list(opciones_suc.keys()),
+        key="sucursal_seleccionada",
+    )
+
+    suc = opciones_suc[seleccion]
+    suc_id = suc.get("id")
+
+    pestañas = st.tabs([
+        "Editar",
+        "Estado",
+        "Eliminar",
+    ])
+
+    with pestañas[0]:
+        with st.form("form_editar_sucursal"):
+            nuevo_nombre = st.text_input(
+                "Nombre",
+                value=suc.get("name") or "",
+            )
+            nuevo_correo = st.text_input(
+                "Correo",
+                value=suc.get("contact_email") or "",
             )
 
-            st.dataframe(
-                [
-                    {
-                        "ID": s["id"],
-                        "Sucursal": s.get("name"),
-                        "Organización": mapa_org.get(
-                            s.get("organization_id"), "—"
-                        ),
-                        "Slug": s.get("slug"),
-                        "Correo": s.get("contact_email") or "—",
-                        "Plan": s.get("subscription_plan"),
-                        "Estado": (
-                            "Activa" if s.get("is_active") else "Inactiva"
-                        )
-                    }
-                    for s in filtrados
-                ],
+            org_actual = org_por_id.get(
+                suc.get("organization_id"),
+                "Organización no encontrada",
+            )
+
+            st.text_input(
+                "Organización vinculada",
+                value=org_actual,
+                disabled=True,
+            )
+
+            guardar = st.form_submit_button(
+                "Guardar cambios",
                 use_container_width=True,
-                hide_index=True
             )
 
-            if supermercados:
+            if guardar:
+                nuevo_nombre = nuevo_nombre.strip()
+                nuevo_correo = nuevo_correo.strip().lower()
 
-                st.divider()
-                st.markdown("### Editar sucursal")
-
-                opciones_sucursales = {
-                    s["id"]: f'{s.get("name")} (ID: {s["id"]})'
-                    for s in supermercados
-                }
-
-                sucursal_id = st.selectbox(
-                    "Seleccionar sucursal",
-                    list(opciones_sucursales.keys()),
-                    format_func=lambda x: opciones_sucursales[x],
-                    key="sucursal_editar"
-                )
-
-                sucursal = next(
-                    s for s in supermercados if s["id"] == sucursal_id
-                )
-
-                st.info(
-                    "La organización de una sucursal no se puede cambiar "
-                    "desde este formulario. Esto protege la integridad "
-                    "de los datos históricos y la separación entre clientes."
-                )
-
-                with st.form("form_editar_sucursal"):
-
-                    nuevo_nombre = st.text_input(
-                        "Nombre",
-                        value=sucursal.get("name") or ""
-                    )
-
-                    nuevo_correo = st.text_input(
-                        "Correo",
-                        value=sucursal.get("contact_email") or ""
-                    )
-
-                    guardar = st.form_submit_button(
-                        "Guardar cambios",
-                        use_container_width=True
-                    )
-
-                    if guardar:
-
-                        nuevo_nombre = nuevo_nombre.strip()
-                        nuevo_correo = nuevo_correo.strip().lower()
-
-                        if not nuevo_nombre:
-                            st.error("El nombre es obligatorio.")
-
-                        elif nuevo_correo and not correo_valido(nuevo_correo):
-                            st.error("El correo no es válido.")
-
-                        else:
-                            try:
-                                org = next(
-                                    (
-                                        o for o in organizaciones
-                                        if o["id"] == sucursal.get(
-                                            "organization_id"
-                                        )
-                                    ),
-                                    None
-                                )
-
-                                if not org:
-                                    st.error(
-                                        "No se encontró la organización "
-                                        "de esta sucursal."
-                                    )
-
-                                else:
-                                    nuevo_slug = (
-                                        f'{org["slug"]}-'
-                                        f'{generar_slug(nuevo_nombre)}'
-                                    )
-
-                                    supabase.table("Supermarkets").update({
-                                        "name": nuevo_nombre,
-                                        "slug": nuevo_slug,
-                                        "contact_email": nuevo_correo or None
-                                    }).eq("id", sucursal_id).execute()
-
-                                    st.success("Sucursal actualizada.")
-                                    st.rerun()
-
-                            except Exception as e:
-                                mostrar_error(
-                                    "No se pudo actualizar la sucursal.",
-                                    e
-                                )
-
-                # ACTIVAR / DESACTIVAR
-
-                st.markdown("### Estado de sucursal")
-
-                estado = bool(sucursal.get("is_active"))
-
-                if st.button(
-                    "Desactivar sucursal" if estado else "Activar sucursal",
-                    key=f"estado_sucursal_{sucursal_id}"
-                ):
-
+                if not nuevo_nombre:
+                    st.error("El nombre es obligatorio.")
+                elif not correo_valido(nuevo_correo):
+                    st.error("El correo electrónico no es válido.")
+                else:
                     try:
-                        supabase.table("Supermarkets").update({
-                            "is_active": not estado
-                        }).eq("id", sucursal_id).execute()
+                        org = next(
+                            (
+                                item for item in organizaciones
+                                if item.get("id") == suc.get("organization_id")
+                            ),
+                            None,
+                        )
 
-                        st.success("Estado actualizado.")
-                        st.rerun()
-
-                    except Exception as e:
-                        mostrar_error("No se pudo cambiar el estado.", e)
-
-                # ELIMINAR SUCURSAL
-
-                st.markdown("### Eliminar sucursal")
-
-                st.warning(
-                    "Solo se podrán eliminar sucursales sin usuarios, "
-                    "ventas, inventario, productos ni registros asociados."
-                )
-
-                confirmar = st.checkbox(
-                    "Confirmo que deseo eliminar esta sucursal.",
-                    key=f"confirmar_sucursal_{sucursal_id}"
-                )
-
-                if st.button(
-                    "Eliminar sucursal",
-                    key=f"eliminar_sucursal_{sucursal_id}",
-                    disabled=not confirmar
-                ):
-
-                    dependencias = [
-                        ("profiles", "supermarket_id"),
-                        ("user_supermarket_access", "supermarket_id"),
-                        ("products", "supermarket_id"),
-                        ("sales", "supermarket_id"),
-                        ("sale_items", "supermarket_id"),
-                        ("daily_sales", "supermarket_id"),
-                        ("inventory", "supermarket_id"),
-                        ("csv_imports", "supermarket_id"),
-                        ("price_history", "supermarket_id"),
-                        ("audit_logs", "supermarket_id")
-                    ]
-
-                    try:
-                        encontrada = None
-
-                        for tabla, columna in dependencias:
-                            if verificar_dependencias(
-                                tabla, columna, sucursal_id
-                            ):
-                                encontrada = tabla
-                                break
-
-                        if encontrada:
+                        if not org:
                             st.error(
-                                "No se puede eliminar. Hay registros "
-                                f"asociados en la tabla {encontrada}."
+                                "No se encontró la organización vinculada."
+                            )
+                        else:
+                            org_slug = generar_slug(
+                                org.get("slug") or org.get("name")
+                            )
+                            branch_slug = generar_slug(nuevo_nombre)
+                            nuevo_slug = f"{org_slug}-{branch_slug}"
+
+                            duplicado = (
+                                supabase.table("Supermarkets")
+                                .select("*")
+                                .eq("slug", nuevo_slug)
+                                .neq("id", suc_id)
+                                .limit(1)
+                                .execute()
                             )
 
-                        else:
-                            supabase.table("Supermarkets").delete().eq(
-                                "id", sucursal_id
-                            ).execute()
+                            if duplicado.data:
+                                st.error(
+                                    "Ya existe otra sucursal con ese slug."
+                                )
+                            else:
+                                supabase.table("Supermarkets").update({
+                                    "name": nuevo_nombre,
+                                    "slug": nuevo_slug,
+                                    "contact_email": nuevo_correo or None,
+                                    "subscription_plan": (
+                                        org.get("subscription_plan") or "free"
+                                    ),
+                                }).eq("id", suc_id).execute()
 
-                            st.success("Sucursal eliminada.")
-                            st.rerun()
+                                guardar_cambio(
+                                    "Sucursal actualizada correctamente."
+                                )
 
-                    except Exception as e:
-                        mostrar_error(
-                            "No se pudo comprobar que la sucursal "
-                            "esté libre de dependencias. No se eliminó.",
-                            e
-                        )
+                    except Exception as error:
+                        mostrar_error(error, "No se pudo actualizar la sucursal")
 
-        except Exception as e:
-            mostrar_error("No se pudieron cargar los supermercados.", e)
-
-    # ========================================================
-    # USUARIOS
-    # ========================================================
-
-    elif current_page == "Usuarios":
-
-        st.subheader("👥 Gestión global de usuarios")
+    with pestañas[1]:
+        estado_actual = bool(suc.get("is_active"))
 
         st.write(
-            "Administra las cuentas y los perfiles "
-            "de los usuarios registrados en PRI."
+            f"Estado actual: **{'Activa' if estado_actual else 'Inactiva'}**"
         )
 
-        st.divider()
-        st.markdown("### Registrar Owner de una organización")
+        if estado_actual:
+            if st.button(
+                "Desactivar sucursal",
+                key="desactivar_sucursal",
+            ):
+                try:
+                    supabase.table("Supermarkets").update({
+                        "is_active": False
+                    }).eq("id", suc_id).execute()
 
-        st.info(
-            "El Super Admin registra el Owner inicial. "
-            "Después, el Owner podrá administrar los empleados "
-            "de su propia organización."
-        )
+                    guardar_cambio("Sucursal desactivada.")
+                except Exception as error:
+                    mostrar_error(error)
+        else:
+            if st.button(
+                "Activar sucursal",
+                key="activar_sucursal",
+            ):
+                try:
+                    supabase.table("Supermarkets").update({
+                        "is_active": True
+                    }).eq("id", suc_id).execute()
 
+                    guardar_cambio("Sucursal activada.")
+                except Exception as error:
+                    mostrar_error(error)
+
+    with pestañas[2]:
         st.warning(
-            "La creación de Owners está protegida temporalmente. "
-            "Antes de habilitarla debemos validar el flujo de Auth, "
-            "organization_members, role_id y user_supermarket_access. "
-            "No se crearán cuentas incompletas."
+            "La eliminación es permanente. Solo se permite si no existen "
+            "usuarios, ventas, productos, inventario ni otros registros "
+            "relacionados con esta sucursal."
         )
 
-        st.divider()
-        st.markdown("### Usuarios registrados")
+        confirmar = st.checkbox(
+            "Confirmo que deseo eliminar esta sucursal.",
+            key="confirmar_eliminar_sucursal",
+        )
 
-        try:
+        if st.button(
+            "Eliminar sucursal",
+            disabled=not confirmar,
+            key="eliminar_sucursal",
+        ):
+            permitido, motivo = puede_eliminar_sucursal(suc_id)
 
-            usuarios = obtener_datos(
-                "profiles",
-                "id, full_name, role, is_active, "
-                "supermarket_id, created_at"
-            )
-
-            usuarios.sort(
-                key=lambda x: x.get("created_at") or "",
-                reverse=True
-            )
-
-            if usuarios:
-
-                busqueda = st.text_input(
-                    "🔎 Buscar usuario",
-                    placeholder="Nombre, rol o UUID...",
-                    key="buscar_usuario_global"
-                ).strip().lower()
-
-                filtrados = [
-                    u for u in usuarios
-                    if busqueda in str(u.get("full_name") or "").lower()
-                    or busqueda in str(u.get("role") or "").lower()
-                    or busqueda in str(u.get("id") or "").lower()
-                ]
-
-                st.caption(
-                    f"Mostrando {len(filtrados)} "
-                    f"de {len(usuarios)} usuarios."
-                )
-
-                st.dataframe(
-                    [
-                        {
-                            "Nombre": u.get("full_name") or "—",
-                            "Rol": u.get("role") or "—",
-                            "Sucursal principal": (
-                                u.get("supermarket_id") or "—"
-                            ),
-                            "Estado": (
-                                "Activo" if u.get("is_active") else "Inactivo"
-                            ),
-                            "UUID": u.get("id")
-                        }
-                        for u in filtrados
-                    ],
-                    use_container_width=True,
-                    hide_index=True
-                )
-
-                st.divider()
-                st.markdown("### Detalle de usuario")
-
-                opciones = {
-                    u["id"]: (
-                        f'{u.get("full_name") or "Sin nombre"} '
-                        f'({u.get("role") or "Sin rol"})'
-                    )
-                    for u in usuarios
-                }
-
-                usuario_id = st.selectbox(
-                    "Seleccionar usuario",
-                    list(opciones.keys()),
-                    format_func=lambda x: opciones[x],
-                    key="admin_usuario_seleccionado"
-                )
-
-                usuario = next(
-                    u for u in usuarios if u["id"] == usuario_id
-                )
-
-                col1, col2, col3 = st.columns(3)
-
-                with col1:
-                    st.metric("Nombre", usuario.get("full_name") or "—")
-
-                with col2:
-                    st.metric("Rol", usuario.get("role") or "—")
-
-                with col3:
-                    st.metric(
-                        "Estado",
-                        "Activo" if usuario.get("is_active") else "Inactivo"
-                    )
-
-                st.caption(f'UUID: {usuario["id"]}')
-
+            if not permitido:
+                st.error(motivo)
             else:
-                st.info("No hay usuarios registrados.")
+                try:
+                    supabase.table("Supermarkets").delete().eq(
+                        "id", suc_id
+                    ).execute()
 
-        except Exception as e:
-            mostrar_error("No se pudieron cargar los usuarios.", e)
+                    guardar_cambio("Sucursal eliminada correctamente.")
+                except Exception as error:
+                    mostrar_error(error, "No se pudo eliminar la sucursal")
 
-    # ========================================================
-    # SUSCRIPCIONES
-    # ========================================================
 
-    elif current_page == "Suscripciones":
+# ============================================================
+# USUARIOS
+# ============================================================
 
-        st.subheader("💳 Planes y suscripciones")
+def mostrar_usuarios():
+    titulo_seccion(
+        "Gestión global de usuarios",
+        "Consulta los perfiles registrados en Panama Retail Intelligence.",
+    )
 
-        st.info(
-            "Aquí construiremos la administración comercial "
-            "de los planes de PRI."
+    usuarios = obtener_datos("profiles")
+
+    busqueda = st.text_input(
+        "Buscar usuario",
+        placeholder="Nombre, rol o identificador...",
+        key="buscar_usuario",
+    )
+
+    filtrados = usuarios
+
+    if busqueda.strip():
+        termino = busqueda.strip().lower()
+
+        filtrados = [
+            usuario for usuario in usuarios
+            if termino in str(usuario.get("full_name", "")).lower()
+            or termino in str(usuario.get("role", "")).lower()
+            or termino in str(usuario.get("id", "")).lower()
+        ]
+
+    if filtrados:
+        tabla = [
+            {
+                "ID": usuario.get("id"),
+                "Nombre": usuario.get("full_name"),
+                "Rol": usuario.get("role"),
+                "Sucursal principal": usuario.get("supermarket_id"),
+                "Estado": (
+                    "Activo" if usuario.get("is_active") else "Inactivo"
+                ),
+            }
+            for usuario in filtrados
+        ]
+
+        st.dataframe(
+            tabla,
+            use_container_width=True,
+            hide_index=True,
+        )
+    else:
+        st.info("No se encontraron usuarios.")
+
+    st.divider()
+    st.subheader("Detalle de usuario")
+
+    if usuarios:
+        opciones = {
+            f"{usuario.get('full_name') or 'Sin nombre'} "
+            f"({str(usuario.get('id'))[:8]}...)": usuario
+            for usuario in usuarios
+        }
+
+        seleccion = st.selectbox(
+            "Selecciona un usuario",
+            list(opciones.keys()),
+            key="usuario_seleccionado",
         )
 
-        st.write("Planes previstos:")
+        usuario = opciones[seleccion]
 
-        st.markdown("""
-        - **Free:** acceso inicial.
-        - **Basic:** herramientas esenciales.
-        - **Professional:** analítica avanzada.
-        - **Enterprise:** solución empresarial.
-        """)
-
-        st.caption(
-            "Los planes son una propuesta de estructura comercial. "
-            "No se han implementado cobros ni renovaciones automáticas."
+        st.write("**Nombre:**", usuario.get("full_name") or "Sin nombre")
+        st.write("**ID:**", usuario.get("id"))
+        st.write("**Rol:**", usuario.get("role"))
+        st.write(
+            "**Sucursal principal:**",
+            usuario.get("supermarket_id") or "Sin sucursal asignada",
+        )
+        st.write(
+            "**Estado:**",
+            "Activo" if usuario.get("is_active") else "Inactivo",
         )
 
-    # ========================================================
-    # CONFIGURACIÓN
-    # ========================================================
+    st.info(
+        "La creación de Owners y la administración de credenciales se "
+        "mantienen pendientes de validar mediante el flujo seguro de "
+        "Supabase Auth y organization_members. Esta sección es de consulta "
+        "global por ahora."
+    )
 
-    elif current_page == "Configuración":
 
-        st.subheader("⚙️ Configuración de PRI")
+# ============================================================
+# SUSCRIPCIONES
+# ============================================================
 
-        st.info(
-            "Aquí construiremos los ajustes globales "
-            "y controles de la plataforma."
+def mostrar_suscripciones():
+    titulo_seccion(
+        "Planes y suscripciones",
+        "Vista general de los planes configurados en PRI.",
+    )
+
+    st.info(
+        "La gestión comercial de suscripciones se habilitará en una "
+        "siguiente etapa. Por ahora, el plan se configura desde la "
+        "administración de cada organización."
+    )
+
+    organizaciones = obtener_datos("organizations")
+
+    if organizaciones:
+        tabla = [
+            {
+                "Organización": org.get("name"),
+                "Plan": org.get("subscription_plan") or "free",
+                "Estado": (
+                    "Activa" if org.get("is_active") else "Inactiva"
+                ),
+            }
+            for org in organizaciones
+        ]
+
+        st.dataframe(
+            tabla,
+            use_container_width=True,
+            hide_index=True,
         )
 
-    # ========================================================
-    # PIE DE PÁGINA
-    # ========================================================
+
+# ============================================================
+# CONFIGURACIÓN
+# ============================================================
+
+def mostrar_configuracion():
+    titulo_seccion(
+        "Configuración",
+        "Información general y estado de la plataforma PRI.",
+    )
+
+    st.subheader("Información del sistema")
+
+    st.write("**Producto:** Panama Retail Intelligence")
+    st.write("**Arquitectura:** Streamlit + Supabase")
+    st.write("**Modelo:** SaaS multi-organización")
+    st.write("**Acceso:** Super Admin")
 
     st.divider()
 
-    st.caption(
-        "PRI · Panama Retail Intelligence · Panel de administración"
+    st.subheader("Seguridad")
+
+    st.success("La administración utiliza el cliente configurado de Supabase.")
+    st.info(
+        "Las políticas RLS de Supabase deben permanecer habilitadas. "
+        "No se deben desactivar para resolver errores de permisos."
     )
+
+    st.divider()
+
+    st.subheader("Operaciones")
+
+    if st.button("Actualizar datos de la sesión"):
+        st.rerun()
+
+
+# ============================================================
+# PANEL PRINCIPAL SUPER ADMIN
+# ============================================================
+
+def show_super_admin():
+    aplicar_estilos()
+
+    try:
+        supabase = get_supabase_client()
+    except Exception as error:
+        st.error("No se pudo conectar con Supabase.")
+        st.exception(error)
+        return
+
+    st.sidebar.markdown(
+        """
+        <div class="pri-brand">PRI</div>
+        <div class="pri-subtitle">PANAMA RETAIL INTELLIGENCE</div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.sidebar.divider()
+    st.sidebar.caption("PANEL DE ADMINISTRACIÓN")
+
+    paginas = [
+        "Inicio",
+        "Organizaciones",
+        "Supermercados",
+        "Usuarios",
+        "Suscripciones",
+        "Configuración",
+    ]
+
+    if "pri_super_admin_page" not in st.session_state:
+        st.session_state["pri_super_admin_page"] = "Inicio"
+
+    for pagina in paginas:
+        if st.sidebar.button(
+            pagina,
+            key=f"nav_super_admin_{pagina}",
+            use_container_width=True,
+        ):
+            st.session_state["pri_super_admin_page"] = pagina
+
+    st.sidebar.divider()
+    st.sidebar.caption("SESIÓN ACTUAL")
+
+    nombre_usuario = st.session_state.get(
+        "full_name",
+        st.session_state.get("user_name", "Super Admin"),
+    )
+
+    st.sidebar.write(f"**{nombre_usuario}**")
+    st.sidebar.caption("Super Admin")
+
+    pagina_actual = st.session_state["pri_super_admin_page"]
+
+    if pagina_actual == "Inicio":
+        mostrar_inicio()
+
+    elif pagina_actual == "Organizaciones":
+        mostrar_organizaciones()
+
+    elif pagina_actual == "Supermercados":
+        mostrar_supermercados()
+
+    elif pagina_actual == "Usuarios":
+        mostrar_usuarios()
+
+    elif pagina_actual == "Suscripciones":
+        mostrar_suscripciones()
+
+    elif pagina_actual == "Configuración":
+        mostrar_configuracion()
