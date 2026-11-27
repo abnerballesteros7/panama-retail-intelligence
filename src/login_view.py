@@ -6,12 +6,18 @@ from src.supabase_client import get_supabase_client
 from src.turnstile import show_turnstile
 
 
-def _capturar_tokens_invitacion():
+def _obtener_url_pri():
+    url = st.secrets.get(
+        "APP_URL",
+        "https://panama-retail-intelligence.streamlit.app/"
+    )
+    return str(url).strip().rstrip("/") + "/"
+
+
+def _capturar_tokens_autenticacion():
     """
-    Supabase usa el enlace predeterminado de invitación y devuelve la sesión
-    en el fragmento URL (#access_token=...). El fragmento no llega al servidor,
-    por lo que lo trasladamos temporalmente a parámetros de consulta para que
-    Streamlit pueda intercambiarlo por una sesión validada.
+    Captura los tokens que Supabase devuelve en el fragmento de la URL
+    después de aceptar una invitación o recuperar una contraseña.
     """
     components.html(
         """
@@ -23,7 +29,8 @@ def _capturar_tokens_invitacion():
                 if (!hash || !hash.includes("access_token=")) return;
 
                 const tokens = new URLSearchParams(hash.substring(1));
-                if (tokens.get("type") !== "invite") return;
+                const authType = tokens.get("type");
+                if (!["invite", "recovery"].includes(authType)) return;
 
                 const accessToken = tokens.get("access_token");
                 const refreshToken = tokens.get("refresh_token");
@@ -31,14 +38,17 @@ def _capturar_tokens_invitacion():
 
                 const target = new URL(parentWindow.location.href);
                 target.hash = "";
-                target.searchParams.set("pri_invite_access_token", accessToken);
-                target.searchParams.set("pri_invite_refresh_token", refreshToken);
-                target.searchParams.set("pri_invite_type", "invite");
+                target.searchParams.set("pri_auth_access_token", accessToken);
+                target.searchParams.set("pri_auth_refresh_token", refreshToken);
+                target.searchParams.set("pri_auth_type", authType);
 
                 parentWindow.history.replaceState({}, "", target.toString());
                 parentWindow.location.reload();
             } catch (error) {
-                console.error("No se pudo procesar el retorno de invitación PRI.", error);
+                console.error(
+                    "No se pudo procesar el retorno de autenticación PRI.",
+                    error
+                );
             }
         })();
         </script>
@@ -48,27 +58,68 @@ def _capturar_tokens_invitacion():
     )
 
 
-def _procesar_enlace_invitacion():
+def _limpiar_estado_autenticacion():
+    for key in (
+        "pri_auth_verified",
+        "pri_auth_user_id",
+        "pri_auth_email",
+        "pri_auth_type",
+        "pri_invite_verified",
+        "pri_invite_user_id",
+        "pri_invite_email"
+    ):
+        st.session_state.pop(key, None)
+
+
+def _procesar_enlace_autenticacion():
     supabase = get_supabase_client()
 
-    if st.session_state.get("pri_invite_verified"):
+    if st.session_state.get("pri_auth_verified"):
         return True
 
-    access_token = st.query_params.get("pri_invite_access_token")
-    refresh_token = st.query_params.get("pri_invite_refresh_token")
-    tipo_token = st.query_params.get("pri_invite_type")
+    # Compatibilidad con una invitación que ya hubiera quedado validada
+    # durante una sesión anterior de esta versión.
+    if st.session_state.get("pri_invite_verified"):
+        st.session_state["pri_auth_verified"] = True
+        st.session_state["pri_auth_user_id"] = st.session_state.get(
+            "pri_invite_user_id"
+        )
+        st.session_state["pri_auth_email"] = st.session_state.get(
+            "pri_invite_email", ""
+        )
+        st.session_state["pri_auth_type"] = "invite"
+        return True
+
+    access_token = st.query_params.get("pri_auth_access_token")
+    refresh_token = st.query_params.get("pri_auth_refresh_token")
+    auth_type = st.query_params.get("pri_auth_type")
+
+    # Compatibilidad con los parámetros usados por la versión anterior.
+    if not access_token:
+        access_token = st.query_params.get("pri_invite_access_token")
+        refresh_token = st.query_params.get("pri_invite_refresh_token")
+        auth_type = st.query_params.get("pri_invite_type")
 
     token_hash = st.query_params.get("token_hash")
-    tipo = st.query_params.get("type")
+    query_type = st.query_params.get("type")
 
     try:
-        if access_token and refresh_token and tipo_token == "invite":
-            respuesta = supabase.auth.set_session(access_token, refresh_token)
-        elif token_hash and tipo == "invite":
+        if (
+            access_token
+            and refresh_token
+            and auth_type in ("invite", "recovery")
+        ):
+            respuesta = supabase.auth.set_session(
+                access_token,
+                refresh_token
+            )
+            tipo_validado = auth_type
+        elif token_hash and query_type in ("invite", "recovery"):
             respuesta = supabase.auth.verify_otp({
                 "token_hash": token_hash,
-                "type": "invite"
+                "type": query_type
             })
+            tipo_validado = query_type
         else:
             return False
 
@@ -76,80 +127,164 @@ def _procesar_enlace_invitacion():
         if not usuario:
             raise Exception("El enlace no devolvió una sesión válida.")
 
-        st.session_state["pri_invite_verified"] = True
-        st.session_state["pri_invite_user_id"] = str(usuario.id)
-        st.session_state["pri_invite_email"] = usuario.email or ""
+        st.session_state["pri_auth_verified"] = True
+        st.session_state["pri_auth_user_id"] = str(usuario.id)
+        st.session_state["pri_auth_email"] = usuario.email or ""
+        st.session_state["pri_auth_type"] = tipo_validado
+
+        # Los tokens ya se intercambiaron por una sesión de Supabase.
         st.query_params.clear()
         return True
-    except Exception:
+
+    except Exception as error:
+        print(f"Error al validar enlace de autenticación PRI: {error}")
         st.error(
-            "El enlace de invitación no es válido o ha expirado. "
-            "Solicita al administrador de PRI que envíe una nueva invitación."
+            "El enlace no es válido, ya fue utilizado o ha expirado. "
+            "Solicita un nuevo enlace desde PRI."
         )
         return True
 
 
-def _mostrar_aceptacion_invitacion():
+def _mostrar_configuracion_password():
     supabase = get_supabase_client()
-    st.markdown("## Bienvenido a PRI")
-    st.markdown(
-        "Tu invitación fue validada. Crea una contraseña segura "
-        "para completar la activación de tu cuenta."
-    )
-    st.caption(f"Cuenta: {st.session_state.get('pri_invite_email', '')}")
+    tipo = st.session_state.get("pri_auth_type", "invite")
 
-    with st.form("pri_aceptar_invitacion_form"):
-        password = st.text_input("Nueva contraseña", type="password")
-        confirmar = st.text_input("Confirmar contraseña", type="password")
+    if tipo == "recovery":
+        st.markdown("## Restablecer contraseña")
+        st.markdown(
+            "Verificamos tu enlace de recuperación. "
+            "Ahora puedes crear una contraseña nueva."
+        )
+    else:
+        st.markdown("## Bienvenido a PRI")
+        st.markdown(
+            "Tu invitación fue validada. Crea una contraseña segura "
+            "para completar la activación de tu cuenta."
+        )
+
+    st.caption(
+        f"Cuenta: {st.session_state.get('pri_auth_email', '')}"
+    )
+
+    with st.form("pri_configurar_password_form"):
+        password = st.text_input(
+            "Nueva contraseña",
+            type="password"
+        )
+        confirmar = st.text_input(
+            "Confirmar contraseña",
+            type="password"
+        )
         enviar = st.form_submit_button(
-            "Establecer contraseña y acceder",
+            "Guardar contraseña y acceder",
             use_container_width=True
         )
 
     if enviar:
         if len(password) < 10:
-            st.warning("La contraseña debe tener al menos 10 caracteres.")
+            st.warning(
+                "La contraseña debe tener al menos 10 caracteres."
+            )
         elif password != confirmar:
             st.warning("Las contraseñas no coinciden.")
         else:
             try:
-                respuesta = supabase.auth.update_user({"password": password})
+                respuesta = supabase.auth.update_user({
+                    "password": password
+                })
                 usuario = respuesta.user
+
                 if not usuario:
-                    raise Exception("No se pudo actualizar la contraseña.")
+                    raise Exception(
+                        "Supabase no devolvió el usuario actualizado."
+                    )
 
                 perfil_respuesta = (
                     supabase.table("profiles")
-                    .select("id, full_name, role, is_active, supermarket_id")
+                    .select(
+                        "id, full_name, role, is_active, supermarket_id"
+                    )
                     .eq("id", str(usuario.id))
                     .single()
                     .execute()
                 )
                 perfil = perfil_respuesta.data
+
                 if not perfil or not perfil.get("is_active"):
                     supabase.auth.sign_out()
-                    raise Exception("La cuenta no tiene un perfil activo en PRI.")
+                    raise Exception(
+                        "La cuenta no tiene un perfil activo en PRI."
+                    )
 
                 st.session_state["user"] = {
                     "id": str(usuario.id),
-                    "email": usuario.email or st.session_state.get("pri_invite_email", "")
+                    "email": (
+                        usuario.email
+                        or st.session_state.get("pri_auth_email", "")
+                    )
                 }
                 st.session_state["profile"] = perfil
-                st.session_state.pop("pri_invite_verified", None)
-                st.session_state.pop("pri_invite_user_id", None)
-                st.session_state.pop("pri_invite_email", None)
-                st.success("Tu cuenta está lista. Bienvenido a PRI.")
-                st.rerun()
-            except Exception as error:
-                st.error(
-                    "No se pudo activar la cuenta. "
-                    "Comprueba el enlace e inténtalo nuevamente."
+                _limpiar_estado_autenticacion()
+
+                st.success(
+                    "Tu contraseña fue guardada. Bienvenido a PRI."
                 )
-                print(f"Error al aceptar invitación PRI: {error}")
+                st.rerun()
+
+            except Exception as error:
+                print(
+                    f"Error al guardar contraseña de autenticación PRI: {error}"
+                )
+                st.error(
+                    "No se pudo guardar la contraseña. "
+                    "Comprueba que el enlace siga vigente e inténtalo "
+                    "nuevamente."
+                )
+
+
+def _mostrar_recuperacion_password():
+    st.markdown("### ¿Olvidaste tu contraseña?")
+    st.caption(
+        "Te enviaremos un enlace seguro al correo asociado a tu cuenta."
+    )
+
+    with st.form("pri_solicitar_recuperacion_form"):
+        correo = st.text_input(
+            "Correo electrónico",
+            placeholder="nombre@empresa.com"
+        )
+        solicitar = st.form_submit_button(
+            "Enviar enlace de recuperación",
+            use_container_width=True
+        )
+
+    if solicitar:
+        if not correo or "@" not in correo or "." not in correo.split("@")[-1]:
+            st.warning("Introduce un correo electrónico válido.")
+            return
+
+        try:
+            supabase = get_supabase_client()
+            supabase.auth.reset_password_for_email(
+                correo.strip().lower(),
+                options={"redirect_to": _obtener_url_pri()}
+            )
+            st.success(
+                "Si existe una cuenta asociada a ese correo, "
+                "recibirás un enlace para restablecer la contraseña. "
+                "Revisa también la carpeta de spam."
+            )
+        except Exception as error:
+            print(f"Error al solicitar recuperación de contraseña PRI: {error}")
+            st.success(
+                "Si existe una cuenta asociada a ese correo, "
+                "recibirás un enlace para restablecer la contraseña. "
+                "Si no llega, espera un momento e inténtalo nuevamente."
+            )
 
 
 def show_login():
-    _capturar_tokens_invitacion()
+    _capturar_tokens_autenticacion()
 
     st.markdown(
         """
@@ -221,26 +356,46 @@ def show_login():
         unsafe_allow_html=True
     )
 
-    if _procesar_enlace_invitacion():
-        if st.session_state.get("pri_invite_verified"):
-            _mostrar_aceptacion_invitacion()
-        else:
-            st.markdown("## Invitación de PRI")
+    if _procesar_enlace_autenticacion():
+        if st.session_state.get("pri_auth_verified"):
+            _mostrar_configuracion_password()
         return
 
-    left, right = st.columns([1.1, 0.9], gap="large", vertical_alignment="center")
+    left, right = st.columns(
+        [1.1, 0.9],
+        gap="large",
+        vertical_alignment="center"
+    )
+
     with left:
-        st.markdown('<div class="pri-logo">PRI</div>', unsafe_allow_html=True)
-        st.markdown('<div class="pri-wordmark">P<span>R</span>I</div>', unsafe_allow_html=True)
-        st.markdown('<div class="pri-subtitle">PANAMA RETAIL INTELLIGENCE</div>', unsafe_allow_html=True)
-        st.markdown('<div class="pri-line"></div>', unsafe_allow_html=True)
-        st.markdown("### Inteligencia comercial para el retail del futuro.")
+        st.markdown(
+            '<div class="pri-logo">PRI</div>',
+            unsafe_allow_html=True
+        )
+        st.markdown(
+            '<div class="pri-wordmark">P<span>R</span>I</div>',
+            unsafe_allow_html=True
+        )
+        st.markdown(
+            '<div class="pri-subtitle">PANAMA RETAIL INTELLIGENCE</div>',
+            unsafe_allow_html=True
+        )
+        st.markdown(
+            '<div class="pri-line"></div>',
+            unsafe_allow_html=True
+        )
+        st.markdown(
+            "### Inteligencia comercial para el retail del futuro."
+        )
         st.markdown(
             '<div class="pri-description">Centraliza tus operaciones, comprende tus datos '
             'y transforma la información de tu supermercado en decisiones estratégicas.</div>',
             unsafe_allow_html=True
         )
-        st.markdown('<div class="pri-tag">RETAIL INTELLIGENCE PLATFORM</div>', unsafe_allow_html=True)
+        st.markdown(
+            '<div class="pri-tag">RETAIL INTELLIGENCE PLATFORM</div>',
+            unsafe_allow_html=True
+        )
 
     with right:
         st.markdown("## Bienvenido de nuevo")
@@ -249,33 +404,56 @@ def show_login():
             unsafe_allow_html=True
         )
         st.write("")
-        st.markdown('<div class="login-overline">VERIFICACIÓN DE SEGURIDAD</div>', unsafe_allow_html=True)
+        st.markdown(
+            '<div class="login-overline">VERIFICACIÓN DE SEGURIDAD</div>',
+            unsafe_allow_html=True
+        )
         captcha_token = show_turnstile()
         st.write("")
 
         with st.form("login_form"):
-            st.markdown('<div class="login-overline">ACCESO A LA PLATAFORMA</div>', unsafe_allow_html=True)
+            st.markdown(
+                '<div class="login-overline">ACCESO A LA PLATAFORMA</div>',
+                unsafe_allow_html=True
+            )
             st.write("")
-            email = st.text_input("Correo electrónico", placeholder="nombre@empresa.com")
-            password = st.text_input("Contraseña", placeholder="Introduce tu contraseña", type="password")
+            email = st.text_input(
+                "Correo electrónico",
+                placeholder="nombre@empresa.com"
+            )
+            password = st.text_input(
+                "Contraseña",
+                placeholder="Introduce tu contraseña",
+                type="password"
+            )
             st.write("")
-            submitted = st.form_submit_button("Iniciar sesión  →", use_container_width=True)
+            submitted = st.form_submit_button(
+                "Iniciar sesión  →",
+                use_container_width=True
+            )
 
             if submitted:
                 if not email or not password:
-                    st.warning("Introduce tu correo electrónico y contraseña.")
+                    st.warning(
+                        "Introduce tu correo electrónico y contraseña."
+                    )
                 elif not captcha_token:
-                    st.warning("Completa la verificación de seguridad antes de continuar.")
+                    st.warning(
+                        "Completa la verificación de seguridad antes de continuar."
+                    )
                 else:
                     try:
                         login(email.strip(), password, captcha_token)
                         st.rerun()
                     except Exception as error:
+                        print(f"Error de autenticación PRI: {error}")
                         st.error(
                             "No se pudo iniciar sesión. Verifica tus credenciales "
                             "o el estado de tu cuenta."
                         )
-                        print(f"Error de autenticación PRI: {error}")
+
+        with st.expander("¿Olvidaste tu contraseña?"):
+            _mostrar_recuperacion_password()
 
     st.markdown(
         '<div class="pri-footer">PANAMA RETAIL INTELLIGENCE<br><br>'
