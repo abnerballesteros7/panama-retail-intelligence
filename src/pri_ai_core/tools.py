@@ -6,7 +6,7 @@ Every execution resolves a fresh authenticated principal before dispatch.
 """
 from __future__ import annotations
 
-from typing import Any, Callable
+from typing import Any
 
 from .security import (
     AuthorizationError,
@@ -213,7 +213,6 @@ def execute_tool(
         "tool": tool_name,
         "result": result,
         "execution_scope": {
-            "user_id": principal.get("user_id"),
             "platform_role": principal.get("platform_role"),
         },
     }
