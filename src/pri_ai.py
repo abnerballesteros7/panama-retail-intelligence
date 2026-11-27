@@ -165,14 +165,20 @@ def _obtener_contexto_autorizado(supabase):
 
 
 def _obtener_gemini_settings():
-    """Read provider credentials only from Streamlit Secrets."""
+    """Read provider credentials and model routing only from Streamlit Secrets."""
     try:
         api_key = st.secrets.get("GEMINI_API_KEY", "")
         model = st.secrets.get("GEMINI_MODEL", "gemini-3.8-flash")
+        fallback_model = st.secrets.get("GEMINI_FALLBACK_MODEL", "")
     except Exception:
         api_key = ""
         model = "gemini-3.8-flash"
-    return str(api_key or "").strip(), str(model or "gemini-3.8-flash").strip()
+        fallback_model = ""
+    return (
+        str(api_key or "").strip(),
+        str(model or "gemini-3.8-flash").strip(),
+        str(fallback_model or "").strip(),
+    )
 
 
 def _render_chat(context, supabase):
@@ -186,7 +192,7 @@ def _render_chat(context, supabase):
         st.session_state[history_key] = []
 
     history = st.session_state.setdefault(history_key, [])
-    api_key, model = _obtener_gemini_settings()
+    api_key, model, fallback_model = _obtener_gemini_settings()
 
     st.markdown(
         """
@@ -297,7 +303,15 @@ def _render_chat(context, supabase):
         )
         return
 
-    st.caption(f"Modelo activo: {model} · Consultas autorizadas de solo lectura")
+    fallback_label = (
+        f" · Alternativo: {fallback_model}"
+        if fallback_model and fallback_model.lower() != model.lower()
+        else " · Sin modelo alternativo configurado"
+    )
+    st.caption(
+        f"Modelo principal: {model}{fallback_label} · "
+        "Consultas autorizadas de solo lectura"
+    )
 
     if not history:
         st.markdown(
@@ -357,6 +371,7 @@ def _render_chat(context, supabase):
                     history=history_for_turn,
                     api_key=api_key,
                     model=model,
+                    fallback_model=fallback_model,
                 )
                 reply = result.get("reply") or "No se recibió una respuesta."
             except (AuthorizationError, PermissionError):
