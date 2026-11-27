@@ -66,7 +66,9 @@ def _limpiar_estado_autenticacion():
         "pri_auth_type",
         "pri_invite_verified",
         "pri_invite_user_id",
-        "pri_invite_email"
+        "pri_invite_email",
+        "pri_recovery_email",
+        "pri_recovery_code_requested"
     ):
         st.session_state.pop(key, None)
 
@@ -158,7 +160,7 @@ def _mostrar_configuracion_password():
     if tipo == "recovery":
         st.markdown("## Restablecer contraseña")
         st.markdown(
-            "Verificamos tu enlace de recuperación. "
+            "Verificamos tu código de recuperación. "
             "Ahora puedes crear una contraseña nueva."
         )
     else:
@@ -249,43 +251,100 @@ def _mostrar_configuracion_password():
 
 
 def _mostrar_recuperacion_password():
-    st.markdown("### ¿Olvidaste tu contraseña?")
+    if not st.session_state.get("pri_recovery_code_requested"):
+        st.markdown("### ¿Olvidaste tu contraseña?")
+        st.caption(
+            "Te enviaremos un código de verificación al correo asociado a tu cuenta."
+        )
+
+        with st.form("pri_solicitar_recuperacion_form"):
+            correo = st.text_input(
+                "Correo electrónico",
+                placeholder="nombre@empresa.com"
+            )
+            solicitar = st.form_submit_button(
+                "Enviar código de recuperación",
+                use_container_width=True
+            )
+
+        if solicitar:
+            correo_limpio = correo.strip().lower() if correo else ""
+            if (
+                not correo_limpio
+                or "@" not in correo_limpio
+                or "." not in correo_limpio.split("@")[-1]
+            ):
+                st.warning("Introduce un correo electrónico válido.")
+                return
+
+            try:
+                supabase = get_supabase_client()
+                supabase.auth.reset_password_for_email(correo_limpio)
+                st.session_state["pri_recovery_email"] = correo_limpio
+                st.session_state["pri_recovery_code_requested"] = True
+                st.rerun()
+            except Exception as error:
+                print(
+                    f"Error al solicitar código de recuperación PRI: {error}"
+                )
+                st.error(
+                    "No se pudo solicitar el código en este momento. "
+                    "Espera un momento e inténtalo nuevamente."
+                )
+        return
+
+    correo_guardado = st.session_state.get("pri_recovery_email", "")
+    st.markdown("### Verificar código de recuperación")
     st.caption(
-        "Te enviaremos un enlace seguro al correo asociado a tu cuenta."
+        f"Introduce el código que enviamos a {correo_guardado}."
     )
 
-    with st.form("pri_solicitar_recuperacion_form"):
-        correo = st.text_input(
-            "Correo electrónico",
-            placeholder="nombre@empresa.com"
+    with st.form("pri_verificar_codigo_recuperacion_form"):
+        codigo = st.text_input(
+            "Código de verificación",
+            max_chars=12,
+            placeholder="Introduce el código recibido"
         )
-        solicitar = st.form_submit_button(
-            "Enviar enlace de recuperación",
+        verificar = st.form_submit_button(
+            "Verificar código",
             use_container_width=True
         )
 
-    if solicitar:
-        if not correo or "@" not in correo or "." not in correo.split("@")[-1]:
-            st.warning("Introduce un correo electrónico válido.")
+    if verificar:
+        codigo_limpio = codigo.strip() if codigo else ""
+        if not codigo_limpio:
+            st.warning("Introduce el código recibido por correo.")
             return
 
         try:
             supabase = get_supabase_client()
-            supabase.auth.reset_password_for_email(
-                correo.strip().lower(),
-                options={"redirect_to": _obtener_url_pri()}
-            )
-            st.success(
-                "Si existe una cuenta asociada a ese correo, "
-                "recibirás un enlace para restablecer la contraseña. "
-                "Revisa también la carpeta de spam."
-            )
+            respuesta = supabase.auth.verify_otp({
+                "email": correo_guardado,
+                "token": codigo_limpio,
+                "type": "recovery"
+            })
+            usuario = respuesta.user
+
+            if not usuario:
+                raise Exception(
+                    "Supabase no devolvió un usuario después de verificar el código."
+                )
+
+            st.session_state["pri_auth_verified"] = True
+            st.session_state["pri_auth_user_id"] = str(usuario.id)
+            st.session_state["pri_auth_email"] = usuario.email or correo_guardado
+            st.session_state["pri_auth_type"] = "recovery"
+            st.session_state.pop("pri_recovery_email", None)
+            st.session_state.pop("pri_recovery_code_requested", None)
+            st.rerun()
+
         except Exception as error:
-            print(f"Error al solicitar recuperación de contraseña PRI: {error}")
-            st.success(
-                "Si existe una cuenta asociada a ese correo, "
-                "recibirás un enlace para restablecer la contraseña. "
-                "Si no llega, espera un momento e inténtalo nuevamente."
+            print(
+                f"Error al verificar código de recuperación PRI: {error}"
+            )
+            st.error(
+                "El código no es válido o ha expirado. "
+                "Solicita uno nuevo e inténtalo nuevamente."
             )
 
 
