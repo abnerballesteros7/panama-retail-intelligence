@@ -329,6 +329,92 @@ def aplicar_diseno_pri():
     ::-webkit-scrollbar-thumb { background: #29435B; border-radius: 10px; }
     ::-webkit-scrollbar-thumb:hover { background: #35D0BC; }
 
+    /* COMPONENTES DE GESTIÓN: ORGANIZACIONES, SUCURSALES Y USUARIOS */
+
+    [data-testid="stExpander"] {
+        background: linear-gradient(145deg, rgba(17, 32, 49, .92), rgba(13, 26, 42, .92));
+        border: 1px solid #263D54;
+        border-radius: 13px;
+        overflow: hidden;
+    }
+    [data-testid="stExpander"] summary {
+        color: #E7F0F7;
+        font-size: 13px;
+        font-weight: 700;
+        padding: 4px 2px;
+    }
+    [data-testid="stExpander"] summary:hover {
+        color: #63E0CF;
+    }
+
+    [data-testid="stTabs"] [role="tablist"] {
+        gap: 7px;
+        border-bottom: 1px solid #263D54;
+    }
+    [data-testid="stTabs"] button[role="tab"] {
+        color: #9FB2C4;
+        font-size: 12px;
+        font-weight: 650;
+        border-radius: 8px 8px 0 0;
+        padding: 9px 14px;
+    }
+    [data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
+        color: #63E0CF;
+        background: rgba(53, 208, 188, .08);
+        border-bottom: 2px solid #35D0BC;
+    }
+    [data-testid="stTabs"] button[role="tab"]:hover {
+        color: #EAF8F6;
+    }
+
+    [data-testid="stTextInput"] input,
+    [data-testid="stTextArea"] textarea,
+    [data-testid="stNumberInput"] input {
+        min-height: 42px;
+        font-size: 13px;
+    }
+    [data-testid="stTextInput"] input::placeholder,
+    [data-testid="stTextArea"] textarea::placeholder {
+        color: #71899F;
+    }
+    [data-testid="stSelectbox"] label,
+    [data-testid="stMultiSelect"] label,
+    [data-testid="stTextInput"] label,
+    [data-testid="stTextArea"] label,
+    [data-testid="stNumberInput"] label {
+        color: #C3D0DC;
+        font-size: 12px;
+        font-weight: 650;
+    }
+    [data-testid="stMultiSelect"] [data-baseweb="tag"] {
+        background: #17404B;
+        border: 1px solid #2B7777;
+        color: #DDFBF6;
+    }
+
+    [data-testid="stDataFrame"] {
+        background: #101D2D;
+        border: 1px solid #263D54;
+        border-radius: 12px;
+        padding: 3px;
+    }
+    [data-testid="stDataFrame"] [data-testid="stTable"] {
+        color: #DCE7F0;
+    }
+
+    [data-testid="stCheckbox"] label {
+        color: #B8C8D6;
+        font-size: 12px;
+    }
+    [data-testid="stAlert"] p {
+        font-size: 13px;
+        line-height: 1.6;
+    }
+    [data-testid="stForm"] [data-testid="stMarkdownContainer"] p {
+        color: #A9BBCB;
+        line-height: 1.6;
+    }
+
     @media (max-width: 900px) {
         .main .block-container { padding: 1.2rem 1rem 2rem; }
         .pri-topbar { align-items: flex-start; }
