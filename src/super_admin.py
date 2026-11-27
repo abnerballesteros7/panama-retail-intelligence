@@ -1,4 +1,5 @@
 
+import html
 import re
 import unicodedata
 import streamlit as st
@@ -1710,7 +1711,7 @@ def show_super_admin():
     supabase = get_supabase_client()
 
     profile = st.session_state.get("profile") or {}
-    nombre_admin = profile.get("full_name") or "Administrador PRI"
+    nombre_admin = html.escape(str(profile.get("full_name") or "Administrador PRI"))
 
     # ------------------------------------------------------
     # IDENTIDAD Y NAVEGACIÓN
