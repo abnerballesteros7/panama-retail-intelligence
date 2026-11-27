@@ -20,6 +20,15 @@ ROLE_LABELS = {
     "employee": "Employee",
 }
 
+# These capabilities operate at organization scope. Every other permission
+# must be checked against a specific branch to avoid accidental cross-branch
+# access when a role has a permission such as sales.read or inventory.read.
+ORGANIZATION_SCOPED_PERMISSION_KEYS = frozenset({
+    "organization.manage",
+    "branches.manage",
+    "roles.manage",
+})
+
 
 def _rows(response: Any) -> list[dict]:
     data = getattr(response, "data", None)
@@ -117,18 +126,21 @@ def get_current_principal(supabase) -> dict:
     if not memberships:
         raise AuthorizationError("No tienes una membresía activa en PRI.")
 
-    organization_ids = sorted({
-        row.get("organization_id")
+    # Fail closed if even one active membership is structurally incomplete.
+    if any(
+        row.get("organization_id") is None or row.get("role_id") is None
         for row in memberships
-        if row.get("organization_id") is not None
+    ):
+        raise AuthorizationError(
+            "Una de tus membresías activas no tiene organización o rol válido."
+        )
+
+    organization_ids = sorted({
+        row["organization_id"] for row in memberships
     })
     role_ids = sorted({
-        row.get("role_id")
-        for row in memberships
-        if row.get("role_id") is not None
+        row["role_id"] for row in memberships
     })
-    if not organization_ids or not role_ids:
-        raise AuthorizationError("Tu membresía no tiene un rol organizacional válido.")
 
     try:
         organizations = _rows(
@@ -143,32 +155,60 @@ def get_current_principal(supabase) -> dict:
             .in_("id", role_ids)
             .execute()
         )
+    except Exception as exc:
+        raise AuthorizationError(
+            "No se pudo verificar el alcance de tu organización y tus roles."
+        ) from exc
+
+    active_organizations = [
+        organization for organization in organizations
+        if organization.get("is_active") is True
+    ]
+    active_organization_ids = {
+        organization.get("id") for organization in active_organizations
+    }
+    role_by_id = {row.get("id"): row for row in roles}
+
+    # Each membership must point to a role belonging to that same organization.
+    for membership in memberships:
+        role = role_by_id.get(membership.get("role_id"))
+        if (
+            role is None
+            or role.get("organization_id") != membership.get("organization_id")
+        ):
+            raise AuthorizationError(
+                "No se pudo validar la correspondencia entre tu membresía y tu rol."
+            )
+
+    active_memberships = [
+        membership for membership in memberships
+        if membership.get("organization_id") in active_organization_ids
+    ]
+    active_role_ids = sorted({
+        membership["role_id"] for membership in active_memberships
+    })
+    active_org_ids = sorted(active_organization_ids)
+
+    if not active_memberships:
+        raise AuthorizationError("No tienes organizaciones activas en PRI.")
+
+    role_by_org = {
+        membership["organization_id"]: role_by_id[membership["role_id"]]
+        for membership in active_memberships
+    }
+
+    try:
         branches = _rows(
             supabase.table("Supermarkets")
             .select("id, name, organization_id, is_active")
             .eq("is_active", True)
-            .in_("organization_id", organization_ids)
+            .in_("organization_id", active_org_ids)
             .execute()
         )
-    except Exception as exc:
-        raise AuthorizationError(
-            "No se pudo verificar el alcance de tu organización y sucursales."
-        ) from exc
-
-    role_by_id = {row.get("id"): row for row in roles}
-    role_by_org = {
-        row.get("organization_id"): role_by_id.get(row.get("role_id"))
-        for row in memberships
-    }
-
-    principal["organizations"] = organizations
-    principal["branches"] = branches
-
-    try:
         role_permissions = _rows(
             supabase.table("role_permissions")
             .select("role_id, permission_id")
-            .in_("role_id", role_ids)
+            .in_("role_id", active_role_ids)
             .execute()
         )
         permission_ids = sorted({
@@ -185,7 +225,7 @@ def get_current_principal(supabase) -> dict:
                 .execute()
             )
     except Exception as exc:
-        raise AuthorizationError("No se pudieron verificar tus permisos.") from exc
+        raise AuthorizationError("No se pudieron verificar tus permisos y sucursales.") from exc
 
     key_by_permission_id = {
         row.get("id"): row.get("permission_key")
@@ -198,11 +238,15 @@ def get_current_principal(supabase) -> dict:
         if key:
             keys_by_role.setdefault(row.get("role_id"), set()).add(key)
 
-    for organization in organizations:
+    principal["organizations"] = active_organizations
+    principal["branches"] = branches
+
+    for organization in active_organizations:
         org_id = organization.get("id")
         role = role_by_org.get(org_id)
+        role_keys = keys_by_role.get(role.get("id"), set()) if role else set()
         principal["permissions_by_organization"][str(org_id)] = sorted(
-            keys_by_role.get(role.get("id"), set()) if role else set()
+            role_keys.intersection(ORGANIZATION_SCOPED_PERMISSION_KEYS)
         )
 
     for branch in branches:
@@ -222,8 +266,12 @@ def has_permission(
     branch_id: int | str | None = None,
     organization_id: int | str | None = None,
 ) -> bool:
-    """Check a permission within a branch or organization visible to principal."""
-    if not isinstance(principal, dict) or not permission_key:
+    """Check a permission within an authorized branch or organization scope."""
+    if not isinstance(principal, dict) or not isinstance(permission_key, str):
+        return False
+    if not permission_key.strip():
+        return False
+    if branch_id is not None and organization_id is not None:
         return False
 
     if principal.get("is_super_admin") is True:
@@ -233,6 +281,7 @@ def has_permission(
         branch_key = str(branch_id)
         visible_branch_ids = {
             str(branch.get("id")) for branch in principal.get("branches", [])
+            if isinstance(branch, dict)
         }
         if branch_key not in visible_branch_ids:
             return False
@@ -241,9 +290,12 @@ def has_permission(
         ).get(branch_key, [])
 
     if organization_id is not None:
+        if permission_key not in ORGANIZATION_SCOPED_PERMISSION_KEYS:
+            return False
         organization_key = str(organization_id)
         visible_organization_ids = {
             str(org.get("id")) for org in principal.get("organizations", [])
+            if isinstance(org, dict)
         }
         if organization_key not in visible_organization_ids:
             return False
