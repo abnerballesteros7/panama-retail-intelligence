@@ -326,8 +326,7 @@ def _render_chat(context, supabase):
                     st.rerun()
 
     for message in history:
-        avatar = "✦" if message["role"] == "assistant" else "●"
-        with st.chat_message(message["role"], avatar=avatar):
+        with st.chat_message(message["role"]):
             st.markdown(message["content"])
 
     prompt = st.session_state.pop("pri_ai_pending_prompt", None)
@@ -346,10 +345,10 @@ def _render_chat(context, supabase):
     history_for_turn = history[-12:]
     history.append({"role": "user", "content": prompt})
 
-    with st.chat_message("user", avatar="●"):
+    with st.chat_message("user"):
         st.markdown(prompt)
 
-    with st.chat_message("assistant", avatar="✦"):
+    with st.chat_message("assistant"):
         with st.spinner("PRI AI está preparando tu respuesta…"):
             try:
                 result = orchestrate_turn(
