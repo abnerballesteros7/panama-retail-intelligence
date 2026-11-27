@@ -1453,101 +1453,318 @@ def mostrar_supermercados(supabase):
 # USUARIOS
 # ==========================================================
 
+def obtener_url_pri():
+    url = st.secrets.get("APP_URL", "https://panama-retail-intelligence.streamlit.app/")
+    return str(url).strip().rstrip("/") + "/"
+
+
+def obtener_usuarios_auth(admin):
+    usuarios = []
+    pagina = 1
+    while True:
+        respuesta = admin.auth.admin.list_users(page=pagina, per_page=100)
+        lote = getattr(respuesta, "users", None)
+        if lote is None and isinstance(respuesta, dict):
+            lote = respuesta.get("users", [])
+        lote = lote or []
+        usuarios.extend(lote)
+        if len(lote) < 100:
+            break
+        pagina += 1
+    return usuarios
+
+
 def mostrar_usuarios(supabase):
+    from src.supabase_client import get_supabase_admin_client
 
     mostrar_encabezado(
         "Gestión global de usuarios",
-        "Consulta y supervisa las cuentas registradas en PRI."
+        "Invita, asigna permisos y administra las cuentas de acceso de PRI."
     )
 
     try:
-        usuarios = consultar_tabla(supabase, "profiles")
+        admin = get_supabase_admin_client()
+        organizaciones = obtener_organizaciones(supabase, solo_activas=True)
+        supermercados = obtener_supermercados(supabase)
+        perfiles = consultar_tabla(supabase, "profiles")
+        auth_users = obtener_usuarios_auth(admin)
 
-        busqueda = st.text_input(
-            "Buscar usuario",
-            key="buscar_usuario",
-            placeholder="Nombre o ID de usuario..."
+        auth_por_id = {
+            str(getattr(u, "id", "")): u for u in auth_users
+        }
+
+        perfiles_por_id = {str(p.get("id")): p for p in perfiles}
+        for uid, auth_user in auth_por_id.items():
+            if uid in perfiles_por_id:
+                perfiles_por_id[uid]["email"] = getattr(auth_user, "email", "") or ""
+
+        pendientes = sum(
+            1 for u in auth_users
+            if not getattr(u, "email_confirmed_at", None)
         )
+        activos = sum(1 for p in perfiles if p.get("is_active"))
+        inactivos = len(perfiles) - activos
 
-        if busqueda:
+        k1, k2, k3 = st.columns(3)
+        with k1:
+            mostrar_tarjeta("USUARIOS REGISTRADOS", len(perfiles))
+        with k2:
+            mostrar_tarjeta("CUENTAS ACTIVAS", activos)
+        with k3:
+            mostrar_tarjeta("INVITACIONES PENDIENTES", pendientes)
 
-            termino = busqueda.lower()
+        st.divider()
+        tab_invitar, tab_cuentas = st.tabs(["＋ Invitar usuario", "Cuentas registradas"])
 
-            usuarios = [
-                u for u in usuarios
-                if termino in str(u.get("full_name", "")).lower()
-                or termino in str(u.get("id", "")).lower()
-            ]
+        with tab_invitar:
+            st.subheader("Nueva invitación")
+            st.caption(
+                "El usuario recibirá un correo para aceptar la invitación "
+                "y establecer su propia contraseña."
+            )
 
-        if not usuarios:
-            st.info("No se encontraron usuarios.")
+            if not organizaciones:
+                st.warning("Primero debes registrar y activar una organización.")
+            else:
+                org_opciones = {
+                    f'{o.get("name")} (ID: {o.get("id")})': o
+                    for o in organizaciones
+                }
 
-        else:
+                with st.form("pri_form_invitar_usuario"):
+                    nombre = st.text_input("Nombre completo", placeholder="Nombre y apellidos")
+                    correo = st.text_input("Correo electrónico", placeholder="usuario@empresa.com")
+                    org_label = st.selectbox("Organización", list(org_opciones.keys()))
+                    organizacion = org_opciones[org_label]
 
-            datos = []
-
-            for usuario in usuarios:
-                datos.append({
-                    "ID": usuario.get("id"),
-                    "Nombre": usuario.get("full_name"),
-                    "Rol": usuario.get("role"),
-                    "Supermercado ID": usuario.get("supermarket_id"),
-                    "Estado": (
-                        "Activo" if usuario.get("is_active")
-                        else "Inactivo"
+                    roles_disponibles = (
+                        supabase.table("roles")
+                        .select("id,name,slug")
+                        .eq("organization_id", organizacion["id"])
+                        .execute().data or []
                     )
+                    roles_validos = {
+                        "owner": "Owner",
+                        "manager": "Manager",
+                        "analyst": "Analyst",
+                        "employee": "Employee"
+                    }
+                    roles_disponibles = [
+                        r for r in roles_disponibles
+                        if r.get("slug") in roles_validos
+                    ]
+                    roles_por_nombre = {
+                        roles_validos[r["slug"]]: r for r in roles_disponibles
+                    }
+
+                    sucursales_org = [
+                        s for s in supermercados
+                        if s.get("organization_id") == organizacion["id"]
+                        and s.get("is_active")
+                    ]
+
+                    rol_nombre = st.selectbox(
+                        "Rol dentro de la organización",
+                        list(roles_por_nombre.keys()) or ["Sin roles disponibles"]
+                    )
+                    sucursales_por_nombre = {
+                        f'{s.get("name")} (ID: {s.get("id")})': s
+                        for s in sucursales_org
+                    }
+                    sucursales_seleccionadas = st.multiselect(
+                        "Sucursales autorizadas",
+                        list(sucursales_por_nombre.keys()),
+                        help="Puedes asignar varias sucursales. Owner puede gestionar la organización completa."
+                    )
+                    enviar = st.form_submit_button(
+                        "Enviar invitación por correo",
+                        use_container_width=True
+                    )
+
+                if enviar:
+                    nombre = nombre.strip()
+                    correo = correo.strip().lower()
+                    rol = roles_por_nombre.get(rol_nombre)
+                    sucursales = [
+                        sucursales_por_nombre[x]
+                        for x in sucursales_seleccionadas
+                    ]
+
+                    if not nombre:
+                        st.error("El nombre completo es obligatorio.")
+                    elif not correo_valido(correo):
+                        st.error("Introduce un correo electrónico válido.")
+                    elif not rol:
+                        st.error("La organización no tiene roles predeterminados. Revisa la configuración de roles.")
+                    elif rol.get("slug") != "owner" and not sucursales:
+                        st.error("Asigna al menos una sucursal a este usuario.")
+                    else:
+                        nuevo_uid = None
+                        try:
+                            existente = next(
+                                (u for u in auth_users if (getattr(u, "email", "") or "").lower() == correo),
+                                None
+                            )
+                            if existente:
+                                st.error("Ya existe una cuenta de autenticación con ese correo.")
+                            else:
+                                invitacion = admin.auth.admin.invite_user_by_email(
+                                    correo,
+                                    options={
+                                        "data": {"full_name": nombre},
+                                        "redirect_to": obtener_url_pri()
+                                    }
+                                )
+                                nuevo_usuario = getattr(invitacion, "user", None)
+                                if nuevo_usuario is None and isinstance(invitacion, dict):
+                                    nuevo_usuario = invitacion.get("user")
+                                nuevo_uid = str(getattr(nuevo_usuario, "id", "") or (nuevo_usuario or {}).get("id", ""))
+                                if not nuevo_uid:
+                                    raise Exception("Supabase no devolvió el identificador del usuario invitado.")
+
+                                perfil = {
+                                    "id": nuevo_uid,
+                                    "full_name": nombre,
+                                    "role": rol["slug"],
+                                    "is_active": True,
+                                    "supermarket_id": (
+                                        sucursales[0]["id"] if sucursales else None
+                                    )
+                                }
+                                admin.table("profiles").insert(perfil).execute()
+
+                                admin.table("organization_members").insert({
+                                    "organization_id": organizacion["id"],
+                                    "user_id": nuevo_uid,
+                                    "role": rol["slug"],
+                                    "role_id": rol["id"],
+                                    "is_active": True
+                                }).execute()
+
+                                if sucursales:
+                                    admin.table("user_supermarket_access").insert([
+                                        {
+                                            "user_id": nuevo_uid,
+                                            "supermarket_id": s["id"],
+                                            "is_active": True
+                                        }
+                                        for s in sucursales
+                                    ]).execute()
+
+                                st.success(
+                                    f"Invitación enviada a {correo}. "
+                                    "El usuario podrá establecer su contraseña desde el correo."
+                                )
+                                st.rerun()
+
+                        except Exception as error:
+                            if nuevo_uid:
+                                try:
+                                    admin.auth.admin.delete_user(nuevo_uid)
+                                except Exception:
+                                    pass
+                            mostrar_error(
+                                error,
+                                "No se pudo completar la invitación. "
+                                "Si el correo llegó, revisa el perfil y las membresías antes de reenviar."
+                            )
+
+        with tab_cuentas:
+            st.subheader("Cuentas de PRI")
+            busqueda = st.text_input(
+                "Buscar usuario",
+                key="buscar_usuario",
+                placeholder="Nombre, correo o ID..."
+            )
+
+            filas = []
+            for perfil in perfiles:
+                uid = str(perfil.get("id"))
+                auth_user = auth_por_id.get(uid)
+                email = getattr(auth_user, "email", "") if auth_user else ""
+                filas.append({
+                    "ID": uid,
+                    "Nombre": perfil.get("full_name") or "Sin nombre",
+                    "Correo": email or "No disponible",
+                    "Rol": perfil.get("role"),
+                    "Sucursal principal": perfil.get("supermarket_id") or "—",
+                    "Estado": "Activo" if perfil.get("is_active") else "Inactivo",
+                    "Correo confirmado": "Sí" if auth_user and getattr(auth_user, "email_confirmed_at", None) else "Pendiente"
                 })
 
-            st.dataframe(
-                datos,
-                use_container_width=True,
-                hide_index=True
-            )
+            if busqueda:
+                termino = busqueda.lower()
+                filas = [
+                    f for f in filas
+                    if termino in f["Nombre"].lower()
+                    or termino in f["Correo"].lower()
+                    or termino in f["ID"].lower()
+                ]
 
-            opciones = {
-                f'{u.get("full_name") or "Usuario"} - {u.get("id")}': u
-                for u in usuarios
-            }
-
-            seleccion = st.selectbox(
-                "Consultar perfil",
-                list(opciones.keys()),
-                key="usuario_seleccionado"
-            )
-
-            usuario = opciones[seleccion]
-
-            st.divider()
-            st.subheader("Información del usuario")
-
-            c1, c2 = st.columns(2)
-
-            with c1:
-                st.write("**Nombre:**", usuario.get("full_name"))
-                st.write("**ID:**", usuario.get("id"))
-                st.write("**Rol:**", usuario.get("role"))
-
-            with c2:
-                st.write(
-                    "**Supermercado ID:**",
-                    usuario.get("supermarket_id")
+            if filas:
+                st.dataframe(filas, use_container_width=True, hide_index=True)
+                opciones = {
+                    f'{f["Nombre"]} · {f["Correo"]} · {f["ID"]}': f
+                    for f in filas
+                }
+                seleccion = st.selectbox(
+                    "Seleccionar cuenta",
+                    list(opciones.keys()),
+                    key="pri_usuario_admin_seleccion"
                 )
+                cuenta = opciones[seleccion]
+                uid = cuenta["ID"]
+                perfil = next((p for p in perfiles if str(p.get("id")) == uid), None)
 
-                st.write(
-                    "**Estado:**",
-                    "Activo" if usuario.get("is_active")
-                    else "Inactivo"
-                )
+                if perfil:
+                    st.divider()
+                    st.subheader("Administrar cuenta")
+                    st.write("**Nombre:**", perfil.get("full_name"))
+                    st.write("**Correo:**", cuenta["Correo"])
+                    st.write("**Rol:**", perfil.get("role"))
+                    st.write("**Identificador:**", uid)
 
-            st.info(
-                "La creación y administración de cuentas de acceso "
-                "se mantendrá separada de la edición de perfiles. "
-                "No se modifican credenciales de autenticación desde "
-                "esta sección."
-            )
+                    if perfil.get("role") == "super_admin":
+                        st.info("La cuenta Super Admin está protegida desde este panel.")
+                    else:
+                        estado_actual = bool(perfil.get("is_active"))
+                        if estado_actual:
+                            if st.button("Desactivar cuenta", key=f"pri_desactivar_{uid}"):
+                                try:
+                                    admin.table("profiles").update(
+                                        {"is_active": False}
+                                    ).eq("id", uid).execute()
+                                    admin.table("organization_members").update(
+                                        {"is_active": False}
+                                    ).eq("user_id", uid).execute()
+                                    admin.table("user_supermarket_access").update(
+                                        {"is_active": False}
+                                    ).eq("user_id", uid).execute()
+                                    st.success("Cuenta desactivada.")
+                                    st.rerun()
+                                except Exception as error:
+                                    mostrar_error(error, "No se pudo desactivar la cuenta")
+                        else:
+                            if st.button("Reactivar cuenta", key=f"pri_activar_{uid}"):
+                                try:
+                                    admin.table("profiles").update(
+                                        {"is_active": True}
+                                    ).eq("id", uid).execute()
+                                    admin.table("organization_members").update(
+                                        {"is_active": True}
+                                    ).eq("user_id", uid).execute()
+                                    admin.table("user_supermarket_access").update(
+                                        {"is_active": True}
+                                    ).eq("user_id", uid).execute()
+                                    st.success("Cuenta reactivada.")
+                                    st.rerun()
+                                except Exception as error:
+                                    mostrar_error(error, "No se pudo reactivar la cuenta")
+            else:
+                st.info("No se encontraron usuarios.")
 
     except Exception as error:
-        mostrar_error(error, "No se pudieron cargar los usuarios")
+        mostrar_error(error, "No se pudo cargar la gestión global de usuarios")
 
 
 # ==========================================================
