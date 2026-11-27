@@ -1659,14 +1659,47 @@ def mostrar_usuarios(supabase):
 
                         except Exception as error:
                             if nuevo_uid:
+                                # Revertir primero las relaciones y el perfil,
+                                # y finalmente eliminar la cuenta de Supabase Auth.
+                                limpiezas = (
+                                    (
+                                        "user_supermarket_access",
+                                        "user_id"
+                                    ),
+                                    (
+                                        "organization_members",
+                                        "user_id"
+                                    ),
+                                    (
+                                        "profiles",
+                                        "id"
+                                    )
+                                )
+                                for tabla, columna in limpiezas:
+                                    try:
+                                        admin.table(tabla).delete().eq(
+                                            columna, nuevo_uid
+                                        ).execute()
+                                    except Exception as error_limpieza:
+                                        print(
+                                            f"PRI: no se pudo limpiar "
+                                            f"{tabla} para {nuevo_uid}: "
+                                            f"{error_limpieza}"
+                                        )
+
                                 try:
                                     admin.auth.admin.delete_user(nuevo_uid)
-                                except Exception:
-                                    pass
+                                except Exception as error_auth:
+                                    print(
+                                        f"PRI: no se pudo eliminar la cuenta "
+                                        f"Auth {nuevo_uid}: {error_auth}"
+                                    )
+
                             mostrar_error(
                                 error,
                                 "No se pudo completar la invitación. "
-                                "Si el correo llegó, revisa el perfil y las membresías antes de reenviar."
+                                "El sistema intentó revertir los registros creados. "
+                                "Antes de reenviar, verifica el estado de la cuenta."
                             )
 
         with tab_cuentas:
