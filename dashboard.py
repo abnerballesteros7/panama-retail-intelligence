@@ -33,33 +33,69 @@ if not profile.get("is_active"):
     st.error("Tu cuenta está inactiva. Contacta al administrador.")
     st.stop()
 
+role = profile.get("role")
+
 # ==========================================================
-# PANEL SUPER ADMIN
+# IDENTIDAD DEL USUARIO
 # ==========================================================
 
-if profile.get("role") == "super_admin":
+if role != "super_admin":
+    st.sidebar.write(
+        f"Sesión: {profile.get('full_name') or 'Usuario'}"
+    )
+
+# ==========================================================
+# ENRUTAMIENTO DE DASHBOARDS
+# ==========================================================
+
+if role == "super_admin":
+
+    # Centro de control global
     show_super_admin()
 
-    if st.sidebar.button("Cerrar sesión"):
-        logout()
-        st.rerun()
+elif role == "owner":
 
-    st.stop()
+    st.title("PRI Business Dashboard")
+    st.subheader("Panel de propietario")
+    st.info(
+        "Tu dashboard de organización está en desarrollo."
+    )
+
+elif role == "manager":
+
+    st.title("PRI Business Dashboard")
+    st.subheader("Panel de administración operativa")
+    st.info(
+        "Tu dashboard de Manager está en desarrollo."
+    )
+
+elif role == "analyst":
+
+    st.title("PRI Business Dashboard")
+    st.subheader("Panel de análisis empresarial")
+    st.info(
+        "Tu dashboard de Analyst está en desarrollo."
+    )
+
+elif role == "employee":
+
+    st.title("PRI Business Dashboard")
+    st.subheader("Panel de operaciones")
+    st.info(
+        "Tu dashboard de Employee está en desarrollo."
+    )
+
+else:
+
+    st.error(
+        "Tu cuenta no tiene un rol válido. "
+        "Contacta al administrador de PRI."
+    )
 
 # ==========================================================
-# OTROS ROLES
+# CERRAR SESIÓN
 # ==========================================================
 
-st.title("Panama Retail Intelligence")
-st.info(
-    "Tu cuenta está autenticada, pero el panel correspondiente "
-    "a tu rol todavía está en desarrollo."
-)
-
-st.sidebar.write(
-    f"Sesión: {profile.get('full_name') or 'Usuario'}"
-)
-
-if st.sidebar.button("Cerrar sesión"):
+if st.sidebar.button("Cerrar sesión", key="pri_logout"):
     logout()
     st.rerun()
