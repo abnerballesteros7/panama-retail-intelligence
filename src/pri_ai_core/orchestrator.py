@@ -292,8 +292,10 @@ def _run_gemini(supabase, request: dict, api_key: str, model: str) -> str:
                 raise OrchestrationError(
                     "Gemini solicitó una herramienta no válida."
                 )
+            # Gemini accepts only "user" and "model" content roles.
+            # Function results are returned to the model as a user message.
             contents.append(types.Content(
-                role="tool",
+                role="user",
                 parts=function_responses,
             ))
 
