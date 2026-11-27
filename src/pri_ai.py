@@ -175,7 +175,7 @@ def _obtener_gemini_settings():
     return str(api_key or "").strip(), str(model or "gemini-3.8-flash").strip()
 
 
-def _render_chat(context):
+def _render_chat(context, supabase):
     user_id = str(context.get("user_id") or "")
     owner_key = "pri_ai_chat_user_id"
     history_key = "pri_ai_chat_history"
@@ -220,7 +220,7 @@ def _render_chat(context):
         with st.spinner("PRI AI está analizando tu solicitud..."):
             try:
                 result = orchestrate_turn(
-                    supabase=st.session_state.get("_pri_ai_supabase") or None,
+                    supabase=supabase,
                     user_message=prompt,
                     history=history_for_turn,
                     api_key=api_key,
@@ -353,4 +353,4 @@ def mostrar_pri_ai(supabase=None):
                     )
 
     st.divider()
-    _render_chat(context)
+    _render_chat(context, supabase)
