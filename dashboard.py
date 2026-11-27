@@ -3,6 +3,7 @@ import streamlit as st
 
 from src.login_view import show_login
 from src.super_admin import show_super_admin
+from src.pri_ai import mostrar_pri_ai
 from src.auth import logout
 
 # ==========================================================
@@ -53,37 +54,29 @@ if role == "super_admin":
     # Centro de control global
     show_super_admin()
 
-elif role == "owner":
+elif role in ("owner", "manager", "analyst", "employee"):
 
-    st.title("PRI Business Dashboard")
-    st.subheader("Panel de propietario")
-    st.info(
-        "Tu dashboard de organización está en desarrollo."
+    st.sidebar.caption("WORKSPACE")
+    pagina_workspace = st.sidebar.radio(
+        "Navegación",
+        ["Inicio", "PRI AI"],
+        key=f"pri_workspace_navigation_{role}",
+        label_visibility="collapsed"
     )
 
-elif role == "manager":
+    if pagina_workspace == "PRI AI":
+        mostrar_pri_ai()
+    else:
+        st.title("PRI Business Dashboard")
 
-    st.title("PRI Business Dashboard")
-    st.subheader("Panel de administración operativa")
-    st.info(
-        "Tu dashboard de Manager está en desarrollo."
-    )
-
-elif role == "analyst":
-
-    st.title("PRI Business Dashboard")
-    st.subheader("Panel de análisis empresarial")
-    st.info(
-        "Tu dashboard de Analyst está en desarrollo."
-    )
-
-elif role == "employee":
-
-    st.title("PRI Business Dashboard")
-    st.subheader("Panel de operaciones")
-    st.info(
-        "Tu dashboard de Employee está en desarrollo."
-    )
+        titulos = {
+            "owner": "Panel de propietario",
+            "manager": "Panel de administración operativa",
+            "analyst": "Panel de análisis empresarial",
+            "employee": "Panel de operaciones"
+        }
+        st.subheader(titulos[role])
+        st.info("Tu dashboard operativo está en desarrollo.")
 
 else:
 
