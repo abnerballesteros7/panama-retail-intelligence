@@ -345,6 +345,8 @@ def _render_chat(context, supabase):
     for message in history:
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
+            if message.get("diagnostics"):
+                st.caption(message["diagnostics"])
 
     prompt = st.session_state.pop("pri_ai_pending_prompt", None)
     typed_prompt = st.chat_input(
@@ -365,6 +367,7 @@ def _render_chat(context, supabase):
     with st.chat_message("user"):
         st.markdown(prompt)
 
+    diagnostics = None
     with st.chat_message("assistant"):
         with st.spinner("PRI AI está preparando tu respuesta…"):
             try:
@@ -377,6 +380,19 @@ def _render_chat(context, supabase):
                     fallback_model=fallback_model,
                 )
                 reply = result.get("reply") or "No se recibió una respuesta."
+                used_model = result.get("model_used")
+                timings = result.get("timings_ms") or {}
+                total_seconds = timings.get("total")
+                if used_model:
+                    model_note = (
+                        "modelo alternativo" if used_model.lower() != model.lower()
+                        else "modelo principal"
+                    )
+                    diagnostics = (
+                        f"Generada con {model_note} · {total_seconds / 1000:.1f} s"
+                        if isinstance(total_seconds, (int, float))
+                        else f"Generada con {model_note}"
+                    )
             except (AuthorizationError, PermissionError):
                 reply = (
                     "Tu sesión o tus permisos cambiaron. Actualiza la página "
@@ -390,8 +406,14 @@ def _render_chat(context, supabase):
                     "No se confirmó ninguna operación de escritura."
                 )
         st.markdown(reply)
+        if diagnostics:
+            st.caption(diagnostics)
 
-    history.append({"role": "assistant", "content": reply})
+    history.append({
+        "role": "assistant",
+        "content": reply,
+        **({"diagnostics": diagnostics} if diagnostics else {}),
+    })
     st.session_state[history_key] = history[-24:]
     st.rerun()
 
