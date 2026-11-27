@@ -176,6 +176,7 @@ def _obtener_gemini_settings():
 
 
 def _render_chat(context, supabase):
+    """Premium chat workspace shared by every PRI role."""
     user_id = str(context.get("user_id") or "")
     owner_key = "pri_ai_chat_user_id"
     history_key = "pri_ai_chat_history"
@@ -185,9 +186,110 @@ def _render_chat(context, supabase):
         st.session_state[history_key] = []
 
     history = st.session_state.setdefault(history_key, [])
-    st.subheader("Conversación con PRI AI")
-
     api_key, model = _obtener_gemini_settings()
+
+    st.markdown(
+        """
+        <style>
+        .pri-chat-shell {
+            border: 1px solid rgba(83, 190, 202, .22);
+            border-radius: 22px;
+            overflow: hidden;
+            background: linear-gradient(145deg, rgba(12, 29, 48, .96), rgba(9, 20, 36, .96));
+            box-shadow: 0 18px 48px rgba(0, 0, 0, .18);
+            margin: 8px 0 18px 0;
+        }
+        .pri-chat-top {
+            display:flex; align-items:center; justify-content:space-between;
+            gap:14px; padding:18px 22px;
+            border-bottom:1px solid rgba(130, 170, 190, .14);
+            background:linear-gradient(100deg, rgba(25, 66, 83, .45), rgba(17, 37, 61, .18));
+        }
+        .pri-chat-brand {display:flex;align-items:center;gap:12px;min-width:0;}
+        .pri-chat-orb {
+            width:42px;height:42px;border-radius:14px;display:flex;
+            align-items:center;justify-content:center;flex-shrink:0;
+            color:#06252b;font-size:19px;font-weight:900;
+            background:linear-gradient(135deg,#66e0cf,#36a9d5);
+            box-shadow:0 0 24px rgba(69,205,187,.22);
+        }
+        .pri-chat-title {color:#f0f7fb;font-size:15px;font-weight:800;letter-spacing:.1px;}
+        .pri-chat-subtitle {color:#91aabd;font-size:11px;margin-top:3px;}
+        .pri-chat-status {
+            display:flex;align-items:center;gap:7px;color:#8fdcc9;
+            border:1px solid rgba(86,207,177,.22);background:rgba(48,145,124,.10);
+            border-radius:999px;padding:6px 10px;font-size:10px;font-weight:800;
+            letter-spacing:.7px;white-space:nowrap;
+        }
+        .pri-chat-dot {width:7px;height:7px;border-radius:50%;background:#55d6ad;
+            box-shadow:0 0 10px rgba(85,214,173,.7);}
+        .pri-chat-intro {padding:15px 22px 2px;color:#a8bdcb;font-size:12px;line-height:1.6;}
+        .pri-chat-empty {
+            margin:12px 0 18px;padding:25px 20px;text-align:center;
+            border:1px dashed rgba(115,174,191,.25);border-radius:18px;
+            background:radial-gradient(ellipse at 50% 0%,rgba(48,126,144,.13),transparent 68%);
+        }
+        .pri-chat-empty-icon {font-size:27px;margin-bottom:8px;}
+        .pri-chat-empty-title {color:#edf6fa;font-size:18px;font-weight:800;margin-bottom:6px;}
+        .pri-chat-empty-copy {color:#91aabd;font-size:12px;max-width:490px;margin:0 auto;line-height:1.6;}
+        div[data-testid="stChatMessage"] {
+            background:rgba(14, 31, 49, .54);
+            border:1px solid rgba(125, 165, 185, .11);
+            border-radius:16px;padding:13px 15px;margin:10px 0;
+        }
+        div[data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-user"]) {
+            background:rgba(24, 66, 83, .36);
+            border-color:rgba(69,205,187,.18);
+        }
+        div[data-testid="stChatInput"] {
+            border:1px solid rgba(78,190,190,.34)!important;
+            border-radius:17px!important;
+            background:rgba(8,22,38,.96)!important;
+            box-shadow:0 0 0 3px rgba(69,205,187,.045),0 12px 30px rgba(0,0,0,.15);
+            padding:5px!important;
+        }
+        div[data-testid="stChatInput"]:focus-within {
+            border-color:rgba(69,205,187,.75)!important;
+            box-shadow:0 0 0 3px rgba(69,205,187,.12),0 12px 30px rgba(0,0,0,.18);
+        }
+        div[data-testid="stChatInput"] textarea {
+            color:#edf6fa!important;font-size:14px!important;
+        }
+        div[data-testid="stChatInput"] textarea::placeholder {color:#7893a7!important;}
+        div[data-testid="stChatInput"] button {
+            border-radius:12px!important;background:linear-gradient(135deg,#55d7c3,#369fc7)!important;
+            color:#06252b!important;border:0!important;
+        }
+        .pri-chat-footnote {color:#718da1;font-size:10px;text-align:center;margin:8px 0 0;}
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    status_label = "GEMINI CONECTADO" if api_key else "CONFIGURACIÓN PENDIENTE"
+    status_class = "pri-chat-status"
+    st.markdown(
+        f"""
+        <div class="pri-chat-shell">
+          <div class="pri-chat-top">
+            <div class="pri-chat-brand">
+              <div class="pri-chat-orb">✦</div>
+              <div>
+                <div class="pri-chat-title">PRI AI · Asistente inteligente</div>
+                <div class="pri-chat-subtitle">Panama Retail Intelligence</div>
+              </div>
+            </div>
+            <div class="{status_class}"><span class="pri-chat-dot"></span>{status_label}</div>
+          </div>
+          <div class="pri-chat-intro">
+            Conversa con tu asistente. Las respuestas y consultas de datos respetan
+            tu organización, tus sucursales y los permisos de tu cuenta.
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
     if not api_key:
         st.warning(
             "Gemini todavía no está disponible. Configura GEMINI_API_KEY "
@@ -195,29 +297,60 @@ def _render_chat(context, supabase):
         )
         return
 
-    st.caption(
-        f"Motor: Google Gemini · {model} · Herramientas autorizadas de solo lectura"
-    )
+    st.caption(f"Modelo activo: {model} · Consultas autorizadas de solo lectura")
+
+    if not history:
+        st.markdown(
+            """
+            <div class="pri-chat-empty">
+              <div class="pri-chat-empty-icon">✧</div>
+              <div class="pri-chat-empty-title">¿En qué puedo ayudarte?</div>
+              <div class="pri-chat-empty-copy">
+                Pregunta sobre PRI, solicita orientación o analiza la información
+                de las sucursales a las que tienes acceso.
+              </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        suggestion_cols = st.columns(3)
+        suggestions = [
+            ("▦  Mis accesos", "¿A qué organizaciones y sucursales tengo acceso?"),
+            ("↗  Ventas", "¿Qué información de ventas puedes consultar?"),
+            ("✦  Ayuda", "¿Cómo puedes ayudarme dentro de PRI?"),
+        ]
+        for col, (label, value) in zip(suggestion_cols, suggestions):
+            with col:
+                if st.button(label, key=f"pri_ai_suggestion_{len(history)}_{label}", use_container_width=True):
+                    st.session_state["pri_ai_pending_prompt"] = value
+                    st.rerun()
 
     for message in history:
-        with st.chat_message(message["role"]):
+        avatar = "✦" if message["role"] == "assistant" else "●"
+        with st.chat_message(message["role"], avatar=avatar):
             st.markdown(message["content"])
 
-    prompt = st.chat_input(
-        "Pregúntale a PRI AI sobre tu plataforma o tus datos autorizados...",
+    prompt = st.session_state.pop("pri_ai_pending_prompt", None)
+    typed_prompt = st.chat_input(
+        "Escribe tu pregunta aquí…",
         key="pri_ai_chat_input",
     )
+    prompt = typed_prompt or prompt
     if not prompt:
+        st.markdown(
+            '<div class="pri-chat-footnote">PRI AI puede equivocarse. Verifica los datos importantes antes de tomar decisiones.</div>',
+            unsafe_allow_html=True,
+        )
         return
 
     history_for_turn = history[-12:]
     history.append({"role": "user", "content": prompt})
 
-    with st.chat_message("user"):
+    with st.chat_message("user", avatar="●"):
         st.markdown(prompt)
 
-    with st.chat_message("assistant"):
-        with st.spinner("PRI AI está analizando tu solicitud..."):
+    with st.chat_message("assistant", avatar="✦"):
+        with st.spinner("PRI AI está preparando tu respuesta…"):
             try:
                 result = orchestrate_turn(
                     supabase=supabase,
@@ -239,10 +372,11 @@ def _render_chat(context, supabase):
                     "Ocurrió un error inesperado al procesar tu solicitud. "
                     "No se confirmó ninguna operación de escritura."
                 )
-            st.markdown(reply)
+        st.markdown(reply)
 
     history.append({"role": "assistant", "content": reply})
     st.session_state[history_key] = history[-24:]
+    st.rerun()
 
 
 def mostrar_pri_ai(supabase=None):
