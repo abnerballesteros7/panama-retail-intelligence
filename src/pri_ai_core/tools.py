@@ -457,6 +457,14 @@ def get_tool_definitions(principal: dict) -> list[dict]:
             and principal.get("is_super_admin") is not True
         ):
             continue
+        if spec.get("business_data_read") and principal.get("is_super_admin") is not True:
+            branch_permissions = principal.get("permissions_by_branch", {})
+            if not any(
+                "sales.read" in permissions
+                for permissions in branch_permissions.values()
+                if isinstance(permissions, (list, tuple, set))
+            ):
+                continue
         permission = spec.get("permission")
         if permission:
             try:
