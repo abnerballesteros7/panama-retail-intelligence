@@ -140,11 +140,26 @@ def _gemini_tool_declarations(tool_definitions, types):
         parameters = function.get("parameters")
         if not isinstance(name, str) or not isinstance(parameters, dict):
             continue
-        declarations.append(types.FunctionDeclaration(
-            name=name,
-            description=str(description or ""),
-            parameters_json_schema=parameters,
-        ))
+        # Gemini accepts only a subset of JSON Schema for function
+        # declarations. In particular, additionalProperties can make the
+        # entire generate_content request fail. Unknown arguments are still
+        # rejected by the PRI backend in _validate_arguments.
+        schema = dict(parameters)
+        schema.pop("additionalProperties", None)
+
+        properties = schema.get("properties")
+        if not properties and not schema.get("required"):
+            # A function with no arguments should omit its parameters schema.
+            declarations.append(types.FunctionDeclaration(
+                name=name,
+                description=str(description or ""),
+            ))
+        else:
+            declarations.append(types.FunctionDeclaration(
+                name=name,
+                description=str(description or ""),
+                parameters_json_schema=schema,
+            ))
     return [types.Tool(function_declarations=declarations)] if declarations else []
 
 
