@@ -93,257 +93,214 @@ def aplicar_diseno_pri():
 
     st.markdown("""
     <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap');
 
-    /* FONDO GENERAL */
+    :root {
+        --pri-bg: #080F1B;
+        --pri-sidebar: #0A1422;
+        --pri-surface: #101D2D;
+        --pri-surface-2: #142438;
+        --pri-border: #21364B;
+        --pri-text: #EDF5FA;
+        --pri-muted: #8CA2B7;
+        --pri-teal: #35D0BC;
+        --pri-blue: #4297D5;
+    }
 
-    .stApp,
-    [data-testid="stAppViewContainer"] {
-        background: #101B2B;
+    html, body, [class*="css"], [data-testid="stAppViewContainer"] {
+        font-family: 'Inter', sans-serif;
+    }
+
+    .stApp, [data-testid="stAppViewContainer"] {
+        background:
+            radial-gradient(ellipse at 78% 0%, rgba(31, 91, 116, .13), transparent 34%),
+            var(--pri-bg);
+        color: var(--pri-text);
     }
 
     [data-testid="stHeader"] {
-        background: #101B2B;
-        border-bottom: 1px solid #1E3047;
+        background: rgba(8, 15, 27, .82);
+        border-bottom: 1px solid rgba(33, 54, 75, .55);
     }
 
-    [data-testid="stToolbar"] {
-        background: transparent;
+    [data-testid="stToolbar"], #MainMenu, footer {
+        visibility: hidden;
     }
 
     .main .block-container {
-        max-width: 1500px;
-        padding-top: 4.5rem;
-        padding-bottom: 2rem;
-        padding-left: 2.5rem;
-        padding-right: 2.5rem;
-    }
-
-    /* SCROLLBAR */
-
-    ::-webkit-scrollbar {
-        width: 8px;
-        height: 8px;
-    }
-
-    ::-webkit-scrollbar-track {
-        background: #0B1523;
-    }
-
-    ::-webkit-scrollbar-thumb {
-        background: #30445B;
-        border-radius: 10px;
-    }
-
-    ::-webkit-scrollbar-thumb:hover {
-        background: #55C5B4;
+        max-width: 1680px;
+        padding: 2.1rem 2.8rem 3rem 2.8rem;
     }
 
     /* SIDEBAR */
-
     [data-testid="stSidebar"] {
-        background: linear-gradient(
-            180deg,
-            #0B1523 0%,
-            #0E1A2B 100%
-        );
-        border-right: 1px solid #1E3047;
+        background: linear-gradient(180deg, #0A1422 0%, #0B1727 100%);
+        border-right: 1px solid #1C3045;
+        min-width: 255px;
+        max-width: 255px;
     }
-
+    [data-testid="stSidebar"] > div:first-child {
+        padding: 1.5rem 1rem 1.3rem 1rem;
+    }
+    [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p {
+        color: var(--pri-muted);
+    }
     [data-testid="stSidebar"] [data-testid="stCaptionContainer"] {
-        color: #6F869C;
-        font-size: 11px;
-        font-weight: 600;
-        letter-spacing: 1.2px;
-    }
-
-    [data-testid="stSidebar"] button {
-        margin-bottom: -7px;
-        min-height: 40px;
-        padding: 5px 14px;
-        font-size: 13px;
-        background: transparent;
-        border: 1px solid #1E3047;
-        border-radius: 8px;
-        color: #D5E0EA;
-        transition: all 0.2s ease;
-    }
-
-    [data-testid="stSidebar"] button:hover {
-        background: #16293D;
-        border-color: #55C5B4;
-        transform: translateX(3px);
-        color: #55C5B4;
-    }
-
-    /* BOTÓN ACTIVO */
-
-    [data-testid="stSidebar"] button[data-testid="stBaseButton-primary"] {
-        background: #17364A !important;
-        border: 1px solid #55C5B4 !important;
-        color: #55C5B4 !important;
-        font-weight: 700 !important;
-        box-shadow: 0 2px 10px rgba(85, 197, 180, 0.10);
-    }
-
-    [data-testid="stSidebar"] button[data-testid="stBaseButton-primary"]:hover {
-        background: #1D4054 !important;
-        border-color: #55C5B4 !important;
-    }
-
-    /* MARCA PRI */
-
-    .pri-brand {
-        color: #55C5B4;
-        font-size: 28px;
-        font-weight: 800;
-        letter-spacing: 3px;
-        line-height: 1.2;
-    }
-
-    .pri-subtitle {
-        color: #7F93A8;
+        color: #607A91;
         font-size: 10px;
-        letter-spacing: 1.6px;
-        margin-top: 2px;
-    }
-
-    /* TÍTULOS */
-
-    .pri-heading {
-        color: #F0F5FA;
-        font-size: 30px;
-        font-weight: 750;
-        line-height: 1.25;
-        margin-bottom: 4px;
-        letter-spacing: -0.3px;
-    }
-
-    .pri-description {
-        color: #91A5B9;
-        font-size: 13px;
-        margin-bottom: 14px;
-    }
-
-    h2, h3 {
-        color: #EAF1F7 !important;
-        font-size: 21px !important;
-        font-weight: 700 !important;
-        letter-spacing: -0.2px;
-    }
-
-    /* TARJETAS KPI */
-
-    .pri-card {
-        background: linear-gradient(
-            135deg,
-            #1C2E44 0%,
-            #162538 100%
-        );
-        border: 1px solid #2B4058;
-        border-radius: 14px;
-        padding: 18px 20px;
-        min-height: 108px;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
-        transition: all 0.2s ease;
-        position: relative;
-        overflow: hidden;
-    }
-
-    .pri-card:hover {
-        transform: translateY(-3px);
-        border-color: #55C5B4;
-    }
-
-    .pri-card::before {
-        content: "";
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 3px;
-        background: linear-gradient(
-            90deg,
-            #55C5B4,
-            #3A8FB7
-        );
-    }
-
-    .pri-card-title {
-        color: #91A5B9;
-        font-size: 11px;
-        font-weight: 600;
-        letter-spacing: 1px;
-    }
-
-    .pri-card-value {
-        color: #F0F5FA;
-        font-size: 30px;
         font-weight: 800;
-        margin-top: 8px;
+        letter-spacing: 1.6px;
+        text-transform: uppercase;
+    }
+    .pri-sidebar-brand {
+        display: flex; align-items: center; gap: 12px;
+        padding: 8px 8px 18px 8px;
+    }
+    .pri-sidebar-logo {
+        width: 43px; height: 43px; display: flex;
+        align-items: center; justify-content: center;
+        border-radius: 13px; color: #06201F;
+        font-family: 'Manrope', sans-serif; font-size: 19px;
+        font-weight: 900; letter-spacing: -1px;
+        background: linear-gradient(145deg, #52E1CA, #239FAD);
+        box-shadow: 0 5px 22px rgba(53, 208, 188, .18);
+    }
+    .pri-sidebar-name {
+        color: #F2F7FB; font-family: 'Manrope', sans-serif;
+        font-size: 20px; font-weight: 900; letter-spacing: 3px;
+        line-height: 1.1;
+    }
+    .pri-sidebar-sub {
+        color: #6F879D; font-size: 8px; font-weight: 700;
+        letter-spacing: 1.15px; margin-top: 5px;
+    }
+    [data-testid="stSidebar"] button {
+        min-height: 44px; border-radius: 10px;
+        border: 1px solid transparent;
+        background: transparent; color: #9FB2C4;
+        font-size: 13px; font-weight: 600;
+        text-align: left; padding: 7px 13px;
+        transition: all .18s ease;
+    }
+    [data-testid="stSidebar"] button:hover {
+        background: #14283B; color: #EAF8F6;
+        border-color: #24495A; transform: translateX(2px);
+    }
+    [data-testid="stSidebar"] button[data-testid="stBaseButton-primary"] {
+        background: linear-gradient(100deg, rgba(40, 132, 133, .24), rgba(24, 73, 94, .30)) !important;
+        border: 1px solid rgba(53, 208, 188, .38) !important;
+        color: #63E0CF !important;
+        box-shadow: inset 3px 0 0 #35D0BC, 0 5px 18px rgba(0,0,0,.12);
+    }
+    [data-testid="stSidebar"] hr {
+        border-color: #1D3044;
+        margin: 1.1rem 0;
     }
 
-    /* BOTONES GENERALES */
+    /* CABECERA */
+    .pri-topbar {
+        display: flex; align-items: center; justify-content: space-between;
+        gap: 18px; padding: 13px 17px; margin-bottom: 26px;
+        border: 1px solid rgba(39, 62, 83, .85);
+        border-radius: 13px;
+        background: linear-gradient(105deg, rgba(17, 32, 49, .96), rgba(13, 27, 43, .88));
+        box-shadow: 0 9px 30px rgba(0,0,0,.12);
+    }
+    .pri-topbar-label {
+        color: #6F8AA1; font-size: 9px; font-weight: 800;
+        letter-spacing: 1.7px; text-transform: uppercase;
+    }
+    .pri-topbar-title {
+        color: #EAF2F8; font-size: 14px; font-weight: 700; margin-top: 4px;
+    }
+    .pri-topbar-right { text-align: right; }
+    .pri-topbar-role {
+        color: #53DCC8; font-size: 9px; font-weight: 800;
+        letter-spacing: 1.3px;
+    }
+    .pri-topbar-user { color: #A9BBCB; font-size: 11px; margin-top: 4px; }
 
-    .stButton button,
-    .stFormSubmitButton button {
-        background: #1A2A3D;
-        color: #FFFFFF;
-        border: 1px solid #30445B;
-        border-radius: 8px;
-        min-height: 40px;
-        padding: 5px 12px;
-        font-size: 13px;
-        font-weight: 500;
+    /* TITULOS Y SUPERFICIES */
+    .pri-heading {
+        color: #F0F5FA; font-family: 'Manrope', sans-serif;
+        font-size: 29px; font-weight: 800; line-height: 1.25;
+        margin-bottom: 5px; letter-spacing: -.6px;
+    }
+    .pri-description {
+        color: #8CA2B7; font-size: 13px; margin-bottom: 17px;
+    }
+    h1, h2, h3 { color: #EAF1F7 !important; font-family: 'Manrope', sans-serif !important; }
+    h2 { font-size: 21px !important; font-weight: 750 !important; }
+    h3 { font-size: 17px !important; font-weight: 700 !important; }
+    .pri-card, .pri-home-card {
+        background: linear-gradient(145deg, #14263A, #101D2E);
+        border: 1px solid #263D54; border-radius: 14px;
+        padding: 19px 20px; min-height: 118px;
+        box-shadow: 0 8px 24px rgba(0,0,0,.13);
+        transition: border-color .2s ease, transform .2s ease;
+    }
+    .pri-card:hover, .pri-home-card:hover {
+        border-color: #347F83; transform: translateY(-2px);
+    }
+    .pri-card-title, .pri-home-card-label {
+        color: #8FA6BA; font-size: 10px; font-weight: 800;
+        letter-spacing: 1.15px; text-transform: uppercase;
+    }
+    .pri-card-value, .pri-home-card-value {
+        color: #F1F7FB; font-family: 'Manrope', sans-serif;
+        font-size: 29px; font-weight: 800; margin-top: 9px;
+    }
+    .pri-home-card-note { color: #71899F; font-size: 11px; margin-top: 5px; }
+    .pri-home-section {
+        color: #DCE7F0; font-family: 'Manrope', sans-serif;
+        font-size: 17px; font-weight: 800; margin: 27px 0 13px;
     }
 
-    .stButton button:hover,
-    .stFormSubmitButton button:hover {
-        background: #245064;
-        border-color: #55C5B4;
-        color: #FFFFFF;
-        box-shadow: 0 2px 10px rgba(85, 197, 180, 0.10);
+    /* CONTROLES */
+    .stButton button, .stFormSubmitButton button {
+        min-height: 40px; border-radius: 9px;
+        border: 1px solid #2B455D; background: #15283C;
+        color: #E6F0F7; font-size: 12px; font-weight: 650;
+        transition: all .18s ease;
     }
-
-    .stButton button:active {
-        transform: scale(0.98);
+    .stButton button:hover, .stFormSubmitButton button:hover {
+        background: #1B3B50; border-color: #35BBAE;
+        color: #FFFFFF; box-shadow: 0 4px 16px rgba(53,208,188,.10);
     }
-
-    /* FORMULARIOS */
-
     [data-testid="stForm"] {
-        background: #142337;
-        border: 1px solid #2B4058;
-        border-radius: 12px;
-        padding: 20px;
+        background: #101E2F; border: 1px solid #263D54;
+        border-radius: 14px; padding: 20px;
     }
-
-    [data-testid="stTextInput"] label,
-    [data-testid="stSelectbox"] label,
-    [data-testid="stCheckbox"] label {
-        color: #C5D2DF;
-        font-size: 13px;
+    [data-testid="stTextInput"] input, [data-testid="stTextArea"] textarea,
+    [data-testid="stNumberInput"] input {
+        background: #0B1726 !important; color: #EAF2F8 !important;
+        border: 1px solid #2A4158 !important; border-radius: 9px !important;
     }
-
-    /* TABLAS */
-
+    [data-testid="stSelectbox"] [data-baseweb="select"] > div {
+        background: #0D1B2B; border-color: #2A4158; border-radius: 9px;
+    }
     [data-testid="stDataFrame"] {
-        border: 1px solid #2B4058;
-        border-radius: 10px;
-        overflow: hidden;
+        border: 1px solid #263D54; border-radius: 12px; overflow: hidden;
     }
-
-    /* DIVISORES Y TEXTOS */
-
-    hr {
-        border-color: #263B52;
-        margin-top: 1.2rem;
-        margin-bottom: 1.2rem;
+    [data-testid="stAlert"] { border-radius: 10px; }
+    [data-testid="stMetric"] {
+        background: #122338; border: 1px solid #263D54;
+        border-radius: 12px; padding: 14px;
     }
+    hr { border-color: #21364B; margin: 1.2rem 0; }
+    [data-testid="stCaptionContainer"] { color: #7890A6; }
 
-    [data-testid="stCaptionContainer"] {
-        color: #7F93A8;
+    /* SCROLLBAR */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #091321; }
+    ::-webkit-scrollbar-thumb { background: #29435B; border-radius: 10px; }
+    ::-webkit-scrollbar-thumb:hover { background: #35D0BC; }
+
+    @media (max-width: 900px) {
+        .main .block-container { padding: 1.2rem 1rem 2rem; }
+        .pri-topbar { align-items: flex-start; }
+        [data-testid="stSidebar"] { min-width: 0; max-width: 100%; }
     }
-
     </style>
     """, unsafe_allow_html=True)
 
@@ -1750,51 +1707,44 @@ def mostrar_configuracion():
 def show_super_admin():
 
     aplicar_diseno_pri()
-
     supabase = get_supabase_client()
 
-    # ======================================
-    # IDENTIDAD VISUAL
-    # ======================================
+    profile = st.session_state.get("profile") or {}
+    nombre_admin = profile.get("full_name") or "Administrador PRI"
 
-    st.sidebar.markdown(
-        """
-        <div class="pri-brand">PRI</div>
-        <div class="pri-subtitle">
-            PANAMA RETAIL INTELLIGENCE
+    # ------------------------------------------------------
+    # IDENTIDAD Y NAVEGACIÓN
+    # ------------------------------------------------------
+
+    st.sidebar.markdown("""
+    <div class="pri-sidebar-brand">
+        <div class="pri-sidebar-logo">PRI</div>
+        <div>
+            <div class="pri-sidebar-name">PRI</div>
+            <div class="pri-sidebar-sub">PANAMA RETAIL INTELLIGENCE</div>
         </div>
-        """,
-        unsafe_allow_html=True
-    )
+    </div>
+    """, unsafe_allow_html=True)
 
-    st.sidebar.divider()
-
-    st.sidebar.caption("PANEL DE ADMINISTRACIÓN")
-
-    # ======================================
-    # NAVEGACIÓN SIN CIRCULITOS
-    # ======================================
+    st.sidebar.caption("WORKSPACE")
+    st.sidebar.markdown("")
 
     paginas = [
-        "Inicio",
-        "Organizaciones",
-        "Supermercados",
-        "Usuarios",
-        "Suscripciones",
-        "Configuración"
+        ("⌂", "Inicio"),
+        ("▦", "Organizaciones"),
+        ("▤", "Supermercados"),
+        ("♙", "Usuarios"),
+        ("◇", "Suscripciones"),
+        ("⚙", "Configuración")
     ]
 
     if "pri_super_admin_page" not in st.session_state:
         st.session_state["pri_super_admin_page"] = "Inicio"
 
-    pagina_actual = st.session_state["pri_super_admin_page"]
-
-    for pagina in paginas:
-
-        es_activa = pagina == pagina_actual
-
+    for icono, pagina in paginas:
+        es_activa = pagina == st.session_state["pri_super_admin_page"]
         if st.sidebar.button(
-            pagina,
+            f"{icono}    {pagina}",
             key=f"nav_super_admin_{pagina}",
             use_container_width=True,
             type="primary" if es_activa else "secondary"
@@ -1802,36 +1752,60 @@ def show_super_admin():
             st.session_state["pri_super_admin_page"] = pagina
             st.rerun()
 
+    st.sidebar.divider()
+    st.sidebar.markdown(
+        f"""
+        <div style="padding: 8px 9px 5px 9px;">
+            <div style="color:#607A91;font-size:9px;font-weight:800;letter-spacing:1.5px;">
+                SESIÓN ACTIVA
+            </div>
+            <div style="color:#E5EEF5;font-size:12px;font-weight:700;margin-top:7px;">
+                {nombre_admin}
+            </div>
+            <div style="color:#51D7C4;font-size:9px;font-weight:800;letter-spacing:1px;margin-top:4px;">
+                SUPER ADMIN
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    # ------------------------------------------------------
+    # BARRA SUPERIOR
+    # ------------------------------------------------------
+
+    st.markdown(
+        f"""
+        <div class="pri-topbar">
+            <div>
+                <div class="pri-topbar-label">PANAMA RETAIL INTELLIGENCE / CONTROL CENTER</div>
+                <div class="pri-topbar-title">Administración global de la plataforma</div>
+            </div>
+            <div class="pri-topbar-right">
+                <div class="pri-topbar-role">● ACCESO PRIVILEGIADO</div>
+                <div class="pri-topbar-user">{nombre_admin}</div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
     pagina_actual = st.session_state["pri_super_admin_page"]
 
-    st.sidebar.divider()
-
-    st.sidebar.caption("PRI · SUPER ADMIN")
-
-    # ======================================
+    # ------------------------------------------------------
     # CONTENIDO
-    # ======================================
+    # ------------------------------------------------------
 
     if pagina_actual == "Inicio":
-
         mostrar_inicio(supabase)
-
     elif pagina_actual == "Organizaciones":
-
         mostrar_organizaciones(supabase)
-
     elif pagina_actual == "Supermercados":
-
         mostrar_supermercados(supabase)
-
     elif pagina_actual == "Usuarios":
-
         mostrar_usuarios(supabase)
-
     elif pagina_actual == "Suscripciones":
-
         mostrar_suscripciones(supabase)
-
     elif pagina_actual == "Configuración":
-
         mostrar_configuracion()
+
