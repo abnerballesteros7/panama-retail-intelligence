@@ -1,8 +1,51 @@
 import streamlit as st
+import streamlit.components.v1 as components
 
 from src.auth import login
 from src.supabase_client import get_supabase_client
 from src.turnstile import show_turnstile
+
+
+def _capturar_tokens_invitacion():
+    """
+    Supabase usa el enlace predeterminado de invitación y devuelve la sesión
+    en el fragmento URL (#access_token=...). El fragmento no llega al servidor,
+    por lo que lo trasladamos temporalmente a parámetros de consulta para que
+    Streamlit pueda intercambiarlo por una sesión validada.
+    """
+    components.html(
+        """
+        <script>
+        (() => {
+            try {
+                const parentWindow = window.parent;
+                const hash = parentWindow.location.hash || "";
+                if (!hash || !hash.includes("access_token=")) return;
+
+                const tokens = new URLSearchParams(hash.substring(1));
+                if (tokens.get("type") !== "invite") return;
+
+                const accessToken = tokens.get("access_token");
+                const refreshToken = tokens.get("refresh_token");
+                if (!accessToken || !refreshToken) return;
+
+                const target = new URL(parentWindow.location.href);
+                target.hash = "";
+                target.searchParams.set("pri_invite_access_token", accessToken);
+                target.searchParams.set("pri_invite_refresh_token", refreshToken);
+                target.searchParams.set("pri_invite_type", "invite");
+
+                parentWindow.history.replaceState({}, "", target.toString());
+                parentWindow.location.reload();
+            } catch (error) {
+                console.error("No se pudo procesar el retorno de invitación PRI.", error);
+            }
+        })();
+        </script>
+        """,
+        height=0,
+        width=0
+    )
 
 
 def _procesar_enlace_invitacion():
@@ -11,17 +54,24 @@ def _procesar_enlace_invitacion():
     if st.session_state.get("pri_invite_verified"):
         return True
 
+    access_token = st.query_params.get("pri_invite_access_token")
+    refresh_token = st.query_params.get("pri_invite_refresh_token")
+    tipo_token = st.query_params.get("pri_invite_type")
+
     token_hash = st.query_params.get("token_hash")
     tipo = st.query_params.get("type")
 
-    if not token_hash or tipo != "invite":
-        return False
-
     try:
-        respuesta = supabase.auth.verify_otp({
-            "token_hash": token_hash,
-            "type": "invite"
-        })
+        if access_token and refresh_token and tipo_token == "invite":
+            respuesta = supabase.auth.set_session(access_token, refresh_token)
+        elif token_hash and tipo == "invite":
+            respuesta = supabase.auth.verify_otp({
+                "token_hash": token_hash,
+                "type": "invite"
+            })
+        else:
+            return False
+
         usuario = respuesta.user
         if not usuario:
             raise Exception("El enlace no devolvió una sesión válida.")
@@ -99,6 +149,8 @@ def _mostrar_aceptacion_invitacion():
 
 
 def show_login():
+    _capturar_tokens_invitacion()
+
     st.markdown(
         """
         <style>
