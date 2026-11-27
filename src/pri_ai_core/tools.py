@@ -363,7 +363,7 @@ _TOOL_REGISTRY: dict[str, dict[str, Any]] = {
             "type": "object",
             "properties": {
                 "organization_id": {
-                    "type": ["integer", "string"],
+                    "type": "integer",
                     "description": "ID positivo de una organización visible para la sesión.",
                 }
             },
@@ -401,7 +401,7 @@ _TOOL_REGISTRY: dict[str, dict[str, Any]] = {
             "type": "object",
             "properties": {
                 "branch_id": {
-                    "type": ["integer", "string"],
+                    "type": "integer",
                     "description": "ID positivo de una sucursal visible para la sesión.",
                 }
             },
@@ -418,7 +418,7 @@ _TOOL_REGISTRY: dict[str, dict[str, Any]] = {
             "type": "object",
             "properties": {
                 "branch_id": {
-                    "type": ["integer", "string"],
+                    "type": "integer",
                     "description": "ID positivo de una sucursal visible y autorizada.",
                 },
                 "start_date": {
