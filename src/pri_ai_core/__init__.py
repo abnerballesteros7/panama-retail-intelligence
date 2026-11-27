@@ -6,7 +6,7 @@ from .orchestrator import (
     orchestrate_turn,
     prepare_assistant_request,
 )
-from .security import (
+from .tools import (\n    ToolExecutionError,\n    execute_tool,\n    get_tool_definitions,\n    get_tools_engine_status,\n)\nfrom .security import (
     AuthorizationError,
     get_current_principal,
     has_permission,
@@ -15,7 +15,7 @@ from .security import (
 )
 
 __all__ = [
-    "AuthorizationError",
+    "AuthorizationError",\n    "ToolExecutionError",\n    "execute_tool",\n    "get_tool_definitions",\n    "get_tools_engine_status",
     "OrchestrationError",
     "build_pri_ai_context",
     "get_context_summary",
