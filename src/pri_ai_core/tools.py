@@ -4,9 +4,8 @@ A closed, allowlisted execution layer. The model may request only registered
 tools; it cannot submit SQL, table names, Python, or arbitrary functions.
 Every execution resolves a fresh authenticated principal before dispatch.
 
-This release exposes only identity/scope metadata tools. Business-data queries
-and mutations remain disabled until their schemas, permission keys and RLS
-behavior have dedicated tests.
+The registry exposes identity/scope metadata tools and one permission-scoped,
+read-only daily-sales summary. No write operations or arbitrary SQL are allowed.
 """
 from __future__ import annotations
 
@@ -548,5 +547,5 @@ def get_tools_engine_status() -> dict:
         "database_read_tools": 1,
         "database_write_tools": 0,
         "arbitrary_sql_enabled": False,
-        "model_tool_calling_enabled": False,
+        "model_tool_calling_enabled": True,
     }
