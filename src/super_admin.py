@@ -19,12 +19,7 @@ def generar_slug(texto):
 
 
 def correo_valido(correo):
-    return bool(
-        re.fullmatch(
-            r"[^@\s]+@[^@\s]+\.[^@\s]+",
-            correo.strip()
-        )
-    )
+    return bool(re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", correo.strip()))
 
 
 def obtener_datos(tabla, columnas="*"):
@@ -41,7 +36,23 @@ def existe_registro(tabla, columna, valor):
     response = (
         get_supabase_client()
         .table(tabla)
-        .select("id")
+        .select("*")
+        .eq(columna, valor)
+        .limit(1)
+        .execute()
+    )
+    return bool(response.data)
+
+
+def verificar_dependencias(tabla, columna, valor):
+    """
+    Devuelve True si encuentra registros asociados.
+    Si la consulta falla, la excepción impide la eliminación.
+    """
+    response = (
+        get_supabase_client()
+        .table(tabla)
+        .select("*")
         .eq(columna, valor)
         .limit(1)
         .execute()
@@ -52,23 +63,6 @@ def existe_registro(tabla, columna, valor):
 def mostrar_error(mensaje, error):
     st.error(mensaje)
     st.caption(str(error))
-
-
-def verificar_dependencias(tabla, columna, valor):
-    """
-    Devuelve True si encuentra dependencias.
-    Si la consulta falla, lanza la excepción para impedir
-    eliminaciones inseguras.
-    """
-    response = (
-        get_supabase_client()
-        .table(tabla)
-        .select("id")
-        .eq(columna, valor)
-        .limit(1)
-        .execute()
-    )
-    return bool(response.data)
 
 
 # ============================================================
@@ -85,10 +79,20 @@ def show_super_admin():
 
     st.markdown("""
         <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+        html, body, [class*="css"], button, input, textarea, select {
+            font-family: 'Inter', sans-serif !important;
+        }
+
         .stApp,
         [data-testid="stAppViewContainer"] {
             background-color: #101B2B !important;
             color: #EAF1F8 !important;
+        }
+
+        [data-testid="stMain"] {
+            background-color: #101B2B !important;
         }
 
         header[data-testid="stHeader"] {
@@ -110,6 +114,7 @@ def show_super_admin():
         }
 
         [data-testid="stSidebar"] * {
+            font-family: 'Inter', sans-serif !important;
             color: #EAF1F8;
         }
 
@@ -121,10 +126,13 @@ def show_super_admin():
         }
 
         [data-testid="stSidebar"] div.stButton > button {
-            min-height: 39px !important;
+            min-height: 42px !important;
             background: transparent !important;
             border: 1px solid #1E3047 !important;
+            border-radius: 8px !important;
             text-align: left;
+            font-size: 14px !important;
+            font-weight: 500 !important;
         }
 
         [data-testid="stSidebar"] div.stButton > button:hover {
@@ -134,7 +142,7 @@ def show_super_admin():
 
         .pri-brand {
             color: #55C5B4 !important;
-            font-size: 28px;
+            font-size: 32px;
             font-weight: 800;
             letter-spacing: 3px;
         }
@@ -143,19 +151,51 @@ def show_super_admin():
             color: #7F93A8 !important;
             font-size: 10px;
             letter-spacing: 1.6px;
+            font-weight: 600;
         }
 
         .pri-heading {
             color: #FFFFFF !important;
-            font-size: 30px;
-            font-weight: 750;
-            margin-bottom: 4px;
+            font-size: 40px;
+            font-weight: 800;
+            line-height: 1.2;
+            margin-bottom: 8px;
+            letter-spacing: -1.2px;
         }
 
         .pri-description {
             color: #A8B9CA !important;
-            font-size: 13px;
-            margin-bottom: 14px;
+            font-size: 17px;
+            font-weight: 400;
+            margin-bottom: 18px;
+        }
+
+        h1, h2, h3 {
+            font-family: 'Inter', sans-serif !important;
+            color: #FFFFFF !important;
+            font-weight: 700 !important;
+        }
+
+        h1 {
+            font-size: 32px !important;
+        }
+
+        h2 {
+            font-size: 28px !important;
+        }
+
+        h3 {
+            font-size: 28px !important;
+        }
+
+        p, label, [data-testid="stMarkdownContainer"] p {
+            font-family: 'Inter', sans-serif !important;
+            color: #EAF1F8;
+        }
+
+        [data-testid="stCaptionContainer"] {
+            color: #91A6BA !important;
+            font-size: 12px !important;
         }
 
         .pri-card {
@@ -164,8 +204,8 @@ def show_super_admin():
             );
             border: 1px solid #2B4058;
             border-radius: 12px;
-            padding: 16px;
-            min-height: 100px;
+            padding: 20px;
+            min-height: 120px;
             box-shadow: 0 4px 12px rgba(0,0,0,.2);
             transition: .2s ease;
         }
@@ -177,16 +217,17 @@ def show_super_admin():
 
         .pri-card-title {
             color: #9FB2C6 !important;
-            font-size: 10px;
+            font-size: 14px;
             font-weight: 600;
-            letter-spacing: .8px;
+            letter-spacing: .5px;
         }
 
         .pri-card-value {
             color: #55C5B4 !important;
-            font-size: 26px;
+            font-size: 36px;
             font-weight: 800;
-            margin-top: 5px;
+            margin-top: 8px;
+            line-height: 1.2;
         }
 
         div.stButton > button,
@@ -195,7 +236,10 @@ def show_super_admin():
             color: #FFFFFF !important;
             border: 1px solid #30445B !important;
             border-radius: 8px !important;
-            min-height: 38px !important;
+            min-height: 40px !important;
+            font-family: 'Inter', sans-serif !important;
+            font-size: 14px !important;
+            font-weight: 600 !important;
             transition: .2s ease;
         }
 
@@ -203,6 +247,21 @@ def show_super_admin():
         div.stFormSubmitButton > button:hover {
             background: #245064 !important;
             border-color: #55C5B4 !important;
+            color: #FFFFFF !important;
+        }
+
+        div[data-testid="stTextInput"] input,
+        div[data-testid="stTextArea"] textarea {
+            background: #162538 !important;
+            color: #EAF1F8 !important;
+            border: 1px solid #30445B !important;
+            border-radius: 8px !important;
+        }
+
+        div[data-testid="stSelectbox"] div[data-baseweb="select"] > div {
+            background: #162538 !important;
+            border-color: #30445B !important;
+            color: #EAF1F8 !important;
         }
 
         [data-testid="stDataFrame"] {
@@ -217,17 +276,17 @@ def show_super_admin():
             border-radius: 10px !important;
         }
 
-        h1, h2, h3, p, label {
-            color: #EAF1F8;
+        [data-testid="stForm"] {
+            background: #142337;
+            border: 1px solid #263B53;
+            border-radius: 12px;
+            padding: 18px;
         }
 
         hr {
             border-color: #243850 !important;
         }
 
-        [data-testid="stCaptionContainer"] {
-            color: #7F93A8 !important;
-        }
         </style>
     """, unsafe_allow_html=True)
 
@@ -301,15 +360,10 @@ def show_super_admin():
     total_usuarios = 0
 
     try:
-        total_organizaciones = len(
-            obtener_datos("organizations", "id")
-        )
-        total_supermercados = len(
-            obtener_datos("Supermarkets", "id")
-        )
-        total_usuarios = len(
-            obtener_datos("profiles", "id")
-        )
+        total_organizaciones = len(obtener_datos("organizations", "id"))
+        total_supermercados = len(obtener_datos("Supermarkets", "id"))
+        total_usuarios = len(obtener_datos("profiles", "id"))
+
     except Exception as e:
         st.warning(
             "No se pudieron actualizar todas las estadísticas."
@@ -336,12 +390,8 @@ def show_super_admin():
             with columna:
                 st.markdown(f"""
                     <div class="pri-card">
-                        <div class="pri-card-title">
-                            {titulo}
-                        </div>
-                        <div class="pri-card-value">
-                            {valor}
-                        </div>
+                        <div class="pri-card-title">{titulo}</div>
+                        <div class="pri-card-value">{valor}</div>
                     </div>
                 """, unsafe_allow_html=True)
 
@@ -383,9 +433,6 @@ def show_super_admin():
         )
 
         st.divider()
-
-        # CREAR ORGANIZACIÓN
-
         st.markdown("### Registrar organización")
 
         with st.form("form_crear_organizacion"):
@@ -445,9 +492,6 @@ def show_super_admin():
                         )
 
         st.divider()
-
-        # LISTADO
-
         st.markdown("### Organizaciones registradas")
 
         try:
@@ -467,9 +511,7 @@ def show_super_admin():
                 org for org in organizaciones
                 if busqueda in str(org.get("name") or "").lower()
                 or busqueda in str(org.get("slug") or "").lower()
-                or busqueda in str(
-                    org.get("contact_email") or ""
-                ).lower()
+                or busqueda in str(org.get("contact_email") or "").lower()
             ]
 
             st.caption(
@@ -486,8 +528,7 @@ def show_super_admin():
                         "Correo": o.get("contact_email") or "—",
                         "Plan": o.get("subscription_plan"),
                         "Estado": (
-                            "Activa" if o.get("is_active")
-                            else "Inactiva"
+                            "Activa" if o.get("is_active") else "Inactiva"
                         )
                     }
                     for o in filtradas
@@ -502,9 +543,7 @@ def show_super_admin():
                 st.markdown("### Editar organización")
 
                 opciones = {
-                    o["id"]: (
-                        f'{o["name"]} (ID: {o["id"]})'
-                    )
+                    o["id"]: f'{o["name"]} (ID: {o["id"]})'
                     for o in organizaciones
                 }
 
@@ -515,10 +554,7 @@ def show_super_admin():
                     key="organizacion_editar"
                 )
 
-                org = next(
-                    o for o in organizaciones
-                    if o["id"] == org_id
-                )
+                org = next(o for o in organizaciones if o["id"] == org_id)
 
                 with st.form("form_editar_organizacion"):
 
@@ -538,15 +574,10 @@ def show_super_admin():
                     )
 
                     planes = [
-                        "free",
-                        "basic",
-                        "professional",
-                        "enterprise"
+                        "free", "basic", "professional", "enterprise"
                     ]
 
-                    plan_actual = org.get(
-                        "subscription_plan"
-                    ) or "free"
+                    plan_actual = org.get("subscription_plan") or "free"
 
                     indice = (
                         planes.index(plan_actual)
@@ -575,28 +606,19 @@ def show_super_admin():
                                 "El nombre y el slug son obligatorios."
                             )
 
-                        elif (
-                            nuevo_correo
-                            and not correo_valido(nuevo_correo)
-                        ):
+                        elif nuevo_correo and not correo_valido(nuevo_correo):
                             st.error("El correo no es válido.")
 
                         else:
                             try:
-                                supabase.table(
-                                    "organizations"
-                                ).update({
+                                supabase.table("organizations").update({
                                     "name": nuevo_nombre,
                                     "slug": nuevo_slug,
-                                    "contact_email": (
-                                        nuevo_correo or None
-                                    ),
+                                    "contact_email": nuevo_correo or None,
                                     "subscription_plan": nuevo_plan
                                 }).eq("id", org_id).execute()
 
-                                st.success(
-                                    "Organización actualizada."
-                                )
+                                st.success("Organización actualizada.")
                                 st.rerun()
 
                             except Exception as e:
@@ -612,18 +634,13 @@ def show_super_admin():
                 estado_actual = bool(org.get("is_active"))
 
                 if st.button(
-                    (
-                        "Desactivar organización"
-                        if estado_actual
-                        else "Activar organización"
-                    ),
+                    "Desactivar organización" if estado_actual
+                    else "Activar organización",
                     key=f"estado_org_{org_id}"
                 ):
 
                     try:
-                        supabase.table(
-                            "organizations"
-                        ).update({
+                        supabase.table("organizations").update({
                             "is_active": not estado_actual
                         }).eq("id", org_id).execute()
 
@@ -631,10 +648,7 @@ def show_super_admin():
                         st.rerun()
 
                     except Exception as e:
-                        mostrar_error(
-                            "No se pudo cambiar el estado.",
-                            e
-                        )
+                        mostrar_error("No se pudo cambiar el estado.", e)
 
                 # ELIMINACIÓN SEGURA
 
@@ -660,9 +674,7 @@ def show_super_admin():
                         encontrada = False
 
                         for tabla, columna in dependencias:
-                            if verificar_dependencias(
-                                tabla, columna, org_id
-                            ):
+                            if verificar_dependencias(tabla, columna, org_id):
                                 encontrada = True
                                 break
 
@@ -673,13 +685,11 @@ def show_super_admin():
                             )
 
                         else:
-                            supabase.table(
-                                "organizations"
-                            ).delete().eq("id", org_id).execute()
+                            supabase.table("organizations").delete().eq(
+                                "id", org_id
+                            ).execute()
 
-                            st.success(
-                                "Organización eliminada."
-                            )
+                            st.success("Organización eliminada.")
                             st.rerun()
 
                     except Exception as e:
@@ -691,10 +701,7 @@ def show_super_admin():
                         )
 
         except Exception as e:
-            mostrar_error(
-                "No se pudieron cargar las organizaciones.",
-                e
-            )
+            mostrar_error("No se pudieron cargar las organizaciones.", e)
 
     # ========================================================
     # SUPERMERCADOS
@@ -718,8 +725,7 @@ def show_super_admin():
             )
 
             organizaciones_activas = [
-                o for o in organizaciones
-                if o.get("is_active")
+                o for o in organizaciones if o.get("is_active")
             ]
 
             if not organizaciones_activas:
@@ -731,8 +737,7 @@ def show_super_admin():
             else:
 
                 opciones_org = {
-                    o["id"]: o["name"]
-                    for o in organizaciones_activas
+                    o["id"]: o["name"] for o in organizaciones_activas
                 }
 
                 st.markdown("### Registrar nueva sucursal")
@@ -766,9 +771,7 @@ def show_super_admin():
                         correo = correo.strip().lower()
 
                         if not nombre:
-                            st.error(
-                                "Ingresa el nombre de la sucursal."
-                            )
+                            st.error("Ingresa el nombre de la sucursal.")
 
                         elif correo and not correo_valido(correo):
                             st.error("El correo no es válido.")
@@ -782,21 +785,15 @@ def show_super_admin():
                                 )
 
                                 slug_sucursal = generar_slug(nombre)
+                                slug = f'{org["slug"]}-{slug_sucursal}'
 
-                                slug = (
-                                    f'{org["slug"]}-{slug_sucursal}'
-                                )
-
-                                supabase.table(
-                                    "Supermarkets"
-                                ).insert({
+                                supabase.table("Supermarkets").insert({
                                     "name": nombre,
                                     "slug": slug,
                                     "contact_email": correo or None,
                                     "organization_id": org_id,
                                     "subscription_plan": (
-                                        org.get("subscription_plan")
-                                        or "free"
+                                        org.get("subscription_plan") or "free"
                                     ),
                                     "is_active": True
                                 }).execute()
@@ -823,8 +820,7 @@ def show_super_admin():
             )
 
             mapa_org = {
-                o["id"]: o["name"]
-                for o in organizaciones
+                o["id"]: o["name"] for o in organizaciones
             }
 
             busqueda = st.text_input(
@@ -837,9 +833,7 @@ def show_super_admin():
                 s for s in supermercados
                 if busqueda in str(s.get("name") or "").lower()
                 or busqueda in str(s.get("slug") or "").lower()
-                or busqueda in str(
-                    s.get("contact_email") or ""
-                ).lower()
+                or busqueda in str(s.get("contact_email") or "").lower()
                 or busqueda in str(
                     mapa_org.get(s.get("organization_id"), "")
                 ).lower()
@@ -862,8 +856,7 @@ def show_super_admin():
                         "Correo": s.get("contact_email") or "—",
                         "Plan": s.get("subscription_plan"),
                         "Estado": (
-                            "Activa" if s.get("is_active")
-                            else "Inactiva"
+                            "Activa" if s.get("is_active") else "Inactiva"
                         )
                     }
                     for s in filtrados
@@ -878,9 +871,7 @@ def show_super_admin():
                 st.markdown("### Editar sucursal")
 
                 opciones_sucursales = {
-                    s["id"]: (
-                        f'{s.get("name")} (ID: {s["id"]})'
-                    )
+                    s["id"]: f'{s.get("name")} (ID: {s["id"]})'
                     for s in supermercados
                 }
 
@@ -892,8 +883,7 @@ def show_super_admin():
                 )
 
                 sucursal = next(
-                    s for s in supermercados
-                    if s["id"] == sucursal_id
+                    s for s in supermercados if s["id"] == sucursal_id
                 )
 
                 st.info(
@@ -927,10 +917,7 @@ def show_super_admin():
                         if not nuevo_nombre:
                             st.error("El nombre es obligatorio.")
 
-                        elif (
-                            nuevo_correo
-                            and not correo_valido(nuevo_correo)
-                        ):
+                        elif nuevo_correo and not correo_valido(nuevo_correo):
                             st.error("El correo no es válido.")
 
                         else:
@@ -957,17 +944,11 @@ def show_super_admin():
                                         f'{generar_slug(nuevo_nombre)}'
                                     )
 
-                                    supabase.table(
-                                        "Supermarkets"
-                                    ).update({
+                                    supabase.table("Supermarkets").update({
                                         "name": nuevo_nombre,
                                         "slug": nuevo_slug,
-                                        "contact_email": (
-                                            nuevo_correo or None
-                                        )
-                                    }).eq(
-                                        "id", sucursal_id
-                                    ).execute()
+                                        "contact_email": nuevo_correo or None
+                                    }).eq("id", sucursal_id).execute()
 
                                     st.success("Sucursal actualizada.")
                                     st.rerun()
@@ -985,17 +966,12 @@ def show_super_admin():
                 estado = bool(sucursal.get("is_active"))
 
                 if st.button(
-                    (
-                        "Desactivar sucursal"
-                        if estado else "Activar sucursal"
-                    ),
+                    "Desactivar sucursal" if estado else "Activar sucursal",
                     key=f"estado_sucursal_{sucursal_id}"
                 ):
 
                     try:
-                        supabase.table(
-                            "Supermarkets"
-                        ).update({
+                        supabase.table("Supermarkets").update({
                             "is_active": not estado
                         }).eq("id", sucursal_id).execute()
 
@@ -1003,10 +979,7 @@ def show_super_admin():
                         st.rerun()
 
                     except Exception as e:
-                        mostrar_error(
-                            "No se pudo cambiar el estado.",
-                            e
-                        )
+                        mostrar_error("No se pudo cambiar el estado.", e)
 
                 # ELIMINAR SUCURSAL
 
@@ -1058,9 +1031,7 @@ def show_super_admin():
                             )
 
                         else:
-                            supabase.table(
-                                "Supermarkets"
-                            ).delete().eq(
+                            supabase.table("Supermarkets").delete().eq(
                                 "id", sucursal_id
                             ).execute()
 
@@ -1075,10 +1046,7 @@ def show_super_admin():
                         )
 
         except Exception as e:
-            mostrar_error(
-                "No se pudieron cargar los supermercados.",
-                e
-            )
+            mostrar_error("No se pudieron cargar los supermercados.", e)
 
     # ========================================================
     # USUARIOS
@@ -1094,7 +1062,6 @@ def show_super_admin():
         )
 
         st.divider()
-
         st.markdown("### Registrar Owner de una organización")
 
         st.info(
@@ -1136,15 +1103,9 @@ def show_super_admin():
 
                 filtrados = [
                     u for u in usuarios
-                    if busqueda in str(
-                        u.get("full_name") or ""
-                    ).lower()
-                    or busqueda in str(
-                        u.get("role") or ""
-                    ).lower()
-                    or busqueda in str(
-                        u.get("id") or ""
-                    ).lower()
+                    if busqueda in str(u.get("full_name") or "").lower()
+                    or busqueda in str(u.get("role") or "").lower()
+                    or busqueda in str(u.get("id") or "").lower()
                 ]
 
                 st.caption(
@@ -1161,8 +1122,7 @@ def show_super_admin():
                                 u.get("supermarket_id") or "—"
                             ),
                             "Estado": (
-                                "Activo" if u.get("is_active")
-                                else "Inactivo"
+                                "Activo" if u.get("is_active") else "Inactivo"
                             ),
                             "UUID": u.get("id")
                         }
@@ -1191,31 +1151,21 @@ def show_super_admin():
                 )
 
                 usuario = next(
-                    u for u in usuarios
-                    if u["id"] == usuario_id
+                    u for u in usuarios if u["id"] == usuario_id
                 )
 
                 col1, col2, col3 = st.columns(3)
 
                 with col1:
-                    st.metric(
-                        "Nombre",
-                        usuario.get("full_name") or "—"
-                    )
+                    st.metric("Nombre", usuario.get("full_name") or "—")
 
                 with col2:
-                    st.metric(
-                        "Rol",
-                        usuario.get("role") or "—"
-                    )
+                    st.metric("Rol", usuario.get("role") or "—")
 
                 with col3:
                     st.metric(
                         "Estado",
-                        (
-                            "Activo" if usuario.get("is_active")
-                            else "Inactivo"
-                        )
+                        "Activo" if usuario.get("is_active") else "Inactivo"
                     )
 
                 st.caption(f'UUID: {usuario["id"]}')
@@ -1224,10 +1174,7 @@ def show_super_admin():
                 st.info("No hay usuarios registrados.")
 
         except Exception as e:
-            mostrar_error(
-                "No se pudieron cargar los usuarios.",
-                e
-            )
+            mostrar_error("No se pudieron cargar los usuarios.", e)
 
     # ========================================================
     # SUSCRIPCIONES
