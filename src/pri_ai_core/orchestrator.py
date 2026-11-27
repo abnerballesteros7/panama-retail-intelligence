@@ -204,7 +204,15 @@ def _run_gemini(supabase, request: dict, api_key: str, model: str) -> str:
 
     client = None
     try:
-        client = genai.Client(api_key=api_key)
+        # Bound every provider request so a stalled Gemini endpoint cannot
+        # leave the Streamlit chat waiting for the SDK's long default timeout.
+        client = genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(
+                timeout=12000,
+                retry_options=types.HttpRetryOptions(attempts=1),
+            ),
+        )
         system_instruction = request["messages"][0]["content"]
         contents = []
         for message in request["messages"][1:]:
@@ -218,26 +226,16 @@ def _run_gemini(supabase, request: dict, api_key: str, model: str) -> str:
         executed_calls = 0
 
         for _ in range(MAX_MODEL_ROUNDS):
-            response = None
-            for attempt in range(2):
-                try:
-                    response = client.models.generate_content(
-                        model=model,
-                        contents=contents,
-                        config=types.GenerateContentConfig(
-                            system_instruction=system_instruction,
-                            tools=tools or None,
-                            temperature=0.2,
-                            max_output_tokens=850,
-                        ),
-                    )
-                    break
-                except Exception as provider_exc:
-                    provider_status = _gemini_status_code(provider_exc)
-                    if not _is_transient_gemini_status(provider_status) or attempt == 1:
-                        raise
-                    # One short retry only; avoid long waits before fallback.
-                    time.sleep(0.7)
+            response = client.models.generate_content(
+                model=model,
+                contents=contents,
+                config=types.GenerateContentConfig(
+                    system_instruction=system_instruction,
+                    tools=tools or None,
+                    temperature=0.2,
+                    max_output_tokens=850,
+                ),
+            )
 
             function_calls = list(response.function_calls or [])
             if not function_calls:
