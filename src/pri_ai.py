@@ -1,4 +1,8 @@
+"""Shared PRI AI workspace for all platform roles."""
 import streamlit as st
+
+from src.pri_ai_core.orchestrator import OrchestrationError, orchestrate_turn
+from src.pri_ai_core.security import AuthorizationError
 
 
 def _obtener_perfil_actual(supabase):
@@ -27,7 +31,7 @@ def _obtener_perfil_actual(supabase):
 
 def _obtener_contexto_autorizado(supabase):
     """
-    Construye el contexto visible de PRI AI con el cliente autenticado.
+    Construye el contexto visible con el cliente autenticado.
     Todas las consultas quedan sujetas a RLS; nunca usa service_role.
     """
     user_id, profile = _obtener_perfil_actual(supabase)
@@ -71,13 +75,10 @@ def _obtener_contexto_autorizado(supabase):
         raise PermissionError("No tienes una membresía activa en PRI.")
 
     role_ids = sorted({
-        row.get("role_id")
-        for row in memberships
-        if row.get("role_id") is not None
+        row.get("role_id") for row in memberships if row.get("role_id") is not None
     })
     organization_ids = sorted({
-        row.get("organization_id")
-        for row in memberships
+        row.get("organization_id") for row in memberships
         if row.get("organization_id") is not None
     })
 
@@ -100,9 +101,6 @@ def _obtener_contexto_autorizado(supabase):
         .execute()
         .data or []
     )
-
-    # La política RLS de Supermarkets filtra automáticamente las sucursales
-    # que el usuario puede consultar mediante can_access_supermarket().
     branches = (
         supabase.table("Supermarkets")
         .select("id, name, organization_id, is_active")
@@ -120,8 +118,7 @@ def _obtener_contexto_autorizado(supabase):
         .data or []
     )
     permission_ids = sorted({
-        row.get("permission_id")
-        for row in role_permissions
+        row.get("permission_id") for row in role_permissions
         if row.get("permission_id") is not None
     })
 
@@ -136,8 +133,7 @@ def _obtener_contexto_autorizado(supabase):
         )
 
     permission_key_by_id = {
-        row["id"]: row["permission_key"]
-        for row in permissions
+        row["id"]: row["permission_key"] for row in permissions
     }
     keys_by_role = {}
     for row in role_permissions:
@@ -166,6 +162,87 @@ def _obtener_contexto_autorizado(supabase):
         "permissions_by_branch": permissions_by_branch,
         "is_super_admin": False,
     }
+
+
+def _obtener_gemini_settings():
+    """Read provider credentials only from Streamlit Secrets."""
+    try:
+        api_key = st.secrets.get("GEMINI_API_KEY", "")
+        model = st.secrets.get("GEMINI_MODEL", "gemini-3.8-flash")
+    except Exception:
+        api_key = ""
+        model = "gemini-3.8-flash"
+    return str(api_key or "").strip(), str(model or "gemini-3.8-flash").strip()
+
+
+def _render_chat(context):
+    user_id = str(context.get("user_id") or "")
+    owner_key = "pri_ai_chat_user_id"
+    history_key = "pri_ai_chat_history"
+
+    if st.session_state.get(owner_key) != user_id:
+        st.session_state[owner_key] = user_id
+        st.session_state[history_key] = []
+
+    history = st.session_state.setdefault(history_key, [])
+    st.subheader("Conversación con PRI AI")
+
+    api_key, model = _obtener_gemini_settings()
+    if not api_key:
+        st.warning(
+            "Gemini todavía no está disponible. Configura GEMINI_API_KEY "
+            "en los Secrets de Streamlit para activar el asistente."
+        )
+        return
+
+    st.caption(
+        f"Motor: Google Gemini · {model} · Herramientas autorizadas de solo lectura"
+    )
+
+    for message in history:
+        with st.chat_message(message["role"]):
+            st.markdown(message["content"])
+
+    prompt = st.chat_input(
+        "Pregúntale a PRI AI sobre tu plataforma o tus datos autorizados...",
+        key="pri_ai_chat_input",
+    )
+    if not prompt:
+        return
+
+    history_for_turn = history[-12:]
+    history.append({"role": "user", "content": prompt})
+
+    with st.chat_message("user"):
+        st.markdown(prompt)
+
+    with st.chat_message("assistant"):
+        with st.spinner("PRI AI está analizando tu solicitud..."):
+            try:
+                result = orchestrate_turn(
+                    supabase=st.session_state.get("_pri_ai_supabase") or None,
+                    user_message=prompt,
+                    history=history_for_turn,
+                    api_key=api_key,
+                    model=model,
+                )
+                reply = result.get("reply") or "No se recibió una respuesta."
+            except (AuthorizationError, PermissionError):
+                reply = (
+                    "Tu sesión o tus permisos cambiaron. Actualiza la página "
+                    "e inicia sesión nuevamente si el problema continúa."
+                )
+            except OrchestrationError as error:
+                reply = str(error)
+            except Exception:
+                reply = (
+                    "Ocurrió un error inesperado al procesar tu solicitud. "
+                    "No se confirmó ninguna operación de escritura."
+                )
+            st.markdown(reply)
+
+    history.append({"role": "assistant", "content": reply})
+    st.session_state[history_key] = history[-24:]
 
 
 def mostrar_pri_ai(supabase=None):
@@ -250,48 +327,30 @@ def mostrar_pri_ai(supabase=None):
         })
         metric3.metric("Permisos disponibles", permission_count)
 
-    with st.expander("Ver mi alcance y permisos", expanded=True):
-        if context["organizations"]:
-            org_names = {
-                str(row["id"]): row.get("name") or f"Organización {row['id']}"
-                for row in context["organizations"]
-            }
-            for organization in context["organizations"]:
-                org_id = str(organization["id"])
-                st.markdown(f"**{organization.get('name') or 'Organización'}**")
-                org_branches = [
-                    branch for branch in context["branches"]
-                    if str(branch.get("organization_id")) == org_id
-                ]
-                if not org_branches:
-                    st.caption("No hay sucursales accesibles en esta organización.")
-                for branch in org_branches:
-                    st.markdown(
-                        f"- **{branch.get('name') or 'Sucursal'}** "
-                        f"(ID {branch.get('id')})"
+    with st.expander("Ver mi alcance y permisos", expanded=False):
+        for organization in context["organizations"]:
+            org_id = str(organization["id"])
+            st.markdown(f"**{organization.get('name') or 'Organización'}**")
+            org_branches = [
+                branch for branch in context["branches"]
+                if str(branch.get("organization_id")) == org_id
+            ]
+            if not org_branches:
+                st.caption("No hay sucursales accesibles en esta organización.")
+            for branch in org_branches:
+                st.markdown(
+                    f"- **{branch.get('name') or 'Sucursal'}** "
+                    f"(ID {branch.get('id')})"
+                )
+                if not context["is_super_admin"]:
+                    keys = context["permissions_by_branch"].get(
+                        str(branch.get("id")), []
                     )
-                    if not context["is_super_admin"]:
-                        keys = context["permissions_by_branch"].get(
-                            str(branch.get("id")), []
+                    st.caption(
+                        "Permisos: " + (
+                            ", ".join(keys) if keys else "Sin permisos asignados"
                         )
-                        st.caption(
-                            "Permisos: " + (
-                                ", ".join(keys) if keys else "Sin permisos asignados"
-                            )
-                        )
-        else:
-            st.caption("No hay organizaciones disponibles para esta sesión.")
+                    )
 
     st.divider()
-    st.subheader("Conversación con PRI AI")
-    st.info(
-        "La interfaz compartida y la lectura del contexto de permisos ya están "
-        "preparadas. El motor de inteligencia artificial todavía no está "
-        "conectado; por eso no se habilita una conversación simulada ni se "
-        "ejecutan acciones automáticas."
-    )
-    st.caption(
-        "Siguiente etapa: conectar un proveedor de IA mediante el backend, "
-        "con herramientas permitidas por rol, validación de permisos en cada "
-        "operación y registro de auditoría."
-    )
+    _render_chat(context)
