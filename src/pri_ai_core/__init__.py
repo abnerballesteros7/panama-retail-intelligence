@@ -1,4 +1,4 @@
-"""PRI AI Core: security, context and orchestration foundations."""
+"""PRI AI Core: security, context, orchestration and tools."""
 
 from .context import build_pri_ai_context, get_context_summary
 from .orchestrator import (
@@ -6,20 +6,30 @@ from .orchestrator import (
     orchestrate_turn,
     prepare_assistant_request,
 )
-from .tools import (\n    ToolExecutionError,\n    execute_tool,\n    get_tool_definitions,\n    get_tools_engine_status,\n)\nfrom .security import (
+from .security import (
     AuthorizationError,
     get_current_principal,
     has_permission,
     require_permission,
     require_super_admin,
 )
+from .tools import (
+    ToolExecutionError,
+    execute_tool,
+    get_tool_definitions,
+    get_tools_engine_status,
+)
 
 __all__ = [
-    "AuthorizationError",\n    "ToolExecutionError",\n    "execute_tool",\n    "get_tool_definitions",\n    "get_tools_engine_status",
+    "AuthorizationError",
     "OrchestrationError",
+    "ToolExecutionError",
     "build_pri_ai_context",
+    "execute_tool",
     "get_context_summary",
     "get_current_principal",
+    "get_tool_definitions",
+    "get_tools_engine_status",
     "has_permission",
     "orchestrate_turn",
     "prepare_assistant_request",
