@@ -1490,22 +1490,33 @@ def mostrar_usuarios(supabase):
         activos = sum(1 for p in perfiles if p.get("is_active"))
         inactivos = len(perfiles) - activos
 
-        k1, k2, k3 = st.columns(3)
+        st.markdown("#### Resumen de cuentas")
+        k1, k2, k3, k4 = st.columns(4)
         with k1:
             mostrar_tarjeta("USUARIOS REGISTRADOS", len(perfiles))
         with k2:
             mostrar_tarjeta("CUENTAS ACTIVAS", activos)
         with k3:
+            mostrar_tarjeta("CUENTAS INACTIVAS", inactivos)
+        with k4:
             mostrar_tarjeta("INVITACIONES PENDIENTES", pendientes)
 
+        st.caption(
+            "Las invitaciones pendientes corresponden a cuentas de autenticación "
+            "que todavía no han confirmado su correo."
+        )
         st.divider()
-        tab_invitar, tab_cuentas = st.tabs(["＋ Invitar usuario", "Cuentas registradas"])
+        tab_invitar, tab_cuentas = st.tabs([
+            "＋ Invitar usuario",
+            "Cuentas registradas"
+        ])
 
         with tab_invitar:
-            st.subheader("Nueva invitación")
+            st.subheader("Invitar a una persona a PRI")
             st.caption(
-                "El usuario recibirá un correo para aceptar la invitación "
-                "y establecer su propia contraseña."
+                "El Super Admin crea la cuenta y asigna su organización, rol y "
+                "sucursales. La persona recibirá un correo para aceptar la "
+                "invitación y establecer su propia contraseña."
             )
 
             if not organizaciones:
@@ -1688,7 +1699,11 @@ def mostrar_usuarios(supabase):
                             )
 
         with tab_cuentas:
-            st.subheader("Cuentas de PRI")
+            st.subheader("Directorio global de cuentas")
+            st.caption(
+                "Consulta el acceso de cada usuario. Desde aquí puedes activar "
+                "o desactivar cuentas; las cuentas Super Admin están protegidas."
+            )
             busqueda = st.text_input(
                 "Buscar usuario",
                 key="buscar_usuario",
@@ -1737,10 +1752,20 @@ def mostrar_usuarios(supabase):
                 if perfil:
                     st.divider()
                     st.subheader("Administrar cuenta")
-                    st.write("**Nombre:**", perfil.get("full_name"))
-                    st.write("**Correo:**", cuenta["Correo"])
-                    st.write("**Rol:**", perfil.get("role"))
-                    st.write("**Identificador:**", uid)
+                    detalle_1, detalle_2 = st.columns(2)
+                    with detalle_1:
+                        st.markdown("**Nombre completo**")
+                        st.write(perfil.get("full_name") or "Sin nombre")
+                        st.markdown("**Correo electrónico**")
+                        st.write(cuenta["Correo"])
+                    with detalle_2:
+                        st.markdown("**Rol de plataforma**")
+                        st.write(perfil.get("role") or "Sin rol")
+                        st.markdown("**Estado de la cuenta**")
+                        st.write(
+                            "Activa" if perfil.get("is_active") else "Inactiva"
+                        )
+                    st.caption(f"ID de usuario: {uid}")
 
                     if perfil.get("role") == "super_admin":
                         st.info("La cuenta Super Admin está protegida desde este panel.")
