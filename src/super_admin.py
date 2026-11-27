@@ -1,3 +1,4 @@
+
 import re
 import unicodedata
 
@@ -256,6 +257,21 @@ def aplicar_estilos():
             background: #16293D;
             border-color: #55C5B4;
             transform: translateX(3px);
+        }
+
+        /* APARTADO ACTIVO DEL MENÚ */
+
+        [data-testid="stSidebar"] button[data-testid="stBaseButton-primary"] {
+            background: #17364A !important;
+            border: 1px solid #55C5B4 !important;
+            color: #55C5B4 !important;
+            font-weight: 700 !important;
+            box-shadow: 0 2px 10px rgba(85, 197, 180, 0.10);
+        }
+
+        [data-testid="stSidebar"] button[data-testid="stBaseButton-primary"]:hover {
+            background: #1D4054 !important;
+            border-color: #55C5B4 !important;
         }
 
         .pri-brand {
@@ -808,7 +824,9 @@ def mostrar_supermercados():
                     elif not correo_valido(correo):
                         st.error("El correo electrónico no es válido.")
                     else:
-                        org_slug = generar_slug(org.get("slug") or org.get("name"))
+                        org_slug = generar_slug(
+                            org.get("slug") or org.get("name")
+                        )
                         branch_slug = generar_slug(nombre)
                         slug = f"{org_slug}-{branch_slug}"
 
@@ -1269,13 +1287,19 @@ def show_super_admin():
     if "pri_super_admin_page" not in st.session_state:
         st.session_state["pri_super_admin_page"] = "Inicio"
 
+    pagina_actual = st.session_state["pri_super_admin_page"]
+
     for pagina in paginas:
+        es_activa = pagina == pagina_actual
+
         if st.sidebar.button(
-            pagina,
+            f"{'●' if es_activa else '○'}  {pagina}",
             key=f"nav_super_admin_{pagina}",
             use_container_width=True,
+            type="primary" if es_activa else "secondary",
         ):
             st.session_state["pri_super_admin_page"] = pagina
+            st.rerun()
 
     st.sidebar.divider()
     st.sidebar.caption("SESIÓN ACTUAL")
