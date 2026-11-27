@@ -1897,7 +1897,7 @@ def mostrar_configuracion():
 # FUNCIÓN PRINCIPAL
 # ==========================================================
 
-def mostrar_pri_ai(supabase):
+def mostrar_diagnostico_pri(supabase):
     """
     Centro de operaciones de PRI AI.
     Esta primera fase ofrece supervisión y diagnóstico de la plataforma.
@@ -2131,6 +2131,7 @@ def show_super_admin():
     if pagina_actual == "Inicio":
         mostrar_inicio(supabase)
     elif pagina_actual == "PRI AI":
+        from src.pri_ai import mostrar_pri_ai
         mostrar_pri_ai(supabase)
     elif pagina_actual == "Organizaciones":
         mostrar_organizaciones(supabase)
