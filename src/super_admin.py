@@ -403,13 +403,13 @@ def mostrar_inicio(supabase):
 
     .pri-dashboard-subtitle {
         color: #91A4B8;
-        font-size: 14px;
+        font-size: 16px;
         margin-bottom: 24px;
     }
 
     .pri-section-label {
         color: #8DA2B7;
-        font-size: 11px;
+        font-size: 13px;
         font-weight: 700;
         letter-spacing: 1.6px;
         text-transform: uppercase;
@@ -433,7 +433,7 @@ def mostrar_inicio(supabase):
 
     .pri-kpi-label {
         color: #91A4B8;
-        font-size: 11px;
+        font-size: 13px;
         font-weight: 700;
         letter-spacing: 1px;
         margin-bottom: 13px;
@@ -449,7 +449,7 @@ def mostrar_inicio(supabase):
 
     .pri-kpi-caption {
         color: #71899F;
-        font-size: 11px;
+        font-size: 12px;
         margin-top: 12px;
     }
 
@@ -465,14 +465,14 @@ def mostrar_inicio(supabase):
     .pri-panel-title {
         color: #EAF1F8;
         font-family: 'Manrope', sans-serif;
-        font-size: 16px;
+        font-size: 18px;
         font-weight: 800;
         margin-bottom: 8px;
     }
 
     .pri-panel-description {
         color: #91A4B8;
-        font-size: 12px;
+        font-size: 14px;
         line-height: 1.7;
     }
 
@@ -480,7 +480,7 @@ def mostrar_inicio(supabase):
         display: inline-block;
         border-radius: 20px;
         padding: 5px 10px;
-        font-size: 10px;
+        font-size: 11px;
         font-weight: 700;
         letter-spacing: .5px;
         margin-top: 14px;
@@ -516,7 +516,7 @@ def mostrar_inicio(supabase):
 
     .pri-ai-description {
         color: #A9C6CD;
-        font-size: 12px;
+        font-size: 14px;
         line-height: 1.7;
     }
 
@@ -527,7 +527,7 @@ def mostrar_inicio(supabase):
         border: 1px solid rgba(85,197,180,.25);
         padding: 5px 10px;
         border-radius: 20px;
-        font-size: 10px;
+        font-size: 11px;
         font-weight: 700;
         margin-top: 12px;
     }
