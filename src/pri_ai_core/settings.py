@@ -68,9 +68,9 @@ def set_global_model(supabase, principal: dict, model: str) -> None:
             .update({
                 "model": selected_model,
                 "updated_by": user_id,
-                "updated_at": "now()",
             })
             .eq("id", 1)
+            .select("id, model")
             .execute()
         )
         data = getattr(response, "data", None)
