@@ -10,6 +10,7 @@ from .base import (
 
 __all__ = [
     "AIProvider",
+    "GeminiProvider",
     "ProviderError",
     "ProviderRequest",
     "ProviderResponse",
