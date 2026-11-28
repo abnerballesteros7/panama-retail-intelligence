@@ -429,9 +429,19 @@ def orchestrate_turn(
             )
             model_used = alternate_model
         except GeminiServiceError as fallback_error:
-            raise OrchestrationError(
-                "Gemini no respondió con el modelo principal ni con el alternativo. "
-                "PRI AI agotó los reintentos; inténtalo nuevamente más tarde."
+            # Preserve the provider status: a 429 from the fallback must reach
+            # the UI quota guard instead of being hidden by a generic error.
+            raise GeminiServiceError(
+                (
+                    "Gemini alcanzó un límite de cuota (429) en el modelo "
+                    "alternativo. Revisa los límites de tu proyecto en Google AI Studio."
+                    if str(fallback_error.status_code or "").upper()
+                    in {"429", "RESOURCE_EXHAUSTED"}
+                    else
+                    "Gemini no respondió con el modelo principal ni con el alternativo. "
+                    "PRI AI agotó los reintentos; inténtalo nuevamente más tarde."
+                ),
+                fallback_error.status_code,
             ) from fallback_error
 
     model_ms = round((time.perf_counter() - model_started) * 1000)
