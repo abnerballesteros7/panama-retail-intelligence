@@ -46,11 +46,7 @@ def _tool_declarations(tool_definitions, types):
 
 
 class GeminiProvider:
-    """Translate canonical PRI AI requests to the Google GenAI SDK.
-
-    This adapter only calls the model. It never authenticates users, authorizes
-    access, queries Supabase, or executes tool calls.
-    """
+    """Translate canonical requests to Gemini; never execute backend tools."""
 
     provider_name = "gemini"
 
@@ -61,25 +57,33 @@ class GeminiProvider:
             raise ProviderError("Falta GEMINI_API_KEY en los Secrets de Streamlit.")
         if not self.model:
             raise ProviderError("El modelo de Gemini configurado no es válido.")
+        self._client = None
+        self._types = None
+
+    def close(self):
+        """Close the SDK client once, after all tool/model rounds are complete."""
+        if self._client is not None:
+            try:
+                self._client.close()
+            except Exception:
+                pass
+            finally:
+                self._client = None
 
     def generate(self, request: ProviderRequest) -> ProviderResponse:
         try:
-            from google import genai
-            from google.genai import types
-        except ImportError as exc:
-            raise ProviderError(
-                "El SDK de Gemini no está instalado. Espera a que termine la actualización."
-            ) from exc
-
-        client = None
-        try:
-            client = genai.Client(
-                api_key=self.api_key,
-                http_options=types.HttpOptions(
-                    timeout=12000,
-                    retry_options=types.HttpRetryOptions(attempts=1),
-                ),
-            )
+            if self._client is None:
+                from google import genai
+                from google.genai import types
+                self._types = types
+                self._client = genai.Client(
+                    api_key=self.api_key,
+                    http_options=types.HttpOptions(
+                        timeout=12000,
+                        retry_options=types.HttpRetryOptions(attempts=1),
+                    ),
+                )
+            types = self._types
 
             contents = []
             pending_function_responses = []
@@ -88,6 +92,13 @@ class GeminiProvider:
 
             for message in request.messages:
                 role = message.get("role")
+                # Flush prior tool results before the next model-generated turn.
+                if pending_function_responses and role != "tool":
+                    contents.append(types.Content(
+                        role="user",
+                        parts=pending_function_responses,
+                    ))
+                    pending_function_responses = []
 
                 if role == "assistant" and message.get("tool_calls"):
                     if state_index >= len(state):
@@ -98,13 +109,12 @@ class GeminiProvider:
                     state_index += 1
                 elif role == "tool":
                     name = message.get("name")
-                    result = message.get("content")
                     if not isinstance(name, str):
                         continue
                     pending_function_responses.append(
                         types.Part.from_function_response(
                             name=name,
-                            response={"result": result},
+                            response={"result": message.get("content")},
                         )
                     )
                 elif role in {"user", "assistant"}:
@@ -115,20 +125,13 @@ class GeminiProvider:
                             parts=[types.Part.from_text(text=text)],
                         ))
 
-                if pending_function_responses and role != "tool":
-                    contents.append(types.Content(
-                        role="user",
-                        parts=pending_function_responses,
-                    ))
-                    pending_function_responses = []
-
             if pending_function_responses:
                 contents.append(types.Content(
                     role="user",
                     parts=pending_function_responses,
                 ))
 
-            response = client.models.generate_content(
+            response = self._client.models.generate_content(
                 model=self.model,
                 contents=contents,
                 config=types.GenerateContentConfig(
@@ -170,16 +173,15 @@ class GeminiProvider:
             if not calls:
                 raise ProviderError("Gemini solicitó una herramienta no válida.")
 
-            next_state = tuple(state + [candidate_content])
             return ProviderResponse(
                 tool_calls=tuple(calls),
-                provider_state=next_state,
+                provider_state=tuple(state + [candidate_content]),
             )
         except ProviderError:
             raise
         except Exception as exc:
             status_code = _status_code(exc)
-            safe_detail = (str(exc) or "Sin descripción proporcionada por el SDK.")
+            safe_detail = str(exc) or "Sin descripción proporcionada por el SDK."
             if self.api_key:
                 safe_detail = safe_detail.replace(self.api_key, "[API_KEY_REDACTADA]")
             logging.getLogger(__name__).error(
@@ -226,9 +228,3 @@ class GeminiProvider:
                     "Consulta los logs de Streamlit para ver el detalle."
                 )
             raise ProviderError(message, status_code) from exc
-        finally:
-            if client is not None:
-                try:
-                    client.close()
-                except Exception:
-                    pass
