@@ -166,77 +166,80 @@ def _run_gemini(supabase, request: dict, api_key: str, model: str) -> str:
     except ProviderError as exc:
         raise GeminiServiceError(str(exc), exc.status_code) from exc
 
-    messages = [dict(message) for message in request["messages"][1:]]
-    provider_state = None
-    executed_calls = 0
+    try:
+        messages = [dict(message) for message in request["messages"][1:]]
+        provider_state = None
+        executed_calls = 0
 
-    for _ in range(MAX_MODEL_ROUNDS):
-        provider_request = ProviderRequest(
-            system_instruction=request["messages"][0]["content"],
-            messages=tuple(messages),
-            tools=tuple(request["tool_definitions"]),
-            temperature=0.2,
-            max_output_tokens=850,
-            provider_state=provider_state,
-        )
-        try:
-            response = provider.generate(provider_request)
-        except ProviderError as exc:
-            raise GeminiServiceError(str(exc), exc.status_code) from exc
+        for _ in range(MAX_MODEL_ROUNDS):
+            provider_request = ProviderRequest(
+                system_instruction=request["messages"][0]["content"],
+                messages=tuple(messages),
+                tools=tuple(request["tool_definitions"]),
+                temperature=0.2,
+                max_output_tokens=850,
+                provider_state=provider_state,
+            )
+            try:
+                response = provider.generate(provider_request)
+            except ProviderError as exc:
+                raise GeminiServiceError(str(exc), exc.status_code) from exc
 
-        if response.tool_calls:
-            messages.append({
-                "role": "assistant",
-                "content": response.text or "",
-                "tool_calls": [
-                    {
-                        "id": call.call_id,
-                        "name": call.name,
-                        "arguments": call.arguments,
-                    }
-                    for call in response.tool_calls
-                ],
-            })
-            for call in response.tool_calls:
-                if executed_calls >= MAX_TOOL_CALLS:
-                    result = {
-                        "error": "Se alcanzó el límite de consultas de esta respuesta."
-                    }
-                else:
-                    executed_calls += 1
-                    try:
-                        result = execute_tool(
-                            supabase,
-                            call.name,
-                            call.arguments,
-                        )
-                    except (AuthorizationError, PermissionError) as exc:
-                        result = {"error": str(exc)}
-                    except Exception:
-                        result = {
-                            "error": "La herramienta no pudo completar la consulta. "
-                                     "No se ejecutó ninguna operación de escritura."
-                        }
-
+            if response.tool_calls:
                 messages.append({
-                    "role": "tool",
-                    "name": call.name,
-                    "call_id": call.call_id,
-                    "content": result,
+                    "role": "assistant",
+                    "content": response.text or "",
+                    "tool_calls": [
+                        {
+                            "id": call.call_id,
+                            "name": call.name,
+                            "arguments": call.arguments,
+                        }
+                        for call in response.tool_calls
+                    ],
                 })
-            provider_state = response.provider_state
-            continue
+                for call in response.tool_calls:
+                    if executed_calls >= MAX_TOOL_CALLS:
+                        result = {
+                            "error": "Se alcanzó el límite de consultas de esta respuesta."
+                        }
+                    else:
+                        executed_calls += 1
+                        try:
+                            result = execute_tool(
+                                supabase,
+                                call.name,
+                                call.arguments,
+                            )
+                        except (AuthorizationError, PermissionError) as exc:
+                            result = {"error": str(exc)}
+                        except Exception:
+                            result = {
+                                "error": "La herramienta no pudo completar la consulta. "
+                                         "No se ejecutó ninguna operación de escritura."
+                            }
 
-        reply = response.text
-        if isinstance(reply, str) and reply.strip():
-            return reply.strip()
+                    messages.append({
+                        "role": "tool",
+                        "name": call.name,
+                        "call_id": call.call_id,
+                        "content": result,
+                    })
+                provider_state = response.provider_state
+                continue
+
+            reply = response.text
+            if isinstance(reply, str) and reply.strip():
+                return reply.strip()
+            raise OrchestrationError(
+                "Gemini no devolvió una respuesta de texto. Inténtalo nuevamente."
+            )
+
         raise OrchestrationError(
-            "Gemini no devolvió una respuesta de texto. Inténtalo nuevamente."
+            "La solicitud necesitó demasiados pasos. Divide la pregunta en consultas más pequeñas."
         )
-
-    raise OrchestrationError(
-        "La solicitud necesitó demasiados pasos. Divide la pregunta en consultas más pequeñas."
-    )
+    finally:
+        provider.close()
 
 def orchestrate_turn(
     supabase,
