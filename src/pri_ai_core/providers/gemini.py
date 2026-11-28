@@ -88,6 +88,7 @@ class GeminiProvider:
 
             for message in request.messages:
                 role = message.get("role")
+
                 if role == "assistant" and message.get("tool_calls"):
                     if state_index >= len(state):
                         raise ProviderError(
