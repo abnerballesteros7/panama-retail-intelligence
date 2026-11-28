@@ -4,8 +4,9 @@ A closed, allowlisted execution layer. The model may request only registered
 tools; it cannot submit SQL, table names, Python, or arbitrary functions.
 Every execution resolves a fresh authenticated principal before dispatch.
 
-The registry exposes identity/scope metadata tools and one permission-scoped,
-read-only daily-sales summary. No write operations or arbitrary SQL are allowed.
+The registry exposes identity/scope metadata tools and permission-scoped,
+read-only role-permission and daily-sales queries. No write operations or
+arbitrary SQL are allowed.
 """
 from __future__ import annotations
 
@@ -187,6 +188,148 @@ def _get_branch_permissions(principal: dict, arguments: dict) -> dict:
             organization.get("name") if organization else None
         ),
         "permissions": permissions.get(str(branch_id), []),
+    }
+
+
+def _get_role_permissions(supabase, principal: dict, arguments: dict) -> dict:
+    """Read a role's assigned permissions only inside the caller's visible orgs."""
+    _reject_unknown_arguments(arguments, {"role_slug", "organization_id"})
+
+    role_slug = arguments.get("role_slug")
+    if not isinstance(role_slug, str):
+        raise ToolExecutionError("Debes indicar role_slug.")
+    role_slug = role_slug.strip().lower()
+    allowed_role_slugs = {"owner", "manager", "analyst", "employee"}
+    if role_slug not in allowed_role_slugs:
+        raise ToolExecutionError(
+            "role_slug debe ser owner, manager, analyst o employee."
+        )
+
+    visible_organizations = [
+        item for item in principal.get("organizations", [])
+        if isinstance(item, dict) and item.get("id") is not None
+    ]
+    visible_org_ids = {str(item["id"]) for item in visible_organizations}
+
+    requested_org_id = arguments.get("organization_id")
+    if requested_org_id is not None:
+        requested_org_id = _parse_positive_id(
+            requested_org_id, "organization_id"
+        )
+        if str(requested_org_id) not in visible_org_ids:
+            raise AuthorizationError(
+                "No tienes acceso a los roles de esa organización."
+            )
+        organization_ids = [requested_org_id]
+    else:
+        organization_ids = [item["id"] for item in visible_organizations]
+
+    if not organization_ids:
+        return {"role_slug": role_slug, "roles": [], "count": 0}
+
+    try:
+        role_rows = (
+            supabase.table("roles")
+            .select("id, organization_id, name, slug")
+            .in_("organization_id", organization_ids)
+            .eq("slug", role_slug)
+            .execute()
+        )
+        roles = getattr(role_rows, "data", None)
+        if not isinstance(roles, list):
+            raise ToolExecutionError(
+                "Supabase devolvió una lista de roles no válida."
+            )
+
+        # Defense in depth: never trust a row outside the principal's scope,
+        # even if a future RLS policy is accidentally broadened.
+        roles = [
+            role for role in roles
+            if isinstance(role, dict)
+            and str(role.get("organization_id")) in visible_org_ids
+            and role.get("id") is not None
+        ]
+        if not roles:
+            return {"role_slug": role_slug, "roles": [], "count": 0}
+
+        role_ids = [role["id"] for role in roles]
+        role_permission_rows = (
+            supabase.table("role_permissions")
+            .select("role_id, permission_id")
+            .in_("role_id", role_ids)
+            .execute()
+        )
+        assignments = getattr(role_permission_rows, "data", None)
+        if not isinstance(assignments, list):
+            raise ToolExecutionError(
+                "Supabase devolvió asignaciones de permisos no válidas."
+            )
+
+        permission_ids = sorted({
+            row.get("permission_id")
+            for row in assignments
+            if isinstance(row, dict) and row.get("permission_id") is not None
+        })
+        permission_by_id = {}
+        if permission_ids:
+            permission_rows = (
+                supabase.table("permissions")
+                .select("id, permission_key")
+                .in_("id", permission_ids)
+                .execute()
+            )
+            permission_data = getattr(permission_rows, "data", None)
+            if not isinstance(permission_data, list):
+                raise ToolExecutionError(
+                    "Supabase devolvió un catálogo de permisos no válido."
+                )
+            permission_by_id = {
+                row.get("id"): row.get("permission_key")
+                for row in permission_data
+                if isinstance(row, dict) and row.get("permission_key")
+            }
+    except ToolExecutionError:
+        raise
+    except Exception as exc:
+        raise ToolExecutionError(
+            "No se pudieron consultar los permisos del rol en Supabase."
+        ) from exc
+
+    assignments_by_role = {}
+    for assignment in assignments:
+        if not isinstance(assignment, dict):
+            continue
+        permission_key = permission_by_id.get(assignment.get("permission_id"))
+        if permission_key:
+            assignments_by_role.setdefault(
+                assignment.get("role_id"), set()
+            ).add(permission_key)
+
+    organization_by_id = {
+        str(item["id"]): item for item in visible_organizations
+    }
+    results = []
+    for role in roles:
+        organization = organization_by_id.get(
+            str(role.get("organization_id")), {}
+        )
+        permission_keys = sorted(
+            assignments_by_role.get(role.get("id"), set())
+        )
+        results.append({
+            "role_id": role.get("id"),
+            "role_name": role.get("name"),
+            "role_slug": role.get("slug"),
+            "organization_id": role.get("organization_id"),
+            "organization_name": organization.get("name"),
+            "permissions": permission_keys,
+            "permission_count": len(permission_keys),
+        })
+
+    return {
+        "role_slug": role_slug,
+        "roles": results,
+        "count": len(results),
     }
 
 
@@ -412,6 +555,29 @@ _TOOL_REGISTRY: dict[str, dict[str, Any]] = {
         "permission": None,
         "super_admin_only": False,
     },
+    "get_role_permissions": {
+        "description": "Consulta los permisos asignados en Supabase a Owner, Manager, Analyst o Employee dentro de las organizaciones visibles para la sesión. Puede filtrar por organization_id.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "role_slug": {
+                    "type": "string",
+                    "enum": ["owner", "manager", "analyst", "employee"],
+                    "description": "Slug del rol que se desea consultar.",
+                },
+                "organization_id": {
+                    "type": "integer",
+                    "description": "ID opcional de una organización visible para limitar la consulta.",
+                },
+            },
+            "required": ["role_slug"],
+            "additionalProperties": False,
+        },
+        "handler": None,
+        "permission": None,
+        "super_admin_only": False,
+        "role_permissions_read": True,
+    },
     "get_sales_summary": {
         "description": "Consulta un resumen de ventas de una sucursal autorizada entre dos fechas. Solo lectura; requiere sales.read.",
         "parameters": {
@@ -518,6 +684,10 @@ def execute_tool(
             result = _get_sales_summary(
                 supabase, principal, safe_arguments
             )
+        elif tool_name == "get_role_permissions":
+            result = _get_role_permissions(
+                supabase, principal, safe_arguments
+            )
         else:
             result = spec["handler"](principal, safe_arguments)
     except (AuthorizationError, ToolExecutionError):
@@ -544,7 +714,7 @@ def get_tools_engine_status() -> dict:
         "mode": "scope_metadata_and_read_only_business_data",
         "registered_tools": sorted(_TOOL_REGISTRY),
         "registered_tool_count": len(_TOOL_REGISTRY),
-        "database_read_tools": 1,
+        "database_read_tools": 2,
         "database_write_tools": 0,
         "arbitrary_sql_enabled": False,
         "model_tool_calling_enabled": True,
