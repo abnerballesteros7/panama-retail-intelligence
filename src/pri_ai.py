@@ -107,7 +107,7 @@ def _render_chat(context, supabase):
         st.session_state[history_key] = []
 
     history = st.session_state.setdefault(history_key, [])
-    api_key, configured_model, fallback_model = _obtener_gemini_settings()
+    api_key, _configured_model, fallback_model = _obtener_gemini_settings()
     provider_name = _obtener_pri_ai_provider()
 
     try:
