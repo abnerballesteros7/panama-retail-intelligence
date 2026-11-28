@@ -4,7 +4,7 @@ import time
 import threading
 
 from src.pri_ai_core.orchestrator import OrchestrationError, orchestrate_turn
-from src.pri_ai_core.security import AuthorizationError
+from src.pri_ai_core.security import AuthorizationError, get_current_principal
 
 
 @st.cache_resource
@@ -42,162 +42,22 @@ def _clear_gemini_quota_guard():
         guard["consecutive_429"] = 0
 
 
-def _obtener_perfil_actual(supabase):
-    """Lee de nuevo el perfil usando la sesión autenticada y RLS."""
-    user = st.session_state.get("user") or {}
-    profile = st.session_state.get("profile") or {}
-    user_id = user.get("id") or profile.get("id")
-
-    if not user_id:
-        raise PermissionError("No se encontró una sesión de usuario válida.")
-
-    respuesta = (
-        supabase.table("profiles")
-        .select("id, full_name, role, is_active")
-        .eq("id", str(user_id))
-        .single()
-        .execute()
-    )
-    actual = respuesta.data or {}
-
-    if not actual or not actual.get("is_active"):
-        raise PermissionError("La cuenta no está activa o no tiene acceso.")
-
-    return str(user_id), actual
-
-
 def _obtener_contexto_autorizado(supabase):
     """
-    Construye el contexto visible con el cliente autenticado.
-    Todas las consultas quedan sujetas a RLS; nunca usa service_role.
+    Obtiene el contexto visual desde el mismo Security Engine que protege
+    las herramientas de PRI AI. La sesión autenticada y RLS determinan
+    identidad, organizaciones, sucursales y permisos; session_state no concede
+    acceso ni se usa como fuente de identidad.
     """
-    user_id, profile = _obtener_perfil_actual(supabase)
-    platform_role = str(profile.get("role") or "").strip().lower()
-
-    if platform_role == "super_admin":
-        organizaciones = (
-            supabase.table("organizations")
-            .select("id, name, is_active")
-            .order("id")
-            .execute()
-            .data or []
-        )
-        sucursales = (
-            supabase.table("Supermarkets")
-            .select("id, name, organization_id, is_active")
-            .order("id")
-            .execute()
-            .data or []
-        )
-        return {
-            "user_id": user_id,
-            "name": profile.get("full_name") or "Super Admin",
-            "platform_role": platform_role,
-            "organizations": organizaciones,
-            "branches": sucursales,
-            "permissions_by_branch": {},
-            "is_super_admin": True,
-        }
-
-    memberships = (
-        supabase.table("organization_members")
-        .select("organization_id, role_id")
-        .eq("user_id", user_id)
-        .eq("is_active", True)
-        .execute()
-        .data or []
-    )
-
-    if not memberships:
-        raise PermissionError("No tienes una membresía activa en PRI.")
-
-    role_ids = sorted({
-        row.get("role_id") for row in memberships if row.get("role_id") is not None
-    })
-    organization_ids = sorted({
-        row.get("organization_id") for row in memberships
-        if row.get("organization_id") is not None
-    })
-
-    if not role_ids or not organization_ids:
-        raise PermissionError("No se pudo determinar tu rol dentro de PRI.")
-
-    roles = (
-        supabase.table("roles")
-        .select("id, organization_id, name, slug")
-        .in_("id", role_ids)
-        .execute()
-        .data or []
-    )
-    role_by_id = {row["id"]: row for row in roles}
-
-    organizations = (
-        supabase.table("organizations")
-        .select("id, name, is_active")
-        .in_("id", organization_ids)
-        .execute()
-        .data or []
-    )
-    branches = (
-        supabase.table("Supermarkets")
-        .select("id, name, organization_id, is_active")
-        .eq("is_active", True)
-        .in_("organization_id", organization_ids)
-        .execute()
-        .data or []
-    )
-
-    role_permissions = (
-        supabase.table("role_permissions")
-        .select("role_id, permission_id")
-        .in_("role_id", role_ids)
-        .execute()
-        .data or []
-    )
-    permission_ids = sorted({
-        row.get("permission_id") for row in role_permissions
-        if row.get("permission_id") is not None
-    })
-
-    permissions = []
-    if permission_ids:
-        permissions = (
-            supabase.table("permissions")
-            .select("id, permission_key")
-            .in_("id", permission_ids)
-            .execute()
-            .data or []
-        )
-
-    permission_key_by_id = {
-        row["id"]: row["permission_key"] for row in permissions
-    }
-    keys_by_role = {}
-    for row in role_permissions:
-        key = permission_key_by_id.get(row.get("permission_id"))
-        if key:
-            keys_by_role.setdefault(row.get("role_id"), set()).add(key)
-
-    role_by_org = {
-        row.get("organization_id"): role_by_id.get(row.get("role_id"))
-        for row in memberships
-    }
-
-    permissions_by_branch = {}
-    for branch in branches:
-        role = role_by_org.get(branch.get("organization_id"))
-        permissions_by_branch[str(branch.get("id"))] = sorted(
-            keys_by_role.get(role.get("id"), set()) if role else set()
-        )
-
+    principal = get_current_principal(supabase)
     return {
-        "user_id": user_id,
-        "name": profile.get("full_name") or "Usuario PRI",
-        "platform_role": platform_role,
-        "organizations": organizations,
-        "branches": branches,
-        "permissions_by_branch": permissions_by_branch,
-        "is_super_admin": False,
+        "user_id": principal["user_id"],
+        "name": principal.get("full_name") or "Usuario PRI",
+        "platform_role": principal["platform_role"],
+        "organizations": principal["organizations"],
+        "branches": principal["branches"],
+        "permissions_by_branch": principal["permissions_by_branch"],
+        "is_super_admin": principal["is_super_admin"],
     }
 
 
