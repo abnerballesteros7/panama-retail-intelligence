@@ -230,11 +230,14 @@ def _apply_visual_theme() -> None:
             font-size: .8rem;
             margin-bottom: .65rem;
         }
-        .pri-chart-panel {
+        [data-testid="stVerticalBlockBorderWrapper"] {
             background: var(--pri-surface);
             border: 1px solid var(--pri-border);
             border-radius: 14px;
-            padding: .95rem 1rem .55rem;
+            padding: .9rem 1rem .6rem;
+        }
+        [data-testid="stVegaLiteChart"] {
+            background: transparent;
         }
         .pri-footer {
             border-top: 1px solid var(--pri-border);
@@ -346,19 +349,18 @@ def show_commercial_demo() -> None:
     )
     daily.index.name = "Fecha"
 
-    st.markdown(
-        '<div class="pri-chart-panel"><div class="pri-section-heading">'
-        'Evolución de ingresos</div><div class="pri-section-note">'
-        'Comportamiento diario durante el período seleccionado</div>',
-        unsafe_allow_html=True,
-    )
-    st.line_chart(
-        daily,
-        y="Ingresos",
-        use_container_width=True,
-        color="#45cdbb",
-    )
-    st.markdown("</div>", unsafe_allow_html=True)
+    with st.container(border=True):
+        st.markdown(
+            '<div class="pri-section-heading">Evolución de ingresos</div>'
+            '<div class="pri-section-note">Comportamiento diario durante el período seleccionado</div>',
+            unsafe_allow_html=True,
+        )
+        st.line_chart(
+            daily,
+            y="Ingresos",
+            use_container_width=True,
+            color="#45cdbb",
+        )
 
     left, right = st.columns([1, 1], gap="large")
     with left:
@@ -369,19 +371,18 @@ def show_commercial_demo() -> None:
             .rename("Ingresos")
             .to_frame()
         )
-        st.markdown(
-            '<div class="pri-chart-panel"><div class="pri-section-heading">'
-            'Ingresos por departamento</div><div class="pri-section-note">'
-            'Distribución de ingresos por categoría</div>',
-            unsafe_allow_html=True,
-        )
-        st.bar_chart(
-            departments,
-            y="Ingresos",
-            use_container_width=True,
-            color="#45cdbb",
-        )
-        st.markdown("</div>", unsafe_allow_html=True)
+        with st.container(border=True):
+            st.markdown(
+                '<div class="pri-section-heading">Ingresos por departamento</div>'
+                '<div class="pri-section-note">Distribución de ingresos por categoría</div>',
+                unsafe_allow_html=True,
+            )
+            st.bar_chart(
+                departments,
+                y="Ingresos",
+                use_container_width=True,
+                color="#45cdbb",
+            )
 
     with right:
         top_products = (
@@ -396,19 +397,18 @@ def show_commercial_demo() -> None:
             .rename(columns={"producto": "Producto"})
         )
         top_products["Ingresos"] = top_products["Ingresos"].map(_money)
-        st.markdown(
-            '<div class="pri-chart-panel"><div class="pri-section-heading">'
-            'Productos destacados</div><div class="pri-section-note">'
-            'Los 10 productos con mayores ingresos</div>',
-            unsafe_allow_html=True,
-        )
-        st.dataframe(
-            top_products,
-            use_container_width=True,
-            hide_index=True,
-            height=355,
-        )
-        st.markdown("</div>", unsafe_allow_html=True)
+        with st.container(border=True):
+            st.markdown(
+                '<div class="pri-section-heading">Productos destacados</div>'
+                '<div class="pri-section-note">Los 10 productos con mayores ingresos</div>',
+                unsafe_allow_html=True,
+            )
+            st.dataframe(
+                top_products,
+                use_container_width=True,
+                hide_index=True,
+                height=355,
+            )
 
     monthly = (
         filtered.assign(mes=filtered["fecha"].dt.to_period("M").astype(str))
@@ -419,19 +419,18 @@ def show_commercial_demo() -> None:
     )
     monthly.index.name = "Mes"
 
-    st.markdown(
-        '<div class="pri-chart-panel"><div class="pri-section-heading">'
-        'Resumen mensual</div><div class="pri-section-note">'
-        'Comparación de ingresos entre meses</div>',
-        unsafe_allow_html=True,
-    )
-    st.bar_chart(
-        monthly,
-        y="Ingresos",
-        use_container_width=True,
-        color="#45cdbb",
-    )
-    st.markdown("</div>", unsafe_allow_html=True)
+    with st.container(border=True):
+        st.markdown(
+            '<div class="pri-section-heading">Resumen mensual</div>'
+            '<div class="pri-section-note">Comparación de ingresos entre meses</div>',
+            unsafe_allow_html=True,
+        )
+        st.bar_chart(
+            monthly,
+            y="Ingresos",
+            use_container_width=True,
+            color="#45cdbb",
+        )
 
     export = (
         filtered.groupby(["fecha", "producto", "departamento"], as_index=False)
