@@ -326,13 +326,21 @@ class GeminiProviderAdapterTests(unittest.TestCase):
         self.assertIn("[API_KEY_REDACTADA]", "\n".join(logs.output))
 
     def test_close_is_safe_and_idempotent(self):
-        self.provider.generate = MagicMock()
+        self.client.models.generate_content.return_value = self.sdk_response(
+            text="Respuesta."
+        )
+        self.provider.generate(
+            ProviderRequest(
+                system_instruction="System.",
+                messages=({"role": "user", "content": "Hola."},),
+            )
+        )
+
+        self.assertIs(self.provider._client, self.client)
         self.provider.close()
         self.provider.close()
 
-        self.client.close.assert_not_called()
-
-        # A client is created lazily; closing an unused provider is a no-op.
+        self.client.close.assert_called_once()
         self.assertIsNone(self.provider._client)
 
 
