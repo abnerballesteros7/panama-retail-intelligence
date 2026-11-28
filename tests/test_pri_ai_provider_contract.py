@@ -4,6 +4,7 @@ from dataclasses import FrozenInstanceError
 
 from src.pri_ai_core.providers import (
     AIProvider,
+    GeminiProvider,
     ProviderError,
     ProviderRequest,
     ProviderResponse,
@@ -60,6 +61,24 @@ class ProviderContractTests(unittest.TestCase):
 
         with self.assertRaises(FrozenInstanceError):
             response.text = "Modificado."
+
+    def test_gemini_adapter_implements_provider_contract(self):
+        provider = GeminiProvider(api_key="test-key", model="test-model")
+
+        self.assertIsInstance(provider, AIProvider)
+        self.assertEqual(provider.provider_name, "gemini")
+
+    def test_provider_state_can_preserve_tool_call_continuity(self):
+        state = (object(),)
+        request = ProviderRequest(
+            system_instruction="Instrucciones.",
+            messages=(),
+            provider_state=state,
+        )
+        response = ProviderResponse(provider_state=state)
+
+        self.assertIs(request.provider_state, state)
+        self.assertIs(response.provider_state, state)
 
 
 if __name__ == "__main__":
