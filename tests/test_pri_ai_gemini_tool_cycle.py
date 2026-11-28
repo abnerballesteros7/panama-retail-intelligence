@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 from src.pri_ai_core import orchestrator
+from src.pri_ai_core.tools import ToolExecutionError
 
 
 class FakeContent:
@@ -265,7 +266,7 @@ class GeminiProviderResilienceTests(unittest.TestCase):
 
         with patch(
             "src.pri_ai_core.orchestrator.execute_tool",
-            side_effect=orchestrator.ToolExecutionError(
+            side_effect=ToolExecutionError(
                 "Los argumentos de la herramienta no son válidos."
             ),
         ) as execute:
