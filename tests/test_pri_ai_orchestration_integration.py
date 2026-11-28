@@ -158,10 +158,25 @@ class PriAIOrchestrationIntegrationTests(unittest.TestCase):
         self.assertEqual(run_model.call_args.args[3], "test-model")
         self.assertEqual(result["status"], "completed")
         self.assertEqual(result["reply"], "Tus ventas están disponibles.")
+        self.assertEqual(result["provider_used"], "gemini")
         self.assertEqual(
             result["request"]["identity"]["user_id"],
             USER_ID,
         )
+
+    def test_unregistered_provider_is_rejected_without_calling_model(self):
+        with patch(
+            "src.pri_ai_core.orchestrator._run_gemini"
+        ) as run_model:
+            with self.assertRaises(orchestrator.OrchestrationError) as raised:
+                orchestrator.orchestrate_turn(
+                    self.supabase,
+                    "Hola.",
+                    api_key="test-api-key",
+                    provider_name="openai",
+                )
+        self.assertIn("no está instalado", str(raised.exception))
+        run_model.assert_not_called()
 
 
 if __name__ == "__main__":
