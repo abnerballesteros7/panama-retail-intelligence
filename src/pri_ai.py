@@ -1,8 +1,45 @@
 """Shared PRI AI workspace for all platform roles."""
 import streamlit as st
+import time
+import threading
 
 from src.pri_ai_core.orchestrator import OrchestrationError, orchestrate_turn
 from src.pri_ai_core.security import AuthorizationError
+
+
+@st.cache_resource
+def _get_gemini_quota_guard():
+    """Shared in-process circuit breaker for the project-wide Gemini quota."""
+    return {
+        "lock": threading.Lock(),
+        "blocked_until": 0.0,
+        "consecutive_429": 0,
+    }
+
+
+def _gemini_quota_wait_seconds():
+    guard = _get_gemini_quota_guard()
+    with guard["lock"]:
+        return max(0, int(guard["blocked_until"] - time.time()))
+
+
+def _register_gemini_quota_error():
+    """Back off all sessions after 429; project quota is shared by API keys."""
+    guard = _get_gemini_quota_guard()
+    with guard["lock"]:
+        guard["consecutive_429"] += 1
+        delays = (300, 900, 1800, 3600)
+        index = min(guard["consecutive_429"] - 1, len(delays) - 1)
+        delay = delays[index]
+        guard["blocked_until"] = time.time() + delay
+        return delay
+
+
+def _clear_gemini_quota_guard():
+    guard = _get_gemini_quota_guard()
+    with guard["lock"]:
+        guard["blocked_until"] = 0.0
+        guard["consecutive_429"] = 0
 
 
 def _obtener_perfil_actual(supabase):
@@ -275,7 +312,12 @@ def _render_chat(context, supabase):
         unsafe_allow_html=True,
     )
 
-    status_label = "GEMINI CONECTADO" if api_key else "CONFIGURACIÓN PENDIENTE"
+    quota_wait = _gemini_quota_wait_seconds()
+    status_label = (
+        "CUOTA EN ESPERA" if api_key and quota_wait > 0
+        else "GEMINI CONECTADO" if api_key
+        else "CONFIGURACIÓN PENDIENTE"
+    )
     status_class = "pri-chat-status"
     st.markdown(
         f"""
@@ -354,6 +396,16 @@ def _render_chat(context, supabase):
         key="pri_ai_chat_input",
     )
     prompt = typed_prompt or prompt
+    if quota_wait > 0:
+        minutes = max(1, (quota_wait + 59) // 60)
+        st.warning(
+            f"PRI AI pausó temporalmente las solicitudes a Gemini por un límite "
+            f"de cuota (429). Reintenta en aproximadamente {minutes} minuto(s). "
+            "La pausa se comparte entre las sesiones de esta instancia de PRI."
+        )
+        if prompt:
+            st.info("Tu mensaje no se envió a Gemini. Consérvalo y vuelve a intentarlo cuando termine la pausa.")
+        return
     if not prompt:
         st.markdown(
             '<div class="pri-chat-footnote">PRI AI puede equivocarse. Verifica los datos importantes antes de tomar decisiones.</div>',
@@ -379,6 +431,7 @@ def _render_chat(context, supabase):
                     model=model,
                     fallback_model=fallback_model,
                 )
+                _clear_gemini_quota_guard()
                 reply = result.get("reply") or "No se recibió una respuesta."
                 used_model = result.get("model_used")
                 timings = result.get("timings_ms") or {}
@@ -399,7 +452,18 @@ def _render_chat(context, supabase):
                     "e inicia sesión nuevamente si el problema continúa."
                 )
             except OrchestrationError as error:
-                reply = str(error)
+                status_code = str(getattr(error, "status_code", "") or "").upper()
+                if status_code in {"429", "RESOURCE_EXHAUSTED"}:
+                    delay = _register_gemini_quota_error()
+                    minutes = max(1, (delay + 59) // 60)
+                    reply = (
+                        "Gemini alcanzó un límite de cuota (429). Para evitar "
+                        "seguir consumiendo solicitudes, PRI AI activó una pausa "
+                        f"compartida de {minutes} minutos. Revisa RPM, TPM y RPD "
+                        "en Google AI Studio antes de volver a probar."
+                    )
+                else:
+                    reply = str(error)
             except Exception:
                 reply = (
                     "Ocurrió un error inesperado al procesar tu solicitud. "
