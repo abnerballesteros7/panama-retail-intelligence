@@ -128,7 +128,7 @@ def _render_chat(context, supabase):
             options=list(AVAILABLE_GEMINI_MODELS),
             index=AVAILABLE_GEMINI_MODELS.index(model),
             format_func=lambda value: GEMINI_MODEL_LABELS[value],
-            key="pri_ai_global_model_selector",
+            key=f"pri_ai_global_model_selector_{user_id}_{model}",
             help=(
                 "Este cambio se aplica a todos los usuarios de PRI. "
                 "Solo el Super Admin puede modificarlo."
