@@ -1540,50 +1540,84 @@ def mostrar_usuarios(supabase):
                     for o in organizaciones
                 }
 
+                # La organización queda fuera del formulario para que Streamlit
+                # actualice inmediatamente los roles y sucursales al cambiarla.
+                org_label = st.selectbox(
+                    "Organización",
+                    list(org_opciones.keys()),
+                    key="pri_invite_organization"
+                )
+                organizacion = org_opciones[org_label]
+                organizacion_id = organizacion["id"]
+
+                # Al cambiar de organización, limpiar las selecciones anteriores.
+                organizacion_anterior = st.session_state.get(
+                    "pri_invite_last_organization_id"
+                )
+                if organizacion_anterior != organizacion_id:
+                    if organizacion_anterior is not None:
+                        st.session_state.pop(
+                            f"pri_invite_branches_{organizacion_anterior}",
+                            None
+                        )
+                        st.session_state.pop(
+                            f"pri_invite_role_{organizacion_anterior}",
+                            None
+                        )
+                    st.session_state["pri_invite_last_organization_id"] = organizacion_id
+
+                roles_disponibles = (
+                    supabase.table("roles")
+                    .select("id,name,slug")
+                    .eq("organization_id", organizacion_id)
+                    .execute().data or []
+                )
+                roles_validos = {
+                    "owner": "Owner",
+                    "manager": "Manager",
+                    "analyst": "Analyst",
+                    "employee": "Employee"
+                }
+                roles_disponibles = [
+                    r for r in roles_disponibles
+                    if r.get("slug") in roles_validos
+                ]
+                roles_por_nombre = {
+                    roles_validos[r["slug"]]: r for r in roles_disponibles
+                }
+
+                sucursales_org = [
+                    s for s in supermercados
+                    if s.get("organization_id") == organizacion_id
+                    and s.get("is_active")
+                ]
+                sucursales_por_nombre = {
+                    f'{s.get("name")} (ID: {s.get("id")})': s
+                    for s in sucursales_org
+                }
+
                 with st.form("pri_form_invitar_usuario"):
-                    nombre = st.text_input("Nombre completo", placeholder="Nombre y apellidos")
-                    correo = st.text_input("Correo electrónico", placeholder="usuario@empresa.com")
-                    org_label = st.selectbox("Organización", list(org_opciones.keys()))
-                    organizacion = org_opciones[org_label]
-
-                    roles_disponibles = (
-                        supabase.table("roles")
-                        .select("id,name,slug")
-                        .eq("organization_id", organizacion["id"])
-                        .execute().data or []
+                    nombre = st.text_input(
+                        "Nombre completo",
+                        placeholder="Nombre y apellidos"
                     )
-                    roles_validos = {
-                        "owner": "Owner",
-                        "manager": "Manager",
-                        "analyst": "Analyst",
-                        "employee": "Employee"
-                    }
-                    roles_disponibles = [
-                        r for r in roles_disponibles
-                        if r.get("slug") in roles_validos
-                    ]
-                    roles_por_nombre = {
-                        roles_validos[r["slug"]]: r for r in roles_disponibles
-                    }
-
-                    sucursales_org = [
-                        s for s in supermercados
-                        if s.get("organization_id") == organizacion["id"]
-                        and s.get("is_active")
-                    ]
-
+                    correo = st.text_input(
+                        "Correo electrónico",
+                        placeholder="usuario@empresa.com"
+                    )
                     rol_nombre = st.selectbox(
                         "Rol dentro de la organización",
-                        list(roles_por_nombre.keys()) or ["Sin roles disponibles"]
+                        list(roles_por_nombre.keys()) or ["Sin roles disponibles"],
+                        key=f"pri_invite_role_{organizacion_id}"
                     )
-                    sucursales_por_nombre = {
-                        f'{s.get("name")} (ID: {s.get("id")})': s
-                        for s in sucursales_org
-                    }
                     sucursales_seleccionadas = st.multiselect(
                         "Sucursales autorizadas",
                         list(sucursales_por_nombre.keys()),
-                        help="Puedes asignar varias sucursales. Owner puede gestionar la organización completa."
+                        help=(
+                            "Puedes asignar varias sucursales. "
+                            "Owner puede gestionar la organización completa."
+                        ),
+                        key=f"pri_invite_branches_{organizacion_id}"
                     )
                     enviar = st.form_submit_button(
                         "Enviar invitación por correo",
