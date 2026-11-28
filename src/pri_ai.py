@@ -5,6 +5,13 @@ import threading
 
 from src.pri_ai_core.orchestrator import OrchestrationError, orchestrate_turn
 from src.pri_ai_core.security import AuthorizationError, get_current_principal
+from src.pri_ai_core.settings import (
+    AVAILABLE_GEMINI_MODELS,
+    GEMINI_MODEL_LABELS,
+    PriAISettingsError,
+    get_global_model_settings,
+    set_global_model,
+)
 
 
 @st.cache_resource
@@ -100,8 +107,50 @@ def _render_chat(context, supabase):
         st.session_state[history_key] = []
 
     history = st.session_state.setdefault(history_key, [])
-    api_key, model, fallback_model = _obtener_gemini_settings()
+    api_key, configured_model, fallback_model = _obtener_gemini_settings()
     provider_name = _obtener_pri_ai_provider()
+
+    try:
+        global_settings = get_global_model_settings(supabase)
+    except PriAISettingsError as error:
+        st.error(str(error))
+        st.info(
+            "PRI AI está pausado hasta que se verifique su configuración global. "
+            "Contacta al Super Admin."
+        )
+        return
+
+    model = global_settings["model"]
+    if context.get("is_super_admin"):
+        st.markdown("**Configuración global de PRI AI**")
+        selected_model = st.selectbox(
+            "Modelo activo para toda la plataforma",
+            options=list(AVAILABLE_GEMINI_MODELS),
+            index=AVAILABLE_GEMINI_MODELS.index(model),
+            format_func=lambda value: GEMINI_MODEL_LABELS[value],
+            key="pri_ai_global_model_selector",
+            help=(
+                "Este cambio se aplica a todos los usuarios de PRI. "
+                "Solo el Super Admin puede modificarlo."
+            ),
+        )
+        if st.button(
+            "Guardar modelo global",
+            key="pri_ai_save_global_model",
+            disabled=selected_model == model,
+        ):
+            try:
+                set_global_model(supabase, context, selected_model)
+            except PriAISettingsError as error:
+                st.error(str(error))
+            else:
+                st.success("Modelo global actualizado para todos los usuarios.")
+                st.rerun()
+    else:
+        st.caption(
+            "Modelo activo de PRI AI: "
+            f"{GEMINI_MODEL_LABELS[model]} · Configurado por el Super Admin"
+        )
 
     st.markdown(
         """
@@ -223,7 +272,7 @@ def _render_chat(context, supabase):
         else " · Sin modelo alternativo configurado"
     )
     st.caption(
-        f"Modelo principal: {model}{fallback_label} · "
+        f"Modelo principal: {GEMINI_MODEL_LABELS[model]}{fallback_label} · "
         "Consultas autorizadas de solo lectura"
     )
 
