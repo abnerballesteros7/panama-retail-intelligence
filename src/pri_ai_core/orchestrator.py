@@ -8,7 +8,7 @@ import logging
 from .context import build_pri_ai_context, get_context_summary
 from .security import AuthorizationError, get_current_principal
 from .tools import execute_tool, get_tool_definitions
-from .providers import GeminiProvider, ProviderError, ProviderRequest
+from .providers import ProviderError, ProviderRequest, create_provider, resolve_provider_settings
 
 MAX_USER_MESSAGE_LENGTH = 8000
 MAX_HISTORY_MESSAGES = 8
@@ -159,10 +159,21 @@ def prepare_assistant_request(
     }
 
 
-def _run_gemini(supabase, request: dict, api_key: str, model: str) -> str:
-    """Run Gemini through the provider contract; only the core executes tools."""
+def _run_gemini(
+    supabase,
+    request: dict,
+    api_key: str,
+    model: str,
+    *,
+    provider_name: str = "gemini",
+) -> str:
+    """Run the selected registered adapter; only the core executes tools."""
     try:
-        provider = GeminiProvider(api_key=api_key, model=model)
+        provider = create_provider(
+            provider_name,
+            api_key=api_key,
+            model=model,
+        )
     except ProviderError as exc:
         raise GeminiServiceError(str(exc), exc.status_code) from exc
 
@@ -249,8 +260,9 @@ def orchestrate_turn(
     api_key: str | None = None,
     model: str = "gemini-3.8-flash",
     fallback_model: str | None = None,
+    provider_name: str | None = None,
 ) -> dict:
-    """Prepare a secure turn and optionally run it through Gemini."""
+    """Prepare a secure turn and run it through the configured provider."""
     turn_started = time.perf_counter()
     preparation_started = time.perf_counter()
     request = prepare_assistant_request(
@@ -259,6 +271,19 @@ def orchestrate_turn(
         history=history,
     )
     preparation_ms = round((time.perf_counter() - preparation_started) * 1000)
+
+    try:
+        selected_provider = resolve_provider_settings(
+            {"PRI_AI_PROVIDER": provider_name}
+        )["provider"]
+    except ProviderError as exc:
+        raise OrchestrationError(str(exc)) from exc
+
+    if selected_provider != "gemini":
+        try:
+            create_provider(selected_provider)
+        except ProviderError as exc:
+            raise OrchestrationError(str(exc)) from exc
 
     if not isinstance(api_key, str) or not api_key.strip():
         return {
@@ -287,6 +312,7 @@ def orchestrate_turn(
             request,
             api_key.strip(),
             primary_model,
+            provider_name=selected_provider,
         )
     except GeminiServiceError as primary_error:
         if (
@@ -301,6 +327,7 @@ def orchestrate_turn(
                 request,
                 api_key.strip(),
                 alternate_model,
+                provider_name=selected_provider,
             )
             model_used = alternate_model
         except GeminiServiceError as fallback_error:
@@ -330,6 +357,7 @@ def orchestrate_turn(
         "status": "completed",
         "reply": reply,
         "model_used": model_used,
+        "provider_used": selected_provider,
         "timings_ms": {
             "preparation": preparation_ms,
             "model": model_ms,
