@@ -81,6 +81,14 @@ def _obtener_gemini_settings():
     )
 
 
+def _obtener_pri_ai_provider():
+    """Read the provider selector from Streamlit Secrets; default to Gemini."""
+    try:
+        return str(st.secrets.get("PRI_AI_PROVIDER", "gemini") or "gemini").strip()
+    except Exception:
+        return "gemini"
+
+
 def _render_chat(context, supabase):
     """Premium chat workspace shared by every PRI role."""
     user_id = str(context.get("user_id") or "")
@@ -93,6 +101,7 @@ def _render_chat(context, supabase):
 
     history = st.session_state.setdefault(history_key, [])
     api_key, model, fallback_model = _obtener_gemini_settings()
+    provider_name = _obtener_pri_ai_provider()
 
     st.markdown(
         """
@@ -297,6 +306,7 @@ def _render_chat(context, supabase):
                     api_key=api_key,
                     model=model,
                     fallback_model=fallback_model,
+                    provider_name=provider_name,
                 )
                 _clear_gemini_quota_guard()
                 reply = result.get("reply") or "No se recibió una respuesta."
