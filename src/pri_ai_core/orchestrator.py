@@ -8,6 +8,7 @@ import logging
 from .context import build_pri_ai_context, get_context_summary
 from .security import AuthorizationError, get_current_principal
 from .tools import execute_tool, get_tool_definitions
+from .providers import GeminiProvider, ProviderError, ProviderRequest
 
 MAX_USER_MESSAGE_LENGTH = 8000
 MAX_HISTORY_MESSAGES = 8
@@ -158,120 +159,56 @@ def prepare_assistant_request(
     }
 
 
-def _gemini_tool_declarations(tool_definitions, types):
-    declarations = []
-    for item in tool_definitions:
-        function = item.get("function") if isinstance(item, dict) else None
-        if not isinstance(function, dict):
-            continue
-        name = function.get("name")
-        description = function.get("description")
-        parameters = function.get("parameters")
-        if not isinstance(name, str) or not isinstance(parameters, dict):
-            continue
-        # Gemini accepts only a subset of JSON Schema for function
-        # declarations. In particular, additionalProperties can make the
-        # entire generate_content request fail. Unknown arguments are still
-        # rejected by the PRI backend in _validate_arguments.
-        schema = dict(parameters)
-        schema.pop("additionalProperties", None)
-
-        properties = schema.get("properties")
-        if not properties and not schema.get("required"):
-            # A function with no arguments should omit its parameters schema.
-            declarations.append(types.FunctionDeclaration(
-                name=name,
-                description=str(description or ""),
-            ))
-        else:
-            declarations.append(types.FunctionDeclaration(
-                name=name,
-                description=str(description or ""),
-                parameters_json_schema=schema,
-            ))
-    return [types.Tool(function_declarations=declarations)] if declarations else []
-
-
 def _run_gemini(supabase, request: dict, api_key: str, model: str) -> str:
-    """Run Gemini with manual function calling; backend alone executes tools."""
+    """Run Gemini through the provider contract; only the core executes tools."""
     try:
-        from google import genai
-        from google.genai import types
-    except ImportError as exc:
-        raise OrchestrationError(
-            "El SDK de Gemini no está instalado. Espera a que termine la actualización."
-        ) from exc
+        provider = GeminiProvider(api_key=api_key, model=model)
+    except ProviderError as exc:
+        raise GeminiServiceError(str(exc), exc.status_code) from exc
 
-    client = None
-    try:
-        # Bound every provider request so a stalled Gemini endpoint cannot
-        # leave the Streamlit chat waiting for the SDK's long default timeout.
-        client = genai.Client(
-            api_key=api_key,
-            http_options=types.HttpOptions(
-                timeout=12000,
-                retry_options=types.HttpRetryOptions(attempts=1),
-            ),
+    messages = [dict(message) for message in request["messages"][1:]]
+    provider_state = None
+    executed_calls = 0
+
+    for _ in range(MAX_MODEL_ROUNDS):
+        provider_request = ProviderRequest(
+            system_instruction=request["messages"][0]["content"],
+            messages=tuple(messages),
+            tools=tuple(request["tool_definitions"]),
+            temperature=0.2,
+            max_output_tokens=850,
+            provider_state=provider_state,
         )
-        system_instruction = request["messages"][0]["content"]
-        contents = []
-        for message in request["messages"][1:]:
-            role = "model" if message["role"] == "assistant" else "user"
-            contents.append(types.Content(
-                role=role,
-                parts=[types.Part.from_text(text=message["content"])],
-            ))
+        try:
+            response = provider.generate(provider_request)
+        except ProviderError as exc:
+            raise GeminiServiceError(str(exc), exc.status_code) from exc
 
-        tools = _gemini_tool_declarations(request["tool_definitions"], types)
-        executed_calls = 0
-
-        for _ in range(MAX_MODEL_ROUNDS):
-            response = client.models.generate_content(
-                model=model,
-                contents=contents,
-                config=types.GenerateContentConfig(
-                    system_instruction=system_instruction,
-                    tools=tools or None,
-                    temperature=0.2,
-                    max_output_tokens=850,
-                ),
-            )
-
-            function_calls = list(response.function_calls or [])
-            if not function_calls:
-                reply = response.text
-                if isinstance(reply, str) and reply.strip():
-                    return reply.strip()
-                raise OrchestrationError(
-                    "Gemini no devolvió una respuesta de texto. Inténtalo nuevamente."
-                )
-
-            candidate_content = (
-                response.candidates[0].content
-                if response.candidates else None
-            )
-            if candidate_content is None:
-                raise OrchestrationError(
-                    "Gemini devolvió una llamada de herramienta incompleta."
-                )
-            contents.append(candidate_content)
-
-            function_responses = []
-            for call in function_calls:
-                name = getattr(call, "name", None)
-                arguments = getattr(call, "args", None)
-                if not isinstance(name, str):
-                    continue
-
+        if response.tool_calls:
+            messages.append({
+                "role": "assistant",
+                "content": response.text or "",
+                "tool_calls": [
+                    {
+                        "id": call.call_id,
+                        "name": call.name,
+                        "arguments": call.arguments,
+                    }
+                    for call in response.tool_calls
+                ],
+            })
+            for call in response.tool_calls:
                 if executed_calls >= MAX_TOOL_CALLS:
-                    result = {"error": "Se alcanzó el límite de consultas de esta respuesta."}
+                    result = {
+                        "error": "Se alcanzó el límite de consultas de esta respuesta."
+                    }
                 else:
                     executed_calls += 1
                     try:
                         result = execute_tool(
                             supabase,
-                            name,
-                            arguments if isinstance(arguments, dict) else arguments,
+                            call.name,
+                            call.arguments,
                         )
                     except (AuthorizationError, PermissionError) as exc:
                         result = {"error": str(exc)}
@@ -281,90 +218,25 @@ def _run_gemini(supabase, request: dict, api_key: str, model: str) -> str:
                                      "No se ejecutó ninguna operación de escritura."
                         }
 
-                function_responses.append(
-                    types.Part.from_function_response(
-                        name=name,
-                        response={"result": result},
-                    )
-                )
+                messages.append({
+                    "role": "tool",
+                    "name": call.name,
+                    "call_id": call.call_id,
+                    "content": result,
+                })
+            provider_state = response.provider_state
+            continue
 
-            if not function_responses:
-                raise OrchestrationError(
-                    "Gemini solicitó una herramienta no válida."
-                )
-            # Gemini accepts only "user" and "model" content roles.
-            # Function results are returned to the model as a user message.
-            contents.append(types.Content(
-                role="user",
-                parts=function_responses,
-            ))
-
+        reply = response.text
+        if isinstance(reply, str) and reply.strip():
+            return reply.strip()
         raise OrchestrationError(
-            "La solicitud necesitó demasiados pasos. Divide la pregunta en consultas más pequeñas."
-        )
-    except OrchestrationError:
-        raise
-    except Exception as exc:
-        # Registrar detalles útiles para diagnóstico sin exponer credenciales.
-        status_code = _gemini_status_code(exc)
-        raw_detail = str(exc) or "Sin descripción proporcionada por el SDK."
-        safe_detail = raw_detail.replace(api_key, "[API_KEY_REDACTADA]")
-        safe_detail = safe_detail[:1200]
-        error_type = type(exc).__name__
-
-        import logging
-        logging.getLogger(__name__).error(
-            "PRI AI Gemini error | type=%s | status=%s | detail=%s",
-            error_type,
-            status_code,
-            safe_detail,
+            "Gemini no devolvió una respuesta de texto. Inténtalo nuevamente."
         )
 
-        normalized_status = str(status_code or "").upper()
-        if normalized_status in {"400", "INVALID_ARGUMENT"}:
-            user_message = (
-                "Gemini rechazó el formato de la solicitud (400). "
-                "El detalle técnico quedó registrado en los logs de Streamlit."
-            )
-        elif normalized_status in {"401", "UNAUTHENTICATED"}:
-            user_message = (
-                "Gemini rechazó la autenticación (401). Revisa que GEMINI_API_KEY "
-                "sea válida y esté guardada en los Secrets de Streamlit."
-            )
-        elif normalized_status in {"403", "PERMISSION_DENIED"}:
-            user_message = (
-                "Gemini denegó el acceso (403). Revisa permisos, disponibilidad "
-                "del modelo y restricciones de la API Key."
-            )
-        elif normalized_status in {"404", "NOT_FOUND"}:
-            user_message = (
-                f"Gemini no encontró el modelo configurado ({model}). "
-                "Revisa GEMINI_MODEL en los Secrets de Streamlit."
-            )
-        elif normalized_status in {"429", "RESOURCE_EXHAUSTED"}:
-            user_message = (
-                "Gemini alcanzó un límite de uso o cuota (429). "
-                "Revisa los límites de tu proyecto en Google AI Studio."
-            )
-        elif _is_transient_gemini_status(normalized_status):
-            user_message = (
-                "El servicio de Gemini está presentando un problema temporal. "
-                "Inténtalo nuevamente más tarde."
-            )
-        else:
-            user_message = (
-                "Gemini no pudo completar la solicitud. "
-                f"Error técnico: {error_type}. "
-                "Consulta los logs de Streamlit para ver el detalle."
-            )
-        raise GeminiServiceError(user_message, status_code) from exc
-    finally:
-        if client is not None:
-            try:
-                client.close()
-            except Exception:
-                pass
-
+    raise OrchestrationError(
+        "La solicitud necesitó demasiados pasos. Divide la pregunta en consultas más pequeñas."
+    )
 
 def orchestrate_turn(
     supabase,
