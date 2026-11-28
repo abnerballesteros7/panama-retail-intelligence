@@ -90,25 +90,179 @@ def _money(value: float) -> str:
     return f"$ {value:,.2f}"
 
 
-def show_commercial_demo() -> None:
-    """Render a read-only commercial preview for the platform Super Admin."""
+def _metric_card(label: str, value: str, detail: str) -> str:
+    """Return a compact, presentation-ready KPI card."""
+    return f"""
+    <div class="pri-kpi-card">
+        <div class="pri-kpi-label">{label}</div>
+        <div class="pri-kpi-value">{value}</div>
+        <div class="pri-kpi-detail">{detail}</div>
+    </div>
+    """
+
+
+def _apply_visual_theme() -> None:
+    """Apply a cohesive visual layer without changing Streamlit configuration."""
     st.markdown(
         """
-        <div style="color:#45CDBB;font-size:11px;font-weight:800;
-        letter-spacing:2px;text-transform:uppercase;margin-bottom:8px;">
-            PRI / BUSINESS INTELLIGENCE
-        </div>
-        <div style="font-size:31px;font-weight:800;letter-spacing:-.7px;
-        line-height:1.2;">Dashboard ejecutivo</div>
-        <div style="color:#91A5B9;font-size:14px;line-height:1.65;
-        margin-top:8px;margin-bottom:18px;">
-            Vista previa comercial del análisis de ventas, productos y departamentos.
-        </div>
+        <style>
+        :root {
+            --pri-bg: #0b1420;
+            --pri-surface: #132235;
+            --pri-surface-2: #182b40;
+            --pri-border: rgba(160, 185, 207, .14);
+            --pri-text: #edf4fa;
+            --pri-muted: #9db0c2;
+            --pri-accent: #45cdbb;
+            --pri-accent-soft: rgba(69, 205, 187, .12);
+        }
+        .stApp { background: var(--pri-bg); }
+        [data-testid="stHeader"] { background: rgba(11, 20, 32, .88); }
+        [data-testid="stSidebar"] {
+            background: #0e1b2a;
+            border-right: 1px solid var(--pri-border);
+        }
+        [data-testid="stSidebar"] > div { background: transparent; }
+        .block-container { padding-top: 2.2rem; padding-bottom: 3rem; max-width: 1500px; }
+        h1, h2, h3 { letter-spacing: -.035em; }
+        h2 { font-size: 1.35rem !important; font-weight: 700 !important; }
+        [data-testid="stCaptionContainer"] p { color: var(--pri-muted); }
+        [data-testid="stAlert"] {
+            border: 1px solid rgba(244, 190, 86, .28);
+            border-radius: 12px;
+        }
+        [data-testid="stDateInput"] label { color: var(--pri-muted); font-weight: 600; }
+        [data-testid="stDateInput"] input {
+            background: var(--pri-surface);
+            border-color: var(--pri-border);
+            border-radius: 10px;
+        }
+        [data-testid="stButton"] button, [data-testid="stDownloadButton"] button {
+            border-radius: 10px;
+            border: 1px solid var(--pri-border);
+            font-weight: 650;
+        }
+        [data-testid="stButton"] button:hover, [data-testid="stDownloadButton"] button:hover {
+            border-color: var(--pri-accent);
+            color: var(--pri-accent);
+        }
+        [data-testid="stDataFrame"] {
+            border: 1px solid var(--pri-border);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        .pri-eyebrow {
+            color: var(--pri-accent);
+            font-size: .72rem;
+            font-weight: 850;
+            letter-spacing: .19em;
+            text-transform: uppercase;
+            margin-bottom: .55rem;
+        }
+        .pri-title {
+            color: var(--pri-text);
+            font-size: clamp(2rem, 3vw, 2.65rem);
+            font-weight: 820;
+            line-height: 1.08;
+            letter-spacing: -.055em;
+            margin: 0;
+        }
+        .pri-subtitle {
+            color: var(--pri-muted);
+            font-size: .98rem;
+            margin-top: .7rem;
+            margin-bottom: 1.25rem;
+        }
+        .pri-demo-strip {
+            display: flex;
+            align-items: center;
+            gap: .65rem;
+            background: rgba(244, 190, 86, .09);
+            border: 1px solid rgba(244, 190, 86, .24);
+            border-radius: 11px;
+            color: #f3d69b;
+            padding: .7rem .95rem;
+            font-size: .82rem;
+            margin: .2rem 0 1.25rem 0;
+        }
+        .pri-demo-dot {
+            width: 8px; height: 8px; min-width: 8px;
+            border-radius: 50%; background: #e9b957;
+        }
+        .pri-kpi-card {
+            min-height: 126px;
+            padding: 1.05rem 1.1rem .95rem;
+            border-radius: 14px;
+            background: linear-gradient(145deg, #172a3e, #112033);
+            border: 1px solid var(--pri-border);
+            box-shadow: 0 8px 24px rgba(0,0,0,.12);
+        }
+        .pri-kpi-label {
+            color: var(--pri-muted);
+            font-size: .75rem;
+            font-weight: 700;
+            letter-spacing: .07em;
+            text-transform: uppercase;
+        }
+        .pri-kpi-value {
+            color: var(--pri-text);
+            font-size: clamp(1.45rem, 2vw, 2rem);
+            font-weight: 780;
+            letter-spacing: -.045em;
+            margin-top: .48rem;
+            line-height: 1.15;
+            white-space: nowrap;
+        }
+        .pri-kpi-detail {
+            color: var(--pri-accent);
+            font-size: .73rem;
+            margin-top: .5rem;
+        }
+        .pri-section-heading {
+            color: var(--pri-text);
+            font-size: 1.15rem;
+            font-weight: 750;
+            letter-spacing: -.025em;
+            margin: .4rem 0 .15rem;
+        }
+        .pri-section-note {
+            color: var(--pri-muted);
+            font-size: .8rem;
+            margin-bottom: .65rem;
+        }
+        [data-testid="stVerticalBlockBorderWrapper"] {
+            background: var(--pri-surface);
+            border: 1px solid var(--pri-border);
+            border-radius: 14px;
+            padding: .9rem 1rem .6rem;
+        }
+        [data-testid="stVegaLiteChart"] {
+            background: transparent;
+        }
+        .pri-footer {
+            border-top: 1px solid var(--pri-border);
+            color: var(--pri-muted);
+            font-size: .75rem;
+            margin-top: 1.5rem;
+            padding-top: 1rem;
+        }
+        @media (max-width: 760px) {
+            .block-container { padding: 1.2rem 1rem 2rem; }
+            .pri-kpi-card { min-height: 112px; padding: .85rem; }
+            .pri-kpi-value { font-size: 1.35rem; }
+            .pri-demo-strip { align-items: flex-start; }
+        }
+        </style>
         """,
         unsafe_allow_html=True,
     )
 
-    st.sidebar.caption("VISTA PREVIA COMERCIAL")
+
+def show_commercial_demo() -> None:
+    """Render a read-only commercial preview for the platform Super Admin."""
+    _apply_visual_theme()
+
+    st.sidebar.caption("PRI · VISTA PREVIA COMERCIAL")
     if st.sidebar.button(
         "← Volver al Centro de Control",
         key="pri_demo_back_to_control",
@@ -117,10 +271,20 @@ def show_commercial_demo() -> None:
         st.session_state["pri_commercial_demo_open"] = False
         st.rerun()
 
-    st.warning(
-        "MODO DEMOSTRACIÓN · Todos los indicadores de esta pantalla provienen "
-        "de datos sintéticos. No representan ventas, resultados ni información "
-        "de Super Carnes ni de ningún cliente de PRI."
+    st.markdown(
+        """
+        <div class="pri-eyebrow">PRI / BUSINESS INTELLIGENCE</div>
+        <div class="pri-title">Dashboard ejecutivo</div>
+        <div class="pri-subtitle">
+            Una visión clara del rendimiento comercial, ventas y productos.
+        </div>
+        <div class="pri-demo-strip">
+            <span class="pri-demo-dot"></span>
+            <span><strong>MODO DEMOSTRACIÓN</strong> · Datos sintéticos de ejemplo.
+            No representan a Super Carnes ni a ningún cliente de PRI.</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
     )
 
     try:
@@ -148,10 +312,7 @@ def show_commercial_demo() -> None:
         st.info("Selecciona una fecha inicial y final para consultar el período.")
         return
 
-    filtered = data[
-        data["fecha"].dt.date.between(start_date, end_date)
-    ].copy()
-
+    filtered = data[data["fecha"].dt.date.between(start_date, end_date)].copy()
     if filtered.empty:
         st.info("No hay registros en el período seleccionado.")
         return
@@ -163,18 +324,23 @@ def show_commercial_demo() -> None:
     records = len(filtered)
 
     st.caption(
-        f"Período: {start_date:%d/%m/%Y} — {end_date:%d/%m/%Y} "
-        f"· {records:,} registros de producto/día"
+        f"{start_date:%d/%m/%Y} — {end_date:%d/%m/%Y}  ·  "
+        f"{records:,} registros de producto/día"
     )
 
-    k1, k2, k3, k4 = st.columns(4)
-    k1.metric("Ingresos simulados", _money(revenue))
-    k2.metric("Unidades vendidas", f"{units:,.0f}")
-    k3.metric("Productos", f"{products:,}")
-    k4.metric("Departamentos", f"{departments_count:,}")
+    kpis = st.columns(4, gap="medium")
+    values = [
+        ("INGRESOS SIMULADOS", _money(revenue), "Acumulado del período"),
+        ("UNIDADES VENDIDAS", f"{units:,.0f}", "Volumen registrado"),
+        ("PRODUCTOS", f"{products:,}", "Productos en el período"),
+        ("DEPARTAMENTOS", f"{departments_count:,}", "Categorías representadas"),
+    ]
+    for column, (label, value, detail) in zip(kpis, values):
+        with column:
+            st.markdown(_metric_card(label, value, detail), unsafe_allow_html=True)
 
-    st.divider()
-    st.subheader("Evolución de ingresos")
+    st.markdown("<div style='height:1.1rem'></div>", unsafe_allow_html=True)
+
     daily = (
         filtered.groupby(filtered["fecha"].dt.date)["ingreso_total"]
         .sum()
@@ -182,22 +348,43 @@ def show_commercial_demo() -> None:
         .to_frame()
     )
     daily.index.name = "Fecha"
-    st.line_chart(daily, y="Ingresos", use_container_width=True)
 
-    left, right = st.columns(2)
+    with st.container(border=True):
+        st.markdown(
+            '<div class="pri-section-heading">Evolución de ingresos</div>'
+            '<div class="pri-section-note">Comportamiento diario durante el período seleccionado</div>',
+            unsafe_allow_html=True,
+        )
+        st.line_chart(
+            daily,
+            y="Ingresos",
+            use_container_width=True,
+            color="#45cdbb",
+        )
+
+    left, right = st.columns([1, 1], gap="large")
     with left:
-        st.subheader("Ingresos por departamento")
         departments = (
-            filtered.groupby("departamento", as_index=True)["ingreso_total"]
+            filtered.groupby("departamento")["ingreso_total"]
             .sum()
             .sort_values(ascending=False)
             .rename("Ingresos")
             .to_frame()
         )
-        st.bar_chart(departments, y="Ingresos", use_container_width=True)
+        with st.container(border=True):
+            st.markdown(
+                '<div class="pri-section-heading">Ingresos por departamento</div>'
+                '<div class="pri-section-note">Distribución de ingresos por categoría</div>',
+                unsafe_allow_html=True,
+            )
+            st.bar_chart(
+                departments,
+                y="Ingresos",
+                use_container_width=True,
+                color="#45cdbb",
+            )
 
     with right:
-        st.subheader("Productos destacados")
         top_products = (
             filtered.groupby("producto")
             .agg(
@@ -210,14 +397,19 @@ def show_commercial_demo() -> None:
             .rename(columns={"producto": "Producto"})
         )
         top_products["Ingresos"] = top_products["Ingresos"].map(_money)
-        st.dataframe(
-            top_products,
-            use_container_width=True,
-            hide_index=True,
-        )
+        with st.container(border=True):
+            st.markdown(
+                '<div class="pri-section-heading">Productos destacados</div>'
+                '<div class="pri-section-note">Los 10 productos con mayores ingresos</div>',
+                unsafe_allow_html=True,
+            )
+            st.dataframe(
+                top_products,
+                use_container_width=True,
+                hide_index=True,
+                height=355,
+            )
 
-    st.divider()
-    st.subheader("Resumen mensual")
     monthly = (
         filtered.assign(mes=filtered["fecha"].dt.to_period("M").astype(str))
         .groupby("mes")["ingreso_total"]
@@ -226,7 +418,19 @@ def show_commercial_demo() -> None:
         .to_frame()
     )
     monthly.index.name = "Mes"
-    st.bar_chart(monthly, y="Ingresos", use_container_width=True)
+
+    with st.container(border=True):
+        st.markdown(
+            '<div class="pri-section-heading">Resumen mensual</div>'
+            '<div class="pri-section-note">Comparación de ingresos entre meses</div>',
+            unsafe_allow_html=True,
+        )
+        st.bar_chart(
+            monthly,
+            y="Ingresos",
+            use_container_width=True,
+            color="#45cdbb",
+        )
 
     export = (
         filtered.groupby(["fecha", "producto", "departamento"], as_index=False)
@@ -245,7 +449,9 @@ def show_commercial_demo() -> None:
         key="pri_demo_download_csv",
     )
 
-    st.caption(
-        "Fuente: conjunto de datos sintéticos incluido en el repositorio PRI. "
-        "Esta vista es de solo lectura y no consulta ni modifica Supabase."
+    st.markdown(
+        '<div class="pri-footer">PRI · Panama Retail Intelligence · '
+        'Vista de demostración de solo lectura. Fuente: datos sintéticos '
+        'incluidos en el repositorio. No consulta ni modifica Supabase.</div>',
+        unsafe_allow_html=True,
     )
