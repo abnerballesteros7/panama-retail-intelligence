@@ -29,6 +29,7 @@ class ProviderResponse:
 
     text: str | None = None
     tool_calls: tuple[ProviderToolCall, ...] = field(default_factory=tuple)
+    provider_state: Any = None
 
 
 @dataclass(frozen=True)
@@ -46,6 +47,7 @@ class ProviderRequest:
     tools: tuple[dict[str, Any], ...] = field(default_factory=tuple)
     temperature: float = 0.2
     max_output_tokens: int = 850
+    provider_state: Any = None
 
 
 class ProviderError(RuntimeError):
