@@ -398,13 +398,20 @@ def _render_chat(context, supabase):
     prompt = typed_prompt or prompt
     if quota_wait > 0:
         minutes = max(1, (quota_wait + 59) // 60)
+        if prompt:
+            # Preserve a submitted prompt while the shared quota circuit is open.
+            # It will be processed automatically on the next rerun after cooldown.
+            st.session_state["pri_ai_pending_prompt"] = prompt
         st.warning(
             f"PRI AI pausó temporalmente las solicitudes a Gemini por un límite "
             f"de cuota (429). Reintenta en aproximadamente {minutes} minuto(s). "
             "La pausa se comparte entre las sesiones de esta instancia de PRI."
         )
         if prompt:
-            st.info("Tu mensaje no se envió a Gemini. Consérvalo y vuelve a intentarlo cuando termine la pausa.")
+            st.info(
+                "Tu mensaje quedó guardado en esta sesión y se enviará cuando "
+                "termine la pausa."
+            )
         return
     if not prompt:
         st.markdown(
