@@ -1,6 +1,6 @@
 """Offline tests for the PRI AI provider registry and selector."""
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from src.pri_ai_core.providers import ProviderError
 from src.pri_ai_core.providers.registry import (
@@ -38,13 +38,20 @@ class ProviderRegistryTests(unittest.TestCase):
                     normalize_provider_name(value)
 
     def test_registry_instantiates_the_gemini_adapter(self):
-        with patch(
-            "src.pri_ai_core.providers.registry.GeminiProvider"
-        ) as factory:
-            instance = factory.return_value
-            instance.provider_name = "gemini"
-            instance.generate.return_value = None
+        factory = Mock()
+        instance = Mock()
+        instance.provider_name = "gemini"
+        instance.generate = Mock(return_value=None)
+        factory.return_value = instance
+
+        # The registry captures the original class when the module is imported,
+        # so replace its registered factory rather than patching the class name.
+        with patch.dict(
+            "src.pri_ai_core.providers.registry._PROVIDER_FACTORIES",
+            {"gemini": factory},
+        ):
             provider = create_provider("gemini", api_key="key", model="model")
+
         factory.assert_called_once_with(api_key="key", model="model")
         self.assertIs(provider, instance)
 
