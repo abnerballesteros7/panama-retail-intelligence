@@ -22,11 +22,20 @@ grant select, update on table public.pri_ai_settings to authenticated;
 
 drop policy if exists "Authenticated users can read PRI AI settings"
     on public.pri_ai_settings;
-create policy "Authenticated users can read PRI AI settings"
+drop policy if exists "Active PRI profiles can read PRI AI settings"
+    on public.pri_ai_settings;
+create policy "Active PRI profiles can read PRI AI settings"
     on public.pri_ai_settings
     for select
     to authenticated
-    using (auth.uid() is not null);
+    using (
+        exists (
+            select 1
+            from public.profiles p
+            where p.id = (select auth.uid())
+              and p.is_active is true
+        )
+    );
 
 drop policy if exists "Only Super Admin can update PRI AI settings"
     on public.pri_ai_settings;
