@@ -51,10 +51,29 @@ if role != "super_admin":
 
 if role == "super_admin":
 
-    # Centro de control global
-    show_super_admin()
+    # La vista previa comercial solo puede abrirla el Super Admin.
+    # Utiliza datos sintéticos locales y no consulta tablas de clientes.
+    if st.session_state.get("pri_commercial_demo_open") is True:
+        from src.commercial_demo import show_commercial_demo
+        show_commercial_demo()
+    else:
+        st.sidebar.divider()
+        if st.sidebar.button(
+            "▥  Vista previa comercial",
+            key="pri_open_commercial_demo",
+            use_container_width=True,
+        ):
+            st.session_state["pri_commercial_demo_open"] = True
+            st.rerun()
+
+        # Centro de control global
+        show_super_admin()
 
 elif role in ("owner", "manager", "analyst", "employee"):
+
+    # Los usuarios de organizaciones no pueden abrir el entorno de
+    # demostración ni acceder a datos sintéticos de otras cuentas.
+    st.session_state.pop("pri_commercial_demo_open", None)
 
     st.sidebar.caption("WORKSPACE")
     pagina_workspace = st.sidebar.radio(
