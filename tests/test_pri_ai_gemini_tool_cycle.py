@@ -1,0 +1,250 @@
+"""Offline tests for the complete Gemini function-calling cycle in PRI AI."""
+import sys
+import types
+import unittest
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
+
+from src.pri_ai_core import orchestrator
+
+
+class FakeContent:
+    def __init__(self, role, parts):
+        self.role = role
+        self.parts = parts
+
+
+class FakePart:
+    @staticmethod
+    def from_text(text):
+        return SimpleNamespace(text=text, kind="text")
+
+    @staticmethod
+    def from_function_response(name, response):
+        return SimpleNamespace(name=name, response=response, kind="function_response")
+
+
+class FakeFunctionDeclaration:
+    def __init__(self, **kwargs):
+        self.kwargs = kwargs
+
+
+class FakeTool:
+    def __init__(self, **kwargs):
+        self.kwargs = kwargs
+
+
+class FakeGenerateContentConfig:
+    def __init__(self, **kwargs):
+        self.kwargs = kwargs
+
+
+class FakeHttpOptions:
+    def __init__(self, **kwargs):
+        self.kwargs = kwargs
+
+
+class FakeHttpRetryOptions:
+    def __init__(self, **kwargs):
+        self.kwargs = kwargs
+
+
+class GeminiToolCycleTests(unittest.TestCase):
+    def setUp(self):
+        self.supabase = object()
+        self.function_response_content = SimpleNamespace(
+            role="model",
+            parts=[SimpleNamespace(text="I will check the sales summary.")],
+        )
+        self.types = SimpleNamespace(
+            Content=FakeContent,
+            Part=FakePart,
+            FunctionDeclaration=FakeFunctionDeclaration,
+            Tool=FakeTool,
+            GenerateContentConfig=FakeGenerateContentConfig,
+            HttpOptions=FakeHttpOptions,
+            HttpRetryOptions=FakeHttpRetryOptions,
+        )
+        self.client = MagicMock()
+        self.client.models.generate_content = MagicMock()
+        self.client.close = MagicMock()
+        self.genai_module = SimpleNamespace(
+            Client=MagicMock(return_value=self.client)
+        )
+        self.google_module = types.ModuleType("google")
+        self.google_module.__path__ = []
+        self.google_genai_module = types.ModuleType("google.genai")
+        self.google_genai_module.Client = self.genai_module.Client
+        self.google_genai_module.types = self.types
+        self.modules_patch = patch.dict(
+            sys.modules,
+            {
+                "google": self.google_module,
+                "google.genai": self.google_genai_module,
+            },
+        )
+        self.modules_patch.start()
+        self.addCleanup(self.modules_patch.stop)
+
+        self.request = {
+            "messages": [
+                {"role": "system", "content": "Verified system instructions."},
+                {"role": "user", "content": "Resume mis ventas."},
+            ],
+            "tool_definitions": [{
+                "type": "function",
+                "function": {
+                    "name": "get_sales_summary",
+                    "description": "Read authorized sales.",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {"branch_id": {"type": "integer"}},
+                        "required": ["branch_id"],
+                        "additionalProperties": False,
+                    },
+                },
+            }],
+        }
+
+    @staticmethod
+    def function_call(name="get_sales_summary", args=None):
+        return SimpleNamespace(name=name, args=args or {"branch_id": 11})
+
+    @staticmethod
+    def response(calls=None, text=None, content=None):
+        return SimpleNamespace(
+            function_calls=calls or [],
+            text=text,
+            candidates=[SimpleNamespace(content=content)] if content is not None else [],
+        )
+
+    def test_complete_tool_cycle_executes_tool_returns_result_and_final_text(self):
+        tool_result = {
+            "ok": True,
+            "tool": "get_sales_summary",
+            "result": {"sales_amount": 125.5, "currency": "USD"},
+        }
+        self.client.models.generate_content.side_effect = [
+            self.response(
+                [self.function_call()],
+                content=self.function_response_content,
+            ),
+            self.response(text="Las ventas suman 125.50 USD."),
+        ]
+
+        with patch(
+            "src.pri_ai_core.orchestrator.execute_tool",
+            return_value=tool_result,
+        ) as execute:
+            reply = orchestrator._run_gemini(
+                self.supabase, self.request, "test-key", "test-model"
+            )
+
+        self.assertEqual(reply, "Las ventas suman 125.50 USD.")
+        execute.assert_called_once_with(
+            self.supabase, "get_sales_summary", {"branch_id": 11}
+        )
+        self.assertEqual(self.client.models.generate_content.call_count, 2)
+
+        second_contents = self.client.models.generate_content.call_args_list[1].kwargs["contents"]
+        self.assertEqual(second_contents[-1].role, "user")
+        function_part = second_contents[-1].parts[0]
+        self.assertEqual(function_part.kind, "function_response")
+        self.assertEqual(function_part.name, "get_sales_summary")
+        self.assertEqual(function_part.response, {"result": tool_result})
+        self.client.close.assert_called_once()
+
+    def test_tool_authorization_error_is_returned_to_model_as_error(self):
+        self.client.models.generate_content.side_effect = [
+            self.response(
+                [self.function_call()],
+                content=self.function_response_content,
+            ),
+            self.response(text="No tienes acceso a esa sucursal."),
+        ]
+
+        with patch(
+            "src.pri_ai_core.orchestrator.execute_tool",
+            side_effect=PermissionError("No tienes acceso."),
+        ):
+            reply = orchestrator._run_gemini(
+                self.supabase, self.request, "test-key", "test-model"
+            )
+
+        self.assertEqual(reply, "No tienes acceso a esa sucursal.")
+        second_contents = self.client.models.generate_content.call_args_list[1].kwargs["contents"]
+        self.assertEqual(
+            second_contents[-1].parts[0].response,
+            {"result": {"error": "No tienes acceso."}},
+        )
+
+    def test_tool_call_limit_is_enforced(self):
+        calls = [self.function_call() for _ in range(orchestrator.MAX_TOOL_CALLS + 1)]
+        self.client.models.generate_content.side_effect = [
+            self.response(calls, content=self.function_response_content),
+            self.response(text="Consulta limitada."),
+        ]
+
+        with patch(
+            "src.pri_ai_core.orchestrator.execute_tool",
+            return_value={"ok": True},
+        ) as execute:
+            reply = orchestrator._run_gemini(
+                self.supabase, self.request, "test-key", "test-model"
+            )
+
+        self.assertEqual(reply, "Consulta limitada.")
+        self.assertEqual(execute.call_count, orchestrator.MAX_TOOL_CALLS)
+        second_contents = self.client.models.generate_content.call_args_list[1].kwargs["contents"]
+        last_result = second_contents[-1].parts[-1].response["result"]
+        self.assertEqual(
+            last_result,
+            {"error": "Se alcanzó el límite de consultas de esta respuesta."},
+        )
+
+    def test_model_round_limit_is_enforced(self):
+        self.client.models.generate_content.side_effect = [
+            self.response(
+                [self.function_call()],
+                content=self.function_response_content,
+            )
+            for _ in range(orchestrator.MAX_MODEL_ROUNDS)
+        ]
+
+        with patch(
+            "src.pri_ai_core.orchestrator.execute_tool",
+            return_value={"ok": True},
+        ):
+            with self.assertRaises(orchestrator.OrchestrationError) as raised:
+                orchestrator._run_gemini(
+                    self.supabase, self.request, "test-key", "test-model"
+                )
+
+        self.assertIn("demasiados pasos", str(raised.exception))
+        self.assertEqual(
+            self.client.models.generate_content.call_count,
+            orchestrator.MAX_MODEL_ROUNDS,
+        )
+        self.client.close.assert_called_once()
+
+    def test_invalid_function_call_without_name_is_not_executed(self):
+        invalid_call = SimpleNamespace(name=None, args={})
+        self.client.models.generate_content.return_value = self.response(
+            [invalid_call],
+            content=self.function_response_content,
+        )
+
+        with patch(
+            "src.pri_ai_core.orchestrator.execute_tool"
+        ) as execute:
+            with self.assertRaises(orchestrator.OrchestrationError):
+                orchestrator._run_gemini(
+                    self.supabase, self.request, "test-key", "test-model"
+                )
+
+        execute.assert_not_called()
+        self.client.close.assert_called_once()
+
+
+if __name__ == "__main__":
+    unittest.main()
