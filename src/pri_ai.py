@@ -409,8 +409,8 @@ def _render_chat(context, supabase):
         )
         if prompt:
             st.info(
-                "Tu mensaje quedó guardado en esta sesión y se enviará cuando "
-                "termine la pausa."
+                "Tu mensaje quedó guardado en esta sesión. Cuando termine la pausa, "
+                "actualiza PRI AI para procesarlo."
             )
         return
     if not prompt:
