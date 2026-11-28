@@ -246,5 +246,101 @@ class GeminiToolCycleTests(unittest.TestCase):
         self.client.close.assert_called_once()
 
 
+
+class GeminiProviderResilienceTests(unittest.TestCase):
+    """Offline tests for malformed provider output and quota/provider failures."""
+
+    def setUp(self):
+        GeminiToolCycleTests.setUp(self)
+
+    function_call = staticmethod(GeminiToolCycleTests.function_call)
+    response = staticmethod(GeminiToolCycleTests.response)
+
+    def test_non_dict_tool_arguments_are_rejected_by_backend(self):
+        malformed_call = self.function_call(args=["not", "an", "object"])
+        self.client.models.generate_content.side_effect = [
+            self.response([malformed_call], content=self.function_response_content),
+            self.response(text="No pude validar los argumentos de la consulta."),
+        ]
+
+        with patch(
+            "src.pri_ai_core.orchestrator.execute_tool",
+            side_effect=orchestrator.ToolExecutionError(
+                "Los argumentos de la herramienta no son válidos."
+            ),
+        ) as execute:
+            reply = orchestrator._run_gemini(
+                self.supabase, self.request, "test-key", "test-model"
+            )
+
+        self.assertIn("validar", reply)
+        execute.assert_called_once_with(
+            self.supabase, "get_sales_summary", ["not", "an", "object"]
+        )
+        self.client.close.assert_called_once()
+
+    def test_empty_model_text_raises_safe_orchestration_error(self):
+        self.client.models.generate_content.return_value = self.response(text="   ")
+
+        with self.assertRaises(orchestrator.OrchestrationError) as raised:
+            orchestrator._run_gemini(
+                self.supabase, self.request, "test-key", "test-model"
+            )
+
+        self.assertIn("no devolvió una respuesta de texto", str(raised.exception))
+        self.client.close.assert_called_once()
+
+    def test_provider_failure_after_tool_execution_is_normalized_and_client_closed(self):
+        provider_error = RuntimeError("provider unavailable")
+        provider_error.status_code = 503
+        self.client.models.generate_content.side_effect = [
+            self.response([self.function_call()], content=self.function_response_content),
+            provider_error,
+        ]
+
+        with patch(
+            "src.pri_ai_core.orchestrator.execute_tool",
+            return_value={"ok": True, "result": {"count": 1}},
+        ) as execute:
+            with self.assertRaises(orchestrator.GeminiServiceError) as raised:
+                orchestrator._run_gemini(
+                    self.supabase, self.request, "test-key", "test-model"
+                )
+
+        self.assertEqual(raised.exception.status_code, 503)
+        self.assertIn("problema temporal", str(raised.exception))
+        execute.assert_called_once()
+        self.client.close.assert_called_once()
+
+    def test_quota_429_is_reported_without_internal_retry(self):
+        quota_error = RuntimeError("quota exhausted")
+        quota_error.status_code = 429
+        self.client.models.generate_content.side_effect = quota_error
+
+        with self.assertRaises(orchestrator.GeminiServiceError) as raised:
+            orchestrator._run_gemini(
+                self.supabase, self.request, "test-key", "test-model"
+            )
+
+        self.assertEqual(raised.exception.status_code, 429)
+        self.assertIn("límite de uso o cuota", str(raised.exception))
+        self.assertEqual(self.client.models.generate_content.call_count, 1)
+        client_kwargs = self.genai_module.Client.call_args.kwargs
+        retry_options = client_kwargs["http_options"].kwargs["retry_options"]
+        self.assertEqual(retry_options.kwargs["attempts"], 1)
+        self.client.close.assert_called_once()
+
+    def test_missing_response_object_is_normalized_and_client_closed(self):
+        self.client.models.generate_content.return_value = None
+
+        with self.assertRaises(orchestrator.GeminiServiceError) as raised:
+            orchestrator._run_gemini(
+                self.supabase, self.request, "test-key", "test-model"
+            )
+
+        self.assertIn("Gemini no pudo completar", str(raised.exception))
+        self.client.close.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()
