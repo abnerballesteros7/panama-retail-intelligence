@@ -658,6 +658,39 @@ def aplicar_diseno_pri():
         }
     }
 
+
+    /* Corrección de espacio superior real en móviles.
+       Streamlit puede aplicar padding al contenedor raíz, no solo a .block-container. */
+    @media screen and (max-width: 900px) {
+        [data-testid="stMain"],
+        [data-testid="stMainBlockContainer"],
+        [data-testid="stAppViewBlockContainer"],
+        section.main,
+        section.main > div,
+        .main,
+        .main > div,
+        .main .block-container {
+            padding-top: 0 !important;
+            margin-top: 0 !important;
+        }
+
+        [data-testid="stMainBlockContainer"],
+        [data-testid="stAppViewBlockContainer"],
+        .main .block-container {
+            padding-left: 0.75rem !important;
+            padding-right: 0.75rem !important;
+        }
+
+        [data-testid="stVerticalBlock"] {
+            gap: 0.65rem !important;
+        }
+
+        .pri-topbar {
+            margin-top: 0 !important;
+            margin-bottom: 0.75rem !important;
+        }
+    }
+
     </style>
     """, unsafe_allow_html=True)
 
