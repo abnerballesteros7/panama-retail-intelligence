@@ -622,7 +622,7 @@ def aplicar_diseno_pri():
     }
 
 
-    /* Cabecera y navegación móvil PRI: sin controles nativos de Streamlit. */
+    /* Cabecera móvil PRI: elimina el rail nativo y aprovecha el espacio superior. */
     @media (max-width: 900px) {
         [data-testid="stHeader"] {
             display: none !important;
@@ -2381,6 +2381,26 @@ def show_super_admin():
             </div>
             <div style="color:#51D7C4;font-size:9px;font-weight:800;letter-spacing:1px;margin-top:4px;">
                 SUPER ADMIN
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    # ------------------------------------------------------
+    # BARRA SUPERIOR
+    # ------------------------------------------------------
+
+    st.markdown(
+        f"""
+        <div class="pri-topbar">
+            <div>
+                <div class="pri-topbar-label">PANAMA RETAIL INTELLIGENCE / CONTROL CENTER</div>
+                <div class="pri-topbar-title">Administración global de la plataforma</div>
+            </div>
+            <div class="pri-topbar-right">
+                <div class="pri-topbar-role">● ACCESO PRIVILEGIADO</div>
+                <div class="pri-topbar-user">{nombre_admin}</div>
             </div>
         </div>
         """,
