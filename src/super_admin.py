@@ -621,6 +621,43 @@ def aplicar_diseno_pri():
         }
     }
 
+
+    /* Cabecera y navegación móvil PRI: sin controles nativos de Streamlit. */
+    @media (max-width: 900px) {
+        [data-testid="stHeader"] {
+            display: none !important;
+            height: 0 !important;
+            min-height: 0 !important;
+        }
+
+        [data-testid="stSidebar"],
+        [data-testid="stSidebarCollapsedControl"] {
+            display: none !important;
+            visibility: hidden !important;
+            width: 0 !important;
+            min-width: 0 !important;
+            max-width: 0 !important;
+            flex: 0 0 0 !important;
+            pointer-events: none !important;
+        }
+
+        .main .block-container {
+            padding-top: 0.45rem !important;
+            padding-bottom: 1.5rem !important;
+        }
+
+        .pri-topbar {
+            margin-top: 0 !important;
+            margin-bottom: 0.85rem !important;
+            padding: 14px 15px !important;
+            border-left: 3px solid #35D0BC !important;
+        }
+
+        .st-key-pri-mobile-navigation {
+            margin-top: 0 !important;
+        }
+    }
+
     </style>
     """, unsafe_allow_html=True)
 
@@ -2332,6 +2369,24 @@ def show_super_admin():
             st.session_state["pri_super_admin_page"] = pagina
             st.rerun()
 
+    st.sidebar.divider()
+    st.sidebar.markdown(
+        f"""
+        <div style="padding: 8px 9px 5px 9px;">
+            <div style="color:#607A91;font-size:9px;font-weight:800;letter-spacing:1.5px;">
+                SESIÓN ACTIVA
+            </div>
+            <div style="color:#E5EEF5;font-size:12px;font-weight:700;margin-top:7px;">
+                {nombre_admin}
+            </div>
+            <div style="color:#51D7C4;font-size:9px;font-weight:800;letter-spacing:1px;margin-top:4px;">
+                SUPER ADMIN
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
     # ------------------------------------------------------
     # NAVEGACIÓN MÓVIL PROPIA (NO DEPENDE DEL SIDEBAR STREAMLIT)
     # ------------------------------------------------------
@@ -2353,44 +2408,6 @@ def show_super_admin():
                 ):
                     st.session_state["pri_super_admin_page"] = pagina
                     st.rerun()
-
-    st.sidebar.divider()
-    st.sidebar.markdown(
-        f"""
-        <div style="padding: 8px 9px 5px 9px;">
-            <div style="color:#607A91;font-size:9px;font-weight:800;letter-spacing:1.5px;">
-                SESIÓN ACTIVA
-            </div>
-            <div style="color:#E5EEF5;font-size:12px;font-weight:700;margin-top:7px;">
-                {nombre_admin}
-            </div>
-            <div style="color:#51D7C4;font-size:9px;font-weight:800;letter-spacing:1px;margin-top:4px;">
-                SUPER ADMIN
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
-
-    # ------------------------------------------------------
-    # BARRA SUPERIOR
-    # ------------------------------------------------------
-
-    st.markdown(
-        f"""
-        <div class="pri-topbar">
-            <div>
-                <div class="pri-topbar-label">PANAMA RETAIL INTELLIGENCE / CONTROL CENTER</div>
-                <div class="pri-topbar-title">Administración global de la plataforma</div>
-            </div>
-            <div class="pri-topbar-right">
-                <div class="pri-topbar-role">● ACCESO PRIVILEGIADO</div>
-                <div class="pri-topbar-user">{nombre_admin}</div>
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
 
     pagina_actual = st.session_state["pri_super_admin_page"]
 
