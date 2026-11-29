@@ -433,6 +433,39 @@ def aplicar_diseno_pri():
         line-height: 1.6;
     }
 
+    /* Navegación móvil propia de PRI: independiente del sidebar nativo. */
+    .st-key-pri-mobile-navigation {
+        display: none !important;
+    }
+
+    @media (max-width: 900px) {
+        .st-key-pri-mobile-navigation {
+            display: block !important;
+            width: 100% !important;
+            margin: 0 0 1.25rem 0 !important;
+            padding: 0.85rem !important;
+            background: linear-gradient(145deg, #101D2D, #142438) !important;
+            border: 1px solid #29465C !important;
+            border-radius: 14px !important;
+        }
+
+        .st-key-pri-mobile-navigation [data-testid="stButton"] button {
+            min-height: 44px !important;
+            width: 100% !important;
+            border-radius: 10px !important;
+            font-size: 13px !important;
+            font-weight: 700 !important;
+            white-space: normal !important;
+        }
+
+        .st-key-pri-mobile-navigation [data-testid="stCaptionContainer"] {
+            color: #63DCCB !important;
+            font-size: 10px !important;
+            font-weight: 800 !important;
+            letter-spacing: 1.5px !important;
+        }
+    }
+
     @media (max-width: 900px) {
         .main .block-container {
             max-width: 100%;
@@ -2218,6 +2251,28 @@ def show_super_admin():
         ):
             st.session_state["pri_super_admin_page"] = pagina
             st.rerun()
+
+    # ------------------------------------------------------
+    # NAVEGACIÓN MÓVIL PROPIA (NO DEPENDE DEL SIDEBAR STREAMLIT)
+    # ------------------------------------------------------
+
+    with st.container(key="pri-mobile-navigation"):
+        st.caption("MENÚ PRI · CONTROL CENTER")
+        mobile_columns = st.columns(2, gap="small")
+        for index, (icono, pagina) in enumerate(paginas):
+            with mobile_columns[index % 2]:
+                if st.button(
+                    f"{icono}  {pagina}",
+                    key=f"mobile_nav_super_admin_{pagina}",
+                    use_container_width=True,
+                    type=(
+                        "primary"
+                        if pagina == st.session_state["pri_super_admin_page"]
+                        else "secondary"
+                    ),
+                ):
+                    st.session_state["pri_super_admin_page"] = pagina
+                    st.rerun()
 
     st.sidebar.divider()
     st.sidebar.markdown(
