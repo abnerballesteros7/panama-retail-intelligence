@@ -13,7 +13,8 @@ from src.auth import logout
 st.set_page_config(
     page_title="PRI | Panama Retail Intelligence",
     page_icon="📊",
-    layout="wide"
+    layout="wide",
+    initial_sidebar_state="expanded"
 )
 
 # ==========================================================

@@ -135,14 +135,15 @@ def aplicar_diseno_pri():
         visibility: visible !important;
         opacity: 1 !important;
         pointer-events: auto !important;
-        position: relative !important;
-        z-index: 1005 !important;
+        z-index: 10050 !important;
     }
 
     [data-testid="stSidebarCollapsedControl"] button {
+        display: flex !important;
         visibility: visible !important;
         opacity: 1 !important;
         pointer-events: auto !important;
+        z-index: 10051 !important;
     }
 
     .main .block-container {
@@ -462,9 +463,49 @@ def aplicar_diseno_pri():
             overflow: hidden !important;
         }
 
+        /* Mantener el encabezado y el botón nativo accesibles
+           aunque Streamlit o el navegador oculten la toolbar al perder foco. */
         [data-testid="stHeader"] {
-            position: relative;
-            z-index: 1001;
+            position: sticky !important;
+            top: 0 !important;
+            display: flex !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+            min-height: 3rem !important;
+            z-index: 10040 !important;
+            background: rgba(8, 15, 27, .96) !important;
+        }
+
+        [data-testid="stToolbar"] {
+            display: flex !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+            pointer-events: auto !important;
+        }
+
+        [data-testid="stSidebarCollapsedControl"] {
+            display: flex !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+            pointer-events: auto !important;
+            position: fixed !important;
+            top: max(0.35rem, env(safe-area-inset-top)) !important;
+            left: 0.45rem !important;
+            z-index: 10060 !important;
+            background: #142438 !important;
+            border: 1px solid #35D0BC !important;
+            border-radius: 0.65rem !important;
+            box-shadow: 0 3px 14px rgba(0, 0, 0, .35) !important;
+        }
+
+        [data-testid="stSidebarCollapsedControl"] button {
+            display: flex !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+            pointer-events: auto !important;
+            min-width: 2.75rem !important;
+            min-height: 2.75rem !important;
+            color: #EDF5FA !important;
         }
     }
     </style>
