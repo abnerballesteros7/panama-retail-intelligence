@@ -621,6 +621,43 @@ def aplicar_diseno_pri():
         }
     }
 
+
+    /* Cabecera móvil PRI: elimina el rail nativo y aprovecha el espacio superior. */
+    @media (max-width: 900px) {
+        [data-testid="stHeader"] {
+            display: none !important;
+            height: 0 !important;
+            min-height: 0 !important;
+        }
+
+        [data-testid="stSidebar"],
+        [data-testid="stSidebarCollapsedControl"] {
+            display: none !important;
+            visibility: hidden !important;
+            width: 0 !important;
+            min-width: 0 !important;
+            max-width: 0 !important;
+            flex: 0 0 0 !important;
+            pointer-events: none !important;
+        }
+
+        .main .block-container {
+            padding-top: 0.45rem !important;
+            padding-bottom: 1.5rem !important;
+        }
+
+        .pri-topbar {
+            margin-top: 0 !important;
+            margin-bottom: 0.85rem !important;
+            padding: 14px 15px !important;
+            border-left: 3px solid #35D0BC !important;
+        }
+
+        .st-key-pri-mobile-navigation {
+            margin-top: 0 !important;
+        }
+    }
+
     </style>
     """, unsafe_allow_html=True)
 
@@ -2332,28 +2369,6 @@ def show_super_admin():
             st.session_state["pri_super_admin_page"] = pagina
             st.rerun()
 
-    # ------------------------------------------------------
-    # NAVEGACIÓN MÓVIL PROPIA (NO DEPENDE DEL SIDEBAR STREAMLIT)
-    # ------------------------------------------------------
-
-    with st.container(key="pri-mobile-navigation"):
-        st.caption("MENÚ PRI · CONTROL CENTER")
-        mobile_columns = st.columns(2, gap="small")
-        for index, (icono, pagina) in enumerate(paginas):
-            with mobile_columns[index % 2]:
-                if st.button(
-                    f"{icono}  {pagina}",
-                    key=f"mobile_nav_super_admin_{pagina}",
-                    use_container_width=True,
-                    type=(
-                        "primary"
-                        if pagina == st.session_state["pri_super_admin_page"]
-                        else "secondary"
-                    ),
-                ):
-                    st.session_state["pri_super_admin_page"] = pagina
-                    st.rerun()
-
     st.sidebar.divider()
     st.sidebar.markdown(
         f"""
@@ -2391,6 +2406,28 @@ def show_super_admin():
         """,
         unsafe_allow_html=True
     )
+
+    # ------------------------------------------------------
+    # NAVEGACIÓN MÓVIL PROPIA (NO DEPENDE DEL SIDEBAR STREAMLIT)
+    # ------------------------------------------------------
+
+    with st.container(key="pri-mobile-navigation"):
+        st.caption("MENÚ PRI · CONTROL CENTER")
+        mobile_columns = st.columns(2, gap="small")
+        for index, (icono, pagina) in enumerate(paginas):
+            with mobile_columns[index % 2]:
+                if st.button(
+                    f"{icono}  {pagina}",
+                    key=f"mobile_nav_super_admin_{pagina}",
+                    use_container_width=True,
+                    type=(
+                        "primary"
+                        if pagina == st.session_state["pri_super_admin_page"]
+                        else "secondary"
+                    ),
+                ):
+                    st.session_state["pri_super_admin_page"] = pagina
+                    st.rerun()
 
     pagina_actual = st.session_state["pri_super_admin_page"]
 
