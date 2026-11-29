@@ -124,8 +124,25 @@ def aplicar_diseno_pri():
         border-bottom: 1px solid rgba(33, 54, 75, .55);
     }
 
-    [data-testid="stToolbar"], #MainMenu, footer {
+    /* Ocultar solo los controles secundarios; no ocultar la zona
+       donde Streamlit monta el control nativo de la barra lateral. */
+    #MainMenu, footer {
         visibility: hidden;
+    }
+
+    [data-testid="stSidebarCollapsedControl"] {
+        display: flex !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        position: relative !important;
+        z-index: 1005 !important;
+    }
+
+    [data-testid="stSidebarCollapsedControl"] button {
+        visibility: visible !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
     }
 
     .main .block-container {
