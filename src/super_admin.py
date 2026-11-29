@@ -416,9 +416,39 @@ def aplicar_diseno_pri():
     }
 
     @media (max-width: 900px) {
-        .main .block-container { padding: 1.2rem 1rem 2rem; }
-        .pri-topbar { align-items: flex-start; }
-        [data-testid="stSidebar"] { min-width: 0; max-width: 100%; }
+        .main .block-container {
+            max-width: 100%;
+            padding: 1.2rem 1rem 2rem;
+        }
+
+        .pri-topbar {
+            align-items: flex-start;
+        }
+
+        /*
+         * En móvil, Streamlit debe controlar el estado abierto/cerrado
+         * del sidebar. No conservar los 255px del diseño de escritorio
+         * cuando el panel está contraído.
+         */
+        [data-testid="stSidebar"] {
+            width: min(85vw, 320px) !important;
+            min-width: min(85vw, 320px) !important;
+            max-width: min(85vw, 320px) !important;
+        }
+
+        [data-testid="stSidebar"][aria-expanded="false"] {
+            width: 0 !important;
+            min-width: 0 !important;
+            max-width: 0 !important;
+            flex: 0 0 0 !important;
+            margin-left: 0 !important;
+            overflow: hidden !important;
+        }
+
+        [data-testid="stHeader"] {
+            position: relative;
+            z-index: 1001;
+        }
     }
     </style>
     """, unsafe_allow_html=True)
