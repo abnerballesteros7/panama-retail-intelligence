@@ -541,6 +541,86 @@ def aplicar_diseno_pri():
             color: #EDF5FA !important;
         }
     }
+
+    /* Ajuste definitivo de viewport móvil:
+       PRI usa su navegación propia; el rail nativo de Streamlit no debe
+       reservar ancho ni desplazar el contenido fuera de pantalla. */
+    @media (max-width: 900px) {
+        [data-testid="stSidebar"],
+        [data-testid="stSidebarCollapsedControl"] {
+            display: none !important;
+            visibility: hidden !important;
+            width: 0 !important;
+            min-width: 0 !important;
+            max-width: 0 !important;
+            flex: 0 0 0 !important;
+            pointer-events: none !important;
+        }
+
+        [data-testid="stAppViewContainer"],
+        [data-testid="stAppViewContainer"] > .main,
+        .main {
+            width: 100% !important;
+            min-width: 0 !important;
+            max-width: 100% !important;
+            margin-left: 0 !important;
+            overflow-x: clip !important;
+        }
+
+        .main .block-container {
+            box-sizing: border-box !important;
+            width: 100% !important;
+            min-width: 0 !important;
+            max-width: 100% !important;
+            margin-left: 0 !important;
+            margin-right: 0 !important;
+            padding-left: 0.75rem !important;
+            padding-right: 0.75rem !important;
+        }
+
+        .st-key-pri-mobile-navigation {
+            box-sizing: border-box !important;
+            width: 100% !important;
+            min-width: 0 !important;
+            max-width: 100% !important;
+        }
+
+        .pri-topbar,
+        .pri-card,
+        .pri-home-card,
+        [data-testid="stDataFrame"],
+        [data-testid="stTable"],
+        [data-testid="stTabs"] {
+            max-width: 100% !important;
+            min-width: 0 !important;
+            box-sizing: border-box !important;
+        }
+
+        .pri-topbar {
+            flex-wrap: wrap !important;
+            gap: 10px !important;
+            padding: 12px !important;
+        }
+
+        .pri-topbar-right {
+            text-align: left !important;
+        }
+
+        .pri-heading {
+            font-size: clamp(1.35rem, 6vw, 1.8rem) !important;
+            overflow-wrap: anywhere !important;
+        }
+
+        [data-testid="stHorizontalBlock"] {
+            flex-wrap: wrap !important;
+            gap: 0.65rem !important;
+        }
+
+        [data-testid="stColumn"] {
+            min-width: min(100%, 145px) !important;
+        }
+    }
+
     </style>
     """, unsafe_allow_html=True)
 
