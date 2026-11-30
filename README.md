@@ -68,7 +68,7 @@ La arquitectura contempla organizaciones con una o varias sucursales y miembros 
 | Analyst | Análisis de información |
 | Employee | Operaciones asignadas |
 
-Los permisos efectivos deben determinarse en el backend y en la base de datos. Ocultar una opción en la interfaz no sustituye un control de autorización.
+Los permisos efectivos se determinan en el backend y en PostgreSQL RLS. Los Owners con `organization.manage` pueden actualizar la configuración de su propia organización; con `branches.manage` pueden crear y actualizar sus sucursales. No pueden administrar organizaciones o sucursales de otros clientes. La eliminación física de sucursales y la administración de cuentas de usuario permanecen reservadas al Super Admin. Ocultar una opción en la interfaz no sustituye un control de autorización.
 
 ### Inteligencia comercial
 
@@ -124,7 +124,7 @@ PRI utiliza una arquitectura de base de datos compartida con separación lógica
 - Credenciales administrativas reservadas para operaciones privilegiadas del servidor.
 - Registros de auditoría para operaciones contempladas por el sistema.
 
-La arquitectura y las políticas de seguridad continúan en desarrollo. Las pruebas automatizadas no sustituyen una auditoría de políticas RLS, permisos reales y aislamiento entre organizaciones en el proyecto Supabase.
+RLS está habilitado en las tablas de la aplicación. La migración `20261130031007_move_pri_rls_helpers_to_private_schema` centralizó los helpers de autorización en `private`; la migración `20261130040333_owner_org_branch_permissions` alineó las políticas de organizaciones y sucursales con los permisos RBAC. Se probaron transaccionalmente dos Owners de organizaciones distintas: cada uno pudo actualizar su propia organización y sucursal (1 fila) y no pudo actualizar las del otro tenant (0 filas). Las pruebas usaron `ROLLBACK`, sin dejar cambios persistentes. Esta validación es específica de esas operaciones y no equivale a una auditoría exhaustiva de todas las tablas y flujos.
 
 ## 📁 Estructura principal del repositorio
 
@@ -342,21 +342,26 @@ Las pruebas automatizadas cubren contratos y comportamientos de la aplicación, 
 
 ## 🗺️ Estado del proyecto
 
-**Estado general: desarrollo activo.**
+**Estado general: desarrollo activo; no está declarado listo para producción.**
 
-PRI está evolucionando desde su prototipo de análisis comercial hacia una plataforma SaaS multiempresa. El Centro de Control, autenticación, administración de organizaciones, PRI AI y preparación de contenedores forman parte del trabajo actual.
+### Etapas completadas y verificadas
 
-Antes de considerar el producto listo para clientes en producción, quedan tareas de validación y consolidación, entre ellas:
+- **Base técnica y Docker:** imagen local `pri:local-test` construida y verificada; suite de pruebas de la etapa base completada.
+- **Identidad y autenticación:** etapa 2 cerrada. La suite de GitHub Actions ejecutó 78 pruebas correctamente. El flujo de invitaciones, configuración de contraseña, inicio y cierre de sesión también fue probado manualmente.
+- **Corrección de permisos de organizaciones y sucursales:** PR [#15](https://github.com/abnerballesteros7/panama-retail-intelligence/pull/15) fusionada. La migración de RLS está aplicada en Supabase y se validó el aislamiento de dos Owners mediante transacciones con `ROLLBACK`.
+- **PRI AI:** cuenta con implementación de orquestación, proveedor Gemini, controles de herramientas y selección central del modelo; continúa su validación de seguridad y operación.
 
-- Completar la auditoría de aislamiento multiempresa y RLS en Supabase.
-- Validar invitaciones y recuperación de contraseña con correos reales de prueba.
-- Probar el uso seguro de la clave de servicio en operaciones exclusivas del Super Admin.
-- Completar los dashboards y flujos operativos de los roles organizacionales.
-- Validar PRI AI con permisos y datos de prueba representativos.
+### Trabajo pendiente antes de producción
+
+- Completar la auditoría integral de lectura y escritura RLS para todas las tablas y roles, incluyendo pruebas de aislamiento multiempresa más amplias.
+- Completar los dashboards y flujos operativos de Owner, Manager, Analyst y Employee.
+- Validar PRI AI con permisos y datos de prueba representativos y completar sus pruebas de seguridad.
+- Resolver la configuración de correo de producción: el SMTP actual permanece en modo sandbox hasta verificar un dominio remitente.
 - Configurar monitoreo, copias de seguridad y procedimientos de recuperación.
-- Ejecutar pruebas integrales del contenedor con servicios reales de prueba antes de desplegarlo.
+- Completar la preparación y validación de la infraestructura de producción en Azure.
+- Ejecutar pruebas integrales del contenedor con servicios reales de prueba antes del despliegue.
 
-Este README describe la arquitectura y el estado conocido del proyecto; no constituye una certificación de que todas las funciones estén terminadas o listas para producción.
+Este README describe el estado conocido y las validaciones realizadas; no constituye una certificación de que todas las funciones estén terminadas o listas para producción.
 
 ## 🌎 Visión
 
