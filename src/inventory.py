@@ -185,7 +185,11 @@ def render_inventory_page(
         return
 
     if can_update:
-        _render_stock_form(\n            supabase, branch,\n            [item for item in products if item.get("is_active") is True],\n        )
+        _render_stock_form(
+            supabase,
+            branch,
+            [item for item in products if item.get("is_active") is True],
+        )
 
     product_by_id = {int(item["id"]): item for item in products}
     rows = []
