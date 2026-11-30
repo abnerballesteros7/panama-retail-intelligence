@@ -150,7 +150,7 @@ def _render_movement_form(supabase, branch_id: int, products: list[dict]) -> Non
                 value=1.0,
                 step=1.0,
                 format="%.3f",
-                key=f"pri_movement_quantity_{branch_id}",
+                key=f"pri_movement_quantity_{branch_id}_{movement_type}",
             )
             reason = st.text_area("Motivo", max_chars=500, key=f"pri_movement_reason_{branch_id}")
             reference = st.text_input("Referencia (opcional)", max_chars=160, key=f"pri_movement_reference_{branch_id}")
