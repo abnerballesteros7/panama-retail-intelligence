@@ -146,7 +146,8 @@ def render_organization_page(supabase, principal: dict[str, Any]) -> None:
     st.subheader("Sucursales")
     st.caption(
         "Puedes registrar sucursales y actualizar sus datos. "
-        "Desactivar una sucursal conserva su historial y sus registros."
+        "Desactivar una sucursal conserva su historial y sus registros. "
+        "Para reactivarla, solicita asistencia al Super Admin."
     )
 
     with st.expander("Registrar una sucursal", expanded=not branches):
