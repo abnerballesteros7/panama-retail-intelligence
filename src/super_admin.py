@@ -698,6 +698,7 @@ def aplicar_diseno_pri():
 # ==========================================================
 # COMPONENTES VISUALES
 # ==========================================================
+
 def mostrar_encabezado(titulo, descripcion):
 
     st.markdown(
@@ -1396,7 +1397,8 @@ def mostrar_supermercados(supabase):
                             else:
                                 supabase.table(
                                     "Supermarkets"
-                                ).insert({                                    "name": nombre,
+                                ).insert({
+                                    "name": nombre,
                                     "slug": slug,
                                     "contact_email": correo,
                                     "organization_id": organizacion["id"],
@@ -2095,7 +2097,8 @@ def mostrar_usuarios(supabase):
                         if len(membresias_usuario) == 1:
                             membresia_actual = membresias_usuario[0]
                             org_id_edicion = membresia_actual["organization_id"]
-                            roles_edicion = (                                admin.table("roles")
+                            roles_edicion = (
+                                admin.table("roles")
                                 .select("id,name,slug")
                                 .eq("organization_id", org_id_edicion)
                                 .execute()
