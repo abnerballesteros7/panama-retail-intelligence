@@ -1,8 +1,4 @@
-"""Permission-aware inventory operations for PRI customer workspaces.
-
-Uses only the current authenticated Supabase client. PostgreSQL RLS is the
-final authorization boundary for every read and upsert.
-"""
+"""Permission-aware inventory and append-only stock movement ledger."""
 from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
@@ -15,6 +11,14 @@ from src.db_pagination import fetch_all_pages
 from src.pri_ai_core.security import has_permission
 
 
+MOVEMENT_LABELS = {
+    "entry": "Entrada",
+    "exit": "Salida",
+    "adjustment": "Ajuste",
+    "opening_balance": "Saldo inicial",
+}
+
+
 def _branch_label(branch: dict[str, Any]) -> str:
     return f"{branch.get('name') or 'Sucursal'} · #{branch['id']}"
 
@@ -24,25 +28,64 @@ def _quantity(value: Any, label: str) -> Decimal:
         number = Decimal(str(value))
     except (InvalidOperation, TypeError, ValueError):
         raise ValueError(f"{label} debe ser un número válido.") from None
-    if not number.is_finite() or number < 0:
-        raise ValueError(f"{label} no puede ser negativo ni estar vacío.")
-    if number > Decimal("999999999999"):
+    if not number.is_finite():
+        raise ValueError(f"{label} debe ser un número válido.")
+    if abs(number) > Decimal("999999999999"):
         raise ValueError(f"{label} supera el máximo permitido.")
     return number
 
 
-def validate_inventory_payload(
-    stock_quantity: Any,
-    minimum_stock: Any,
-) -> dict[str, Decimal]:
-    """Validate non-negative stock values before sending them to Postgres."""
+def validate_inventory_payload(stock_quantity: Any, minimum_stock: Any) -> dict[str, Decimal]:
+    """Validate non-negative stock values (kept for CSV import compatibility)."""
+    stock = _quantity(stock_quantity, "La existencia")
+    minimum = _quantity(minimum_stock, "El stock mínimo")
+    if stock < 0 or minimum < 0:
+        raise ValueError("La existencia y el stock mínimo no pueden ser negativos.")
+    return {"stock_quantity": stock, "minimum_stock": minimum}
+
+
+def validate_movement_payload(
+    movement_type: str,
+    quantity: Any,
+    reason: Any,
+    reference: Any = None,
+) -> dict[str, Any]:
+    """Normalize a movement; exits are stored as negative stock deltas."""
+    if movement_type not in {"entry", "exit", "adjustment"}:
+        raise ValueError("Selecciona un tipo de movimiento válido.")
+    amount = _quantity(quantity, "La cantidad")
+    if movement_type in {"entry", "exit"} and amount <= 0:
+        raise ValueError("La cantidad debe ser mayor que cero.")
+    if movement_type == "adjustment" and amount == 0:
+        raise ValueError("El ajuste debe ser distinto de cero.")
+    note = str(reason or "").strip()
+    if not 3 <= len(note) <= 500:
+        raise ValueError("El motivo debe tener entre 3 y 500 caracteres.")
+    ref = str(reference or "").strip() or None
+    if ref is not None and len(ref) > 160:
+        raise ValueError("La referencia no puede superar 160 caracteres.")
+    delta = -amount if movement_type == "exit" else amount
     return {
-        "stock_quantity": _quantity(stock_quantity, "La existencia"),
-        "minimum_stock": _quantity(minimum_stock, "El stock mínimo"),
+        "movement_type": movement_type,
+        "quantity_delta": delta,
+        "reason": note,
+        "reference": ref,
     }
 
 
-def _load_branch_inventory(supabase, branch_id: int) -> tuple[list[dict], list[dict]]:
+def calculate_stock_after(stock_before: Any, quantity_delta: Any) -> Decimal:
+    """Pure stock arithmetic used by tests and client-side validation."""
+    before = _quantity(stock_before, "La existencia actual")
+    delta = _quantity(quantity_delta, "El movimiento")
+    if before < 0:
+        raise ValueError("La existencia actual no puede ser negativa.")
+    after = before + delta
+    if after < 0:
+        raise ValueError("El movimiento no puede dejar existencias negativas.")
+    return after
+
+
+def _load_branch_inventory(supabase, branch_id: int) -> tuple[list[dict], list[dict], list[dict]]:
     inventory = fetch_all_pages(
         supabase.table("inventory")
         .select("id, supermarket_id, product_id, stock_quantity, minimum_stock, updated_at")
@@ -57,85 +100,106 @@ def _load_branch_inventory(supabase, branch_id: int) -> tuple[list[dict], list[d
         .order("name"),
         page_size=1000,
     )
-    return inventory, products
+    movements = fetch_all_pages(
+        supabase.table("inventory_movements")
+        .select("id, product_id, movement_type, quantity_delta, stock_before, stock_after, reason, reference, created_at")
+        .eq("supermarket_id", branch_id)
+        .order("created_at", desc=True)
+        .order("id", desc=True),
+        page_size=1000,
+    )
+    return inventory, products, movements
 
 
-def _render_stock_form(supabase, branch: dict[str, Any], products: list[dict]) -> None:
-    branch_id = int(branch["id"])
-    if not products:
-        st.info("No hay productos activos disponibles para registrar existencias.")
-        return
-
-    product_by_label = {
+def _product_options(products: list[dict]) -> dict[str, dict]:
+    return {
         f"{item.get('name') or 'Producto'}"
         f"{' · ' + str(item.get('sku')) if item.get('sku') else ''}"
         f" · #{item['id']}": item
         for item in products
+        if item.get("is_active") is True
     }
-    with st.expander("＋ Registrar o ajustar existencias", expanded=False):
-        with st.form(f"pri_inventory_form_{branch_id}"):
-            selected_label = st.selectbox(
-                "Producto",
-                list(product_by_label),
-                key=f"pri_inventory_product_{branch_id}",
+
+
+def _render_movement_form(supabase, branch_id: int, products: list[dict]) -> None:
+    options = _product_options(products)
+    if not options:
+        st.info("No hay productos activos para registrar movimientos.")
+        return
+    with st.expander("＋ Registrar movimiento de inventario", expanded=False):
+        with st.form(f"pri_inventory_movement_{branch_id}"):
+            label = st.selectbox("Producto", list(options), key=f"pri_movement_product_{branch_id}")
+            movement_type = st.selectbox(
+                "Tipo de movimiento",
+                ["entry", "exit", "adjustment"],
+                format_func=lambda value: MOVEMENT_LABELS[value],
+                key=f"pri_movement_type_{branch_id}",
             )
-            product = product_by_label[selected_label]
-            existing = (
-                supabase.table("inventory")
-                .select("stock_quantity, minimum_stock")
-                .eq("supermarket_id", branch_id)
-                .eq("product_id", int(product["id"]))
-                .limit(1)
-                .execute()
-            )
-            existing_rows = existing.data or []
-            current = existing_rows[0] if existing_rows else {}
-            current_stock = float(current.get("stock_quantity") or 0)
-            current_minimum = float(current.get("minimum_stock") or 0)
-            stock = st.number_input(
-                "Existencia actual",
-                min_value=0.0,
-                value=current_stock,
+            quantity = st.number_input(
+                "Cantidad (en ajustes usa negativo para disminuir)",
+                min_value=-999999999999.0 if movement_type == "adjustment" else 0.001,
+                max_value=999999999999.0,
+                value=1.0,
                 step=1.0,
                 format="%.3f",
+                key=f"pri_movement_quantity_{branch_id}",
             )
-            minimum = st.number_input(
-                "Stock mínimo",
-                min_value=0.0,
-                value=current_minimum,
-                step=1.0,
-                format="%.3f",
-            )
-            submitted = st.form_submit_button(
-                "Guardar inventario",
-                use_container_width=True,
-            )
+            reason = st.text_area("Motivo", max_chars=500, key=f"pri_movement_reason_{branch_id}")
+            reference = st.text_input("Referencia (opcional)", max_chars=160, key=f"pri_movement_reference_{branch_id}")
+            submitted = st.form_submit_button("Registrar movimiento", use_container_width=True)
         if submitted:
             try:
-                values = validate_inventory_payload(stock, minimum)
+                values = validate_movement_payload(movement_type, quantity, reason, reference)
                 payload = {
                     "supermarket_id": branch_id,
-                    "product_id": int(product["id"]),
-                    "stock_quantity": str(values["stock_quantity"]),
-                    "minimum_stock": str(values["minimum_stock"]),
+                    "product_id": int(options[label]["id"]),
+                    "movement_type": values["movement_type"],
+                    "quantity_delta": str(values["quantity_delta"]),
+                    "reason": values["reason"],
+                    "reference": values["reference"],
                 }
-                (
-                    supabase.table("inventory")
-                    .upsert(
-                        payload,
-                        on_conflict="supermarket_id,product_id",
-                    )
-                    .execute()
-                )
-                st.success("Existencias actualizadas correctamente.")
+                supabase.table("inventory_movements").insert(payload).execute()
+                st.success("Movimiento registrado y existencias actualizadas.")
                 st.rerun()
             except ValueError as error:
                 st.error(str(error))
             except Exception:
                 st.error(
-                    "No se pudo guardar el inventario. Verifica tus permisos "
-                    "y que el producto pertenezca a esta sucursal."
+                    "No se pudo registrar el movimiento. Verifica tus permisos, "
+                    "el producto y que la salida no supere las existencias."
                 )
+
+
+def _render_minimum_stock_form(supabase, branch_id: int, products: list[dict]) -> None:
+    options = _product_options(products)
+    if not options:
+        return
+    with st.expander("⚙ Configurar mínimos de reposición", expanded=False):
+        with st.form(f"pri_inventory_minimum_{branch_id}"):
+            label = st.selectbox("Producto", list(options), key=f"pri_minimum_product_{branch_id}")
+            minimum = st.number_input(
+                "Stock mínimo",
+                min_value=0.0,
+                value=0.0,
+                step=1.0,
+                format="%.3f",
+                key=f"pri_minimum_value_{branch_id}",
+            )
+            submitted = st.form_submit_button("Guardar mínimo", use_container_width=True)
+        if submitted:
+            try:
+                payload = {
+                    "supermarket_id": branch_id,
+                    "product_id": int(options[label]["id"]),
+                    "minimum_stock": str(_quantity(minimum, "El stock mínimo")),
+                }
+                supabase.table("inventory").upsert(
+                    payload, on_conflict="supermarket_id,product_id"
+                ).execute()
+                st.success("Stock mínimo actualizado.")
+                st.rerun()
+            except Exception:
+                st.error("No se pudo actualizar el mínimo de reposición.")
 
 
 def render_inventory_page(
@@ -143,15 +207,13 @@ def render_inventory_page(
     principal: dict,
     selected_branches: list[dict[str, Any]],
 ) -> None:
-    """Render stock levels and permission-guarded stock adjustments."""
-    st.subheader("Inventario y niveles de reposición")
+    """Render stock levels and an append-only movement history."""
+    st.subheader("Inventario y movimientos")
     visible_branches = [
         branch for branch in selected_branches
         if isinstance(branch, dict)
         and branch.get("id") is not None
-        and has_permission(
-            principal, "inventory.read", branch_id=int(branch["id"])
-        )
+        and has_permission(principal, "inventory.read", branch_id=int(branch["id"]))
     ]
     if not visible_branches:
         st.info("Tu rol no tiene permiso para consultar inventario en este alcance.")
@@ -160,9 +222,7 @@ def render_inventory_page(
     branch_labels = {_branch_label(branch): branch for branch in visible_branches}
     if len(visible_branches) > 1:
         selected_label = st.selectbox(
-            "Sucursal de inventario",
-            list(branch_labels),
-            key="pri_inventory_branch",
+            "Sucursal de inventario", list(branch_labels), key="pri_inventory_branch"
         )
         branch = branch_labels[selected_label]
     else:
@@ -170,28 +230,22 @@ def render_inventory_page(
         st.caption("Sucursal: " + _branch_label(branch))
 
     branch_id = int(branch["id"])
-    can_update = has_permission(
-        principal, "inventory.update", branch_id=branch_id
-    )
+    can_update = has_permission(principal, "inventory.update", branch_id=branch_id)
     try:
-        inventory, products = _load_branch_inventory(supabase, branch_id)
+        inventory, products, movements = _load_branch_inventory(supabase, branch_id)
     except Exception:
-        st.error("No se pudo cargar el inventario de esta sucursal.")
+        st.error("No se pudo cargar el inventario y su historial.")
         return
 
     if can_update:
-        _render_stock_form(
-            supabase,
-            branch,
-            [item for item in products if item.get("is_active") is True],
-        )
+        _render_movement_form(supabase, branch_id, products)
+        _render_minimum_stock_form(supabase, branch_id, products)
 
     product_by_id = {int(item["id"]): item for item in products}
     rows = []
     for item in inventory:
         product = product_by_id.get(int(item["product_id"]))
         if product is None:
-            # Do not expose a product record that is not visible in this branch.
             continue
         stock = float(item.get("stock_quantity") or 0)
         minimum = float(item.get("minimum_stock") or 0)
@@ -205,21 +259,40 @@ def render_inventory_page(
             "Última actualización": item.get("updated_at"),
         })
 
-    if not rows:
+    st.subheader("Existencias actuales")
+    if rows:
+        frame = pd.DataFrame(rows)
+        low_stock = int((frame["Estado"] == "Reponer").sum())
+        a, b, c = st.columns(3)
+        a.metric("Productos con inventario", f"{len(frame):,}")
+        b.metric("Alertas de reposición", f"{low_stock:,}")
+        c.metric("Disponibles", f"{len(frame) - low_stock:,}")
+        st.dataframe(frame, use_container_width=True, hide_index=True)
+    else:
         st.info("Todavía no hay existencias registradas para esta sucursal.")
-        return
 
-    frame = pd.DataFrame(rows)
-    low_stock = int((frame["Estado"] == "Reponer").sum())
-    a, b, c = st.columns(3)
-    a.metric("Productos con inventario", f"{len(frame):,}")
-    b.metric("Alertas de reposición", f"{low_stock:,}")
-    c.metric("Disponibles", f"{len(frame) - low_stock:,}")
-    st.dataframe(frame, use_container_width=True, hide_index=True)
+    st.subheader("Historial de movimientos")
+    if movements:
+        history = []
+        for item in movements[:100]:
+            product = product_by_id.get(int(item["product_id"]), {})
+            history.append({
+                "Fecha": item.get("created_at"),
+                "Producto": product.get("name") or f"Producto #{item['product_id']}",
+                "Tipo": MOVEMENT_LABELS.get(item.get("movement_type"), item.get("movement_type")),
+                "Variación": float(item.get("quantity_delta") or 0),
+                "Antes": float(item.get("stock_before") or 0),
+                "Después": float(item.get("stock_after") or 0),
+                "Motivo": item.get("reason"),
+                "Referencia": item.get("reference") or "—",
+            })
+        st.dataframe(pd.DataFrame(history), use_container_width=True, hide_index=True)
+    else:
+        st.info("Aún no hay movimientos registrados en esta sucursal.")
+
     if not can_update:
-        st.caption("Tu rol tiene acceso de consulta; no puede modificar existencias.")
+        st.caption("Tu rol tiene acceso de consulta; no puede registrar movimientos ni cambiar mínimos.")
     st.caption(
-        "Los cambios actualizan la existencia y el mínimo de reposición. "
-        "El historial de movimientos y ajustes por motivo se implementará "
-        "cuando PRI incorpore el libro de movimientos de inventario."
+        "El historial es acumulativo: cada movimiento conserva el saldo anterior y posterior. "
+        "Las importaciones y ajustes directos de inventario también quedan reflejados como movimientos."
     )
