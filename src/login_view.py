@@ -419,6 +419,7 @@ def show_login():
         .login-title { color: #F0F5FA; font-family: 'Manrope', 'Inter', sans-serif; font-size: 28px; font-weight: 800; line-height: 1.25; letter-spacing: -.6px; margin: 0 0 9px; }
         .login-caption { color: #A9BBCB; font-size: 15px; line-height: 1.7; margin-bottom: 15px; }
         .login-overline { color: #2DD4BF; font-size: 11px; font-weight: 800; letter-spacing: 1.7px; line-height: 1.5; }
+        .pri-security-label { text-align: center; margin-bottom: 8px; }
         .pri-footer {
             color: #526A80; text-align: center; font-size: 10px;
             letter-spacing: 1px; margin-top: 28px;
@@ -506,7 +507,7 @@ def show_login():
             unsafe_allow_html=True
         )
         st.markdown(
-            '<div class="login-overline">VERIFICACIÓN DE SEGURIDAD</div>',
+            '<div class="login-overline pri-security-label">VERIFICACIÓN DE SEGURIDAD</div>',
             unsafe_allow_html=True
         )
         captcha_token = show_turnstile()
