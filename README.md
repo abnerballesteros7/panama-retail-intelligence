@@ -277,10 +277,10 @@ docker build -t pri:local .
 ### 3. Iniciar el contenedor
 
 ```bash
-docker run -d \\
-  --name pri-app \\
-  --env-file .env.docker \\
-  -p 8501:8501 \\
+docker run -d \
+  --name pri-app \
+  --env-file .env.docker \
+  -p 8501:8501 \
   pri:local
 ```
 
