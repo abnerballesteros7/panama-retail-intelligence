@@ -226,6 +226,23 @@ def _reviewer_id(supabase) -> str:
     user_id = str(getattr(user, "id", "") or "")
     if not user_id:
         raise RuntimeError("No se pudo verificar la sesión del Super Admin.")
+
+    profile = (
+        supabase.table("profiles")
+        .select("role,is_active")
+        .eq("id", user_id)
+        .limit(1)
+        .execute()
+        .data or []
+    )
+    if (
+        not profile
+        or profile[0].get("role") != "super_admin"
+        or profile[0].get("is_active") is not True
+    ):
+        raise PermissionError(
+            "La aprobación de solicitudes está reservada al Super Admin activo."
+        )
     return user_id
 
 
