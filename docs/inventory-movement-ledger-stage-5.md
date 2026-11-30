@@ -40,8 +40,17 @@ En Workspace → Inventario:
 - Los movimientos existentes anteriores a esta migración no se reconstruyen históricamente. Si ya hubiera saldos existentes, el historial comienza a registrar nuevas variaciones desde la activación.
 - Las importaciones registran el cambio neto como ajuste automático; una futura integración de compras/ventas podrá registrar su origen transaccional específico.
 
-## Validación prevista
+## Validación técnica transaccional
 
-- Pruebas offline de validación y aritmética de movimientos.
-- CI de la suite completa y build Docker.
-- Validación transaccional en Supabase antes de aplicar la migración.
+Antes de aplicar la migración persistentemente, se ejecutó su DDL y los escenarios de prueba dentro de transacciones en Supabase con `ROLLBACK`. Se comprobó:
+
+- Entrada y salida actualizan el saldo y conservan los saldos anterior/posterior.
+- Los movimientos automáticos de INSERT, UPDATE y DELETE directos sobre `inventory` generan el historial esperado.
+- Una sesión autenticada Owner A puede operar en su sucursal.
+- Un intento de movimiento cross-tenant es rechazado.
+- No se permite modificar ni borrar movimientos.
+- Las salidas que producirían stock negativo se rechazan y no alteran el saldo.
+- El trigger fuerza el usuario y la fecha reales; no acepta suplantación del actor.
+- La tabla, el producto de prueba y las existencias temporales se revirtieron; no se aplicó ningún cambio persistente a producción.
+
+La suite offline y el build Docker están siendo ejecutados por GitHub Actions para esta PR.
