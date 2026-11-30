@@ -43,7 +43,7 @@ def aggregate_report_rows(sales_rows: list[dict[str, Any]], products: list[dict[
     frame["Sucursal"] = frame["supermarket_id"].astype(int).map(lambda value: branch_map.get(value, f"Sucursal #{value}"))
     daily = frame.groupby("Fecha", as_index=False).agg(Ingresos=("total_amount", "sum"), Unidades=("quantity_sold", "sum"), Registros=("product_id", "size")).sort_values("Fecha")
     product_summary = frame.groupby(["product_id", "Producto", "SKU"], as_index=False).agg(Ingresos=("total_amount", "sum"), Unidades=("quantity_sold", "sum"), Registros=("product_id", "size")).sort_values(["Ingresos", "Unidades"], ascending=False)[["Producto", "SKU", "Ingresos", "Unidades", "Registros"]]
-    branch_summary = frame.groupby("Sucursal", as_index=False).agg(Ingresos=("total_amount", "sum"), Unidades=("quantity_sold", "sum"), Registros=("product_id", "size")).sort_values("Ingresos", ascending=False)
+    branch_summary = frame.groupby(["supermarket_id", "Sucursal"], as_index=False).agg(Ingresos=("total_amount", "sum"), Unidades=("quantity_sold", "sum"), Registros=("product_id", "size")).sort_values("Ingresos", ascending=False)[["Sucursal", "Ingresos", "Unidades", "Registros"]]
     return daily[daily_columns], product_summary[product_columns], branch_summary[branch_columns]
 
 
@@ -87,7 +87,7 @@ def render_reports_page(supabase, principal: dict, selected_branches: list[dict[
     kpis = st.columns(4)
     kpis[0].metric("Ingresos del período", f"$ {revenue:,.2f}")
     kpis[1].metric("Unidades vendidas", f"{units:,.0f}")
-    kpis[2].metric("Productos vendidos", f"{product_summary['Producto'].nunique():,}")
+    kpis[2].metric("Productos vendidos", f"{len(product_summary):,}")
     kpis[3].metric("Registros diarios", f"{int(daily['Registros'].sum()):,}")
     st.divider()
     st.subheader("Tendencia de ingresos")
