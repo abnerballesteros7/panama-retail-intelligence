@@ -1,0 +1,55 @@
+# PRI — Revisión de seguridad y rendimiento (30-NOV-2026)
+
+## Alcance y límites
+
+Esta revisión se ejecutó contra el proyecto Supabase de PRI y la rama `infra/azure-container-prep`. Incluye inventario de tablas, RLS, políticas, grants, funciones privilegiadas, asesores de Supabase y comprobaciones de aislamiento multiempresa que ya se habían ejecutado con dos Owners.
+
+No es una certificación externa ni sustituye pruebas CRUD completas por cada rol. Las tablas comerciales todavía no contienen registros operativos, por lo que las políticas de lectura/escritura sobre ventas, productos, inventario, precios e importaciones requieren pruebas con fixtures representativos antes de producción.
+
+## Hallazgos verificados
+
+- 17 tablas base en el esquema `public`; las 17 tienen RLS habilitado.
+- El rol `anon` no tiene privilegios SELECT, INSERT, UPDATE ni DELETE sobre esas tablas.
+- El rol `authenticated` dispone únicamente de los grants de tabla configurados; RLS sigue determinando las filas y operaciones permitidas.
+- Las políticas se aplican a `authenticated`, no a `PUBLIC`.
+- Las funciones de autorización `private.*` que usan `SECURITY DEFINER` tienen `search_path = ''`; no conceden ejecución a `anon`. Las funciones de trigger privilegiadas no conceden ejecución directa a `anon` ni a `authenticated`.
+- `audit_logs` solo permite SELECT al Super Admin.
+- La gestión de perfiles, membresías y asignaciones de sucursales continúa reservada al Super Admin. Los Owners no crean, invitan ni administran cuentas de usuario.
+- Los dos Owners de prueba conservaron aislamiento: cada uno actualizó su propia organización y sucursal (1 fila) y no actualizó las de la otra organización (0 filas). Las operaciones de prueba se ejecutaron con `ROLLBACK`.
+- La política de SELECT de `profiles` se consolidó en una única política equivalente para Super Admin, propietario autorizado y lectura del propio perfil.
+- La política de actualización de `pri_ai_settings` usa subconsultas para evitar reevaluaciones innecesarias de las funciones de identidad.
+- Se añadieron índices para `csv_imports.uploaded_by`, `daily_sales.product_id` e `inventory.product_id`.
+
+## Migraciones relevantes aplicadas
+
+- `20261130031007_move_pri_rls_helpers_to_private_schema`
+- `20261130040333_owner_org_branch_permissions`
+- `20261130041005_rls_policy_performance`
+
+Los archivos de migración del repositorio deben conservar exactamente estas versiones para que el historial versionado coincida con Supabase.
+
+## Avisos actuales de Supabase
+
+### Seguridad
+
+Permanece un aviso: **Leaked Password Protection Disabled**. Supabase Auth no está comprobando contraseñas comprometidas contra HaveIBeenPwned. Se documenta como limitación de configuración/plan; debe habilitarse cuando el plan y la configuración de Auth lo permitan.
+
+### Rendimiento
+
+- Permanece una FK sin índice en `pri_ai_settings.updated_by`. La tabla es una configuración singleton (una fila), por lo que no se añadió un índice de bajo valor.
+- El asesor informa índices no utilizados. Esto es esperable en tablas vacías o con muy poco tráfico durante la fase actual; no se eliminan índices de acceso previstos para los módulos operativos.
+- No se observan otros avisos de seguridad en la consulta actual del asesor.
+
+## Trabajo que aún debe completarse antes de producción
+
+1. Incorporar pruebas automatizadas pgTAP por tabla para SELECT, INSERT, UPDATE y DELETE, incluyendo casos permitidos y denegados para anon, usuarios autenticados de la misma organización y usuarios de otro tenant.
+2. Ejecutar pruebas CRUD con fixtures transaccionales en las tablas comerciales cuando estén definidos los contratos de importación y operación.
+3. Validar permisos de Manager, Analyst y Employee con cuentas de prueba dedicadas; la prueba de dos Owners no sustituye esa matriz.
+4. Probar integridad tenant de ventas, partidas, productos, inventario, precios e importaciones con intentos explícitos de asociar IDs de otra sucursal.
+5. Repetir los asesores tras poblar datos de prueba y antes de producción.
+
+## Referencias de comprobación
+
+- [Supabase Row Level Security](https://supabase.com/docs/guides/database/postgres/row-level-security)
+- [Supabase Database Linter](https://supabase.com/docs/guides/database/database-linter)
+- [Supabase Password Security](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection)
