@@ -2092,15 +2092,13 @@ def mostrar_usuarios(supabase):
                         if estado_actual:
                             if st.button("Desactivar cuenta", key=f"pri_desactivar_{uid}"):
                                 try:
+                                    # El estado global del perfil bloquea el
+                                    # acceso en auth.py y en las funciones RLS.
+                                    # No modificar membresías ni sucursales: así
+                                    # se conserva su estado previo para reactivar.
                                     admin.table("profiles").update(
                                         {"is_active": False}
                                     ).eq("id", uid).execute()
-                                    admin.table("organization_members").update(
-                                        {"is_active": False}
-                                    ).eq("user_id", uid).execute()
-                                    admin.table("user_supermarket_access").update(
-                                        {"is_active": False}
-                                    ).eq("user_id", uid).execute()
                                     st.success("Cuenta desactivada.")
                                     st.rerun()
                                 except Exception as error:
@@ -2108,15 +2106,12 @@ def mostrar_usuarios(supabase):
                         else:
                             if st.button("Reactivar cuenta", key=f"pri_activar_{uid}"):
                                 try:
+                                    # Reactivar solo el perfil. Se mantienen
+                                    # los estados individuales de membresías y
+                                    # sucursales tal como estaban antes.
                                     admin.table("profiles").update(
                                         {"is_active": True}
                                     ).eq("id", uid).execute()
-                                    admin.table("organization_members").update(
-                                        {"is_active": True}
-                                    ).eq("user_id", uid).execute()
-                                    admin.table("user_supermarket_access").update(
-                                        {"is_active": True}
-                                    ).eq("user_id", uid).execute()
                                     st.success("Cuenta reactivada.")
                                     st.rerun()
                                 except Exception as error:
