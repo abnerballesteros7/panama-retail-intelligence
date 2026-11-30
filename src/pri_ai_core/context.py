@@ -103,6 +103,23 @@ def build_pri_ai_context(principal: dict) -> dict:
             "is_active": True,
         })
 
+    organization_roles = []
+    for item in _as_list(principal.get("organization_roles")):
+        if not isinstance(item, dict):
+            continue
+        organization_id = item.get("organization_id")
+        if organization_id is None or str(organization_id) not in active_organization_ids:
+            continue
+        organization_roles.append({
+            "organization_id": organization_id,
+            "organization_name": str(
+                item.get("organization_name") or f"Organización {organization_id}"
+            ),
+            "role_id": item.get("role_id"),
+            "role_name": str(item.get("role_name") or "Rol"),
+            "role_slug": str(item.get("role_slug") or "").strip().lower(),
+        })
+
     permissions_by_branch = _permission_map(
         principal, "permissions_by_branch"
     )
@@ -143,6 +160,7 @@ def build_pri_ai_context(principal: dict) -> dict:
             "platform_role": platform_role,
             "role_label": ROLE_LABELS[platform_role],
             "is_super_admin": is_super_admin,
+            "organization_roles": organization_roles,
         },
         "access": {
             "scope": "global" if is_super_admin else "organization",
@@ -153,6 +171,7 @@ def build_pri_ai_context(principal: dict) -> dict:
         },
         "organizations": organizations,
         "branches": branches,
+        "organization_roles": organization_roles,
         "permissions": {
             "by_organization": permissions_by_organization,
             "by_branch": permissions_by_branch,
@@ -192,9 +211,17 @@ def get_context_summary(context: dict) -> str:
     branches_text = ", ".join(branch_names) or "ninguna visible"
     permissions = (context.get("permissions") or {}).get("available_keys") or []
     permissions_text = ", ".join(sorted(set(permissions))) or "ninguno asignado"
+    organization_roles = _as_list(
+        (context.get("identity") or {}).get("organization_roles")
+    )
+    organization_roles_text = ", ".join(
+        f"{item.get('organization_name')}: {item.get('role_name')}"
+        for item in organization_roles if isinstance(item, dict)
+    ) or ("Super Admin global" if identity.get("is_super_admin") else "sin rol organizacional visible")
 
     return (
-        f"Usuario: {name}. Rol: {role_label}. Alcance: {scope}. "
+        f"Usuario: {name}. Rol de plataforma: {role_label}. "
+        f"Roles organizacionales: {organization_roles_text}. Alcance: {scope}. "
         f"Organizaciones visibles: {organizations_text}. "
         f"Sucursales visibles: {branches_text}. "
         f"Permisos declarados por Security Engine: {permissions_text}. "
