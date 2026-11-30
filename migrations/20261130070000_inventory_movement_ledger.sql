@@ -40,7 +40,7 @@ ALTER TABLE public.inventory_movements ENABLE ROW LEVEL SECURITY;
 
 REVOKE ALL ON TABLE public.inventory_movements FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT ON TABLE public.inventory_movements TO authenticated;
-REVOKE ALL ON SEQUENCE public.inventory_movements_id_seq FROM PUBLIC, anon;
+REVOKE ALL ON SEQUENCE public.inventory_movements_id_seq FROM PUBLIC, anon, authenticated;
 GRANT USAGE, SELECT ON SEQUENCE public.inventory_movements_id_seq TO authenticated;
 
 CREATE POLICY inventory_movements_select_authorized
