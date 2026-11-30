@@ -15,6 +15,7 @@ from src.pri_ai_core.security import (
     AuthorizationError,
     get_current_principal,
 )
+from src.db_pagination import fetch_all_pages
 from src.supabase_client import get_supabase_client
 
 
@@ -112,7 +113,6 @@ def _query_rows(supabase, table: str, columns: str, branch_ids: list[int],
         supabase.table(table)
         .select(columns)
         .in_("supermarket_id", branch_ids)
-        .limit(5000)
     )
     if start_date is not None:
         query = query.gte("sale_date", start_date.isoformat())
@@ -120,11 +120,7 @@ def _query_rows(supabase, table: str, columns: str, branch_ids: list[int],
         query = query.lte("sale_date", end_date.isoformat())
     if order_column:
         query = query.order(order_column, desc=True)
-    response = query.execute()
-    data = response.data or []
-    if not isinstance(data, list):
-        raise ValueError("Supabase devolvió una respuesta no válida.")
-    return data
+    return fetch_all_pages(query, page_size=1000)
 
 
 def _permissions_for_branches(principal: dict, branch_ids: list[int]) -> set[str]:
@@ -538,10 +534,7 @@ def show_workspace(role: str) -> None:
         from src.prices import render_prices_page
         render_prices_page(supabase, principal, selected_branches)
     elif page == "Reportes":
-        st.subheader("Reportes empresariales")
-        if "sales.read" in permissions:
-            _render_sales(sales_rows)
-        else:
-            st.info("No tienes permiso de lectura de ventas en el alcance seleccionado.")
+        from src.reports import render_reports_page
+        render_reports_page(supabase, principal, selected_branches)
     elif page == "Organización":
         _render_organization(principal)
