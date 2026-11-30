@@ -86,27 +86,8 @@ elif role in ("owner", "manager", "analyst", "employee"):
     # demostración ni acceder a datos sintéticos de otras cuentas.
     st.session_state.pop("pri_commercial_demo_open", None)
 
-    st.sidebar.caption("WORKSPACE")
-    pagina_workspace = st.sidebar.radio(
-        "Navegación",
-        ["Inicio", "PRI AI"],
-        key=f"pri_workspace_navigation_{role}",
-        label_visibility="collapsed"
-    )
-
-    if pagina_workspace == "PRI AI":
-        mostrar_pri_ai()
-    else:
-        st.title("PRI Business Dashboard")
-
-        titulos = {
-            "owner": "Panel de propietario",
-            "manager": "Panel de administración operativa",
-            "analyst": "Panel de análisis empresarial",
-            "employee": "Panel de operaciones"
-        }
-        st.subheader(titulos[role])
-        st.info("Tu dashboard operativo está en desarrollo.")
+    from src.workspace import show_workspace
+    show_workspace(role)
 
 else:
 
