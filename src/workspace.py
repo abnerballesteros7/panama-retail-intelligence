@@ -70,7 +70,7 @@ def build_workspace_navigation(
         if permission in available
     )
     if "organization.manage" in organization_permissions:
-        pages.append("Organización")
+        pages.extend(["Organización", "Personal"])
     pages.append("PRI AI")
     return pages
 
@@ -540,3 +540,6 @@ def show_workspace(role: str) -> None:
     elif page == "Organización":
         from src.organization import render_organization_page
         render_organization_page(supabase, principal)
+    elif page == "Personal":
+        from src.user_access_requests import render_owner_access_requests
+        render_owner_access_requests(supabase, principal)
