@@ -442,7 +442,7 @@ def show_workspace(role: str) -> None:
 
     start_date = date.today() - timedelta(days=29)
     end_date = date.today()
-    if "sales.read" in permissions:
+    if "sales.read" in permissions and page == "Inicio":
         selected_range = st.date_input(
             "Período de análisis",
             value=(start_date, end_date),
@@ -464,7 +464,7 @@ def show_workspace(role: str) -> None:
     price_rows: list[dict] = []
 
     try:
-        if "sales.read" in permissions:
+        if "sales.read" in permissions and page == "Inicio":
             sales_rows = _query_rows(
                 supabase, "daily_sales",
                 "sale_date, quantity_sold, total_amount, supermarket_id",
@@ -520,7 +520,8 @@ def show_workspace(role: str) -> None:
                 "para las sucursales asignadas a tu cuenta."
             )
     elif page == "Ventas":
-        _render_sales(sales_rows)
+        from src.reports import render_sales_page
+        render_sales_page(supabase, principal, selected_branches)
     elif page == "Inventario":
         from src.inventory import render_inventory_page
         render_inventory_page(supabase, principal, selected_branches)
