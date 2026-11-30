@@ -62,6 +62,7 @@ class WorkspaceNavigationTests(unittest.TestCase):
         self.assertIn("Productos", pages)
         self.assertIn("Reportes", pages)
         self.assertNotIn("Usuarios", pages)
+        self.assertIn("Personal", pages)
 
     def test_owner_without_organization_permission_does_not_see_page(self):
         pages = build_workspace_navigation(
@@ -70,6 +71,7 @@ class WorkspaceNavigationTests(unittest.TestCase):
             {"6": ["branches.manage"]},
         )
         self.assertNotIn("Organización", pages)
+        self.assertNotIn("Personal", pages)
 
     def test_navigation_does_not_leak_permissions_between_selected_branches(self):
         branch_a_pages = build_workspace_navigation(
