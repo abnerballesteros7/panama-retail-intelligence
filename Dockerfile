@@ -16,16 +16,20 @@ COPY requirements.txt ./requirements.txt
 RUN python -m pip install --upgrade pip \
     && python -m pip install -r requirements.txt
 
-# Copy application code and the synthetic demo dataset.
+# Copy only the files allowed by .dockerignore.
 COPY . .
 
 # Run as a non-root user.
-RUN useradd --create-home --uid 10001 pri \
+RUN useradd --create-home --uid 10001 --shell /usr/sbin/nologin pri \
     && mkdir -p /app/.streamlit \
     && chown -R pri:pri /app
 
 USER pri
 
 EXPOSE 8501
+
+# Streamlit exposes a lightweight health endpoint for container orchestration.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=3).read()"]
 
 CMD ["python", "docker/entrypoint.py"]
