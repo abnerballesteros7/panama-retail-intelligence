@@ -2643,7 +2643,8 @@ def show_super_admin():
         ("▤", "Supermercados"),
         ("♙", "Usuarios"),
         ("◇", "Suscripciones"),
-        ("⚙", "Configuración")
+        ("⚙", "Configuración"),
+        ("⇧", "Importaciones (prueba)")
     ]
 
     if "pri_super_admin_page" not in st.session_state:
@@ -2744,3 +2745,29 @@ def show_super_admin():
         mostrar_suscripciones(supabase)
     elif pagina_actual == "Configuración":
         mostrar_configuracion()
+    elif pagina_actual == "Importaciones (prueba)":
+        # Acceso temporal para validar el flujo CSV como Super Admin.
+        # Se limita deliberadamente a la sucursal técnica de pruebas #11.
+        from src.pri_ai_core.security import get_current_principal
+        from src.imports import render_imports_page
+
+        try:
+            principal = get_current_principal(supabase)
+            test_branch = next(
+                (
+                    branch for branch in principal.get("branches", [])
+                    if int(branch.get("id", 0)) == 11
+                    and branch.get("is_active") is True
+                ),
+                None,
+            )
+            if not principal.get("is_super_admin") or test_branch is None:
+                st.error("No se pudo validar el acceso a la sucursal técnica de pruebas #11.")
+            else:
+                st.warning(
+                    "MODO TEMPORAL DE PRUEBA · Las importaciones se limitarán "
+                    "a la sucursal técnica #11. Esta opción se retirará al terminar la validación."
+                )
+                render_imports_page(supabase, principal, [test_branch])
+        except Exception:
+            st.error("No se pudo abrir el módulo temporal de importaciones.")
