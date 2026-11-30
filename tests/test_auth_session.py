@@ -1,0 +1,210 @@
+"""Offline tests for PRI authentication and session revalidation.
+
+Run with: python -m unittest tests.test_auth_session -v
+No live Supabase project, SMTP provider, or credentials are required.
+"""
+import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from src.auth import validate_session
+
+
+USER_ID = "user-123"
+
+
+class FakeResponse:
+    def __init__(self, data):
+        self.data = data
+
+
+class FakeQuery:
+    def __init__(self, rows):
+        self.rows = rows
+        self.filters = []
+        self.single_result = False
+
+    def select(self, _columns):
+        return self
+
+    def eq(self, column, value):
+        self.filters.append(("eq", column, value))
+        return self
+
+    def in_(self, column, values):
+        self.filters.append(("in", column, list(values)))
+        return self
+
+    def single(self):
+        self.single_result = True
+        return self
+
+    def execute(self):
+        rows = list(self.rows)
+        for kind, column, value in self.filters:
+            if kind == "eq":
+                rows = [row for row in rows if row.get(column) == value]
+            elif kind == "in":
+                rows = [row for row in rows if row.get(column) in value]
+        if self.single_result:
+            return FakeResponse(rows[0] if len(rows) == 1 else None)
+        return FakeResponse(rows)
+
+
+class FakeAuth:
+    def __init__(self, user_id=USER_ID, raises=False):
+        self.user_id = user_id
+        self.raises = raises
+        self.signed_out = False
+
+    def get_user(self):
+        if self.raises:
+            raise RuntimeError("expired or invalid session")
+        user = (
+            SimpleNamespace(id=self.user_id, email="user@example.com")
+            if self.user_id else None
+        )
+        return SimpleNamespace(user=user)
+
+    def sign_out(self):
+        self.signed_out = True
+
+
+class FakeSupabase:
+    def __init__(self, tables, user_id=USER_ID, auth_raises=False):
+        self.tables = tables
+        self.auth = FakeAuth(user_id=user_id, raises=auth_raises)
+        self.queried_tables = []
+
+    def table(self, name):
+        self.queried_tables.append(name)
+        return FakeQuery(self.tables.get(name, []))
+
+
+def session_state(role="super_admin", active=True):
+    return {
+        "user": {"id": USER_ID, "email": "cached@example.com"},
+        "profile": {
+            "id": USER_ID,
+            "full_name": "Cached User",
+            "role": role,
+            "is_active": active,
+            "supermarket_id": None,
+        },
+    }
+
+
+def tables_for(role="super_admin", active=True, org_active=True, membership=True):
+    return {
+        "profiles": [{
+            "id": USER_ID,
+            "full_name": "Fresh User",
+            "role": role,
+            "is_active": active,
+            "supermarket_id": None,
+        }],
+        "organization_members": (
+            [{
+                "user_id": USER_ID,
+                "organization_id": 6,
+                "is_active": True,
+            }]
+            if membership else []
+        ),
+        "organizations": [{
+            "id": 6,
+            "is_active": org_active,
+        }],
+    }
+
+
+class PriAuthSessionTests(unittest.TestCase):
+    def test_valid_super_admin_session_refreshes_profile(self):
+        state = session_state()
+        supabase = FakeSupabase(tables_for())
+
+        with patch("src.auth.st.session_state", state):
+            self.assertTrue(validate_session(supabase))
+
+        self.assertEqual(state["profile"]["full_name"], "Fresh User")
+        self.assertEqual(state["user"]["email"], "user@example.com")
+        self.assertIn("profiles", supabase.queried_tables)
+        self.assertNotIn("organization_members", supabase.queried_tables)
+
+    def test_valid_member_requires_active_membership_and_organization(self):
+        state = session_state(role="employee")
+        supabase = FakeSupabase(tables_for(role="employee"))
+
+        with patch("src.auth.st.session_state", state):
+            self.assertTrue(validate_session(supabase))
+
+        self.assertIn("organization_members", supabase.queried_tables)
+        self.assertIn("organizations", supabase.queried_tables)
+
+    def test_changed_authenticated_user_is_rejected_and_signed_out(self):
+        state = session_state()
+        supabase = FakeSupabase(tables_for(), user_id="different-user")
+
+        with patch("src.auth.st.session_state", state):
+            self.assertFalse(validate_session(supabase))
+
+        self.assertTrue(supabase.auth.signed_out)
+        self.assertNotIn("user", state)
+        self.assertNotIn("profile", state)
+
+    def test_inactive_profile_is_rejected_and_signed_out(self):
+        state = session_state()
+        supabase = FakeSupabase(tables_for(active=False))
+
+        with patch("src.auth.st.session_state", state):
+            self.assertFalse(validate_session(supabase))
+
+        self.assertTrue(supabase.auth.signed_out)
+        self.assertNotIn("profile", state)
+
+    def test_member_without_active_membership_is_rejected(self):
+        state = session_state(role="employee")
+        supabase = FakeSupabase(
+            tables_for(role="employee", membership=False)
+        )
+
+        with patch("src.auth.st.session_state", state):
+            self.assertFalse(validate_session(supabase))
+
+        self.assertTrue(supabase.auth.signed_out)
+
+    def test_member_of_inactive_organization_is_rejected(self):
+        state = session_state(role="employee")
+        supabase = FakeSupabase(
+            tables_for(role="employee", org_active=False)
+        )
+
+        with patch("src.auth.st.session_state", state):
+            self.assertFalse(validate_session(supabase))
+
+        self.assertTrue(supabase.auth.signed_out)
+
+    def test_authentication_error_fails_closed(self):
+        state = session_state()
+        supabase = FakeSupabase(tables_for(), auth_raises=True)
+
+        with patch("src.auth.st.session_state", state):
+            self.assertFalse(validate_session(supabase))
+
+        self.assertTrue(supabase.auth.signed_out)
+        self.assertNotIn("user", state)
+        self.assertNotIn("profile", state)
+
+    def test_missing_streamlit_identity_is_rejected_without_supabase_call(self):
+        state = {"profile": {"id": USER_ID}}
+        supabase = FakeSupabase(tables_for())
+
+        with patch("src.auth.st.session_state", state):
+            self.assertFalse(validate_session(supabase))
+
+        self.assertEqual(supabase.queried_tables, [])
+        self.assertFalse(supabase.auth.signed_out)
+
+
+if __name__ == "__main__":
+    unittest.main()
