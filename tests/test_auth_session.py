@@ -1,6 +1,6 @@
 """Offline tests for PRI authentication and session revalidation.
 
-Run with: python -m unittest tests.test_auth_session -v
+Run with: python -m unittest discover -s tests -p 'test_auth_session.py' -v
 No live Supabase project, SMTP provider, or credentials are required.
 """
 import unittest
