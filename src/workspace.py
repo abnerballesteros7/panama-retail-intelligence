@@ -528,7 +528,8 @@ def show_workspace(role: str) -> None:
     elif page == "Inventario":
         _render_inventory(inventory_rows)
     elif page == "Productos":
-        _render_products(product_rows)
+        from src.products import render_products_page
+        render_products_page(supabase, principal, selected_branches)
     elif page == "Importaciones":
         _render_imports(import_rows)
     elif page == "Precios":
