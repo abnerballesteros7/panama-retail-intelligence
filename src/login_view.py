@@ -366,20 +366,21 @@ def show_login():
             letter-spacing: 5px; margin-top: 20px;
         }
         .pri-wordmark span { color: #2DD4BF; }
-        .pri-subtitle { color: #8198AD; font-size: 10px; letter-spacing: 3px; font-weight: 600; }
+        .pri-subtitle { color: #9AAFC1; font-size: 12px; letter-spacing: 2.5px; font-weight: 700; }
         .pri-line {
             width: 55px; height: 3px; background: #14B8A6; margin-top: 22px;
             margin-bottom: 18px; border-radius: 5px;
         }
-        .pri-description { color: #91A4B8; font-size: 14px; line-height: 1.9; max-width: 390px; }
+        .pri-login-headline { color: #F0F5FA; font-family: 'Manrope', 'Inter', sans-serif; font-size: 29px; font-weight: 800; line-height: 1.25; letter-spacing: -.7px; margin: 0 0 13px; max-width: 540px; }
+        .pri-description { color: #A9BBCB; font-size: 16px; line-height: 1.8; max-width: 520px; }
         .pri-tag {
             display: inline-block; color: #2DD4BF; border: 1px solid #24465A;
             padding: 8px 11px; border-radius: 7px; font-size: 10px;
             font-weight: 700; letter-spacing: 1.3px; margin-top: 18px;
         }
         .pri-feature-title {
-            color: #E2E8F0; font-size: 12px; font-weight: 700;
-            letter-spacing: 1.4px; margin-top: 25px; margin-bottom: 11px;
+            color: #E2E8F0; font-size: 14px; font-weight: 800;
+            letter-spacing: 1.1px; line-height: 1.45; margin-top: 25px; margin-bottom: 13px;
         }
         .pri-feature-grid {
             display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -390,13 +391,13 @@ def show_login():
             border-radius: 10px; padding: 12px 13px; min-height: 74px;
         }
         .pri-feature strong {
-            display: block; color: #DCE8F2; font-size: 12px;
-            margin-bottom: 5px; font-weight: 700;
+            display: block; color: #DCE8F2; font-size: 15px;
+            line-height: 1.35; margin-bottom: 7px; font-weight: 750;
         }
-        .pri-feature span { color: #8198AD; font-size: 11px; line-height: 1.5; }
+        .pri-feature span { color: #9AAFC1; font-size: 13px; line-height: 1.6; }
         .pri-assurance {
-            color: #8198AD; font-size: 11px; line-height: 1.6;
-            margin-top: 15px; max-width: 460px;
+            color: #9AAFC1; font-size: 13px; line-height: 1.7;
+            margin-top: 17px; max-width: 520px;
         }
         .pri-assurance b { color: #2DD4BF; font-weight: 600; }
         [data-testid="stForm"] {
@@ -415,8 +416,9 @@ def show_login():
             color: white !important; border: none !important;
             border-radius: 9px !important; font-weight: 700 !important;
         }
-        .login-caption { color: #91A4B8; font-size: 13px; line-height: 1.7; }
-        .login-overline { color: #2DD4BF; font-size: 10px; font-weight: 700; letter-spacing: 2px; }
+        .login-title { color: #F0F5FA; font-family: 'Manrope', 'Inter', sans-serif; font-size: 28px; font-weight: 800; line-height: 1.25; letter-spacing: -.6px; margin: 0 0 9px; }
+        .login-caption { color: #A9BBCB; font-size: 15px; line-height: 1.7; margin-bottom: 15px; }
+        .login-overline { color: #2DD4BF; font-size: 11px; font-weight: 800; letter-spacing: 1.7px; line-height: 1.5; }
         .pri-footer {
             color: #526A80; text-align: center; font-size: 10px;
             letter-spacing: 1px; margin-top: 28px;
@@ -424,6 +426,14 @@ def show_login():
         @media (max-width: 700px) {
             [data-testid="stMainBlockContainer"] { padding-top: 1.2rem; padding-left: 15px; padding-right: 15px; }
             .pri-wordmark { font-size: 34px; }
+            .pri-login-headline { font-size: 24px; }
+            .pri-description { font-size: 15px; }
+            .pri-feature-title { font-size: 13px; }
+            .pri-feature strong { font-size: 14px; }
+            .pri-feature span { font-size: 12px; }
+            .pri-assurance { font-size: 12px; }
+            .login-title { font-size: 24px; }
+            .login-caption { font-size: 14px; }
             [data-testid="stForm"] { padding: 22px 18px; }
             .pri-feature-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
             .pri-feature { padding: 10px; min-height: 70px; }
@@ -462,7 +472,8 @@ def show_login():
             unsafe_allow_html=True
         )
         st.markdown(
-            "### Inteligencia comercial para el retail del futuro."
+            '<div class="pri-login-headline">Inteligencia comercial para el retail del futuro.</div>',
+            unsafe_allow_html=True
         )
         st.markdown(
             '<div class="pri-description">Centraliza tus operaciones, comprende tus datos '
@@ -486,7 +497,10 @@ def show_login():
         )
 
     with right:
-        st.markdown("## Bienvenido de nuevo")
+        st.markdown(
+            '<div class="login-title">Bienvenido de nuevo</div>',
+            unsafe_allow_html=True
+        )
         st.markdown(
             '<div class="login-caption">Ingresa tus credenciales para acceder a tu espacio de trabajo.</div>',
             unsafe_allow_html=True
