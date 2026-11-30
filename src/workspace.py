@@ -14,7 +14,6 @@ import streamlit as st
 from src.pri_ai_core.security import (
     AuthorizationError,
     get_current_principal,
-    has_permission,
 )
 from src.supabase_client import get_supabase_client
 
