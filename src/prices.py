@@ -12,6 +12,7 @@ from typing import Any
 import pandas as pd
 import streamlit as st
 
+from src.db_pagination import fetch_all_pages
 from src.pri_ai_core.security import has_permission
 
 
@@ -39,26 +40,20 @@ def _branch_label(branch: dict[str, Any]) -> str:
 
 
 def _load_branch_data(supabase, branch_id: int) -> tuple[list[dict], list[dict]]:
-    history_response = (
+    history = fetch_all_pages(
         supabase.table("price_history")
         .select(PRICE_COLUMNS)
         .eq("supermarket_id", branch_id)
-        .order("recorded_at", desc=True)
-        .limit(2000)
-        .execute()
+        .order("recorded_at", desc=True),
+        page_size=1000,
     )
-    product_response = (
+    products = fetch_all_pages(
         supabase.table("products")
         .select(PRODUCT_COLUMNS)
         .eq("supermarket_id", branch_id)
-        .order("name")
-        .limit(5000)
-        .execute()
+        .order("name"),
+        page_size=1000,
     )
-    history = history_response.data or []
-    products = product_response.data or []
-    if not isinstance(history, list) or not isinstance(products, list):
-        raise ValueError("Supabase devolvió una respuesta no válida.")
     return history, products
 
 
