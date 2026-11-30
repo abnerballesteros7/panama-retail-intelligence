@@ -2634,6 +2634,7 @@ def show_super_admin():
 
     paginas = [
         ("⌂", "Inicio"),
+        ("▣", "Vista previa del Workspace"),
         ("✦", "PRI AI"),
         ("▦", "Organizaciones"),
         ("▤", "Supermercados"),
@@ -2724,6 +2725,9 @@ def show_super_admin():
 
     if pagina_actual == "Inicio":
         mostrar_inicio(supabase)
+    elif pagina_actual == "Vista previa del Workspace":
+        from src.workspace_preview import show_workspace_preview
+        show_workspace_preview()
     elif pagina_actual == "PRI AI":
         from src.pri_ai import mostrar_pri_ai
         mostrar_pri_ai(supabase)
@@ -2737,4 +2741,3 @@ def show_super_admin():
         mostrar_suscripciones(supabase)
     elif pagina_actual == "Configuración":
         mostrar_configuracion()
-
