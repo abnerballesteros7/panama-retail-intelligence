@@ -1,0 +1,30 @@
+# Owner organization and branch management
+
+## Scope
+
+The customer workspace now exposes an organization settings page to authenticated users whose current organization membership grants `organization.manage`. The page supports:
+
+- Updating the organization's display name and contact email.
+- Creating branches under the selected authorized organization.
+- Updating active branch names and contact emails.
+- Deactivating a branch without deleting its commercial history.
+
+The interface intentionally does not expose organization creation, organization deletion, plan changes, user invitations, account creation, memberships, user access assignments, or platform roles.
+
+## Authorization
+
+- The authenticated Supabase client is used for every read and write.
+- The application filters organizations by `organization.manage` and branches by `branches.manage`.
+- PostgreSQL RLS remains the final authorization boundary for organization updates and branch inserts/updates.
+- The organization ID is taken from the current authorized principal; branch updates additionally filter by both branch ID and organization ID.
+- The Super Admin remains the only role allowed to create/delete organizations and manage platform user accounts.
+
+## Data behavior
+
+- Deactivation updates `Supermarkets.is_active`; it does not delete branches, sales, inventory, imports, or audit history.
+- Branch identifiers are generated from the branch name for operational convenience; they are not treated as authorization tokens.
+- No schema migration or production data changes are included.
+
+## Validation
+
+Offline tests cover slug normalization, optional contact-email validation, and organization/branch authorization scoping. GitHub Actions validates the complete test suite and production Docker image for the pull request.
