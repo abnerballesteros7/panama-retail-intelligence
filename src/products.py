@@ -9,6 +9,7 @@ from typing import Any
 
 import streamlit as st
 
+from src.db_pagination import fetch_all_pages
 from src.pri_ai_core.security import has_permission
 
 
@@ -215,17 +216,13 @@ def render_products_page(
         return
 
     try:
-        response = (
+        products = fetch_all_pages(
             supabase.table("products")
             .select(PRODUCT_COLUMNS)
             .in_("supermarket_id", readable_ids)
-            .order("name")
-            .limit(2000)
-            .execute()
+            .order("name"),
+            page_size=1000,
         )
-        products = response.data or []
-        if not isinstance(products, list):
-            raise ValueError("Respuesta no válida.")
     except Exception:
         st.error("No se pudo cargar el catálogo de productos.")
         return
