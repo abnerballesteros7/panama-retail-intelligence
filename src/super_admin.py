@@ -86,6 +86,22 @@ def slug_disponible(supabase, tabla, slug, excluir_id=None):
     return not bool(consulta.execute().data)
 
 
+# Todas las relaciones que impiden eliminar físicamente una sucursal.
+# Mantener esta lista alineada con las FK/columnas tenant de la base de datos.
+DEPENDENCIAS_SUCURSAL = (
+    ("profiles", "supermarket_id"),
+    ("user_supermarket_access", "supermarket_id"),
+    ("products", "supermarket_id"),
+    ("sales", "supermarket_id"),
+    ("sale_items", "supermarket_id"),
+    ("daily_sales", "supermarket_id"),
+    ("inventory", "supermarket_id"),
+    ("csv_imports", "supermarket_id"),
+    ("price_history", "supermarket_id"),
+    ("audit_logs", "supermarket_id"),
+)
+
+
 # ==========================================================
 # DISEÑO VISUAL PRI
 # ==========================================================
@@ -1655,8 +1671,9 @@ def mostrar_supermercados(supabase):
             with tab_eliminar:
 
                 st.warning(
-                    "No se puede eliminar una sucursal que tenga "
-                    "usuarios, ventas, productos o registros asociados."
+                    "La eliminación física solo está permitida cuando la sucursal "
+                    "no tiene usuarios, accesos, productos, ventas, partidas de venta "
+                    "ni otros registros asociados."
                 )
 
                 confirmar = st.checkbox(
@@ -1670,17 +1687,7 @@ def mostrar_supermercados(supabase):
                     disabled=not confirmar
                 ):
 
-                    dependencias = [
-                        ("profiles", "supermarket_id"),
-                        ("user_supermarket_access", "supermarket_id"),
-                        ("products", "supermarket_id"),
-                        ("sales", "supermarket_id"),
-                        ("daily_sales", "supermarket_id"),
-                        ("inventory", "supermarket_id"),
-                        ("csv_imports", "supermarket_id"),
-                        ("price_history", "supermarket_id"),
-                        ("audit_logs", "supermarket_id")
-                    ]
+                    dependencias = DEPENDENCIAS_SUCURSAL
 
                     try:
                         tiene_datos = False
