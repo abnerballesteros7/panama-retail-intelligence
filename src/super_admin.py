@@ -2210,21 +2210,34 @@ def mostrar_usuarios(supabase):
                                                     "role": rol_editado
                                                 }).eq("id", membresia_actual["id"]).execute()
 
-                                                if ids_sucursales_org:
-                                                    admin.table("user_supermarket_access").delete().eq(
-                                                        "user_id", uid
-                                                    ).in_(
-                                                        "supermarket_id", ids_sucursales_org
-                                                    ).eq("is_active", True).execute()
+                                                accesos_por_sucursal = {
+                                                    int(x["supermarket_id"]): x
+                                                    for x in accesos_actuales
+                                                    if x.get("supermarket_id") is not None
+                                                }
+                                                for branch_id in ids_sucursales_org:
+                                                    acceso_existente = accesos_por_sucursal.get(branch_id)
+                                                    if acceso_existente:
+                                                        nuevo_estado = branch_id in nuevos_ids
+                                                        if bool(acceso_existente.get("is_active")) != nuevo_estado:
+                                                            admin.table("user_supermarket_access").update({
+                                                                "is_active": nuevo_estado
+                                                            }).eq("user_id", uid).eq(
+                                                                "supermarket_id", branch_id
+                                                            ).execute()
 
-                                                if nuevos_ids:
+                                                sucursales_sin_registro = [
+                                                    branch_id for branch_id in nuevos_ids
+                                                    if branch_id not in accesos_por_sucursal
+                                                ]
+                                                if sucursales_sin_registro:
                                                     admin.table("user_supermarket_access").insert([
                                                         {
                                                             "user_id": uid,
                                                             "supermarket_id": branch_id,
                                                             "is_active": True
                                                         }
-                                                        for branch_id in nuevos_ids
+                                                        for branch_id in sucursales_sin_registro
                                                     ]).execute()
 
                                                 admin.table("profiles").update({
