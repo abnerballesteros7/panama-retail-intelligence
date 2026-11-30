@@ -45,11 +45,19 @@ PAGE_PERMISSIONS = {
 def build_workspace_navigation(
     role: str,
     permissions_by_branch: dict[str, list[str]],
+    permissions_by_organization: dict[str, list[str]] | None = None,
 ) -> list[str]:
     """Build navigation only from permissions resolved by the Security Engine."""
     available = {
         permission
         for values in permissions_by_branch.values()
+        if isinstance(values, (list, tuple, set))
+        for permission in values
+        if isinstance(permission, str)
+    }
+    organization_permissions = {
+        permission
+        for values in (permissions_by_organization or {}).values()
         if isinstance(values, (list, tuple, set))
         for permission in values
         if isinstance(permission, str)
@@ -60,7 +68,7 @@ def build_workspace_navigation(
         for page, permission in PAGE_PERMISSIONS.items()
         if permission in available
     )
-    if role == "owner":
+    if "organization.manage" in organization_permissions:
         pages.append("Organización")
     pages.append("PRI AI")
     return pages
@@ -414,7 +422,10 @@ def show_workspace(role: str) -> None:
     permissions = _permissions_for_branches(principal, branch_ids)
     pages = build_workspace_navigation(
         role,
-        {str(branch_id): sorted(permissions) for branch_id in branch_ids},
+        {str(branch_id): sorted(_permissions_for_branches(
+            principal, [branch_id]
+        )) for branch_id in branch_ids},
+        principal.get("permissions_by_organization", {}),
     )
 
     page = st.sidebar.radio(
