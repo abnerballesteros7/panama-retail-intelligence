@@ -191,7 +191,7 @@ def _render_minimum_stock_form(supabase, branch_id: int, products: list[dict]) -
                 payload = {
                     "supermarket_id": branch_id,
                     "product_id": int(options[label]["id"]),
-                    "minimum_stock": str(_quantity(minimum, "El stock mínimo")),
+                    "minimum_stock": str(validate_inventory_payload(0, minimum)["minimum_stock"]),
                 }
                 supabase.table("inventory").upsert(
                     payload, on_conflict="supermarket_id,product_id"
