@@ -54,7 +54,6 @@ def _load_branch_inventory(supabase, branch_id: int) -> tuple[list[dict], list[d
         supabase.table("products")
         .select("id, name, sku, unit, is_active")
         .eq("supermarket_id", branch_id)
-        .eq("is_active", True)
         .order("name")
         .limit(5000)
         .execute()
@@ -186,7 +185,7 @@ def render_inventory_page(
         return
 
     if can_update:
-        _render_stock_form(supabase, branch, products)
+        _render_stock_form(\n            supabase, branch,\n            [item for item in products if item.get("is_active") is True],\n        )
 
     product_by_id = {int(item["id"]): item for item in products}
     rows = []
