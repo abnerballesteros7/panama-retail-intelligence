@@ -58,16 +58,16 @@ Se ejecutó una prueba transaccional directamente contra Supabase con los roles 
 
 **Resultado: 46 de 46 comprobaciones aprobadas.**
 
-| Rol | Lectura en su sucursal | Escritura | Aislamiento de otra sucursal |
+| Rol | Lectura en su sucursal | Escritura | Comprobación cross-tenant |
 |---|---|---|---|
-| Employee | Productos, ventas, partidas, ventas diarias e inventario | Bloqueada | Aprobado |
-| Analyst | Las siete tablas comerciales probadas | Bloqueada | Aprobado |
-| Manager | Las siete tablas comerciales probadas | Actualización permitida en las siete | Aprobado |
+| Employee | Productos, ventas, partidas, ventas diarias e inventario | Bloqueada | Productos y ventas de otro tenant no visibles |
+| Analyst | Las siete tablas comerciales probadas | Bloqueada | Productos y ventas de otro tenant no visibles |
+| Manager | Las siete tablas comerciales probadas | Actualización permitida en las siete | Productos y ventas de otro tenant no visibles |
 
 Comprobaciones adicionales:
 
 - Los tres roles pudieron acceder a la sucursal asignada durante la prueba.
-- Ninguno pudo leer registros de la otra sucursal.
+- Ninguno pudo leer los productos ni las ventas de la otra sucursal.
 - Los intentos de actualización sobre productos de otro tenant afectaron cero filas.
 - Employee y Analyst no pudieron actualizar sus registros.
 - Manager pudo actualizar sus propios registros en productos, ventas, partidas, ventas diarias, inventario, precios e importaciones.
