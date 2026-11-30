@@ -1,5 +1,5 @@
 -- PRI AI: single global model setting controlled by the platform Super Admin.
--- Apply this migration in the Supabase SQL Editor before deploying the application change.
+-- Applied to Supabase as migration version 20261128043238.
 
 create table if not exists public.pri_ai_settings (
     id smallint primary key check (id = 1),

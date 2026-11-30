@@ -3,22 +3,39 @@ __pycache__/
 *.py[cod]
 *.pyo
 
-# Entornos virtuales
+# Virtual environments
 .venv/
 venv/
 env/
 
-# Variables y secretos
+# Environment files and secrets
 .env
 .env.*
 !.env.example
 .streamlit/secrets.toml
+**/secrets.toml
 
-# Archivos del sistema
+# Test, lint, and coverage artifacts
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Build artifacts
+build/
+dist/
+*.egg-info/
+
+# Editor and operating-system files
+.vscode/
+.idea/
 .DS_Store
 Thumbs.db
 
 # Logs
 *.log
 
-# Datos procesados e historial generado
+# NOTE:
+# data/raw/ventas.csv and data/processed/historial_ventas.csv are tracked demo data.
+# Do not ignore or remove them without first changing the app's data-loading behavior.

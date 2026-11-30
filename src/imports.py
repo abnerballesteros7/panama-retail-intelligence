@@ -1,0 +1,541 @@
+"""Permission-aware CSV imports for PRI customer workspaces.
+
+Files are processed in memory and are not retained in object storage.
+Every database operation uses the authenticated Supabase client and RLS.
+"""
+from __future__ import annotations
+
+from datetime import date
+from decimal import Decimal, InvalidOperation
+from io import BytesIO
+from typing import Any
+
+import pandas as pd
+import streamlit as st
+
+from src.pri_ai_core.security import has_permission
+
+
+MAX_FILE_BYTES = 10 * 1024 * 1024
+MAX_ROWS = 10_000
+BATCH_SIZE = 100
+
+IMPORT_TYPES = {
+    "products": {
+        "label": "Catálogo de productos",
+        "permission": "products.create",
+        "required": {"name"},
+        "description": "Crea productos nuevos. SKU puede quedar vacío, pero no se permiten duplicados.",
+    },
+    "daily_sales": {
+        "label": "Ventas diarias por producto",
+        "permission": "sales.create",
+        "required": {"sku", "sale_date", "quantity_sold", "total_amount"},
+        "description": "Una fila por producto y día. No sobrescribe registros existentes.",
+    },
+    "inventory": {
+        "label": "Existencias de inventario",
+        "permission": "inventory.update",
+        "required": {"sku", "stock_quantity"},
+        "description": "Actualiza la existencia por SKU. minimum_stock es opcional.",
+    },
+    "prices": {
+        "label": "Historial de precios",
+        "permission": "prices.create",
+        "required": {"sku", "price"},
+        "description": "Agrega registros al historial de precios; no modifica precios anteriores.",
+    },
+}
+
+HEADER_ALIASES = {
+    "producto": "name",
+    "nombre": "name",
+    "nombre_del_producto": "name",
+    "nombre_producto": "name",
+    "codigo": "sku",
+    "codigo_producto": "sku",
+    "codigo_barras": "barcode",
+    "marca": "brand",
+    "categoria": "category",
+    "unidad": "unit",
+    "fecha": "sale_date",
+    "fecha_venta": "sale_date",
+    "cantidad": "quantity_sold",
+    "unidades": "quantity_sold",
+    "ventas": "total_amount",
+    "monto": "total_amount",
+    "total": "total_amount",
+    "existencia": "stock_quantity",
+    "stock": "stock_quantity",
+    "stock_minimo": "minimum_stock",
+    "precio": "price",
+    "origen": "source",
+}
+
+
+def normalize_headers(columns: list[Any]) -> list[str]:
+    """Normalize Spanish/common CSV headers to the canonical PRI names."""
+    normalized = []
+    for column in columns:
+        value = str(column).strip().lower()
+        value = value.replace(" ", "_").replace("-", "_")
+        value = value.replace("á", "a").replace("é", "e")
+        value = value.replace("í", "i").replace("ó", "o").replace("ú", "u")
+        normalized.append(HEADER_ALIASES.get(value, value))
+    if len(normalized) != len(set(normalized)):
+        raise ValueError("El archivo contiene columnas duplicadas después de normalizar encabezados.")
+    return normalized
+
+
+def parse_csv_bytes(content: bytes) -> pd.DataFrame:
+    """Parse a bounded CSV payload, accepting UTF-8 BOM and common delimiters."""
+    if not isinstance(content, bytes) or not content:
+        raise ValueError("El archivo está vacío.")
+    if len(content) > MAX_FILE_BYTES:
+        raise ValueError("El archivo supera el límite de 10 MB.")
+    try:
+        frame = pd.read_csv(
+            BytesIO(content),
+            sep=None,
+            engine="python",
+            encoding="utf-8-sig",
+            dtype=str,
+            keep_default_na=False,
+        )
+    except UnicodeDecodeError:
+        try:
+            frame = pd.read_csv(
+                BytesIO(content),
+                sep=None,
+                engine="python",
+                encoding="latin-1",
+                dtype=str,
+                keep_default_na=False,
+            )
+        except Exception as error:
+            raise ValueError("No se pudo interpretar el archivo CSV.") from error
+    except Exception as error:
+        raise ValueError("No se pudo interpretar el archivo CSV.") from error
+
+    if frame.empty:
+        raise ValueError("El CSV no contiene filas.")
+    if len(frame) > MAX_ROWS:
+        raise ValueError(f"El archivo supera el límite de {MAX_ROWS:,} filas.")
+    frame.columns = normalize_headers(list(frame.columns))
+    return frame
+
+
+def _decimal(value: Any, field: str, *, allow_zero: bool = True) -> Decimal:
+    try:
+        number = Decimal(str(value).strip())
+    except (InvalidOperation, TypeError, ValueError):
+        raise ValueError(f"{field} debe ser numérico.") from None
+    if not number.is_finite() or number < 0 or (not allow_zero and number == 0):
+        comparator = "mayor que cero" if not allow_zero else "cero o mayor"
+        raise ValueError(f"{field} debe ser {comparator}.")
+    if number > Decimal("999999999999.9999"):
+        raise ValueError(f"{field} supera el máximo permitido.")
+    return number
+
+
+def validate_import_row(import_type: str, row: dict[str, Any]) -> dict[str, Any]:
+    """Validate and normalize one canonical CSV row."""
+    if import_type not in IMPORT_TYPES:
+        raise ValueError("Tipo de importación no soportado.")
+    required = IMPORT_TYPES[import_type]["required"]
+    missing = [field for field in required if not str(row.get(field, "")).strip()]
+    if missing:
+        raise ValueError("Faltan campos obligatorios: " + ", ".join(sorted(missing)))
+
+    if import_type == "products":
+        name = str(row.get("name", "")).strip()
+        if len(name) > 240:
+            raise ValueError("El nombre del producto supera 240 caracteres.")
+        result = {"name": name}
+        for field in ("sku", "barcode", "brand", "category", "unit"):
+            value = str(row.get(field, "")).strip() or None
+            if value and len(value) > 160:
+                raise ValueError(f"El campo {field} supera 160 caracteres.")
+            result[field] = value
+        return result
+
+    sku = str(row.get("sku", "")).strip()
+    if not sku or len(sku) > 160:
+        raise ValueError("El SKU es obligatorio y debe tener máximo 160 caracteres.")
+
+    if import_type == "daily_sales":
+        try:
+            sale_date = pd.to_datetime(str(row["sale_date"]).strip(), errors="raise").date()
+        except Exception:
+            raise ValueError("sale_date debe ser una fecha válida (YYYY-MM-DD).") from None
+        return {
+            "sku": sku,
+            "sale_date": sale_date.isoformat(),
+            "quantity_sold": str(_decimal(row["quantity_sold"], "quantity_sold")),
+            "total_amount": str(_decimal(row["total_amount"], "total_amount")),
+        }
+
+    if import_type == "inventory":
+        return {
+            "sku": sku,
+            "stock_quantity": str(_decimal(row["stock_quantity"], "stock_quantity")),
+            "minimum_stock": str(_decimal(row.get("minimum_stock") or "0", "minimum_stock")),
+        }
+
+    return {
+        "sku": sku,
+        "price": str(_decimal(row["price"], "price", allow_zero=False)),
+        "source": str(row.get("source") or "csv").strip()[:80] or "csv",
+    }
+
+
+def validate_dataframe(import_type: str, frame: pd.DataFrame) -> tuple[list[dict], list[dict]]:
+    """Return valid normalized rows and row-numbered validation errors."""
+    if import_type not in IMPORT_TYPES:
+        raise ValueError("Tipo de importación no soportado.")
+    missing = IMPORT_TYPES[import_type]["required"] - set(frame.columns)
+    if missing:
+        raise ValueError("Faltan columnas requeridas: " + ", ".join(sorted(missing)))
+    valid: list[dict] = []
+    errors: list[dict] = []
+    for index, row in frame.iterrows():
+        try:
+            valid.append({
+                "row_number": int(index) + 2,
+                "values": validate_import_row(import_type, row.to_dict()),
+            })
+        except ValueError as error:
+            errors.append({"row": int(index) + 2, "error": str(error)})
+    return valid, errors
+
+
+def _chunk(items: list[dict], size: int = BATCH_SIZE):
+    for start in range(0, len(items), size):
+        yield items[start:start + size]
+
+
+def _write_records(supabase, import_type: str, branch_id: int,
+                   records: list[dict], product_by_sku: dict[str, int]) -> tuple[int, list[dict]]:
+    """Write batches, falling back to individual rows to isolate failures."""
+    table_by_type = {
+        "products": "products",
+        "daily_sales": "daily_sales",
+        "inventory": "inventory",
+        "prices": "price_history",
+    }
+    table = table_by_type[import_type]
+    processed = 0
+    errors: list[dict] = []
+
+    for batch in _chunk(records):
+        payloads = []
+        payload_rows = []
+        for record in batch:
+            values = record["values"]
+            if import_type == "products":
+                payload = {"supermarket_id": branch_id, **values}
+            else:
+                product_id = product_by_sku.get(values["sku"].casefold())
+                if product_id is None:
+                    errors.append({
+                        "row": record["row_number"],
+                        "error": f"SKU no encontrado en esta sucursal: {values['sku']}",
+                    })
+                    continue
+                payload = {
+                    "supermarket_id": branch_id,
+                    "product_id": product_id,
+                }
+                if import_type == "daily_sales":
+                    payload.update({
+                        "sale_date": values["sale_date"],
+                        "quantity_sold": values["quantity_sold"],
+                        "total_amount": values["total_amount"],
+                        "source": "csv",
+                    })
+                elif import_type == "inventory":
+                    payload.update({
+                        "stock_quantity": values["stock_quantity"],
+                        "minimum_stock": values["minimum_stock"],
+                    })
+                else:
+                    payload.update({
+                        "price": values["price"],
+                        "source": values["source"],
+                    })
+            payloads.append(payload)
+            payload_rows.append(record["row_number"])
+
+        if not payloads:
+            continue
+        try:
+            if import_type == "inventory":
+                (
+                    supabase.table(table)
+                    .upsert(payloads, on_conflict="supermarket_id,product_id")
+                    .execute()
+                )
+            else:
+                supabase.table(table).insert(payloads).execute()
+            processed += len(payloads)
+        except Exception:
+            # A duplicate or invalid row must not discard all otherwise valid rows.
+            for payload, row_number in zip(payloads, payload_rows):
+                try:
+                    if import_type == "inventory":
+                        (
+                            supabase.table(table)
+                            .upsert(
+                                payload,
+                                on_conflict="supermarket_id,product_id",
+                            )
+                            .execute()
+                        )
+                    else:
+                        supabase.table(table).insert(payload).execute()
+                    processed += 1
+                except Exception:
+                    errors.append({
+                        "row": row_number,
+                        "error": "No se pudo guardar esta fila; revisa duplicados y restricciones.",
+                    })
+    return processed, errors
+
+
+def _load_products(supabase, branch_id: int) -> dict[str, int]:
+    response = (
+        supabase.table("products")
+        .select("id, sku")
+        .eq("supermarket_id", branch_id)
+        .limit(10000)
+        .execute()
+    )
+    result = {}
+    for item in response.data or []:
+        sku = str(item.get("sku") or "").strip()
+        if sku:
+            result[sku.casefold()] = int(item["id"])
+    return result
+
+
+def _history(supabase, branch_id: int) -> list[dict]:
+    response = (
+        supabase.table("csv_imports")
+        .select("id, file_name, import_type, status, rows_processed, rows_failed, error_details, created_at")
+        .eq("supermarket_id", branch_id)
+        .order("created_at", desc=True)
+        .limit(100)
+        .execute()
+    )
+    data = response.data or []
+    if not isinstance(data, list):
+        raise ValueError("Respuesta de historial no válida.")
+    return data
+
+
+def _execute_import(supabase, principal: dict, branch_id: int,
+                    file_name: str, import_type: str, valid: list[dict],
+                    validation_errors: list[dict]) -> dict:
+    """Create import audit record, process data, and persist its outcome."""
+    import_log = (
+        supabase.table("csv_imports")
+        .insert({
+            "supermarket_id": branch_id,
+            "uploaded_by": principal.get("user_id"),
+            "file_name": file_name[:255],
+            "import_type": import_type,
+            "status": "processing",
+            "rows_processed": 0,
+            "rows_failed": len(validation_errors),
+            "error_details": validation_errors[:100],
+        })
+        .select("id")
+        .single()
+        .execute()
+    )
+    log_data = getattr(import_log, "data", None) or {}
+    import_id = log_data.get("id")
+    if import_id is None:
+        raise RuntimeError("No se pudo crear el registro de importación.")
+
+    product_by_sku = {}
+    if import_type != "products":
+        product_by_sku = _load_products(supabase, branch_id)
+
+    processed, write_errors = _write_records(
+        supabase, import_type, branch_id, valid, product_by_sku
+    )
+    all_errors = (validation_errors + write_errors)[:100]
+    failed = len(validation_errors) + len(write_errors)
+    status = "completed" if processed > 0 or failed == 0 else "failed"
+    (
+        supabase.table("csv_imports")
+        .update({
+            "status": status,
+            "rows_processed": processed,
+            "rows_failed": failed,
+            "error_details": all_errors or None,
+        })
+        .eq("id", int(import_id))
+        .eq("supermarket_id", branch_id)
+        .execute()
+    )
+    return {
+        "import_id": int(import_id),
+        "processed": processed,
+        "failed": failed,
+        "status": status,
+        "errors": all_errors,
+    }
+
+
+def render_imports_page(supabase, principal: dict,
+                        selected_branches: list[dict[str, Any]]) -> None:
+    """Render CSV upload, permission-aware processing and import history."""
+    st.subheader("Importación de datos CSV")
+    readable = [
+        branch for branch in selected_branches
+        if isinstance(branch, dict)
+        and branch.get("id") is not None
+        and has_permission(principal, "imports.read", branch_id=int(branch["id"]))
+    ]
+    if not readable:
+        st.info("Tu rol no tiene permiso para consultar importaciones en este alcance.")
+        return
+
+    branch_by_label = {
+        f"{branch.get('name') or 'Sucursal'} · #{branch['id']}": branch
+        for branch in readable
+    }
+    if len(readable) > 1:
+        selected_label = st.selectbox(
+            "Sucursal de importación",
+            list(branch_by_label),
+            key="pri_import_branch",
+        )
+        branch = branch_by_label[selected_label]
+    else:
+        branch = readable[0]
+        st.caption(f"Sucursal: {branch.get('name') or 'Sucursal'} · #{branch['id']}")
+    branch_id = int(branch["id"])
+
+    can_log = has_permission(principal, "imports.create", branch_id=branch_id)
+    allowed_types = [
+        key for key, spec in IMPORT_TYPES.items()
+        if can_log and has_permission(
+            principal, spec["permission"], branch_id=branch_id
+        )
+    ]
+
+    if allowed_types:
+        with st.expander("＋ Nueva importación", expanded=True):
+            selected_type = st.selectbox(
+                "Tipo de información",
+                allowed_types,
+                format_func=lambda key: IMPORT_TYPES[key]["label"],
+                key=f"pri_import_type_{branch_id}",
+            )
+            st.caption(IMPORT_TYPES[selected_type]["description"])
+            uploaded = st.file_uploader(
+                "Archivo CSV",
+                type=["csv"],
+                max_upload_size=10,
+                key=f"pri_import_file_{branch_id}_{selected_type}",
+            )
+            if uploaded is not None:
+                try:
+                    frame = parse_csv_bytes(uploaded.getvalue())
+                    valid, validation_errors = validate_dataframe(selected_type, frame)
+                    st.caption(
+                        f"Filas detectadas: {len(frame):,} · "
+                        f"Válidas: {len(valid):,} · "
+                        f"Con errores: {len(validation_errors):,}"
+                    )
+                    st.dataframe(frame.head(10), use_container_width=True, hide_index=True)
+                    if validation_errors:
+                        st.warning("Algunas filas no cumplen el formato. Se omitirán.")
+                        st.dataframe(
+                            pd.DataFrame(validation_errors[:20]),
+                            use_container_width=True,
+                            hide_index=True,
+                        )
+                    confirmed = st.checkbox(
+                        "Confirmo importar las filas válidas en esta sucursal.",
+                        key=f"pri_import_confirm_{branch_id}_{selected_type}",
+                    )
+                    if st.button(
+                        "Procesar importación",
+                        key=f"pri_import_run_{branch_id}_{selected_type}",
+                        disabled=not confirmed or not valid,
+                        type="primary",
+                    ):
+                        try:
+                            result = _execute_import(
+                                supabase,
+                                principal,
+                                branch_id,
+                                uploaded.name,
+                                selected_type,
+                                valid,
+                                validation_errors,
+                            )
+                            if result["status"] == "completed":
+                                st.success(
+                                    f"Importación #{result['import_id']}: "
+                                    f"{result['processed']:,} filas guardadas y "
+                                    f"{result['failed']:,} con errores."
+                                )
+                            else:
+                                st.error(
+                                    f"Importación #{result['import_id']} fallida. "
+                                    "Ninguna fila pudo guardarse."
+                                )
+                            st.rerun()
+                        except Exception:
+                            st.error(
+                                "No se pudo completar la importación. "
+                                "Verifica permisos, productos y restricciones de la sucursal."
+                            )
+                except ValueError as error:
+                    st.error(str(error))
+    else:
+        st.caption(
+            "Tu rol puede consultar el historial, pero no tiene permisos suficientes "
+            "para importar datos en esta sucursal."
+        )
+
+    st.divider()
+    st.subheader("Historial de importaciones")
+    try:
+        history = _history(supabase, branch_id)
+    except Exception:
+        st.error("No se pudo consultar el historial de importaciones.")
+        return
+    if not history:
+        st.info("Todavía no hay importaciones registradas para esta sucursal.")
+        return
+
+    rows = [{
+        "Archivo": item.get("file_name"),
+        "Tipo": IMPORT_TYPES.get(item.get("import_type"), {}).get(
+            "label", item.get("import_type")
+        ),
+        "Estado": item.get("status"),
+        "Filas guardadas": item.get("rows_processed", 0),
+        "Filas con error": item.get("rows_failed", 0),
+        "Fecha": item.get("created_at"),
+    } for item in history]
+    st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+    with st.expander("Ver detalles de errores"):
+        for item in history:
+            details = item.get("error_details") or []
+            if details:
+                st.markdown(f"**{item.get('file_name')} · Importación #{item.get('id')}**")
+                st.dataframe(pd.DataFrame(details), use_container_width=True, hide_index=True)
+
+    st.caption(
+        "Los archivos se procesan en memoria y no se conservan como archivos. "
+        "PRI almacena el historial, los contadores y hasta 100 detalles de error. "
+        "La importación de transacciones individuales se habilitará cuando exista "
+        "un proceso transaccional para registrar encabezado y líneas de venta juntos."
+    )

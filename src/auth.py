@@ -3,6 +3,160 @@ import streamlit as st
 from src.supabase_client import get_supabase_client
 
 
+VALID_PLATFORM_ROLES = {
+    "super_admin",
+    "owner",
+    "manager",
+    "analyst",
+    "employee",
+}
+
+
+def _clear_auth_state():
+    """Remove all authentication-related values from the Streamlit session."""
+    for key in (
+        "user",
+        "profile",
+        "pri_auth_verified",
+        "pri_auth_user_id",
+        "pri_auth_email",
+        "pri_auth_type",
+        "pri_invite_verified",
+        "pri_invite_user_id",
+        "pri_invite_email",
+        "pri_recovery_email",
+        "pri_recovery_code_requested",
+        "pri_commercial_demo_open",
+    ):
+        st.session_state.pop(key, None)
+
+
+def _invalidate_session(supabase):
+    """Fail closed when the current identity or authorization is invalid."""
+    try:
+        supabase.auth.sign_out()
+    except Exception as error:
+        # Local state must still be cleared if the remote sign-out fails.
+        print(f"PRI: no se pudo cerrar la sesión remota: {error}")
+    finally:
+        _clear_auth_state()
+
+
+def _load_authorized_profile(supabase, user_id):
+    """Load fresh profile and verify current organization membership."""
+    profile_response = (
+        supabase.table("profiles")
+        .select("id, full_name, role, is_active, supermarket_id")
+        .eq("id", user_id)
+        .single()
+        .execute()
+    )
+    profile = profile_response.data
+
+    if not profile or str(profile.get("id")) != str(user_id):
+        raise PermissionError("La cuenta no tiene un perfil válido en PRI.")
+
+    if profile.get("is_active") is not True:
+        raise PermissionError("La cuenta de PRI está inactiva.")
+
+    role = str(profile.get("role") or "").strip().lower()
+    if role not in VALID_PLATFORM_ROLES:
+        raise PermissionError("La cuenta tiene un rol de plataforma no válido.")
+
+    if role != "super_admin":
+        memberships_response = (
+            supabase.table("organization_members")
+            .select("organization_id, role")
+            .eq("user_id", str(user_id))
+            .eq("is_active", True)
+            .execute()
+        )
+        memberships = memberships_response.data or []
+        organization_ids = sorted({
+            row.get("organization_id")
+            for row in memberships
+            if row.get("organization_id") is not None
+        })
+
+        if not organization_ids:
+            raise PermissionError(
+                "La cuenta no tiene una membresía activa en PRI."
+            )
+
+        # profiles.role dirige la navegación y organization_members.role
+        # gobierna permisos RLS. Ambos deben coincidir para evitar que una
+        # cuenta tenga una identidad visual y otra autorización efectiva.
+        membership_roles = {
+            str(row.get("role") or "").strip().lower()
+            for row in memberships
+            if row.get("organization_id") is not None
+        }
+        if membership_roles != {role}:
+            raise PermissionError(
+                "El rol del perfil no coincide con el rol de sus membresías."
+            )
+
+        organizations_response = (
+            supabase.table("organizations")
+            .select("id, is_active")
+            .in_("id", organization_ids)
+            .execute()
+        )
+        active_organization_ids = {
+            row.get("id")
+            for row in (organizations_response.data or [])
+            if row.get("is_active") is True
+        }
+
+        if not any(
+            row.get("organization_id") in active_organization_ids
+            for row in memberships
+        ):
+            raise PermissionError(
+                "La cuenta no pertenece a una organización activa en PRI."
+            )
+
+        # Los roles operativos deben conservar al menos una sucursal activa
+        # asignada dentro de una de sus organizaciones activas.
+        if role != "owner":
+            access_response = (
+                supabase.table("user_supermarket_access")
+                .select("supermarket_id")
+                .eq("user_id", str(user_id))
+                .eq("is_active", True)
+                .execute()
+            )
+            supermarket_ids = sorted({
+                row.get("supermarket_id")
+                for row in (access_response.data or [])
+                if row.get("supermarket_id") is not None
+            })
+            if not supermarket_ids:
+                raise PermissionError(
+                    "La cuenta no tiene una sucursal activa asignada en PRI."
+                )
+
+            branches_response = (
+                supabase.table("Supermarkets")
+                .select("id, organization_id, is_active")
+                .in_("id", supermarket_ids)
+                .execute()
+            )
+            valid_branch_ids = {
+                row.get("id")
+                for row in (branches_response.data or [])
+                if row.get("is_active") is True
+                and row.get("organization_id") in active_organization_ids
+            }
+            if not valid_branch_ids:
+                raise PermissionError(
+                    "La cuenta no tiene acceso a una sucursal activa "
+                    "de su organización."
+                )
+
+    return profile
+
+
 def login(email, password, captcha_token):
     if not captcha_token:
         raise Exception("Debes completar la verificación de seguridad.")
@@ -18,46 +172,64 @@ def login(email, password, captcha_token):
     if not user:
         raise Exception("No se pudo autenticar al usuario.")
 
-    profile_response = (
-        supabase.table("profiles")
-        .select("id, full_name, role, is_active, supermarket_id")
-        .eq("id", str(user.id))
-        .single()
-        .execute()
-    )
-    profile = profile_response.data
+    try:
+        profile = _load_authorized_profile(supabase, str(user.id))
+    except Exception:
+        # Do not leave a valid Supabase session behind when PRI authorization
+        # fails after the credentials were accepted.
+        _invalidate_session(supabase)
+        raise
 
-    if not profile or not profile["is_active"]:
-        supabase.auth.sign_out()
-        raise Exception("Tu cuenta está inactiva o no tiene perfil autorizado.")
-
-    # El Super Admin es una cuenta global y no necesita membresía de organización.
-    # Todos los demás usuarios deben tener al menos una membresía activa en PRI.
-    if str(profile.get("role", "")).strip().lower() != "super_admin":
-        membership_response = (
-            supabase.table("organization_members")
-            .select("organization_id")
-            .eq("user_id", str(user.id))
-            .eq("is_active", True)
-            .limit(1)
-            .execute()
-        )
-
-        if not membership_response.data:
-            supabase.auth.sign_out()
-            raise Exception(
-                "Tu cuenta no tiene una membresía activa en ninguna organización. "
-                "Contacta al Super Admin de PRI."
-            )
-
-    st.session_state["user"] = {"id": str(user.id), "email": user.email}
+    st.session_state["user"] = {
+        "id": str(user.id),
+        "email": user.email or email
+    }
     st.session_state["profile"] = profile
+
+
+def validate_session(supabase=None):
+    """
+    Revalidate identity and authorization against Supabase on every app rerun.
+
+    Streamlit session-state values are only a cache; they are never treated as
+    the source of truth for the authenticated user or current account status.
+    """
+    cached_user = st.session_state.get("user") or {}
+    cached_profile = st.session_state.get("profile") or {}
+
+    if not cached_user.get("id") or not cached_profile.get("id"):
+        return False
+
+    supabase = supabase or get_supabase_client()
+
+    try:
+        auth_response = supabase.auth.get_user()
+        auth_user = getattr(auth_response, "user", None)
+        authenticated_user_id = str(getattr(auth_user, "id", "") or "")
+
+        if (
+            not authenticated_user_id
+            or authenticated_user_id != str(cached_user.get("id"))
+            or authenticated_user_id != str(cached_profile.get("id"))
+        ):
+            raise PermissionError("La sesión autenticada no coincide con el perfil.")
+
+        profile = _load_authorized_profile(supabase, authenticated_user_id)
+
+        st.session_state["user"] = {
+            "id": authenticated_user_id,
+            "email": getattr(auth_user, "email", None)
+            or cached_user.get("email", "")
+        }
+        st.session_state["profile"] = profile
+        return True
+
+    except Exception as error:
+        print(f"PRI: sesión rechazada durante la revalidación: {error}")
+        _invalidate_session(supabase)
+        return False
 
 
 def logout():
     supabase = get_supabase_client()
-    supabase.auth.sign_out()
-    st.session_state.pop("user", None)
-    st.session_state.pop("profile", None)
-    st.session_state.pop("pri_invite_verified", None)
-    st.session_state.pop("pri_invite_user_id", None)
+    _invalidate_session(supabase)

@@ -4,11 +4,12 @@
 
 ### Inteligencia comercial para el retail panameño
 
-**PRI** es una plataforma SaaS en desarrollo para centralizar, analizar y convertir datos comerciales en información útil para la toma de decisiones.
+**PRI** es una plataforma SaaS multiempresa en desarrollo para centralizar, analizar y convertir datos comerciales en información útil para la toma de decisiones.
 
-[![Python](https://img.shields.io/badge/Python-3.x-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Streamlit](https://img.shields.io/badge/Streamlit-1.67.0-FF4B4B?logo=streamlit&logoColor=white)](https://streamlit.io/)
 [![Supabase](https://img.shields.io/badge/Supabase-Backend-3FCF8E?logo=supabase&logoColor=white)](https://supabase.com/)
+[![Docker](https://img.shields.io/badge/Docker-Portable-2496ED?logo=docker&logoColor=white)](https://www.docker.com/)
 [![License](https://img.shields.io/badge/Estado-En%20desarrollo-orange)](#estado-del-proyecto)
 
 </div>
@@ -19,9 +20,7 @@
 
 Panama Retail Intelligence nace con el objetivo de ofrecer a supermercados y empresas del sector retail en Panamá una plataforma para gestionar información operativa y comprender mejor el comportamiento de sus negocios.
 
-La visión de PRI es evolucionar hacia un ecosistema de inteligencia empresarial con analítica avanzada, automatización e inteligencia artificial.
-
-La plataforma se está construyendo como un servicio **multiempresa (multi-tenant)**: distintas organizaciones podrán trabajar en un mismo entorno manteniendo separados sus datos y accesos.
+PRI se construye como un servicio **multiempresa (multi-tenant)**: distintas organizaciones trabajan en una misma plataforma manteniendo separados sus datos y accesos mediante controles de aplicación y PostgreSQL Row Level Security (RLS).
 
 ## 🎯 Objetivos
 
@@ -29,23 +28,23 @@ La plataforma se está construyendo como un servicio **multiempresa (multi-tenan
 - Facilitar el análisis de ventas, productos e inventario.
 - Proporcionar indicadores para apoyar decisiones comerciales.
 - Administrar usuarios, roles y permisos de forma controlada.
-- Proteger la información de cada organización mediante controles de acceso.
-- Incorporar progresivamente capacidades de analítica e inteligencia artificial.
+- Proteger la información de cada organización.
+- Incorporar analítica avanzada e inteligencia artificial de manera controlada.
 
 ## 🧩 Módulos y capacidades
 
 ### Centro de Control PRI
 
-Área administrativa global reservada al **Super Admin** de la plataforma. Desde aquí se construyen y administran las capacidades centrales de PRI:
+Área administrativa global reservada al **Super Admin** de la plataforma:
 
 - Panel general de administración.
 - Gestión de organizaciones.
 - Gestión de supermercados y sucursales.
 - Gestión centralizada de cuentas de usuario.
 - Consulta y asignación de roles organizacionales.
-- Bases para la administración de suscripciones, configuración e infraestructura.
+- Administración de capacidades centrales de PRI.
 
-> La gestión de cuentas de usuario de la plataforma corresponde exclusivamente al Super Admin. Los propietarios de organizaciones no crean, invitan ni administran cuentas de usuario desde PRI.
+> La gestión de cuentas de usuario corresponde exclusivamente al Super Admin. Los propietarios de organizaciones no crean, invitan ni administran cuentas de usuario desde PRI.
 
 ### Acceso y autenticación
 
@@ -53,29 +52,27 @@ La plataforma se está construyendo como un servicio **multiempresa (multi-tenan
 - Verificación de seguridad con Cloudflare Turnstile.
 - Invitaciones de usuarios por correo electrónico.
 - Configuración de contraseña al aceptar una invitación.
-- Solicitud de enlace para restablecer una contraseña.
-- Validación del perfil y del estado activo antes de permitir el acceso.
+- Recuperación de contraseña mediante correo y código.
+- Validación del perfil, estado activo y membresía antes de permitir el acceso.
 
-**Flujo de alta de usuarios:** el Super Admin registra al usuario desde el Centro de Control. Supabase envía un correo de invitación y la persona establece su contraseña mediante el enlace recibido. Si la cuenta ya existe y necesita configurar o recuperar su contraseña, puede utilizar la opción «¿Olvidaste tu contraseña?» en la pantalla de acceso.
+**Flujo de alta:** el Super Admin registra al usuario desde el Centro de Control. Supabase envía una invitación por correo y la persona establece su contraseña mediante el enlace recibido. La URL de retorno debe estar autorizada en la configuración de Supabase Auth.
 
 ### Organizaciones, sucursales y permisos
 
 La arquitectura contempla organizaciones con una o varias sucursales y miembros con roles organizacionales.
 
-Roles organizacionales previstos:
-
-| Rol | Alcance |
+| Rol | Alcance general |
 |---|---|
 | Owner | Propietario de la organización |
 | Manager | Administración operativa |
 | Analyst | Análisis de información |
 | Employee | Operaciones asignadas |
 
-Los permisos efectivos deben determinarse en el backend y en la base de datos; ocultar una opción en la interfaz no sustituye un control de autorización.
+Los permisos efectivos se determinan en el backend y en PostgreSQL RLS. Los Owners con `organization.manage` pueden actualizar la configuración de su propia organización; con `branches.manage` pueden crear y actualizar sus sucursales. No pueden administrar organizaciones o sucursales de otros clientes. La eliminación física de sucursales y la administración de cuentas de usuario permanecen reservadas al Super Admin. Ocultar una opción en la interfaz no sustituye un control de autorización.
 
 ### Inteligencia comercial
 
-La visión funcional incluye:
+La plataforma contempla capacidades para:
 
 - Análisis de ventas e ingresos.
 - Rendimiento por producto y departamento.
@@ -86,11 +83,20 @@ La visión funcional incluye:
 
 La disponibilidad de cada función depende de su estado de implementación y validación.
 
-### PRI AI — visión futura
+### PRI AI — inteligencia interna
 
-**PRI AI** será el componente de inteligencia artificial interno de la plataforma, orientado a apoyar al Super Admin en tareas como diagnóstico técnico, análisis del estado de PRI y automatización controlada.
+**PRI AI** es el componente de inteligencia artificial interno de la plataforma. Está separado de las funciones de inteligencia empresarial que PRI pueda ofrecer a las organizaciones clientes.
 
-PRI AI será independiente de las funciones de inteligencia empresarial que puedan ofrecerse a las organizaciones clientes. Su implementación se abordará después de consolidar y validar las capacidades centrales del Centro de Control.
+La implementación actual incluye:
+
+- Orquestación de conversaciones y contexto autorizado.
+- Integración con Google Gemini mediante una interfaz de proveedores.
+- Selección central del modelo por el Super Admin.
+- Herramientas de consulta con lista permitida y validación de permisos.
+- Consultas de solo lectura sobre información autorizada.
+- Límites de mensajes, historial y ejecución de herramientas.
+
+PRI AI no debe ejecutar SQL arbitrario, código Python arbitrario ni operaciones de escritura. Cada herramienta vuelve a comprobar la identidad y los permisos antes de consultar datos. Su comportamiento y controles siguen sujetos a pruebas de seguridad y validación operativa.
 
 ## 🏗️ Arquitectura tecnológica
 
@@ -101,49 +107,69 @@ PRI AI será independiente de las funciones de inteligencia empresarial que pued
 | Autenticación | Supabase Auth | Identidad, sesiones e invitaciones |
 | Autorización | PostgreSQL RLS + lógica de aplicación | Separación de datos y permisos |
 | Verificación anti-bots | Cloudflare Turnstile | Protección del inicio de sesión |
+| Inteligencia artificial | Google Gemini | Proveedor actual de PRI AI |
+| Contenedores | Docker | Empaquetado portable de la aplicación |
 | Repositorio | GitHub | Código fuente y control de versiones |
-| Despliegue actual | Streamlit Community Cloud | Publicación de la aplicación |
+| Despliegue actual | Streamlit Community Cloud | Publicación actual de la aplicación |
+| Despliegue futuro | Plataforma de contenedores en la nube | Pendiente de selección y validación |
 
 ### Enfoque multi-tenant y seguridad
 
-PRI utiliza una arquitectura de base de datos compartida con separación lógica por organización y sucursal. El diseño contempla controles como:
+PRI utiliza una arquitectura de base de datos compartida con separación lógica por organización y sucursal. El diseño contempla:
 
-- Identificación de organizaciones y sucursales.
 - Relaciones entre usuarios, organizaciones y sucursales.
 - Roles y permisos organizacionales.
 - Row Level Security (RLS) en PostgreSQL.
-- Uso de credenciales administrativas para operaciones privilegiadas.
 - Validación de acceso en el backend.
+- Credenciales administrativas reservadas para operaciones privilegiadas del servidor.
+- Registros de auditoría para operaciones contempladas por el sistema.
 
-La arquitectura y las políticas de seguridad continúan en desarrollo y deben superar pruebas de aislamiento entre organizaciones antes de considerarse listas para producción. La presencia de RLS no debe interpretarse, por sí sola, como certificación de seguridad.
+RLS está habilitado en las 17 tablas del esquema `public`, y `anon` no tiene privilegios de lectura ni escritura sobre ellas. La migración `20261130031007_move_pri_rls_helpers_to_private_schema` centralizó los helpers de autorización en `private`; `20261130040333_owner_org_branch_permissions` alineó las políticas de organizaciones y sucursales con RBAC; y `20261130041005_rls_policy_performance` optimizó políticas e índices. Se probaron transaccionalmente dos Owners de organizaciones distintas: cada uno pudo actualizar su propia organización y sucursal (1 fila) y no pudo actualizar las del otro tenant (0 filas). También se verificó aislamiento de lectura y actualización en siete tablas comerciales (`products`, `sales`, `sale_items`, `daily_sales`, `inventory`, `price_history` y `csv_imports`), además de rechazos de INSERT cross-tenant. Todas las pruebas usaron fixtures y `ROLLBACK`, sin dejar cambios persistentes. La revisión actual de seguridad y rendimiento está documentada en [security-performance-review-2026-11-30.md](supabase/documentation/security-performance-review-2026-11-30.md). La matriz CRUD completa para todos los roles todavía requiere pruebas adicionales.
 
-## 📁 Estructura del repositorio
-
-Estructura principal conocida del proyecto:
+## 📁 Estructura principal del repositorio
 
 ```text
 panama-retail-intelligence/
+├── .github/
+├── data/
+│   ├── raw/
+│   └── processed/
+├── docker/
+│   └── entrypoint.py
+├── migrations/
 ├── src/
+│   ├── pri_ai_core/
+│   │   ├── providers/
+│   │   ├── context.py
+│   │   ├── orchestrator.py
+│   │   ├── security.py
+│   │   ├── settings.py
+│   │   └── tools.py
 │   ├── auth.py
 │   ├── login_view.py
+│   ├── pri_ai.py
 │   ├── super_admin.py
+│   ├── workspace.py
 │   ├── supabase_client.py
 │   └── turnstile.py
+├── tests/
+├── Dockerfile
 ├── dashboard.py
-├── requirements.txt
-└── README.md
+├── main.py
+└── requirements.txt
 ```
 
-Los módulos de `src/` separan responsabilidades de autenticación, interfaz de acceso, administración, conexión con Supabase y verificación de seguridad.
+Los archivos CSV de data/raw/ y data/processed/ incluyen datos de demostración utilizados por la aplicación. Se conservan en el repositorio y en la imagen Docker mientras formen parte del comportamiento actual de PRI.
 
-## ⚙️ Ejecución local
+## ⚙️ Ejecución local con Python
 
 ### 1. Requisitos
 
-- Python 3.x compatible con las dependencias del proyecto.
+- Python 3.13.
 - Git.
 - Un proyecto de Supabase configurado.
-- Claves de Cloudflare Turnstile para habilitar la verificación de acceso.
+- Claves de Cloudflare Turnstile para habilitar el inicio de sesión.
+- Una clave de Google Gemini para utilizar PRI AI.
 
 ### 2. Clonar el repositorio
 
@@ -152,7 +178,7 @@ git clone https://github.com/abnerballesteros7/panama-retail-intelligence.git
 cd panama-retail-intelligence
 ```
 
-### 3. Crear un entorno virtual (recomendado)
+### 3. Crear y activar un entorno virtual
 
 Windows:
 
@@ -164,27 +190,26 @@ python -m venv .venv
 Linux / macOS:
 
 ```bash
-python -m venv .venv
+python3.13 -m venv .venv
 source .venv/bin/activate
 ```
 
 ### 4. Instalar dependencias
 
 ```bash
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
-Dependencias principales fijadas actualmente:
+Dependencias fijadas actualmente:
 
-- `streamlit==1.67.0`
-- `pandas==3.1.1`
-- `supabase==2.34.1`
+- streamlit==1.67.0
+- pandas==3.1.1
+- supabase==2.34.1
+- google-genai==3.6.1
 
-### 5. Configurar secretos
+### 5. Configurar secretos locales
 
-Crear el archivo `.streamlit/secrets.toml` en el entorno local. No subir este archivo al repositorio.
-
-Ejemplo de estructura:
+Crear .streamlit/secrets.toml. No subir este archivo al repositorio.
 
 ```toml
 SUPABASE_URL = "https://TU-PROYECTO.supabase.co"
@@ -193,57 +218,152 @@ SUPABASE_SERVICE_ROLE_KEY = "TU_SERVICE_ROLE_KEY"
 
 APP_URL = "http://localhost:8501/"
 TURNSTILE_SITE_KEY = "TU_TURNSTILE_SITE_KEY"
+
+GEMINI_API_KEY = "TU_GEMINI_API_KEY"
+GEMINI_MODEL = "gemini-3.8-flash"
+GEMINI_FALLBACK_MODEL = "gemini-3.5-flash-lite"
+PRI_AI_PROVIDER = "gemini"
 ```
 
-La clave `SUPABASE_SERVICE_ROLE_KEY` es altamente privilegiada: debe permanecer únicamente en los secretos del servidor y nunca exponerse en el navegador, repositorio o código entregado al usuario. En producción, configura las mismas variables en los secretos de Streamlit Community Cloud.
+SUPABASE_SERVICE_ROLE_KEY es una credencial altamente privilegiada. Debe permanecer exclusivamente en el entorno servidor. Nunca debe enviarse al navegador, incluirse en el repositorio ni compartirse en mensajes.
 
-Para que las invitaciones y los enlaces de recuperación regresen correctamente a la aplicación, configura la URL de la aplicación y las URL permitidas de redirección en **Supabase → Authentication → URL Configuration**. La URL de producción actual es:
+Las variables de Gemini son necesarias para utilizar PRI AI; la aplicación puede iniciar sin ellas, pero la función de IA no estará disponible. Configura las URL de invitación y recuperación permitidas en **Supabase → Authentication → URL Configuration**, y registra el dominio utilizado en Cloudflare Turnstile.
 
-`https://panama-retail-intelligence.streamlit.app/`
-
-Configura también las claves de Turnstile correspondientes al dominio utilizado.
-
-### 6. Ejecutar
+### 6. Ejecutar Streamlit
 
 ```bash
 python -m streamlit run dashboard.py
 ```
 
-La aplicación local estará disponible normalmente en `http://localhost:8501`.
+La aplicación estará disponible normalmente en http://localhost:8501.
 
-## ☁️ Despliegue
+## 🐳 Ejecución con Docker
 
-El entorno publicado actualmente utiliza Streamlit Community Cloud y está conectado al repositorio de GitHub:
+La imagen Docker es independiente del proveedor de nube. Puede ejecutarse localmente y servir como base para un despliegue posterior en cualquier plataforma compatible con contenedores.
+
+### Requisitos
+
+- Docker Engine o Docker Desktop.
+- Variables de entorno de Supabase.
+- Claves de servicios opcionales según las funciones que se quieran habilitar.
+
+### 1. Crear el archivo de variables
+
+Crear un archivo local llamado .env.docker en la raíz del proyecto. Este archivo está excluido de Git y del contexto de construcción Docker.
+
+```dotenv
+SUPABASE_URL=https://TU-PROYECTO.supabase.co
+SUPABASE_KEY=TU_CLAVE_PUBLICA_O_ANON
+SUPABASE_SERVICE_ROLE_KEY=TU_SERVICE_ROLE_KEY
+
+APP_URL=http://localhost:8501/
+TURNSTILE_SITE_KEY=TU_TURNSTILE_SITE_KEY
+
+GEMINI_API_KEY=TU_GEMINI_API_KEY
+GEMINI_MODEL=gemini-3.8-flash
+GEMINI_FALLBACK_MODEL=gemini-3.5-flash-lite
+PRI_AI_PROVIDER=gemini
+```
+
+El punto de entrada Docker exige las tres variables de Supabase: SUPABASE_URL, SUPABASE_KEY y SUPABASE_SERVICE_ROLE_KEY. Las variables de Turnstile y Gemini son opcionales para el arranque, pero sus funciones no estarán disponibles si faltan las claves correspondientes.
+
+No uses credenciales reales en ejemplos, imágenes, registros compartidos ni comandos guardados en el historial de la terminal.
+
+### 2. Construir la imagen
+
+```bash
+docker build -t pri:local .
+```
+
+### 3. Iniciar el contenedor
+
+```bash
+docker run -d \
+  --name pri-app \
+  --env-file .env.docker \
+  -p 8501:8501 \
+  pri:local
+```
+
+Abrir http://localhost:8501.
+
+### 4. Verificar el estado y los registros
+
+```bash
+docker ps
+docker logs pri-app
+docker inspect --format='{{.State.Health.Status}}' pri-app
+```
+
+La imagen incluye una comprobación de salud HTTP contra el endpoint de salud de Streamlit. El proceso se ejecuta como usuario no-root pri (UID 10001).
+
+### 5. Detener y eliminar el contenedor
+
+```bash
+docker rm -f pri-app
+```
+
+La imagen local permanece disponible hasta eliminarla explícitamente con docker rmi pri:local.
+
+### Secretos y despliegue
+
+El punto de entrada crea .streamlit/secrets.toml al iniciar el contenedor, a partir de las variables inyectadas en tiempo de ejecución. El archivo se crea con permisos restrictivos y no se incorpora a la imagen durante la construcción.
+
+En una plataforma de contenedores, configura las variables mediante el gestor de secretos o la configuración segura del servicio. No copies .env.docker a la imagen ni lo subas a GitHub.
+
+## ☁️ Despliegue actual y futuro
+
+La aplicación publicada actualmente utiliza Streamlit Community Cloud:
 
 **Aplicación:** https://panama-retail-intelligence.streamlit.app/
 
-Los cambios enviados a la rama principal pueden activar un nuevo despliegue. Las credenciales y demás secretos deben configurarse desde la administración de la aplicación, nunca dentro del código fuente.
+Docker se está preparando como formato portable de despliegue. La infraestructura de nube futura todavía no está desplegada ni debe considerarse operativa. La selección de proveedor, registro de imágenes, redes, dominios, monitoreo, copias de seguridad y recuperación se abordará después de completar las validaciones técnicas y de seguridad.
 
 ## 🔐 Consideraciones de seguridad
 
 - No guardar contraseñas ni claves privadas en GitHub.
-- No compartir la clave `service_role` de Supabase.
-- Mantener habilitadas y revisar las políticas RLS de las tablas que contienen datos de clientes.
+- No compartir la clave service_role de Supabase.
+- Mantener RLS habilitado y revisar las políticas de cada tabla con datos de clientes.
 - Validar en el servidor las operaciones privilegiadas y los permisos de cada usuario.
 - Probar explícitamente que un usuario de una organización no pueda consultar ni modificar datos de otra.
 - Revisar los registros de auditoría y los procedimientos de recuperación antes de operaciones sensibles.
-- Utilizar datos de prueba mientras se completan las validaciones de seguridad.
+- Usar datos de prueba mientras se completan las validaciones.
+- No considerar una prueba unitaria como sustituto de una prueba real de autorización y aislamiento multiempresa.
+
+## 🧪 Pruebas automatizadas
+
+Las pruebas se encuentran en tests/. Se pueden ejecutar en un entorno con las dependencias del proyecto y pytest instalados:
+
+```bash
+python -m pip install pytest
+python -m pytest -q
+```
+
+Las pruebas automatizadas cubren contratos y comportamientos de la aplicación, incluidos componentes de PRI AI y validación de configuración Docker. Las pruebas locales no certifican conectividad de producción, políticas RLS remotas ni el flujo real de correo de Supabase.
 
 ## 🗺️ Estado del proyecto
 
-**Estado general: desarrollo activo.**
+**Estado general: desarrollo activo; no está declarado listo para producción.**
 
-PRI está evolucionando desde su prototipo de análisis comercial hacia una plataforma SaaS multiempresa. El Centro de Control, la autenticación, la administración de organizaciones y la gestión centralizada de usuarios forman parte del trabajo actual.
+### Etapas completadas y verificadas
 
-Antes de considerar el producto listo para clientes en producción, quedan tareas de validación y consolidación, entre ellas:
+- **Base técnica y Docker:** imagen local `pri:local-test` construida y verificada; suite de pruebas de la etapa base completada.
+- **Identidad y autenticación:** etapa 2 cerrada. La suite de GitHub Actions ejecutó 78 pruebas correctamente. El flujo de invitaciones, configuración de contraseña, inicio y cierre de sesión también fue probado manualmente.
+- **Corrección de permisos de organizaciones y sucursales:** PR [#15](https://github.com/abnerballesteros7/panama-retail-intelligence/pull/15) fusionada. La migración de RLS está aplicada en Supabase y se validó el aislamiento de dos Owners mediante transacciones con `ROLLBACK`.
+- **PRI AI:** cuenta con implementación de orquestación, proveedor Gemini, controles de herramientas y selección central del modelo; continúa su validación de seguridad y operación.
+- **Workspace operativo inicial:** se incorporó navegación por rol y vistas de solo lectura para ventas, inventario, productos, importaciones, precios y organización. Las páginas comerciales se muestran según permisos por sucursal; la sección Organización requiere `organization.manage`. El acceso a datos usa el cliente autenticado y permanece sujeto a RLS. Las pruebas offline cubren la matriz de navegación y la agregación diaria sin `FutureWarning`; la validación visual y funcional con cuentas Manager, Analyst y Employee y datos operativos representativos sigue pendiente.
 
-- Completar y verificar el flujo de invitaciones y recuperación de contraseñas.
-- Finalizar las pruebas de aislamiento multiempresa y RLS.
-- Completar las funciones del Centro de Control, incluidas suscripciones y auditoría global.
-- Desarrollar y validar los dashboards de los roles organizacionales.
-- Establecer pruebas, monitoreo, copias de seguridad y procedimientos de recuperación.
+### Trabajo pendiente antes de producción
 
-Este README describe el estado y la dirección del proyecto; no constituye una certificación de que todas las funciones estén terminadas o listas para producción.
+- Completar la auditoría integral de lectura y escritura RLS para todas las tablas y roles, incluyendo pruebas de aislamiento multiempresa más amplias.
+- Completar los flujos de escritura/importación y las acciones de gestión de organización/sucursales; el workspace actual es una primera versión de consulta.
+- Validar PRI AI con permisos y datos de prueba representativos y completar sus pruebas de seguridad.
+- Resolver la configuración de correo de producción: el SMTP actual permanece en modo sandbox hasta verificar un dominio remitente.
+- Configurar monitoreo, copias de seguridad y procedimientos de recuperación.
+- Completar la preparación y validación de la infraestructura de producción en Azure.
+- Ejecutar pruebas integrales del contenedor con servicios reales de prueba antes del despliegue.
+
+Este README describe el estado conocido y las validaciones realizadas; no constituye una certificación de que todas las funciones estén terminadas o listas para producción.
 
 ## 🌎 Visión
 

@@ -1,0 +1,38 @@
+# Git metadata and CI configuration
+.git
+.github
+.gitignore
+
+# Python caches and test artifacts
+**/__pycache__
+**/*.py[cod]
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+htmlcov
+tests/
+
+# Local environments and secrets
+.venv
+venv
+env
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+**/secrets.toml
+
+# Editor and operating-system files
+.vscode
+.idea
+.DS_Store
+Thumbs.db
+
+# Documentation and deployment-only assets
+README.md
+migrations/
+
+# Local logs and generated reports
+*.log
+reports/
