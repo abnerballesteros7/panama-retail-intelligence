@@ -174,27 +174,40 @@ def _render_movement_form(supabase, branch_id: int, products: list[dict]) -> Non
                 )
 
 
-def _render_minimum_stock_form(supabase, branch_id: int, products: list[dict]) -> None:
+def _render_minimum_stock_form(
+    supabase, branch_id: int, products: list[dict], inventory_rows: list[dict]
+) -> None:
     options = _product_options(products)
     if not options:
         return
+    current_by_product = {
+        int(row["product_id"]): float(row.get("minimum_stock") or 0)
+        for row in inventory_rows
+    }
     with st.expander("⚙ Configurar mínimos de reposición", expanded=False):
-        with st.form(f"pri_inventory_minimum_{branch_id}"):
-            label = st.selectbox("Producto", list(options), key=f"pri_minimum_product_{branch_id}")
+        label = st.selectbox(
+            "Producto",
+            list(options),
+            key=f"pri_minimum_product_{branch_id}",
+        )
+        product_id = int(options[label]["id"])
+        current_minimum = current_by_product.get(product_id, 0.0)
+        with st.form(f"pri_inventory_minimum_{branch_id}_{product_id}"):
+            st.caption(f"Mínimo configurado actualmente: {current_minimum:g}")
             minimum = st.number_input(
-                "Stock mínimo",
+                "Nuevo stock mínimo",
                 min_value=0.0,
-                value=0.0,
+                value=current_minimum,
                 step=1.0,
                 format="%.3f",
-                key=f"pri_minimum_value_{branch_id}",
+                key=f"pri_minimum_value_{branch_id}_{product_id}",
             )
             submitted = st.form_submit_button("Guardar mínimo", use_container_width=True)
         if submitted:
             try:
                 payload = {
                     "supermarket_id": branch_id,
-                    "product_id": int(options[label]["id"]),
+                    "product_id": product_id,
                     "minimum_stock": str(validate_inventory_payload(0, minimum)["minimum_stock"]),
                 }
                 supabase.table("inventory").upsert(
@@ -243,7 +256,7 @@ def render_inventory_page(
 
     if can_update:
         _render_movement_form(supabase, branch_id, products)
-        _render_minimum_stock_form(supabase, branch_id, products)
+        _render_minimum_stock_form(supabase, branch_id, products, inventory)
 
     product_by_id = {int(item["id"]): item for item in products}
     rows = []
