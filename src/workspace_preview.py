@@ -122,10 +122,9 @@ def _render_overview(role: str, permissions: set[str]) -> None:
     columns = st.columns(min(4, len(metrics)))
     for index, (label, value, detail) in enumerate(metrics):
         with columns[index % len(columns)]:
-            with st.container(border=True):
-                st.caption(label)
-                st.subheader(value)
-                st.caption(detail)
+            st.caption(label)
+            st.subheader(value)
+            st.caption(detail)
 
     if "sales.read" in permissions:
         frame = pd.DataFrame(SAMPLE_SALES)
@@ -187,8 +186,30 @@ def show_workspace_preview() -> None:
     """Render a safe customer-workspace preview using synthetic data only."""
     st.markdown(
         """
-        <div style="padding:14px 18px;border:1px solid #8B6B2B;border-radius:12px;
-                    background:rgba(139,107,43,.12);margin-bottom:18px;">
+        <style>
+        .main .block-container {
+            max-width: 1600px !important;
+            padding: .2rem 1.45rem 1.5rem !important;
+        }
+        [data-testid="stVerticalBlock"] { gap: .65rem !important; }
+        [data-testid="stHorizontalBlock"] { gap: .8rem !important; }
+        [data-testid="stDataFrame"] {
+            border: 0 !important;
+            border-radius: 9px !important;
+            padding: 0 !important;
+        }
+        [data-testid="stRadio"] [role="radiogroup"] { gap: .35rem !important; }
+        h1 { margin: .35rem 0 .15rem !important; font-size: 1.8rem !important; }
+        h2, h3 { margin-top: .6rem !important; margin-bottom: .35rem !important; }
+        hr { margin: .45rem 0 !important; }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        """
+        <div style="padding:9px 13px;border:1px solid #8B6B2B;border-radius:9px;
+                    background:rgba(139,107,43,.10);margin-bottom:9px;">
           <div style="font-size:11px;font-weight:850;letter-spacing:1.5px;color:#E8BE69;">
             MODO DEMOSTRACIÓN · SOLO SUPER ADMIN
           </div>
@@ -205,7 +226,7 @@ def show_workspace_preview() -> None:
         "a cada usuario de una organización."
     )
 
-    left, right = st.columns([1, 2])
+    left, right = st.columns([1, 2], gap="small")
     with left:
         role = st.selectbox(
             "Simular rol",
@@ -234,5 +255,4 @@ def show_workspace_preview() -> None:
         horizontal=True,
         key=f"pri_workspace_preview_page_{role}",
     )
-    st.divider()
     _render_page(page, role, permissions, branch)
