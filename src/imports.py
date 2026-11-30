@@ -824,6 +824,6 @@ def render_imports_page(supabase, principal: dict,
     st.caption(
         "Los archivos se procesan en memoria y no se conservan como archivos. "
         "PRI almacena el historial, los contadores y hasta 100 detalles de error. "
-        "La importación de transacciones individuales se habilitará cuando exista "
-        "un proceso transaccional para registrar encabezado y líneas de venta juntos."
+        "Las ventas individuales se registran por ticket mediante una operación atómica: "
+        "si una línea falla, el ticket completo se revierte."
     )
