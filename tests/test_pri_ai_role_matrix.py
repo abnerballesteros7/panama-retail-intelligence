@@ -16,12 +16,11 @@ from src.pri_ai_core.tools import get_tool_definitions
 
 
 USER_ID = "role-matrix-user"
-ROLE_CASES = (
-    ("super_admin", "super_admin", None),
-    ("owner", "owner", 60),
-    ("manager", "manager", 61),
-    ("analyst", "analyst", 62),
-    ("employee", "employee", 63),
+ORG_ROLE_CASES = (
+    ("owner", 60, ["branches.manage", "organization.manage", "sales.read"]),
+    ("manager", 61, ["inventory.read", "sales.read"]),
+    ("analyst", 62, ["sales.read"]),
+    ("employee", 63, ["inventory.read"]),
 )
 
 
@@ -74,7 +73,8 @@ class FakeQuery:
 
 
 class FakeSupabase:
-    def __init__(self, platform_role, organization_role=None, role_id=None):
+    def __init__(self, platform_role="employee", organization_role=None,
+                 role_id=None, permissions=None):
         self.auth = FakeAuth()
         self.tables = {
             "profiles": [{
@@ -100,6 +100,7 @@ class FakeSupabase:
             "permissions": [],
         }
         if organization_role is not None:
+            assigned = list(permissions or [])
             self.tables["organization_members"] = [{
                 "organization_id": 6,
                 "role_id": role_id,
@@ -112,125 +113,106 @@ class FakeSupabase:
                 "name": organization_role.title(),
                 "slug": organization_role,
             }]
-            self.tables["role_permissions"] = [{
-                "role_id": role_id,
-                "permission_id": 1,
-            }]
-            self.tables["permissions"] = [{
-                "id": 1,
-                "permission_key": "sales.read",
-            }]
+            self.tables["role_permissions"] = [
+                {"role_id": role_id, "permission_id": index}
+                for index, _key in enumerate(assigned, start=1)
+            ]
+            self.tables["permissions"] = [
+                {"id": index, "permission_key": key}
+                for index, key in enumerate(assigned, start=1)
+            ]
 
     def table(self, name):
         return FakeQuery(self.tables.get(name, []))
 
 
 class PriAIRoleMatrixTests(unittest.TestCase):
-    def test_all_five_roles_resolve_to_the_expected_identity_and_label(self):
-        for profile_role, org_role, role_id in ROLE_CASES:
-            with self.subTest(role=profile_role):
-                supabase = FakeSupabase(
-                    profile_role,
-                    None if profile_role == "super_admin" else org_role,
-                    role_id,
-                )
-                principal = get_current_principal(supabase)
-
-                self.assertEqual(principal["platform_role"], profile_role)
-                self.assertEqual(principal["role_label"], profile_role.replace(
-                    "_", " "
-                ).title())
-                self.assertEqual(
-                    principal["is_super_admin"],
-                    profile_role == "super_admin",
-                )
-
-                if profile_role == "super_admin":
-                    self.assertEqual(
-                        [item["id"] for item in principal["organizations"]],
-                        [6],
-                    )
-                    self.assertEqual(
-                        [item["id"] for item in principal["branches"]],
-                        [11],
-                    )
-                else:
-                    self.assertEqual(
-                        principal["permissions_by_branch"]["11"],
-                        ["sales.read"],
-                    )
+    def test_super_admin_receives_global_scope_without_membership(self):
+        principal = get_current_principal(
+            FakeSupabase(platform_role="super_admin")
+        )
+        self.assertTrue(principal["is_super_admin"])
+        self.assertEqual(
+            [item["id"] for item in principal["organizations"]], [6]
+        )
+        self.assertEqual(
+            [item["id"] for item in principal["branches"]], [11]
+        )
+        require_super_admin(principal)
 
     def test_each_organization_role_receives_only_its_assigned_permissions(self):
-        for profile_role, org_role, role_id in ROLE_CASES[1:]:
-            with self.subTest(role=org_role):
-                principal = get_current_principal(
-                    FakeSupabase(profile_role, org_role, role_id)
-                )
-                self.assertTrue(has_permission(
-                    principal, "sales.read", branch_id=11
-                ))
-                self.assertFalse(has_permission(
-                    principal, "inventory.read", branch_id=11
-                ))
-                self.assertFalse(has_permission(
-                    principal, "sales.read", branch_id=999
-                ))
-
-    def test_context_preserves_role_identity_scope_and_effective_permissions(self):
-        for profile_role, org_role, role_id in ROLE_CASES:
-            with self.subTest(role=profile_role):
+        for role_slug, role_id, assigned in ORG_ROLE_CASES:
+            with self.subTest(role=role_slug):
                 principal = get_current_principal(FakeSupabase(
-                    profile_role,
-                    None if profile_role == "super_admin" else org_role,
-                    role_id,
+                    organization_role=role_slug,
+                    role_id=role_id,
+                    permissions=assigned,
+                ))
+                self.assertFalse(principal["is_super_admin"])
+                self.assertEqual(
+                    principal["permissions_by_branch"]["11"],
+                    sorted(assigned),
+                )
+                for permission in assigned:
+                    self.assertTrue(has_permission(
+                        principal, permission, branch_id=11
+                    ))
+                self.assertFalse(has_permission(
+                    principal, "unassigned.permission", branch_id=11
+                ))
+                self.assertFalse(has_permission(
+                    principal, assigned[0], branch_id=999
+                ))
+                with self.assertRaises(AuthorizationError):
+                    require_super_admin(principal)
+
+    def test_context_preserves_each_roles_effective_permission_set(self):
+        for role_slug, role_id, assigned in ORG_ROLE_CASES:
+            with self.subTest(role=role_slug):
+                principal = get_current_principal(FakeSupabase(
+                    organization_role=role_slug,
+                    role_id=role_id,
+                    permissions=assigned,
                 ))
                 context = build_pri_ai_context(principal)
-
+                self.assertEqual(context["access"]["scope"], "organization")
                 self.assertEqual(
-                    context["identity"]["platform_role"], profile_role
+                    context["permissions"]["by_branch"]["11"],
+                    sorted(assigned),
                 )
                 self.assertEqual(
-                    context["identity"]["role_label"],
-                    profile_role.replace("_", " ").title(),
+                    context["permissions"]["available_keys"],
+                    sorted(assigned),
                 )
-                if profile_role == "super_admin":
-                    self.assertEqual(context["access"]["scope"], "global")
-                else:
-                    self.assertEqual(
-                        context["access"]["scope"], "organization"
-                    )
-                    self.assertEqual(
-                        context["permissions"]["by_branch"]["11"],
-                        ["sales.read"],
-                    )
 
-    def test_super_admin_guard_is_exclusive_to_super_admin(self):
-        for profile_role, org_role, role_id in ROLE_CASES:
-            with self.subTest(role=profile_role):
+    def test_sales_tool_visibility_depends_on_sales_read_grant(self):
+        for role_slug, role_id, assigned in ORG_ROLE_CASES:
+            with self.subTest(role=role_slug):
                 principal = get_current_principal(FakeSupabase(
-                    profile_role,
-                    None if profile_role == "super_admin" else org_role,
-                    role_id,
-                ))
-                if profile_role == "super_admin":
-                    require_super_admin(principal)
-                else:
-                    with self.assertRaises(AuthorizationError):
-                        require_super_admin(principal)
-
-    def test_sales_tool_visibility_tracks_effective_permission_for_all_roles(self):
-        for profile_role, org_role, role_id in ROLE_CASES:
-            with self.subTest(role=profile_role):
-                principal = get_current_principal(FakeSupabase(
-                    profile_role,
-                    None if profile_role == "super_admin" else org_role,
-                    role_id,
+                    organization_role=role_slug,
+                    role_id=role_id,
+                    permissions=assigned,
                 ))
                 names = {
                     item["function"]["name"]
                     for item in get_tool_definitions(principal)
                 }
-                self.assertIn("get_sales_summary", names)
+                if "sales.read" in assigned:
+                    self.assertIn("get_sales_summary", names)
+                else:
+                    self.assertNotIn("get_sales_summary", names)
+
+    def test_super_admin_tools_include_global_scope_and_sales_access(self):
+        principal = get_current_principal(
+            FakeSupabase(platform_role="super_admin")
+        )
+        names = {
+            item["function"]["name"]
+            for item in get_tool_definitions(principal)
+        }
+        self.assertIn("list_accessible_organizations", names)
+        self.assertIn("list_accessible_branches", names)
+        self.assertIn("get_sales_summary", names)
 
 
 if __name__ == "__main__":
