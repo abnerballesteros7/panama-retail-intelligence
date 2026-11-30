@@ -21,7 +21,7 @@ The interface intentionally does not expose organization creation, organization 
 
 ## Data behavior
 
-- Deactivation updates `Supermarkets.is_active`; it does not delete branches, sales, inventory, imports, or audit history.
+- Deactivation updates `Supermarkets.is_active`; it does not delete branches, sales, inventory, imports, or audit history. Reactivation remains a Super Admin operation because inactive branches are intentionally excluded from the Owner's active workspace scope.
 - Branch identifiers are generated from the branch name for operational convenience; they are not treated as authorization tokens.
 - No schema migration or production data changes are included.
 
