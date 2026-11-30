@@ -64,10 +64,10 @@ class BusinessReportAggregationTests(unittest.TestCase):
         daily, product_summary, branch_summary = aggregate_ticket_report_rows(
             sales, items, products, branches
         )
-        self.assertEqual(daily["Fecha"].tolist(), ["2026-11-29", "2026-11-29"])
-        self.assertEqual(daily["Ingresos"].tolist(), [14.5, 3.0])
-        self.assertEqual(daily["Unidades"].tolist(), [3, 2])
-        self.assertEqual(daily["Registros"].tolist(), [2, 1])
+        self.assertEqual(daily["Fecha"].tolist(), ["2026-11-29"])
+        self.assertEqual(daily["Ingresos"].tolist(), [17.5])
+        self.assertEqual(daily["Unidades"].tolist(), [5])
+        self.assertEqual(daily["Registros"].tolist(), [3])
         self.assertEqual(product_summary.iloc[0]["Producto"], "Arroz")
         self.assertEqual(product_summary.iloc[0]["Unidades"], 3)
         self.assertEqual(len(branch_summary), 2)
