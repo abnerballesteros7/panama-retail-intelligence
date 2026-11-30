@@ -121,6 +121,7 @@ def _get_my_permissions(principal: dict, arguments: dict) -> dict:
     _reject_unknown_arguments(arguments, set())
     return {
         "platform_role": principal.get("platform_role"),
+        "organization_roles": principal.get("organization_roles", []),
         "is_super_admin": principal.get("is_super_admin") is True,
         "by_organization": principal.get("permissions_by_organization", {}),
         "by_branch": principal.get("permissions_by_branch", {}),
@@ -140,6 +141,7 @@ def _get_access_summary(principal: dict, arguments: dict) -> dict:
     return {
         "platform_role": principal.get("platform_role"),
         "role_label": principal.get("role_label"),
+        "organization_roles": principal.get("organization_roles", []),
         "global_scope": principal.get("is_super_admin") is True,
         "organization_count": len(organizations),
         "active_organization_count": sum(
@@ -703,6 +705,7 @@ def execute_tool(
         "result": result,
         "execution_scope": {
             "platform_role": principal.get("platform_role"),
+            "organization_roles": principal.get("organization_roles", []),
         },
     }
 
