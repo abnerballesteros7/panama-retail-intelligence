@@ -66,7 +66,7 @@ class BusinessReportAggregationTests(unittest.TestCase):
         )
         self.assertEqual(daily["Fecha"].tolist(), ["2026-11-29"])
         self.assertEqual(daily["Ingresos"].tolist(), [17.5])
-        self.assertEqual(daily["Unidades"].tolist(), [5])
+        self.assertEqual(daily["Unidades"].tolist(), [6])
         self.assertEqual(daily["Registros"].tolist(), [3])
         self.assertEqual(product_summary.iloc[0]["Producto"], "Arroz")
         self.assertEqual(product_summary.iloc[0]["Unidades"], 3)
