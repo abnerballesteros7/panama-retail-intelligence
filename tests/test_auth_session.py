@@ -107,6 +107,7 @@ def tables_for(role="super_admin", active=True, org_active=True, membership=True
             [{
                 "user_id": USER_ID,
                 "organization_id": 6,
+                "role": role,
                 "is_active": True,
             }]
             if membership else []
@@ -204,6 +205,17 @@ class PriAuthSessionTests(unittest.TestCase):
             self.assertTrue(validate_session(supabase))
 
         self.assertNotIn("user_supermarket_access", supabase.queried_tables)
+
+    def test_profile_and_membership_role_mismatch_is_rejected(self):
+        state = session_state(role="manager")
+        tables = tables_for(role="manager")
+        tables["organization_members"][0]["role"] = "owner"
+        supabase = FakeSupabase(tables)
+
+        with patch("src.auth.st.session_state", state):
+            self.assertFalse(validate_session(supabase))
+
+        self.assertTrue(supabase.auth.signed_out)
 
     def test_operational_member_without_active_branch_is_rejected(self):
         state = session_state(role="employee")
