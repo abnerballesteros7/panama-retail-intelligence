@@ -1,10 +1,9 @@
-
 import streamlit as st
 
 from src.login_view import show_login
 from src.super_admin import show_super_admin
 from src.pri_ai import mostrar_pri_ai
-from src.auth import logout
+from src.auth import logout, validate_session
 
 # ==========================================================
 # CONFIGURACIÓN
@@ -21,7 +20,17 @@ st.set_page_config(
 # SESIÓN Y AUTENTICACIÓN
 # ==========================================================
 
-if "profile" not in st.session_state:
+if "profile" not in st.session_state or "user" not in st.session_state:
+    show_login()
+    st.stop()
+
+# La sesión de Streamlit es solo una caché. Supabase vuelve a verificar
+# la identidad y el estado actual de la cuenta en cada ejecución protegida.
+if not validate_session():
+    st.warning(
+        "Tu sesión expiró o tu cuenta ya no tiene autorización activa. "
+        "Inicia sesión nuevamente."
+    )
     show_login()
     st.stop()
 
@@ -32,10 +41,11 @@ profile = st.session_state["profile"]
 # ==========================================================
 
 if not profile.get("is_active"):
+    logout()
     st.error("Tu cuenta está inactiva. Contacta al administrador.")
     st.stop()
 
-role = profile.get("role")
+role = str(profile.get("role") or "").strip().lower()
 
 # ==========================================================
 # IDENTIDAD DEL USUARIO
@@ -100,10 +110,12 @@ elif role in ("owner", "manager", "analyst", "employee"):
 
 else:
 
+    logout()
     st.error(
         "Tu cuenta no tiene un rol válido. "
         "Contacta al administrador de PRI."
     )
+    st.stop()
 
 # ==========================================================
 # CERRAR SESIÓN
