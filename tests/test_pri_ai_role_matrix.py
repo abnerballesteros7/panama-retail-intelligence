@@ -132,6 +132,7 @@ class PriAIRoleMatrixTests(unittest.TestCase):
             FakeSupabase(platform_role="super_admin")
         )
         self.assertTrue(principal["is_super_admin"])
+        self.assertEqual(principal["organization_roles"], [])
         self.assertEqual(
             [item["id"] for item in principal["organizations"]], [6]
         )
@@ -149,6 +150,17 @@ class PriAIRoleMatrixTests(unittest.TestCase):
                     permissions=assigned,
                 ))
                 self.assertFalse(principal["is_super_admin"])
+                self.assertEqual(principal["platform_role"], "employee")
+                self.assertEqual(
+                    principal["organization_roles"],
+                    [{
+                        "organization_id": 6,
+                        "organization_name": "Organization A",
+                        "role_id": role_id,
+                        "role_name": role_slug.title(),
+                        "role_slug": role_slug,
+                    }],
+                )
                 self.assertEqual(
                     principal["permissions_by_branch"]["11"],
                     sorted(assigned),
@@ -177,6 +189,16 @@ class PriAIRoleMatrixTests(unittest.TestCase):
                 context = build_pri_ai_context(principal)
                 self.assertEqual(context["access"]["scope"], "organization")
                 self.assertEqual(
+                    context["identity"]["platform_role"], "employee"
+                )
+                self.assertEqual(
+                    context["identity"]["organization_roles"][0]["role_slug"],
+                    role_slug,
+                )
+                self.assertEqual(
+                    context["organization_roles"][0]["role_slug"], role_slug
+                )
+                self.assertEqual(
                     context["permissions"]["by_branch"]["11"],
                     sorted(assigned),
                 )
@@ -201,6 +223,64 @@ class PriAIRoleMatrixTests(unittest.TestCase):
                     self.assertIn("get_sales_summary", names)
                 else:
                     self.assertNotIn("get_sales_summary", names)
+
+    def test_multiple_organizations_keep_their_own_role_assignments(self):
+        supabase = FakeSupabase(
+            organization_role="owner",
+            role_id=60,
+            permissions=["organization.manage"],
+        )
+        supabase.tables["organizations"].append({
+            "id": 7, "name": "Organization B", "is_active": True,
+        })
+        supabase.tables["organization_members"].append({
+            "organization_id": 7,
+            "role_id": 61,
+            "user_id": USER_ID,
+            "is_active": True,
+        })
+        supabase.tables["roles"].append({
+            "id": 61,
+            "organization_id": 7,
+            "name": "Analyst",
+            "slug": "analyst",
+        })
+        supabase.tables["role_permissions"].append({
+            "role_id": 61, "permission_id": 2,
+        })
+        supabase.tables["permissions"].append({
+            "id": 2, "permission_key": "reports.read",
+        })
+        supabase.tables["Supermarkets"].append({
+            "id": 12,
+            "name": "Branch B",
+            "organization_id": 7,
+            "is_active": True,
+        })
+
+        principal = get_current_principal(supabase)
+        roles = {
+            item["organization_id"]: item["role_slug"]
+            for item in principal["organization_roles"]
+        }
+        self.assertEqual(roles, {6: "owner", 7: "analyst"})
+        self.assertEqual(
+            principal["permissions_by_branch"]["11"],
+            ["organization.manage"],
+        )
+        self.assertEqual(
+            principal["permissions_by_branch"]["12"],
+            ["reports.read"],
+        )
+
+        context = build_pri_ai_context(principal)
+        self.assertEqual(
+            {
+                item["organization_id"]: item["role_slug"]
+                for item in context["identity"]["organization_roles"]
+            },
+            {6: "owner", 7: "analyst"},
+        )
 
     def test_super_admin_tools_include_global_scope_and_sales_access(self):
         principal = get_current_principal(
