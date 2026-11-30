@@ -131,14 +131,18 @@ def _render_movement_form(supabase, branch_id: int, products: list[dict]) -> Non
         st.info("No hay productos activos para registrar movimientos.")
         return
     with st.expander("＋ Registrar movimiento de inventario", expanded=False):
+        label = st.selectbox(
+            "Producto",
+            list(options),
+            key=f"pri_movement_product_{branch_id}",
+        )
+        movement_type = st.selectbox(
+            "Tipo de movimiento",
+            ["entry", "exit", "adjustment"],
+            format_func=lambda value: MOVEMENT_LABELS[value],
+            key=f"pri_movement_type_{branch_id}",
+        )
         with st.form(f"pri_inventory_movement_{branch_id}"):
-            label = st.selectbox("Producto", list(options), key=f"pri_movement_product_{branch_id}")
-            movement_type = st.selectbox(
-                "Tipo de movimiento",
-                ["entry", "exit", "adjustment"],
-                format_func=lambda value: MOVEMENT_LABELS[value],
-                key=f"pri_movement_type_{branch_id}",
-            )
             quantity = st.number_input(
                 "Cantidad (en ajustes usa negativo para disminuir)",
                 min_value=-999999999999.0 if movement_type == "adjustment" else 0.001,
