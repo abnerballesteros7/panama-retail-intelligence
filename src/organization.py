@@ -227,7 +227,6 @@ def render_organization_page(supabase, principal: dict[str, Any]) -> None:
                             .update({
                                 "name": clean_name,
                                 "contact_email": clean_email or None,
-                                "slug": make_slug(clean_name),
                             })
                             .eq("id", branch_id)
                             .eq("organization_id", organization_id)
