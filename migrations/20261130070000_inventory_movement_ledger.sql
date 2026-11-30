@@ -57,6 +57,7 @@ CREATE POLICY inventory_movements_insert_authorized
     WITH CHECK (
         (SELECT private.can_access_supermarket(supermarket_id))
         AND (SELECT private.has_permission(supermarket_id, 'inventory.update'))
+        AND created_by = (SELECT auth.uid())
         AND EXISTS (
             SELECT 1
             FROM public.products p
@@ -80,6 +81,10 @@ BEGIN
     IF current_setting('pri.inventory_movement_internal', true) = 'on' THEN
         RETURN NEW;
     END IF;
+
+    -- The caller cannot spoof the actor or timestamp on a ledger row.
+    NEW.created_by := auth.uid();
+    NEW.created_at := now();
 
     PERFORM set_config('pri.inventory_movement_internal', 'on', true);
 
