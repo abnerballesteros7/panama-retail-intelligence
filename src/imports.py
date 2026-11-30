@@ -433,6 +433,7 @@ def _duplicate_import_result(existing: dict) -> dict:
         "failed": int(existing.get("rows_failed") or 0),
         "status": "duplicate",
         "errors": [],
+        "idempotency_enabled": True,
         "previous_status": existing.get("status"),
         "created_at": existing.get("created_at"),
     }
@@ -545,6 +546,7 @@ def _execute_import(supabase, principal: dict, branch_id: int,
         "failed": failed,
         "status": status,
         "errors": all_errors,
+        "idempotency_enabled": hash_supported,
     }
 
 
@@ -656,7 +658,7 @@ def render_imports_page(supabase, principal: dict,
                                     f"Importación #{result['import_id']} fallida. "
                                     "Ninguna fila pudo guardarse."
                                 )
-                            if not _supports_file_hash(supabase):
+                            if not result.get("idempotency_enabled", False):
                                 st.warning(
                                     "La protección contra archivos repetidos aún no está "
                                     "activada en la base de datos. Aplica la migración "
