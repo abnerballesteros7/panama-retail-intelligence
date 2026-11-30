@@ -538,4 +538,5 @@ def show_workspace(role: str) -> None:
         from src.reports import render_reports_page
         render_reports_page(supabase, principal, selected_branches)
     elif page == "Organización":
-        _render_organization(principal)
+        from src.organization import render_organization_page
+        render_organization_page(supabase, principal)
