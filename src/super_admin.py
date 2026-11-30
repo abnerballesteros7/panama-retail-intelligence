@@ -2634,7 +2634,7 @@ def show_super_admin():
 
     paginas = [
         ("⌂", "Inicio"),
-        ("▣", "Vista previa del Workspace"),
+        ("▥", "Vista previa del Workspace"),
         ("✦", "PRI AI"),
         ("▦", "Organizaciones"),
         ("▤", "Supermercados"),
