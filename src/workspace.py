@@ -85,15 +85,12 @@ def aggregate_sales(rows: list[dict[str, Any]]) -> pd.DataFrame:
     frame = frame.dropna(subset=["sale_date", "quantity_sold", "total_amount"])
     if frame.empty:
         return pd.DataFrame(columns=["Fecha", "Ingresos", "Unidades"])
-    result = (
-        frame.groupby(frame["sale_date"].dt.date, as_index=False)
-        .agg(
-            Ingresos=("total_amount", "sum"),
-            Unidades=("quantity_sold", "sum"),
-        )
-        .rename(columns={"sale_date": "Fecha"})
+    frame = frame.assign(Fecha=frame["sale_date"].dt.date)
+    result = frame.groupby("Fecha", as_index=False).agg(
+        Ingresos=("total_amount", "sum"),
+        Unidades=("quantity_sold", "sum"),
     )
-    result["Fecha"] = result.iloc[:, 0].astype(str)
+    result["Fecha"] = result["Fecha"].astype(str)
     return result[["Fecha", "Ingresos", "Unidades"]].sort_values("Fecha")
 
 
@@ -384,8 +381,6 @@ def show_workspace(role: str) -> None:
         for item in branches
     }
 
-    permissions_by_branch = principal.get("permissions_by_branch", {})
-    pages = build_workspace_navigation(role, permissions_by_branch)
     st.sidebar.caption("PRI WORKSPACE")
     st.sidebar.caption(f"Rol: {role.title()}")
 
@@ -418,6 +413,10 @@ def show_workspace(role: str) -> None:
         selected_branches = [branch_by_label[selected_label]]
     branch_ids = [int(item["id"]) for item in selected_branches]
     permissions = _permissions_for_branches(principal, branch_ids)
+    pages = build_workspace_navigation(
+        role,
+        {str(branch_id): sorted(permissions) for branch_id in branch_ids},
+    )
 
     page = st.sidebar.radio(
         "Navegación",
@@ -448,6 +447,9 @@ def show_workspace(role: str) -> None:
             start_date, end_date = selected_range
         elif isinstance(selected_range, (tuple, list)) and len(selected_range) == 1:
             start_date = end_date = selected_range[0]
+        if start_date > end_date:
+            st.warning("La fecha inicial no puede ser posterior a la fecha final.")
+            return
 
     sales_rows: list[dict] = []
     product_rows: list[dict] = []
