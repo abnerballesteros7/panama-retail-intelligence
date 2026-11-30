@@ -4,6 +4,7 @@ Offline only: no Supabase credentials, network access, or Gemini API required.
 """
 import unittest
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from src.pri_ai_core.context import build_pri_ai_context
 from src.pri_ai_core.security import (
@@ -12,6 +13,7 @@ from src.pri_ai_core.security import (
     has_permission,
     require_super_admin,
 )
+from src.pri_ai_core import tools
 from src.pri_ai_core.tools import get_tool_definitions
 
 
@@ -295,6 +297,34 @@ class PriAIRoleMatrixTests(unittest.TestCase):
                 for item in context["identity"]["organization_roles"]
             },
             {6: "owner", 7: "analyst"},
+        )
+
+    def test_tools_report_verified_organization_role_and_permissions(self):
+        principal = get_current_principal(FakeSupabase(
+            organization_role="owner",
+            role_id=60,
+            permissions=["organization.manage", "sales.read"],
+        ))
+        with patch(
+            "src.pri_ai_core.tools.get_current_principal",
+            return_value=principal,
+        ):
+            access = tools.execute_tool(object(), "get_access_summary", {})
+            permissions = tools.execute_tool(object(), "get_my_permissions", {})
+
+        expected_roles = [{
+            "organization_id": 6,
+            "organization_name": "Organization A",
+            "role_id": 60,
+            "role_name": "Owner",
+            "role_slug": "owner",
+        }]
+        self.assertEqual(access["result"]["organization_roles"], expected_roles)
+        self.assertEqual(
+            permissions["result"]["organization_roles"], expected_roles
+        )
+        self.assertEqual(
+            access["execution_scope"]["organization_roles"], expected_roles
         )
 
     def test_super_admin_tools_include_global_scope_and_sales_access(self):
