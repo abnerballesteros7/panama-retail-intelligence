@@ -6,7 +6,8 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from src.pri_ai_core.context import build_pri_ai_context
+from src.pri_ai import _obtener_contexto_autorizado
+from src.pri_ai_core.context import build_pri_ai_context, get_context_summary
 from src.pri_ai_core.security import (
     AuthorizationError,
     get_current_principal,
@@ -223,6 +224,27 @@ class PriAIRoleMatrixTests(unittest.TestCase):
                     context["permissions"]["available_keys"],
                     sorted(assigned),
                 )
+                summary = get_context_summary(context)
+                self.assertIn(
+                    f"Organization A: {role_slug.title()}", summary
+                )
+
+    def test_visual_context_exposes_the_verified_organization_role(self):
+        principal = get_current_principal(FakeSupabase(
+            organization_role="manager",
+            role_id=61,
+            permissions=["sales.read"],
+        ))
+        with patch("src.pri_ai.get_current_principal", return_value=principal):
+            visual_context = _obtener_contexto_autorizado(object())
+
+        self.assertEqual(visual_context["platform_role"], "employee")
+        self.assertEqual(
+            visual_context["organization_roles"][0]["role_slug"], "manager"
+        )
+        self.assertEqual(
+            visual_context["permissions_by_branch"]["11"], ["sales.read"]
+        )
 
     def test_sales_tool_visibility_depends_on_sales_read_grant(self):
         for role_slug, role_id, assigned in ORG_ROLE_CASES:
