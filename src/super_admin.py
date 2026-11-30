@@ -148,7 +148,7 @@ def aplicar_diseno_pri():
 
     .main .block-container {
         max-width: 1680px;
-        padding: 2.1rem 2.8rem 3rem 2.8rem;
+        padding: .55rem 2.8rem 3rem 2.8rem;
     }
 
     /* SIDEBAR */
@@ -158,8 +158,11 @@ def aplicar_diseno_pri():
         min-width: 255px;
         max-width: 255px;
     }
+    [data-testid="stSidebarUserContent"] {
+        padding-top: .55rem !important;
+    }
     [data-testid="stSidebar"] > div:first-child {
-        padding: 1.5rem 1rem 1.3rem 1rem;
+        padding: .55rem 1rem 1.3rem 1rem !important;
     }
     [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p {
         color: var(--pri-muted);
