@@ -37,12 +37,12 @@ En Workspace → Inventario:
 ## Límites conocidos
 
 - No hay todavía integración automática con proveedores, facturas o POS para determinar la causa de cada entrada/salida.
-- Los movimientos existentes anteriores a esta migración no se reconstruyen históricamente. Si ya hubiera saldos existentes, el historial comienza a registrar nuevas variaciones desde la activación.
+- En el momento de activar el libro, la tabla de existencias estaba vacía (0 registros), por lo que no hubo saldos previos que requirieran una apertura inicial retroactiva.
 - Las importaciones registran el cambio neto como ajuste automático; una futura integración de compras/ventas podrá registrar su origen transaccional específico.
 
 ## Validación técnica transaccional
 
-Antes de aplicar la migración persistentemente, se ejecutó su DDL y los escenarios de prueba dentro de transacciones en Supabase con `ROLLBACK`. Se comprobó:
+Se ejecutó el DDL dentro de transacciones de prueba con `ROLLBACK` antes de la activación. Después, la migración `20261130070000_inventory_movement_ledger` fue aplicada al proyecto Supabase de PRI y se verificó la existencia de la tabla, RLS, políticas, permisos, funciones y triggers. Tras la aplicación se repitieron pruebas con una sesión autenticada Owner A, siempre dentro de una transacción revertida. Se comprobó:
 
 - Entrada y salida actualizan el saldo y conservan los saldos anterior/posterior.
 - Los movimientos automáticos de INSERT, UPDATE y DELETE directos sobre `inventory` generan el historial esperado.
@@ -51,6 +51,8 @@ Antes de aplicar la migración persistentemente, se ejecutó su DDL y los escena
 - No se permite modificar ni borrar movimientos.
 - Las salidas que producirían stock negativo se rechazan y no alteran el saldo.
 - El trigger fuerza el usuario y la fecha reales; no acepta suplantación del actor.
-- La tabla, el producto de prueba y las existencias temporales se revirtieron; no se aplicó ningún cambio persistente a producción.
+- La tabla de movimientos no conserva filas de prueba; las operaciones posteriores a la migración se revirtieron.
+- La suite automatizada completa y la construcción de la imagen Docker finalizaron correctamente en GitHub Actions.
+- La PR #38 se fusionó a `main` con commit `3a2fa84a1ebe7527e32106931befd268df11e98c`.
 
-La suite offline y el build Docker están siendo ejecutados por GitHub Actions para esta PR.
+La migración quedó aplicada en Supabase. No se crearon datos comerciales ficticios ni se dejaron movimientos de prueba persistentes.
