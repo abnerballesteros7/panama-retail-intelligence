@@ -15,8 +15,24 @@ TURNSTILE_COMPONENT = st.components.v2.component(
             width: 100%;
             min-height: 66px;
             display: flex;
+            flex-direction: column;
             justify-content: center;
             align-items: center;
+            text-align: center;
+        }
+
+        #pri-turnstile-widget {
+            width: 300px;
+            max-width: 100%;
+            margin: 0 auto;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #pri-turnstile-widget iframe {
+            display: block;
+            margin: 0 auto !important;
         }
 
         #pri-turnstile-error {
