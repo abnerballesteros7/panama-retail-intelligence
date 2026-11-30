@@ -5,41 +5,43 @@ from pathlib import Path
 import unittest
 
 
+ROOT = Path(__file__).resolve().parents[1]
+ADMIN_SOURCE = (ROOT / "src" / "super_admin.py").read_text(encoding="utf-8")
+
+
 class OrganizationDeletionGuardTests(unittest.TestCase):
     def test_only_branches_and_members_block_organization_deletion(self):
-        source_path = (
-            Path(__file__).resolve().parents[1]
-            / "src"
-            / "super_admin.py"
-        )
-        tree = ast.parse(source_path.read_text(encoding="utf-8"))
-
+        tree = ast.parse(ADMIN_SOURCE)
         function = next(
             node for node in tree.body
             if isinstance(node, ast.FunctionDef)
             and node.name == "mostrar_organizaciones"
         )
-        source = ast.unparse(function)
+        function_source = ast.get_source_segment(ADMIN_SOURCE, function)
+        constants = {
+            node.value
+            for node in ast.walk(function)
+            if isinstance(node, ast.Constant)
+            and isinstance(node.value, str)
+        }
 
-        self.assertIn('"Supermarkets"', source)
-        self.assertIn('"organization_members"', source)
-        self.assertNotIn('"roles"', source)
-        self.assertNotIn("tiene_roles", source)
+        self.assertIn("Supermarkets", constants)
+        self.assertIn("organization_members", constants)
+        self.assertNotIn("roles", constants)
+        self.assertNotIn("tiene_roles", function_source)
+        self.assertIn(
+            "if tiene_sucursales or tiene_miembros:",
+            function_source,
+        )
 
     def test_role_cleanup_is_documented_as_database_cascade(self):
-        source_path = (
-            Path(__file__).resolve().parents[1]
-            / "src"
-            / "super_admin.py"
-        )
-        source = source_path.read_text(encoding="utf-8")
         self.assertIn(
             "roles.organization_id y role_permissions.role_id",
-            source,
+            ADMIN_SOURCE,
         )
         self.assertIn(
-            "se elimina en cascada cuando la organización está vacía",
-            source,
+            "los elimina en cascada cuando la organización está vacía",
+            ADMIN_SOURCE,
         )
 
 
