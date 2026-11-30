@@ -179,5 +179,67 @@ class PriAIOrchestrationIntegrationTests(unittest.TestCase):
         run_model.assert_not_called()
 
 
+    def test_transient_primary_failure_uses_configured_fallback_model(self):
+        with patch(
+            "src.pri_ai_core.orchestrator._run_gemini",
+            side_effect=[
+                orchestrator.GeminiServiceError("Servicio temporal.", 503),
+                "Respuesta desde el modelo alternativo.",
+            ],
+        ) as run_model:
+            result = orchestrator.orchestrate_turn(
+                self.supabase,
+                "Resume mis ventas.",
+                api_key="test-api-key",
+                model="primary-model",
+                fallback_model="fallback-model",
+            )
+
+        self.assertEqual(run_model.call_count, 2)
+        self.assertEqual(run_model.call_args_list[0].args[3], "primary-model")
+        self.assertEqual(run_model.call_args_list[1].args[3], "fallback-model")
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["reply"], "Respuesta desde el modelo alternativo.")
+        self.assertEqual(result["model_used"], "fallback-model")
+
+    def test_fallback_quota_error_preserves_429_status_for_ui_guard(self):
+        with patch(
+            "src.pri_ai_core.orchestrator._run_gemini",
+            side_effect=[
+                orchestrator.GeminiServiceError("Servicio temporal.", 503),
+                orchestrator.GeminiServiceError("Cuota agotada.", 429),
+            ],
+        ) as run_model:
+            with self.assertRaises(orchestrator.GeminiServiceError) as raised:
+                orchestrator.orchestrate_turn(
+                    self.supabase,
+                    "Resume mis ventas.",
+                    api_key="test-api-key",
+                    model="primary-model",
+                    fallback_model="fallback-model",
+                )
+
+        self.assertEqual(run_model.call_count, 2)
+        self.assertEqual(raised.exception.status_code, 429)
+        self.assertIn("cuota", str(raised.exception).lower())
+
+    def test_non_transient_primary_error_does_not_trigger_fallback(self):
+        with patch(
+            "src.pri_ai_core.orchestrator._run_gemini",
+            side_effect=orchestrator.GeminiServiceError("Clave inválida.", 401),
+        ) as run_model:
+            with self.assertRaises(orchestrator.GeminiServiceError) as raised:
+                orchestrator.orchestrate_turn(
+                    self.supabase,
+                    "Resume mis ventas.",
+                    api_key="test-api-key",
+                    model="primary-model",
+                    fallback_model="fallback-model",
+                )
+
+        run_model.assert_called_once()
+        self.assertEqual(raised.exception.status_code, 401)
+
+
 if __name__ == "__main__":
     unittest.main()
