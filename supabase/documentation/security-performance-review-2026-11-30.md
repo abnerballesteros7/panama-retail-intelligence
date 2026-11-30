@@ -24,6 +24,8 @@ No es una certificación externa ni sustituye pruebas CRUD completas por cada ro
 - La política de SELECT de `profiles` se consolidó en una única política equivalente para Super Admin, propietario autorizado y lectura del propio perfil.
 - La política de actualización de `pri_ai_settings` usa subconsultas para evitar reevaluaciones innecesarias de las funciones de identidad.
 - Se añadieron índices para `csv_imports.uploaded_by`, `daily_sales.product_id` e `inventory.product_id`.
+- El workspace inicial (`src/workspace.py`) consulta con el cliente Supabase autenticado, obtiene el principal del Security Engine y limita la navegación a permisos visibles por sucursal. No utiliza el cliente service-role ni datos sintéticos para clientes.
+- GitHub Actions ejecutó correctamente el run #63 (`a992f367a9dcba6d6de7885dc796ffafb341dd91`), incluyendo las pruebas offline y los checks de compilación de `dashboard.py` y `src/workspace.py`.
 
 ## Migraciones relevantes aplicadas
 
@@ -31,7 +33,20 @@ No es una certificación externa ni sustituye pruebas CRUD completas por cada ro
 - `20261130040333_owner_org_branch_permissions`
 - `20261130041005_rls_policy_performance`
 
-Los archivos de migración del repositorio deben conservar exactamente estas versiones para que el historial versionado coincida con Supabase.
+Se verificó que los cuatro archivos versionados del directorio `migrations/` coinciden exactamente con las cuatro versiones registradas en Supabase. No se volvió a ejecutar ninguna de estas migraciones durante la alineación del repositorio.
+
+## Matriz de roles configurada en Supabase
+
+Los roles base consultados en las organizaciones activas mantienen estas cantidades de permisos asignados:
+
+| Rol | Permisos |
+|---|---:|
+| Owner | 19 |
+| Manager | 16 |
+| Analyst | 6 |
+| Employee | 3 |
+
+La plantilla Employee permite leer ventas, inventario y productos. Analyst añade lectura de importaciones, precios e informes. Manager dispone además de permisos operativos de escritura. Owner incluye administración de organización/sucursales y roles. Los usuarios de prueba activos disponibles para las comprobaciones de aislamiento son Owners; todavía no hay cuentas Manager, Analyst y Employee activas con las que completar la matriz de pruebas funcionales por rol.
 
 ## Avisos actuales de Supabase
 
