@@ -7,6 +7,7 @@ import pandas as pd
 
 from src.imports import (
     _execute_import,
+    _write_individual_sales,
     _duplicate_import_result,
     normalize_headers,
     parse_csv_bytes,
@@ -123,6 +124,59 @@ class ImportValidationTests(unittest.TestCase):
         self.assertEqual(update_call.args[0]["status"], "failed")
         self.assertEqual(update_call.args[0]["rows_processed"], 0)
         supabase.table.return_value.update.return_value.eq.return_value.eq.return_value.execute.assert_called_once()
+
+    def test_validates_individual_sale_line_and_default_discount(self):
+        result = validate_import_row("individual_sales", {
+            "external_id": "T-100",
+            "sold_at": "2026-11-30 14:30:00",
+            "sku": "A-1",
+            "quantity": "2",
+            "unit_price": "3.50",
+        })
+        self.assertEqual(result["external_id"], "T-100")
+        self.assertEqual(result["discount"], "0")
+        self.assertIn("-05:00", result["sold_at"])
+
+    def test_rejects_discount_above_line_gross(self):
+        with self.assertRaises(ValueError):
+            validate_import_row("individual_sales", {
+                "external_id": "T-100",
+                "sold_at": "2026-11-30 14:30:00",
+                "sku": "A-1",
+                "quantity": "2",
+                "unit_price": "3.50",
+                "discount": "8",
+            })
+
+    def test_individual_sales_group_ticket_into_one_atomic_rpc(self):
+        supabase = Mock()
+        supabase.rpc.return_value.execute.return_value = SimpleNamespace(
+            data={"sale_id": 501, "duplicate": False, "items_inserted": 2}
+        )
+        records = [
+            {"row_number": 2, "values": {"external_id": "T-100", "sold_at": "2026-11-30T14:30:00-05:00", "sku": "A-1", "quantity": "1", "unit_price": "2.00", "discount": "0"}},
+            {"row_number": 3, "values": {"external_id": "T-100", "sold_at": "2026-11-30T14:30:00-05:00", "sku": "A-2", "quantity": "2", "unit_price": "3.00", "discount": "0.50"}},
+        ]
+        processed, errors = _write_individual_sales(
+            supabase, 11, records, {"a-1": 101, "a-2": 102}
+        )
+        self.assertEqual(processed, 2)
+        self.assertEqual(errors, [])
+        supabase.rpc.assert_called_once()
+        args = supabase.rpc.call_args.args
+        self.assertEqual(args[0], "pri_import_sale_with_items")
+        self.assertEqual(len(args[1]["p_items"]), 2)
+
+    def test_individual_ticket_with_missing_sku_is_not_sent_to_rpc(self):
+        supabase = Mock()
+        records = [
+            {"row_number": 2, "values": {"external_id": "T-100", "sold_at": "2026-11-30T14:30:00-05:00", "sku": "MISSING", "quantity": "1", "unit_price": "2.00", "discount": "0"}},
+        ]
+        processed, errors = _write_individual_sales(supabase, 11, records, {})
+        self.assertEqual(processed, 0)
+        self.assertEqual(len(errors), 1)
+        supabase.rpc.assert_not_called()
+
 
 
 class ImportIdempotencyTests(unittest.TestCase):
