@@ -1,9 +1,12 @@
 """Offline tests for PRI CSV import parsing and validation."""
 import unittest
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 import pandas as pd
 
 from src.imports import (
+    _execute_import,
     normalize_headers,
     parse_csv_bytes,
     validate_dataframe,
@@ -69,6 +72,57 @@ class ImportValidationTests(unittest.TestCase):
         valid, errors = validate_dataframe("daily_sales", frame)
         self.assertEqual(len(valid), 1)
         self.assertEqual(errors[0]["row"], 3)
+
+    def test_dataframe_rejects_duplicate_daily_sales_business_keys(self):
+        frame = pd.DataFrame([
+            {"sku": "A-1", "sale_date": "2026-11-30", "quantity_sold": "1", "total_amount": "2"},
+            {"sku": "a-1", "sale_date": "2026-11-30", "quantity_sold": "3", "total_amount": "6"},
+            {"sku": "A-1", "sale_date": "2026-12-01", "quantity_sold": "2", "total_amount": "4"},
+        ])
+        valid, errors = validate_dataframe("daily_sales", frame)
+        self.assertEqual(len(valid), 2)
+        self.assertEqual(errors[0]["row"], 3)
+        self.assertIn("duplicado", errors[0]["error"])
+
+    def test_dataframe_rejects_duplicate_inventory_skus_case_insensitively(self):
+        frame = pd.DataFrame([
+            {"sku": "ABC", "stock_quantity": "5"},
+            {"sku": "abc", "stock_quantity": "8"},
+        ])
+        valid, errors = validate_dataframe("inventory", frame)
+        self.assertEqual(len(valid), 1)
+        self.assertEqual(errors[0]["row"], 3)
+
+    def test_price_history_allows_multiple_observations_for_same_sku(self):
+        frame = pd.DataFrame([
+            {"sku": "A-1", "price": "1.25"},
+            {"sku": "A-1", "price": "1.50"},
+        ])
+        valid, errors = validate_dataframe("prices", frame)
+        self.assertEqual(len(valid), 2)
+        self.assertEqual(errors, [])
+
+    def test_import_is_marked_failed_if_product_lookup_raises(self):
+        supabase = Mock()
+        supabase.table.return_value.insert.return_value.select.return_value.single.return_value.execute.return_value = SimpleNamespace(
+            data={"id": 77}
+        )
+        with patch("src.imports._load_products", side_effect=OSError("database unavailable")):
+            with self.assertRaises(RuntimeError):
+                _execute_import(
+                    supabase,
+                    {"user_id": "test-user"},
+                    11,
+                    "inventory.csv",
+                    "inventory",
+                    [],
+                    [],
+                )
+        update_call = supabase.table.return_value.update.call_args
+        self.assertEqual(update_call.args[0]["status"], "failed")
+        self.assertEqual(update_call.args[0]["rows_processed"], 0)
+        supabase.table.return_value.update.return_value.eq.return_value.eq.return_value.execute.assert_called_once()
+
 
 
 if __name__ == "__main__":
