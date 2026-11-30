@@ -2,7 +2,7 @@
 
 ## Alcance y límites
 
-Esta revisión se ejecutó contra el proyecto Supabase de PRI y la rama `infra/azure-container-prep`. Incluye inventario de tablas, RLS, políticas, grants, funciones privilegiadas, asesores de Supabase y comprobaciones de aislamiento multiempresa que ya se habían ejecutado con dos Owners.
+Esta revisión se ejecutó contra el proyecto Supabase de PRI y la rama `infra/azure-container-prep`. Incluye inventario de tablas, RLS, políticas, grants, funciones privilegiadas, asesores de Supabase y pruebas transaccionales de aislamiento multiempresa con dos Owners.
 
 No es una certificación externa ni sustituye pruebas CRUD completas por cada rol. Las tablas comerciales todavía no contienen registros operativos, por lo que las políticas de lectura/escritura sobre ventas, productos, inventario, precios e importaciones requieren pruebas con fixtures representativos antes de producción.
 
@@ -15,7 +15,11 @@ No es una certificación externa ni sustituye pruebas CRUD completas por cada ro
 - Las funciones de autorización `private.*` que usan `SECURITY DEFINER` tienen `search_path = ''`; no conceden ejecución a `anon`. Las funciones de trigger privilegiadas no conceden ejecución directa a `anon` ni a `authenticated`.
 - `audit_logs` solo permite SELECT al Super Admin.
 - La gestión de perfiles, membresías y asignaciones de sucursales continúa reservada al Super Admin. Los Owners no crean, invitan ni administran cuentas de usuario.
-- Los dos Owners de prueba conservaron aislamiento: cada uno actualizó su propia organización y sucursal (1 fila) y no actualizó las de la otra organización (0 filas). Las operaciones de prueba se ejecutaron con `ROLLBACK`.
+- Los dos Owners de prueba conservaron aislamiento en organizaciones y sucursales: cada uno actualizó su propia organización/sucursal (1 fila) y no modificó las de la otra organización (0 filas).
+- Se cargaron fixtures temporales para ambos tenants y se verificó que cada Owner solo ve una fila propia en cada una de estas siete tablas: `products`, `sales`, `sale_items`, `daily_sales`, `inventory`, `price_history` y `csv_imports`.
+- Para ambos Owners, los intentos de UPDATE sobre los dos tenants afectaron únicamente la fila propia (1 fila por tabla); los registros del otro tenant quedaron invisibles para la operación.
+- Con Owner A, los INSERT cross-tenant en esas siete tablas fueron rechazados por RLS. También se confirmó que puede insertar una sucursal en su propia organización y que no puede insertarla en la organización ajena.
+- Todas las pruebas de fixtures y escrituras se ejecutaron dentro de transacciones con `ROLLBACK`; no se dejaron datos de prueba persistentes.
 - La política de SELECT de `profiles` se consolidó en una única política equivalente para Super Admin, propietario autorizado y lectura del propio perfil.
 - La política de actualización de `pri_ai_settings` usa subconsultas para evitar reevaluaciones innecesarias de las funciones de identidad.
 - Se añadieron índices para `csv_imports.uploaded_by`, `daily_sales.product_id` e `inventory.product_id`.
