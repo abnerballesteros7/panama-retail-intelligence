@@ -16,6 +16,8 @@ on:
       - "src/supabase_client.py"
       - "dashboard.py"
       - "tests/**"
+      - "migrations/**"
+      - "supabase/**"
       - "requirements.txt"
       - "Dockerfile"
       - ".dockerignore"
