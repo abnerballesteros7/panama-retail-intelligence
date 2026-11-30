@@ -115,6 +115,16 @@ def tables_for(role="super_admin", active=True, org_active=True, membership=True
             "id": 6,
             "is_active": org_active,
         }],
+        "user_supermarket_access": [{
+            "user_id": USER_ID,
+            "supermarket_id": 60,
+            "is_active": True,
+        }],
+        "Supermarkets": [{
+            "id": 60,
+            "organization_id": 6,
+            "is_active": True,
+        }],
     }
 
 
@@ -178,6 +188,28 @@ class PriAuthSessionTests(unittest.TestCase):
         supabase = FakeSupabase(
             tables_for(role="employee", org_active=False)
         )
+
+        with patch("src.auth.st.session_state", state):
+            self.assertFalse(validate_session(supabase))
+
+        self.assertTrue(supabase.auth.signed_out)
+
+    def test_operational_member_without_active_branch_is_rejected(self):
+        state = session_state(role="employee")
+        tables = tables_for(role="employee")
+        tables["user_supermarket_access"] = []
+        supabase = FakeSupabase(tables)
+
+        with patch("src.auth.st.session_state", state):
+            self.assertFalse(validate_session(supabase))
+
+        self.assertTrue(supabase.auth.signed_out)
+
+    def test_operational_member_with_only_inactive_branch_is_rejected(self):
+        state = session_state(role="employee")
+        tables = tables_for(role="employee")
+        tables["Supermarkets"][0]["is_active"] = False
+        supabase = FakeSupabase(tables)
 
         with patch("src.auth.st.session_state", state):
             self.assertFalse(validate_session(supabase))
