@@ -10,6 +10,8 @@ CREATE TABLE IF NOT EXISTS public.inventory_movements (
     quantity_delta numeric NOT NULL CHECK (quantity_delta <> 0),
     stock_before numeric NOT NULL DEFAULT 0 CHECK (stock_before >= 0),
     stock_after numeric NOT NULL DEFAULT 0 CHECK (stock_after >= 0),
+    CONSTRAINT inventory_movements_balance_check
+        CHECK (stock_after = stock_before + quantity_delta),
     reason text NOT NULL
         CHECK (length(btrim(reason)) BETWEEN 3 AND 500),
     reference text,
