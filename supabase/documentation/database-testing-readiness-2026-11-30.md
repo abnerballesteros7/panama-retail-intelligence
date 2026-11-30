@@ -79,7 +79,7 @@ Actualmente ejecuta:
 
 No instala Supabase CLI, no ejecuta `supabase start`, no ejecuta `supabase test db` y no usa pgTAP.
 
-Además, el filtro de rutas del evento `push` no incluye `migrations/**` ni `supabase/**`. Los pull requests sí activan el workflow sin filtro de rutas, pero los cambios de migración fusionados a main pueden no activar el workflow por push.
+**Corrección incorporada en esta rama de auditoría:** el filtro de rutas del evento `push` ahora incluye `migrations/**` y `supabase/**`, por lo que los cambios de esquema y configuración también disparan las comprobaciones offline existentes. Este ajuste corrige la omisión de activación, pero **no agrega todavía pruebas SQL ni pgTAP**.
 
 ### Alcance de pruebas Python revisado
 
@@ -128,7 +128,7 @@ No se debe asumir que todas las tablas necesitan CRUD completo. Las expectativas
 1. Obtener un snapshot reproducible del esquema actual sin datos de clientes y diseñar cómo cargarlo en el entorno local de pruebas sin reejecutar migraciones históricas.
 2. Añadir configuración local Supabase y pruebas pgTAP contra ese esquema aislado.
 3. Ejecutar las pruebas localmente con Supabase CLI y verificar que cada archivo revierte sus fixtures.
-4. Integrar Supabase CLI y pgTAP en GitHub Actions, incluyendo rutas `migrations/**` y `supabase/**`.
+4. Integrar Supabase CLI y pgTAP en GitHub Actions; la activación por cambios en `migrations/**` y `supabase/**` ya quedó corregida en esta rama, pero falta incorporar la ejecución de pruebas SQL.
 5. Mantener separadas las pruebas offline Python, las pruebas SQL locales y la aceptación manual con cuentas reales de prueba.
 6. Actualizar los documentos de seguridad y cierre con los resultados verificables.
 
