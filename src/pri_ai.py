@@ -61,6 +61,7 @@ def _obtener_contexto_autorizado(supabase):
         "user_id": principal["user_id"],
         "name": principal.get("full_name") or "Usuario PRI",
         "platform_role": principal["platform_role"],
+        "organization_roles": principal.get("organization_roles", []),
         "organizations": principal["organizations"],
         "branches": principal["branches"],
         "permissions_by_branch": principal["permissions_by_branch"],
@@ -443,17 +444,21 @@ def mostrar_pri_ai(supabase=None):
         )
         return
 
-    role_labels = {
-        "super_admin": "SUPER ADMIN",
-        "owner": "OWNER",
-        "manager": "MANAGER",
-        "analyst": "ANALYST",
-        "employee": "EMPLOYEE",
-    }
-    role_label = role_labels.get(
-        context["platform_role"],
-        context["platform_role"].upper() or "USUARIO",
-    )
+    if context["is_super_admin"]:
+        role_label = "SUPER ADMIN"
+    else:
+        organization_roles = context.get("organization_roles", [])
+        role_names = sorted({
+            str(item.get("role_name") or item.get("role_slug") or "ROL").upper()
+            for item in organization_roles
+            if isinstance(item, dict)
+        })
+        if len(role_names) == 1:
+            role_label = role_names[0]
+        elif role_names:
+            role_label = "ROLES POR ORGANIZACIÓN"
+        else:
+            role_label = "SIN ROL ORGANIZACIONAL"
 
     left, right = st.columns([3, 1])
     with left:
@@ -491,9 +496,21 @@ def mostrar_pri_ai(supabase=None):
         metric3.metric("Permisos disponibles", permission_count)
 
     with st.expander("Ver mi alcance y permisos", expanded=False):
+        roles_by_org = {
+            str(item.get("organization_id")): item
+            for item in context.get("organization_roles", [])
+            if isinstance(item, dict)
+        }
         for organization in context["organizations"]:
             org_id = str(organization["id"])
             st.markdown(f"**{organization.get('name') or 'Organización'}**")
+            if not context["is_super_admin"]:
+                assigned_role = roles_by_org.get(org_id)
+                if assigned_role:
+                    st.caption(
+                        "Rol organizacional: "
+                        f"{assigned_role.get('role_name') or assigned_role.get('role_slug')}"
+                    )
             org_branches = [
                 branch for branch in context["branches"]
                 if str(branch.get("organization_id")) == org_id
