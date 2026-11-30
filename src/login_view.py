@@ -1,5 +1,4 @@
 import streamlit as st
-import streamlit.components.v1 as components
 
 from src.auth import login
 from src.supabase_client import get_supabase_client
@@ -19,7 +18,7 @@ def _capturar_tokens_autenticacion():
     Captura los tokens que Supabase devuelve en el fragmento de la URL
     después de aceptar una invitación o recuperar una contraseña.
     """
-    components.html(
+    st.iframe(
         """
         <script>
         (() => {
@@ -53,8 +52,9 @@ def _capturar_tokens_autenticacion():
         })();
         </script>
         """,
-        height=0,
-        width=0
+        width=1,
+        height=1,
+        alt="Procesamiento de enlaces de invitación y recuperación de PRI"
     )
 
 
