@@ -7,6 +7,7 @@ import pandas as pd
 
 from src.imports import (
     _execute_import,
+    _duplicate_import_result,
     normalize_headers,
     parse_csv_bytes,
     validate_dataframe,
@@ -122,6 +123,48 @@ class ImportValidationTests(unittest.TestCase):
         self.assertEqual(update_call.args[0]["status"], "failed")
         self.assertEqual(update_call.args[0]["rows_processed"], 0)
         supabase.table.return_value.update.return_value.eq.return_value.eq.return_value.execute.assert_called_once()
+
+
+class ImportIdempotencyTests(unittest.TestCase):
+    def test_duplicate_result_preserves_original_import_summary(self):
+        result = _duplicate_import_result({
+            "id": 91,
+            "status": "completed",
+            "rows_processed": 12,
+            "rows_failed": 1,
+            "created_at": "2026-11-30T06:00:00Z",
+        })
+        self.assertEqual(result["status"], "duplicate")
+        self.assertEqual(result["import_id"], 91)
+        self.assertEqual(result["processed"], 12)
+        self.assertEqual(result["failed"], 1)
+        self.assertEqual(result["previous_status"], "completed")
+
+    @patch("src.imports._find_import_by_hash")
+    @patch("src.imports._supports_file_hash", return_value=True)
+    def test_same_file_hash_skips_all_business_writes(self, supports_hash, find_hash):
+        find_hash.return_value = {
+            "id": 44,
+            "status": "completed",
+            "rows_processed": 3,
+            "rows_failed": 0,
+        }
+        supabase = Mock()
+        result = _execute_import(
+            supabase,
+            {"user_id": "test-user"},
+            11,
+            "inventory.csv",
+            "inventory",
+            [{"row_number": 2, "values": {"sku": "A-1", "stock_quantity": "5", "minimum_stock": "0"}}],
+            [],
+            file_hash="a" * 64,
+        )
+        self.assertEqual(result["status"], "duplicate")
+        self.assertEqual(result["import_id"], 44)
+        supabase.table.assert_not_called()
+        supports_hash.assert_called_once_with(supabase)
+        find_hash.assert_called_once_with(supabase, 11, "inventory", "a" * 64)
 
 
 

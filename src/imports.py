@@ -6,6 +6,7 @@ Every database operation uses the authenticated Supabase client and RLS.
 from __future__ import annotations
 
 from datetime import date
+from hashlib import sha256
 from decimal import Decimal, InvalidOperation
 from io import BytesIO
 from typing import Any
@@ -382,26 +383,103 @@ def _history(supabase, branch_id: int) -> list[dict]:
     return data
 
 
-def _execute_import(supabase, principal: dict, branch_id: int,
-                    file_name: str, import_type: str, valid: list[dict],
-                    validation_errors: list[dict]) -> dict:
-    """Create import audit record, process data, and persist its outcome."""
-    import_log = (
+def _supports_file_hash(supabase) -> bool:
+    """Detect whether the csv_imports fingerprint migration is available."""
+    try:
+        supabase.table("csv_imports").select("file_hash").limit(1).execute()
+        return True
+    except Exception as error:
+        message = str(error).lower()
+        missing_column = (
+            "file_hash" in message
+            and (
+                "does not exist" in message
+                or "42703" in message
+                or "schema cache" in message
+            )
+        )
+        if missing_column:
+            return False
+        raise RuntimeError("No se pudo verificar la protección contra archivos repetidos.") from error
+
+
+def _find_import_by_hash(
+    supabase,
+    branch_id: int,
+    import_type: str,
+    file_hash: str,
+) -> dict | None:
+    """Find a prior import with the same branch, type, and exact file bytes."""
+    response = (
         supabase.table("csv_imports")
-        .insert({
-            "supermarket_id": branch_id,
-            "uploaded_by": principal.get("user_id"),
-            "file_name": file_name[:255],
-            "import_type": import_type,
-            "status": "processing",
-            "rows_processed": 0,
-            "rows_failed": len(validation_errors),
-            "error_details": validation_errors[:100],
-        })
-        .select("id")
-        .single()
+        .select("id, status, rows_processed, rows_failed, created_at")
+        .eq("supermarket_id", branch_id)
+        .eq("import_type", import_type)
+        .eq("file_hash", file_hash)
+        .limit(1)
         .execute()
     )
+    data = response.data or []
+    if not isinstance(data, list):
+        raise ValueError("Respuesta de idempotencia no válida.")
+    return data[0] if data else None
+
+
+def _duplicate_import_result(existing: dict) -> dict:
+    """Build a stable result without writing any business rows."""
+    return {
+        "import_id": int(existing["id"]),
+        "processed": int(existing.get("rows_processed") or 0),
+        "failed": int(existing.get("rows_failed") or 0),
+        "status": "duplicate",
+        "errors": [],
+        "idempotency_enabled": True,
+        "previous_status": existing.get("status"),
+        "created_at": existing.get("created_at"),
+    }
+
+
+def _execute_import(supabase, principal: dict, branch_id: int,
+                    file_name: str, import_type: str, valid: list[dict],
+                    validation_errors: list[dict],
+                    file_hash: str | None = None) -> dict:
+    """Create import audit record, process data, and persist its outcome."""
+    hash_supported = _supports_file_hash(supabase) if file_hash else False
+    if file_hash and hash_supported:
+        existing = _find_import_by_hash(supabase, branch_id, import_type, file_hash)
+        if existing:
+            return _duplicate_import_result(existing)
+
+    log_payload = {
+        "supermarket_id": branch_id,
+        "uploaded_by": principal.get("user_id"),
+        "file_name": file_name[:255],
+        "import_type": import_type,
+        "status": "processing",
+        "rows_processed": 0,
+        "rows_failed": len(validation_errors),
+        "error_details": validation_errors[:100],
+    }
+    if file_hash and hash_supported:
+        log_payload["file_hash"] = file_hash
+    try:
+        import_log = (
+            supabase.table("csv_imports")
+            .insert(log_payload)
+            .select("id")
+            .single()
+            .execute()
+        )
+    except Exception as error:
+        # The unique partial index is the concurrency guard for simultaneous uploads.
+        if file_hash and hash_supported:
+            try:
+                existing = _find_import_by_hash(supabase, branch_id, import_type, file_hash)
+            except Exception:
+                existing = None
+            if existing:
+                return _duplicate_import_result(existing)
+        raise RuntimeError("No se pudo registrar la importación.") from error
     log_data = getattr(import_log, "data", None) or {}
     import_id = log_data.get("id")
     if import_id is None:
@@ -468,6 +546,7 @@ def _execute_import(supabase, principal: dict, branch_id: int,
         "failed": failed,
         "status": status,
         "errors": all_errors,
+        "idempotency_enabled": hash_supported,
     }
 
 
@@ -560,8 +639,15 @@ def render_imports_page(supabase, principal: dict,
                                 selected_type,
                                 valid,
                                 validation_errors,
+                                file_hash=sha256(uploaded.getvalue()).hexdigest(),
                             )
-                            if result["status"] == "completed":
+                            if result["status"] == "duplicate":
+                                st.warning(
+                                    f"Archivo repetido: PRI ya registró este contenido "
+                                    f"en la importación #{result['import_id']}. "
+                                    "No se escribieron filas nuevas."
+                                )
+                            elif result["status"] == "completed":
                                 st.success(
                                     f"Importación #{result['import_id']}: "
                                     f"{result['processed']:,} filas guardadas y "
@@ -571,6 +657,12 @@ def render_imports_page(supabase, principal: dict,
                                 st.error(
                                     f"Importación #{result['import_id']} fallida. "
                                     "Ninguna fila pudo guardarse."
+                                )
+                            if not result.get("idempotency_enabled", False):
+                                st.warning(
+                                    "La protección contra archivos repetidos aún no está "
+                                    "activada en la base de datos. Aplica la migración "
+                                    "PRI de idempotencia para habilitarla."
                                 )
                             st.rerun()
                         except Exception:
