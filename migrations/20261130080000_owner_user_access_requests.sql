@@ -140,18 +140,26 @@ DECLARE
     v_old jsonb := NULL;
     v_new jsonb := NULL;
     v_actor uuid;
+    v_branch_id bigint;
+    v_record_id text;
     v_action text := TG_OP;
 BEGIN
     IF TG_OP = 'INSERT' THEN
         v_new := to_jsonb(NEW);
         v_actor := NEW.requested_by;
+        v_branch_id := NEW.branch_id;
+        v_record_id := NEW.id::text;
     ELSIF TG_OP = 'UPDATE' THEN
         v_old := to_jsonb(OLD);
         v_new := to_jsonb(NEW);
         v_actor := COALESCE(NEW.reviewed_by, NEW.requested_by);
+        v_branch_id := NEW.branch_id;
+        v_record_id := NEW.id::text;
     ELSE
         v_old := to_jsonb(OLD);
         v_actor := OLD.requested_by;
+        v_branch_id := OLD.branch_id;
+        v_record_id := OLD.id::text;
     END IF;
 
     INSERT INTO public.audit_logs (
@@ -159,11 +167,11 @@ BEGIN
         old_values, new_values
     )
     VALUES (
-        COALESCE(NEW.branch_id, OLD.branch_id),
+        v_branch_id,
         v_actor,
         v_action,
         TG_TABLE_NAME,
-        COALESCE(NEW.id, OLD.id)::text,
+        v_record_id,
         v_old,
         v_new
     );
