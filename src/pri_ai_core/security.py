@@ -90,6 +90,7 @@ def get_current_principal(supabase) -> dict:
         "branches": [],
         "permissions_by_branch": {},
         "permissions_by_organization": {},
+        "organization_roles": [],
     }
 
     if principal["is_super_admin"]:
@@ -196,6 +197,24 @@ def get_current_principal(supabase) -> dict:
         membership["organization_id"]: role_by_id[membership["role_id"]]
         for membership in active_memberships
     }
+    organization_by_id = {
+        organization.get("id"): organization
+        for organization in active_organizations
+    }
+    principal["organization_roles"] = [
+        {
+            "organization_id": organization_id,
+            "organization_name": organization_by_id.get(
+                organization_id, {}
+            ).get("name"),
+            "role_id": role.get("id"),
+            "role_name": role.get("name"),
+            "role_slug": role.get("slug"),
+        }
+        for organization_id, role in sorted(
+            role_by_org.items(), key=lambda item: str(item[0])
+        )
+    ]
 
     try:
         branches = _rows(
