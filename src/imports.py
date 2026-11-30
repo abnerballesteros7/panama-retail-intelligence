@@ -189,6 +189,42 @@ def validate_import_row(import_type: str, row: dict[str, Any]) -> dict[str, Any]
     }
 
 
+def _deduplicate_valid_rows(
+    import_type: str,
+    valid: list[dict],
+) -> tuple[list[dict], list[dict]]:
+    """Reject repeated business keys inside one file, preserving the first row."""
+    if import_type == "products":
+        key_fields = ("sku",)
+    elif import_type == "daily_sales":
+        key_fields = ("sku", "sale_date")
+    elif import_type == "inventory":
+        key_fields = ("sku",)
+    else:
+        # Multiple price observations for the same product are legitimate history.
+        return valid, []
+
+    seen: set[tuple[str, ...]] = set()
+    unique: list[dict] = []
+    errors: list[dict] = []
+    for record in valid:
+        values = record["values"]
+        raw_key = tuple(str(values.get(field) or "").strip().casefold() for field in key_fields)
+        # Products without SKU are allowed by the current catalog contract.
+        if import_type == "products" and not raw_key[0]:
+            unique.append(record)
+            continue
+        if raw_key in seen:
+            errors.append({
+                "row": record["row_number"],
+                "error": "Registro duplicado dentro del archivo; se conserva la primera aparición.",
+            })
+            continue
+        seen.add(raw_key)
+        unique.append(record)
+    return unique, errors
+
+
 def validate_dataframe(import_type: str, frame: pd.DataFrame) -> tuple[list[dict], list[dict]]:
     """Return valid normalized rows and row-numbered validation errors."""
     if import_type not in IMPORT_TYPES:
@@ -206,6 +242,8 @@ def validate_dataframe(import_type: str, frame: pd.DataFrame) -> tuple[list[dict
             })
         except ValueError as error:
             errors.append({"row": int(index) + 2, "error": str(error)})
+    valid, duplicate_errors = _deduplicate_valid_rows(import_type, valid)
+    errors.extend(duplicate_errors)
     return valid, errors
 
 
@@ -303,18 +341,29 @@ def _write_records(supabase, import_type: str, branch_id: int,
 
 
 def _load_products(supabase, branch_id: int) -> dict[str, int]:
-    response = (
-        supabase.table("products")
-        .select("id, sku")
-        .eq("supermarket_id", branch_id)
-        .limit(10000)
-        .execute()
-    )
-    result = {}
-    for item in response.data or []:
-        sku = str(item.get("sku") or "").strip()
-        if sku:
-            result[sku.casefold()] = int(item["id"])
+    """Load every SKU for a branch using stable, bounded PostgREST pages."""
+    page_size = 1000
+    offset = 0
+    result: dict[str, int] = {}
+    while True:
+        response = (
+            supabase.table("products")
+            .select("id, sku")
+            .eq("supermarket_id", branch_id)
+            .order("id")
+            .range(offset, offset + page_size - 1)
+            .execute()
+        )
+        items = response.data or []
+        if not isinstance(items, list):
+            raise ValueError("La consulta de productos devolvió una respuesta no válida.")
+        for item in items:
+            sku = str(item.get("sku") or "").strip()
+            if sku:
+                result[sku.casefold()] = int(item["id"])
+        if len(items) < page_size:
+            break
+        offset += page_size
     return result
 
 
@@ -358,28 +407,61 @@ def _execute_import(supabase, principal: dict, branch_id: int,
     if import_id is None:
         raise RuntimeError("No se pudo crear el registro de importación.")
 
-    product_by_sku = {}
-    if import_type != "products":
-        product_by_sku = _load_products(supabase, branch_id)
+    processed = 0
+    write_errors: list[dict] = []
+    try:
+        product_by_sku = {}
+        if import_type != "products":
+            product_by_sku = _load_products(supabase, branch_id)
 
-    processed, write_errors = _write_records(
-        supabase, import_type, branch_id, valid, product_by_sku
-    )
-    all_errors = (validation_errors + write_errors)[:100]
-    failed = len(validation_errors) + len(write_errors)
-    status = "completed" if processed > 0 or failed == 0 else "failed"
-    (
-        supabase.table("csv_imports")
-        .update({
-            "status": status,
-            "rows_processed": processed,
-            "rows_failed": failed,
-            "error_details": all_errors or None,
-        })
-        .eq("id", int(import_id))
-        .eq("supermarket_id", branch_id)
-        .execute()
-    )
+        processed, write_errors = _write_records(
+            supabase, import_type, branch_id, valid, product_by_sku
+        )
+        all_errors = (validation_errors + write_errors)[:100]
+        failed = len(validation_errors) + len(write_errors)
+        status = "completed" if processed > 0 or failed == 0 else "failed"
+        (
+            supabase.table("csv_imports")
+            .update({
+                "status": status,
+                "rows_processed": processed,
+                "rows_failed": failed,
+                "error_details": all_errors or None,
+            })
+            .eq("id", int(import_id))
+            .eq("supermarket_id", branch_id)
+            .execute()
+        )
+    except Exception as error:
+        # Never intentionally leave an import marked as processing after a
+        # downstream failure. The update is best-effort if the database itself
+        # is unavailable; the original failure is still surfaced to the UI.
+        failure_details = (
+            validation_errors
+            + write_errors
+            + [{
+                "row": 0,
+                "error": "La importación se interrumpió por un error interno. "
+                         "Revisa la conexión, los permisos y vuelve a intentarlo.",
+            }]
+        )[:100]
+        try:
+            (
+                supabase.table("csv_imports")
+                .update({
+                    "status": "failed",
+                    "rows_processed": processed,
+                    "rows_failed": max(1, len(valid) - processed + len(validation_errors) + len(write_errors)),
+                    "error_details": failure_details,
+                })
+                .eq("id", int(import_id))
+                .eq("supermarket_id", branch_id)
+                .execute()
+            )
+        except Exception:
+            pass
+        raise RuntimeError("No se pudo completar la importación.") from error
+
     return {
         "import_id": int(import_id),
         "processed": processed,
