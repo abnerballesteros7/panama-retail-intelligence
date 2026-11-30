@@ -18,7 +18,7 @@ SET search_path = ''
 AS $$
 DECLARE
     v_sale_id bigint;
-    v_total numeric(14,4);
+    v_total numeric;
     v_item_count integer;
 BEGIN
     IF auth.uid() IS NULL THEN
@@ -31,9 +31,11 @@ BEGIN
     IF p_external_id IS NULL OR length(btrim(p_external_id)) = 0 OR length(p_external_id) > 160 THEN
         RAISE EXCEPTION 'Invalid external ticket identifier' USING ERRCODE = '22023';
     END IF;
-    IF p_sold_at IS NULL OR p_items IS NULL OR jsonb_typeof(p_items) <> 'array'
-       OR jsonb_array_length(p_items) = 0 THEN
-        RAISE EXCEPTION 'A ticket requires a timestamp and at least one item' USING ERRCODE = '22023';
+    IF p_sold_at IS NULL OR p_items IS NULL OR jsonb_typeof(p_items) <> 'array' THEN
+        RAISE EXCEPTION 'A ticket requires a timestamp and an items array' USING ERRCODE = '22023';
+    END IF;
+    IF jsonb_array_length(p_items) = 0 THEN
+        RAISE EXCEPTION 'A ticket requires at least one item' USING ERRCODE = '22023';
     END IF;
 
     SELECT count(*) INTO v_item_count
@@ -68,10 +70,7 @@ BEGIN
     RETURNING id INTO v_sale_id;
 
     IF v_sale_id IS NULL THEN
-        SELECT s.id INTO v_sale_id
-        FROM public.sales s
-        WHERE s.supermarket_id = p_supermarket_id AND s.external_id = btrim(p_external_id);
-        RETURN jsonb_build_object('sale_id', v_sale_id, 'duplicate', true, 'items_inserted', 0);
+        RETURN jsonb_build_object('sale_id', 0, 'duplicate', true, 'items_inserted', 0);
     END IF;
 
     INSERT INTO public.sale_items (sale_id, product_id, quantity, unit_price, discount, supermarket_id)
