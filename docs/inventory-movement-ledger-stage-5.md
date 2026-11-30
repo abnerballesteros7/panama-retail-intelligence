@@ -32,7 +32,7 @@ En Workspace → Inventario:
 - Registrar entradas, salidas y ajustes con motivo y referencia.
 - Configurar el mínimo de reposición por producto sin sobrescribir la existencia.
 - Consultar existencias actuales y hasta los 100 movimientos más recientes de la sucursal.
-- Los roles con lectura pueden consultar; solo Owner/Manager con `inventory.update` pueden escribir.
+- Los roles con lectura pueden consultar; solo usuarios cuyo rol tenga `inventory.update` pueden escribir (Owner y Manager en los roles predeterminados).
 
 ## Límites conocidos
 
