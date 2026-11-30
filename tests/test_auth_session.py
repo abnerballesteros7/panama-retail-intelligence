@@ -1,4 +1,4 @@
-"""Offline tests for PRI authentication, session revalidation, and branch authorization.
+"""Offline tests for PRI authentication, session revalidation, and branch authorization and role consistency.
 
 Run with: python -m unittest discover -s tests -p 'test_auth_session.py' -v
 No live Supabase project, SMTP provider, or credentials are required.
