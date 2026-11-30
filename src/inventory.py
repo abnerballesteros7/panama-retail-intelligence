@@ -100,14 +100,18 @@ def _load_branch_inventory(supabase, branch_id: int) -> tuple[list[dict], list[d
         .order("name"),
         page_size=1000,
     )
-    movements = fetch_all_pages(
+    movement_response = (
         supabase.table("inventory_movements")
         .select("id, product_id, movement_type, quantity_delta, stock_before, stock_after, reason, reference, created_at")
         .eq("supermarket_id", branch_id)
         .order("created_at", desc=True)
-        .order("id", desc=True),
-        page_size=1000,
+        .order("id", desc=True)
+        .limit(100)
+        .execute()
     )
+    movements = movement_response.data or []
+    if not isinstance(movements, list):
+        raise ValueError("Supabase devolvió un historial de movimientos no válido.")
     return inventory, products, movements
 
 
@@ -274,7 +278,7 @@ def render_inventory_page(
     st.subheader("Historial de movimientos")
     if movements:
         history = []
-        for item in movements[:100]:
+        for item in movements:
             product = product_by_id.get(int(item["product_id"]), {})
             history.append({
                 "Fecha": item.get("created_at"),
