@@ -352,7 +352,7 @@ def show_login():
         }
         [data-testid="stHeader"] { background: transparent; }
         [data-testid="stMainBlockContainer"] {
-            max-width: 1100px; padding-top: 7vh;
+            max-width: 1180px; padding-top: 2.2rem; padding-bottom: 1.5rem;
         }
         #MainMenu, footer { visibility: hidden; }
         .pri-logo {
@@ -368,15 +368,37 @@ def show_login():
         .pri-wordmark span { color: #2DD4BF; }
         .pri-subtitle { color: #8198AD; font-size: 10px; letter-spacing: 3px; font-weight: 600; }
         .pri-line {
-            width: 55px; height: 3px; background: #14B8A6; margin-top: 32px;
-            margin-bottom: 25px; border-radius: 5px;
+            width: 55px; height: 3px; background: #14B8A6; margin-top: 22px;
+            margin-bottom: 18px; border-radius: 5px;
         }
         .pri-description { color: #91A4B8; font-size: 14px; line-height: 1.9; max-width: 390px; }
         .pri-tag {
             display: inline-block; color: #2DD4BF; border: 1px solid #24465A;
-            padding: 9px 12px; border-radius: 7px; font-size: 10px;
-            font-weight: 700; letter-spacing: 1.5px; margin-top: 25px;
+            padding: 8px 11px; border-radius: 7px; font-size: 10px;
+            font-weight: 700; letter-spacing: 1.3px; margin-top: 18px;
         }
+        .pri-feature-title {
+            color: #E2E8F0; font-size: 12px; font-weight: 700;
+            letter-spacing: 1.4px; margin-top: 25px; margin-bottom: 11px;
+        }
+        .pri-feature-grid {
+            display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px; max-width: 470px;
+        }
+        .pri-feature {
+            background: rgba(16, 30, 48, .72); border: 1px solid #20394E;
+            border-radius: 10px; padding: 12px 13px; min-height: 74px;
+        }
+        .pri-feature strong {
+            display: block; color: #DCE8F2; font-size: 12px;
+            margin-bottom: 5px; font-weight: 700;
+        }
+        .pri-feature span { color: #8198AD; font-size: 11px; line-height: 1.5; }
+        .pri-assurance {
+            color: #8198AD; font-size: 11px; line-height: 1.6;
+            margin-top: 15px; max-width: 460px;
+        }
+        .pri-assurance b { color: #2DD4BF; font-weight: 600; }
         [data-testid="stForm"] {
             background: #101E30; border: 1px solid #263B50;
             border-radius: 18px; padding: 30px;
@@ -397,12 +419,14 @@ def show_login():
         .login-overline { color: #2DD4BF; font-size: 10px; font-weight: 700; letter-spacing: 2px; }
         .pri-footer {
             color: #526A80; text-align: center; font-size: 10px;
-            letter-spacing: 1px; margin-top: 55px;
+            letter-spacing: 1px; margin-top: 28px;
         }
         @media (max-width: 700px) {
-            [data-testid="stMainBlockContainer"] { padding-top: 3vh; padding-left: 15px; padding-right: 15px; }
+            [data-testid="stMainBlockContainer"] { padding-top: 1.2rem; padding-left: 15px; padding-right: 15px; }
             .pri-wordmark { font-size: 34px; }
             [data-testid="stForm"] { padding: 22px 18px; }
+            .pri-feature-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+            .pri-feature { padding: 10px; min-height: 70px; }
         }
         </style>
         """,
@@ -417,7 +441,7 @@ def show_login():
     left, right = st.columns(
         [1.1, 0.9],
         gap="large",
-        vertical_alignment="center"
+        vertical_alignment="top"
     )
 
     with left:
@@ -449,6 +473,17 @@ def show_login():
             '<div class="pri-tag">RETAIL INTELLIGENCE PLATFORM</div>',
             unsafe_allow_html=True
         )
+        st.markdown(
+            '<div class="pri-feature-title">TODO LO QUE NECESITAS PARA OPERAR MEJOR</div>'
+            '<div class="pri-feature-grid">'
+            '<div class="pri-feature"><strong>Ventas e indicadores</strong><span>Consulta el rendimiento comercial de tus sucursales.</span></div>'
+            '<div class="pri-feature"><strong>Inventario y productos</strong><span>Organiza existencias, catálogos y movimientos operativos.</span></div>'
+            '<div class="pri-feature"><strong>Precios e historial</strong><span>Da seguimiento a los precios registrados.</span></div>'
+            '<div class="pri-feature"><strong>Reportes y sucursales</strong><span>Centraliza información para tomar decisiones.</span></div>'
+            '</div>'
+            '<div class="pri-assurance"><b>Acceso protegido</b> · Cada cuenta visualiza las funciones y la información que corresponden a su rol y organización.</div>',
+            unsafe_allow_html=True
+        )
 
     with right:
         st.markdown("## Bienvenido de nuevo")
@@ -456,13 +491,11 @@ def show_login():
             '<div class="login-caption">Ingresa tus credenciales para acceder a tu espacio de trabajo.</div>',
             unsafe_allow_html=True
         )
-        st.write("")
         st.markdown(
             '<div class="login-overline">VERIFICACIÓN DE SEGURIDAD</div>',
             unsafe_allow_html=True
         )
         captcha_token = show_turnstile()
-        st.write("")
 
         with st.form("login_form"):
             st.markdown(
