@@ -24,7 +24,9 @@ No es una certificación externa ni sustituye pruebas CRUD completas por cada ro
 - La política de SELECT de `profiles` se consolidó en una única política equivalente para Super Admin, propietario autorizado y lectura del propio perfil.
 - La política de actualización de `pri_ai_settings` usa subconsultas para evitar reevaluaciones innecesarias de las funciones de identidad.
 - Se añadieron índices para `csv_imports.uploaded_by`, `daily_sales.product_id` e `inventory.product_id`.
-- El workspace inicial (`src/workspace.py`) consulta con el cliente Supabase autenticado, obtiene el principal del Security Engine y limita la navegación a permisos visibles por sucursal. No utiliza el cliente service-role ni datos sintéticos para clientes.
+- El workspace inicial (`src/workspace.py`) consulta con el cliente Supabase autenticado y obtiene identidad, organizaciones, sucursales y permisos desde el Security Engine. La navegación comercial depende de permisos por sucursal; la sección Organización requiere `organization.manage` a nivel de organización. No utiliza el cliente service-role ni datos sintéticos para clientes.
+- La suite offline del workspace cubre la navegación de Employee, Analyst y Manager, el acceso organizacional condicionado a `organization.manage`, la separación de permisos entre sucursales y la agregación diaria de ventas. Incluye una regresión que convierte cualquier `FutureWarning` de pandas en fallo de prueba.
+- GitHub Actions run #64 (`46352354408`) terminó correctamente después de estos cambios.
 - GitHub Actions ejecutó correctamente el run #63 (`a992f367a9dcba6d6de7885dc796ffafb341dd91`), incluyendo las pruebas offline y los checks de compilación de `dashboard.py` y `src/workspace.py`.
 
 ## Migraciones relevantes aplicadas
