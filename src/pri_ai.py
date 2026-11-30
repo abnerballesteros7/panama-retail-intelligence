@@ -65,6 +65,9 @@ def _obtener_contexto_autorizado(supabase):
         "organizations": principal["organizations"],
         "branches": principal["branches"],
         "permissions_by_branch": principal["permissions_by_branch"],
+        "permissions_by_organization": principal.get(
+            "permissions_by_organization", {}
+        ),
         "is_super_admin": principal["is_super_admin"],
     }
 
@@ -510,6 +513,14 @@ def mostrar_pri_ai(supabase=None):
                     st.caption(
                         "Rol organizacional: "
                         f"{assigned_role.get('role_name') or assigned_role.get('role_slug')}"
+                    )
+                org_permissions = context.get(
+                    "permissions_by_organization", {}
+                ).get(org_id, [])
+                if org_permissions:
+                    st.caption(
+                        "Permisos de organización: "
+                        + ", ".join(org_permissions)
                     )
             org_branches = [
                 branch for branch in context["branches"]
