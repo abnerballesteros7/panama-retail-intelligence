@@ -534,7 +534,8 @@ def show_workspace(role: str) -> None:
     elif page == "Importaciones":
         _render_imports(import_rows)
     elif page == "Precios":
-        _render_prices(price_rows)
+        from src.prices import render_prices_page
+        render_prices_page(supabase, principal, selected_branches)
     elif page == "Reportes":
         st.subheader("Reportes empresariales")
         if "sales.read" in permissions:
