@@ -1,4 +1,4 @@
-"""Offline tests for PRI authentication and session revalidation.
+"""Offline tests for PRI authentication, session revalidation, and branch authorization and role consistency.
 
 Run with: python -m unittest discover -s tests -p 'test_auth_session.py' -v
 No live Supabase project, SMTP provider, or credentials are required.
@@ -107,6 +107,7 @@ def tables_for(role="super_admin", active=True, org_active=True, membership=True
             [{
                 "user_id": USER_ID,
                 "organization_id": 6,
+                "role": role,
                 "is_active": True,
             }]
             if membership else []
@@ -114,6 +115,16 @@ def tables_for(role="super_admin", active=True, org_active=True, membership=True
         "organizations": [{
             "id": 6,
             "is_active": org_active,
+        }],
+        "user_supermarket_access": [{
+            "user_id": USER_ID,
+            "supermarket_id": 60,
+            "is_active": True,
+        }],
+        "Supermarkets": [{
+            "id": 60,
+            "organization_id": 6,
+            "is_active": True,
         }],
     }
 
@@ -178,6 +189,50 @@ class PriAuthSessionTests(unittest.TestCase):
         supabase = FakeSupabase(
             tables_for(role="employee", org_active=False)
         )
+
+        with patch("src.auth.st.session_state", state):
+            self.assertFalse(validate_session(supabase))
+
+        self.assertTrue(supabase.auth.signed_out)
+
+    def test_owner_does_not_require_individual_branch_assignment(self):
+        state = session_state(role="owner")
+        tables = tables_for(role="owner")
+        tables["user_supermarket_access"] = []
+        supabase = FakeSupabase(tables)
+
+        with patch("src.auth.st.session_state", state):
+            self.assertTrue(validate_session(supabase))
+
+        self.assertNotIn("user_supermarket_access", supabase.queried_tables)
+
+    def test_profile_and_membership_role_mismatch_is_rejected(self):
+        state = session_state(role="manager")
+        tables = tables_for(role="manager")
+        tables["organization_members"][0]["role"] = "owner"
+        supabase = FakeSupabase(tables)
+
+        with patch("src.auth.st.session_state", state):
+            self.assertFalse(validate_session(supabase))
+
+        self.assertTrue(supabase.auth.signed_out)
+
+    def test_operational_member_without_active_branch_is_rejected(self):
+        state = session_state(role="employee")
+        tables = tables_for(role="employee")
+        tables["user_supermarket_access"] = []
+        supabase = FakeSupabase(tables)
+
+        with patch("src.auth.st.session_state", state):
+            self.assertFalse(validate_session(supabase))
+
+        self.assertTrue(supabase.auth.signed_out)
+
+    def test_operational_member_with_only_inactive_branch_is_rejected(self):
+        state = session_state(role="employee")
+        tables = tables_for(role="employee")
+        tables["Supermarkets"][0]["is_active"] = False
+        supabase = FakeSupabase(tables)
 
         with patch("src.auth.st.session_state", state):
             self.assertFalse(validate_session(supabase))

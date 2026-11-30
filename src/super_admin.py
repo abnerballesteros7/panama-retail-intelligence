@@ -2085,6 +2085,221 @@ def mostrar_usuarios(supabase):
                         )
                     st.caption(f"ID de usuario: {uid}")
 
+                    if perfil.get("role") != "super_admin":
+                        membresias_usuario = (
+                            admin.table("organization_members")
+                            .select("id,organization_id,role,role_id,is_active")
+                            .eq("user_id", uid)
+                            .execute()
+                            .data or []
+                        )
+
+                        if len(membresias_usuario) == 1:
+                            membresia_actual = membresias_usuario[0]
+                            org_id_edicion = membresia_actual["organization_id"]
+                            roles_edicion = (
+                                admin.table("roles")
+                                .select("id,name,slug")
+                                .eq("organization_id", org_id_edicion)
+                                .execute()
+                                .data or []
+                            )
+                            roles_edicion = [
+                                r for r in roles_edicion
+                                if r.get("slug") in (
+                                    "owner", "manager", "analyst", "employee"
+                                )
+                            ]
+                            rol_por_slug = {
+                                r["slug"]: r for r in roles_edicion
+                            }
+                            sucursales_edicion = (
+                                admin.table("Supermarkets")
+                                .select("id,name")
+                                .eq("organization_id", org_id_edicion)
+                                .eq("is_active", True)
+                                .execute()
+                                .data or []
+                            )
+                            sucursal_por_id = {
+                                int(x["id"]): x for x in sucursales_edicion
+                            }
+                            accesos_actuales = (
+                                admin.table("user_supermarket_access")
+                                .select("supermarket_id,is_active")
+                                .eq("user_id", uid)
+                                .execute()
+                                .data or []
+                            )
+                            sucursales_actuales = {
+                                int(x["supermarket_id"])
+                                for x in accesos_actuales
+                                if x.get("is_active") is True
+                                and x.get("supermarket_id") is not None
+                                and int(x["supermarket_id"]) in sucursal_por_id
+                            }
+                            rol_actual = str(
+                                membresia_actual.get("role") or perfil.get("role") or "employee"
+                            ).lower()
+                            rol_opciones = list(rol_por_slug.keys())
+                            if rol_opciones:
+                                rol_index = (
+                                    rol_opciones.index(rol_actual)
+                                    if rol_actual in rol_opciones else 0
+                                )
+                                sucursal_labels = {
+                                    f'{x.get("name")} (ID: {x.get("id")})': int(x["id"])
+                                    for x in sucursales_edicion
+                                }
+                                sucursales_default = [
+                                    label for label, branch_id in sucursal_labels.items()
+                                    if branch_id in sucursales_actuales
+                                ]
+
+                                with st.expander("Modificar datos, rol y sucursales"):
+                                    with st.form(f"pri_editar_usuario_{uid}"):
+                                        nombre_editado = st.text_input(
+                                            "Nombre completo",
+                                            value=perfil.get("full_name") or ""
+                                        )
+                                        rol_editado = st.selectbox(
+                                            "Rol dentro de la organización",
+                                            rol_opciones,
+                                            index=rol_index,
+                                            format_func=lambda slug: rol_por_slug[slug]["name"]
+                                        )
+                                        sucursales_editadas = st.multiselect(
+                                            "Sucursales autorizadas",
+                                            list(sucursal_labels.keys()),
+                                            default=sucursales_default
+                                        )
+                                        guardar_edicion = st.form_submit_button(
+                                            "Guardar cambios",
+                                            use_container_width=True
+                                        )
+
+                                    if guardar_edicion:
+                                        nuevo_nombre = nombre_editado.strip()
+                                        nuevo_rol = rol_por_slug.get(rol_editado)
+                                        nuevos_ids = [
+                                            sucursal_labels[x]
+                                            for x in sucursales_editadas
+                                        ]
+                                        ids_sucursales_org = list(sucursal_por_id.keys())
+
+                                        if not nuevo_nombre:
+                                            st.error("El nombre completo es obligatorio.")
+                                        elif not nuevo_rol:
+                                            st.error("El rol seleccionado no es válido.")
+                                        elif rol_editado != "owner" and not nuevos_ids:
+                                            st.error(
+                                                "Manager, Analyst y Employee deben tener "
+                                                "al menos una sucursal asignada."
+                                            )
+                                        else:
+                                            perfil_anterior = dict(perfil)
+                                            membresia_anterior = dict(membresia_actual)
+                                            accesos_anteriores = [
+                                                dict(x) for x in accesos_actuales
+                                                if int(x.get("supermarket_id") or 0)
+                                                in ids_sucursales_org
+                                            ]
+                                            try:
+                                                admin.table("organization_members").update({
+                                                    "role_id": nuevo_rol["id"],
+                                                    "role": rol_editado
+                                                }).eq("id", membresia_actual["id"]).execute()
+
+                                                accesos_por_sucursal = {
+                                                    int(x["supermarket_id"]): x
+                                                    for x in accesos_actuales
+                                                    if x.get("supermarket_id") is not None
+                                                }
+                                                for branch_id in ids_sucursales_org:
+                                                    acceso_existente = accesos_por_sucursal.get(branch_id)
+                                                    if acceso_existente:
+                                                        nuevo_estado = branch_id in nuevos_ids
+                                                        if bool(acceso_existente.get("is_active")) != nuevo_estado:
+                                                            admin.table("user_supermarket_access").update({
+                                                                "is_active": nuevo_estado
+                                                            }).eq("user_id", uid).eq(
+                                                                "supermarket_id", branch_id
+                                                            ).execute()
+
+                                                sucursales_sin_registro = [
+                                                    branch_id for branch_id in nuevos_ids
+                                                    if branch_id not in accesos_por_sucursal
+                                                ]
+                                                if sucursales_sin_registro:
+                                                    admin.table("user_supermarket_access").insert([
+                                                        {
+                                                            "user_id": uid,
+                                                            "supermarket_id": branch_id,
+                                                            "is_active": True
+                                                        }
+                                                        for branch_id in sucursales_sin_registro
+                                                    ]).execute()
+
+                                                admin.table("profiles").update({
+                                                    "full_name": nuevo_nombre,
+                                                    "role": rol_editado,
+                                                    "supermarket_id": (
+                                                        nuevos_ids[0] if nuevos_ids else None
+                                                    )
+                                                }).eq("id", uid).execute()
+
+                                                st.success("Los datos y accesos del usuario fueron actualizados.")
+                                                st.rerun()
+
+                                            except Exception as error:
+                                                # Revertir cambios parciales para evitar
+                                                # que perfil, rol y sucursales queden desincronizados.
+                                                try:
+                                                    admin.table("organization_members").update({
+                                                        "role_id": membresia_anterior["role_id"],
+                                                        "role": membresia_anterior["role"]
+                                                    }).eq("id", membresia_anterior["id"]).execute()
+                                                    if ids_sucursales_org:
+                                                        admin.table("user_supermarket_access").delete().eq(
+                                                            "user_id", uid
+                                                        ).in_(
+                                                            "supermarket_id", ids_sucursales_org
+                                                        ).execute()
+                                                    if accesos_anteriores:
+                                                        admin.table("user_supermarket_access").insert([
+                                                            {
+                                                                "user_id": uid,
+                                                                "supermarket_id": x["supermarket_id"],
+                                                                "is_active": x["is_active"]
+                                                            }
+                                                            for x in accesos_anteriores
+                                                        ]).execute()
+                                                    admin.table("profiles").update({
+                                                        "full_name": perfil_anterior.get("full_name"),
+                                                        "role": perfil_anterior.get("role"),
+                                                        "supermarket_id": perfil_anterior.get("supermarket_id")
+                                                    }).eq("id", uid).execute()
+                                                except Exception as error_reversion:
+                                                    print(
+                                                        "PRI: error al revertir la edición "
+                                                        f"de usuario {uid}: {error_reversion}"
+                                                    )
+                                                mostrar_error(
+                                                    error,
+                                                    "No se pudo completar la edición. "
+                                                    "Se intentó restaurar el estado anterior."
+                                                )
+                            else:
+                                st.warning(
+                                    "No hay roles organizacionales válidos para editar esta cuenta."
+                                )
+                        elif len(membresias_usuario) > 1:
+                            st.info(
+                                "Esta cuenta pertenece a varias organizaciones. "
+                                "La edición multi-organización se habilitará cuando "
+                                "el administrador pueda gestionar cada membresía por separado."
+                            )
+
                     if perfil.get("role") == "super_admin":
                         st.info("La cuenta Super Admin está protegida desde este panel.")
                     else:
@@ -2092,15 +2307,13 @@ def mostrar_usuarios(supabase):
                         if estado_actual:
                             if st.button("Desactivar cuenta", key=f"pri_desactivar_{uid}"):
                                 try:
+                                    # El estado global del perfil bloquea el
+                                    # acceso en auth.py y en las funciones RLS.
+                                    # No modificar membresías ni sucursales: así
+                                    # se conserva su estado previo para reactivar.
                                     admin.table("profiles").update(
                                         {"is_active": False}
                                     ).eq("id", uid).execute()
-                                    admin.table("organization_members").update(
-                                        {"is_active": False}
-                                    ).eq("user_id", uid).execute()
-                                    admin.table("user_supermarket_access").update(
-                                        {"is_active": False}
-                                    ).eq("user_id", uid).execute()
                                     st.success("Cuenta desactivada.")
                                     st.rerun()
                                 except Exception as error:
@@ -2108,19 +2321,60 @@ def mostrar_usuarios(supabase):
                         else:
                             if st.button("Reactivar cuenta", key=f"pri_activar_{uid}"):
                                 try:
+                                    # Reactivar solo el perfil. Se mantienen
+                                    # los estados individuales de membresías y
+                                    # sucursales tal como estaban antes.
                                     admin.table("profiles").update(
                                         {"is_active": True}
                                     ).eq("id", uid).execute()
-                                    admin.table("organization_members").update(
-                                        {"is_active": True}
-                                    ).eq("user_id", uid).execute()
-                                    admin.table("user_supermarket_access").update(
-                                        {"is_active": True}
-                                    ).eq("user_id", uid).execute()
                                     st.success("Cuenta reactivada.")
                                     st.rerun()
                                 except Exception as error:
                                     mostrar_error(error, "No se pudo reactivar la cuenta")
+
+                        with st.expander("Eliminar cuenta permanentemente"):
+                            st.warning(
+                                "La eliminación es irreversible. Si la cuenta "
+                                "tiene importaciones registradas, primero debes "
+                                "conservarla y desactivarla."
+                            )
+                            confirmar_eliminacion = st.checkbox(
+                                "Confirmo que deseo eliminar esta cuenta y sus accesos.",
+                                key=f"pri_confirmar_eliminar_{uid}"
+                            )
+                            if st.button(
+                                "Eliminar cuenta",
+                                key=f"pri_eliminar_{uid}",
+                                disabled=not confirmar_eliminacion
+                            ):
+                                try:
+                                    importaciones = (
+                                        admin.table("csv_imports")
+                                        .select("id")
+                                        .eq("uploaded_by", uid)
+                                        .limit(1)
+                                        .execute()
+                                        .data or []
+                                    )
+                                    if importaciones:
+                                        st.error(
+                                            "No se puede eliminar esta cuenta: "
+                                            "tiene importaciones asociadas. "
+                                            "Desactívala para conservar la trazabilidad."
+                                        )
+                                    else:
+                                        admin.auth.admin.delete_user(uid)
+                                        st.success(
+                                            "La cuenta y sus accesos fueron eliminados. "
+                                            "Los registros de auditoría conservan su historial."
+                                        )
+                                        st.rerun()
+                                except Exception as error:
+                                    mostrar_error(
+                                        error,
+                                        "No se pudo eliminar la cuenta. "
+                                        "No se confirmó ningún cambio."
+                                    )
             else:
                 st.info("No se encontraron usuarios.")
 

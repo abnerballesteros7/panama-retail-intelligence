@@ -66,7 +66,7 @@ def _load_authorized_profile(supabase, user_id):
     if role != "super_admin":
         memberships_response = (
             supabase.table("organization_members")
-            .select("organization_id")
+            .select("organization_id, role")
             .eq("user_id", str(user_id))
             .eq("is_active", True)
             .execute()
@@ -81,6 +81,19 @@ def _load_authorized_profile(supabase, user_id):
         if not organization_ids:
             raise PermissionError(
                 "La cuenta no tiene una membresía activa en PRI."
+            )
+
+        # profiles.role dirige la navegación y organization_members.role
+        # gobierna permisos RLS. Ambos deben coincidir para evitar que una
+        # cuenta tenga una identidad visual y otra autorización efectiva.
+        membership_roles = {
+            str(row.get("role") or "").strip().lower()
+            for row in memberships
+            if row.get("organization_id") is not None
+        }
+        if membership_roles != {role}:
+            raise PermissionError(
+                "El rol del perfil no coincide con el rol de sus membresías."
             )
 
         organizations_response = (
@@ -102,6 +115,44 @@ def _load_authorized_profile(supabase, user_id):
             raise PermissionError(
                 "La cuenta no pertenece a una organización activa en PRI."
             )
+
+        # Los roles operativos deben conservar al menos una sucursal activa
+        # asignada dentro de una de sus organizaciones activas.
+        if role != "owner":
+            access_response = (
+                supabase.table("user_supermarket_access")
+                .select("supermarket_id")
+                .eq("user_id", str(user_id))
+                .eq("is_active", True)
+                .execute()
+            )
+            supermarket_ids = sorted({
+                row.get("supermarket_id")
+                for row in (access_response.data or [])
+                if row.get("supermarket_id") is not None
+            })
+            if not supermarket_ids:
+                raise PermissionError(
+                    "La cuenta no tiene una sucursal activa asignada en PRI."
+                )
+
+            branches_response = (
+                supabase.table("Supermarkets")
+                .select("id, organization_id, is_active")
+                .in_("id", supermarket_ids)
+                .execute()
+            )
+            valid_branch_ids = {
+                row.get("id")
+                for row in (branches_response.data or [])
+                if row.get("is_active") is True
+                and row.get("organization_id") in active_organization_ids
+            }
+            if not valid_branch_ids:
+                raise PermissionError(
+                    "La cuenta no tiene acceso a una sucursal activa "
+                    "de su organización."
+                )
 
     return profile
 
