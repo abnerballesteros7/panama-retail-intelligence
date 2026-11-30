@@ -149,6 +149,7 @@ panama-retail-intelligence/
 │   ├── login_view.py
 │   ├── pri_ai.py
 │   ├── super_admin.py
+│   ├── workspace.py
 │   ├── supabase_client.py
 │   └── turnstile.py
 ├── tests/
@@ -350,11 +351,12 @@ Las pruebas automatizadas cubren contratos y comportamientos de la aplicación, 
 - **Identidad y autenticación:** etapa 2 cerrada. La suite de GitHub Actions ejecutó 78 pruebas correctamente. El flujo de invitaciones, configuración de contraseña, inicio y cierre de sesión también fue probado manualmente.
 - **Corrección de permisos de organizaciones y sucursales:** PR [#15](https://github.com/abnerballesteros7/panama-retail-intelligence/pull/15) fusionada. La migración de RLS está aplicada en Supabase y se validó el aislamiento de dos Owners mediante transacciones con `ROLLBACK`.
 - **PRI AI:** cuenta con implementación de orquestación, proveedor Gemini, controles de herramientas y selección central del modelo; continúa su validación de seguridad y operación.
+- **Workspace operativo inicial:** se incorporó navegación por rol y vistas de solo lectura para ventas, inventario, productos, importaciones, precios y organización, siempre con el cliente autenticado y alcance sujeto a RLS. La validación funcional con cuentas Manager, Analyst y Employee y datos operativos de prueba sigue pendiente.
 
 ### Trabajo pendiente antes de producción
 
 - Completar la auditoría integral de lectura y escritura RLS para todas las tablas y roles, incluyendo pruebas de aislamiento multiempresa más amplias.
-- Completar los dashboards y flujos operativos de Owner, Manager, Analyst y Employee.
+- Completar los flujos de escritura/importación y las acciones de gestión de organización/sucursales; el workspace actual es una primera versión de consulta.
 - Validar PRI AI con permisos y datos de prueba representativos y completar sus pruebas de seguridad.
 - Resolver la configuración de correo de producción: el SMTP actual permanece en modo sandbox hasta verificar un dominio remitente.
 - Configurar monitoreo, copias de seguridad y procedimientos de recuperación.
