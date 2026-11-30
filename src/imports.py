@@ -50,6 +50,7 @@ IMPORT_TYPES = {
 HEADER_ALIASES = {
     "producto": "name",
     "nombre": "name",
+    "nombre_del_producto": "name",
     "nombre_producto": "name",
     "codigo": "sku",
     "codigo_producto": "sku",
