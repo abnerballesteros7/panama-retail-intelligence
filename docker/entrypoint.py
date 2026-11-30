@@ -1,7 +1,7 @@
-"""Prepare Streamlit secrets from container environment variables.
+"""Prepare Streamlit secrets from explicitly injected container variables.
 
-Cloud platforms should inject secrets at runtime. This file deliberately
-keeps credentials out of the Docker image and Git repository.
+Cloud platforms should inject secrets at runtime. Credentials are never
+baked into the Docker image or committed to the repository.
 """
 from __future__ import annotations
 
@@ -10,6 +10,8 @@ import os
 from pathlib import Path
 import sys
 
+
+SECRETS_DIR = Path("/app/.streamlit")
 
 SECRET_KEYS = (
     "SUPABASE_URL",
@@ -20,14 +22,34 @@ SECRET_KEYS = (
     "GEMINI_API_KEY",
     "GEMINI_MODEL",
     "GEMINI_FALLBACK_MODEL",
+    "PRI_AI_PROVIDER",
+)
+
+REQUIRED_SECRET_KEYS = (
+    "SUPABASE_URL",
+    "SUPABASE_KEY",
+    "SUPABASE_SERVICE_ROLE_KEY",
 )
 
 
 def write_streamlit_secrets() -> None:
-    """Create .streamlit/secrets.toml using only explicitly injected values."""
-    secrets_dir = Path("/app/.streamlit")
-    secrets_dir.mkdir(parents=True, exist_ok=True)
-    secrets_file = secrets_dir / "secrets.toml"
+    """Validate required settings and atomically create secrets.toml."""
+    missing = [
+        key
+        for key in REQUIRED_SECRET_KEYS
+        if not os.environ.get(key, "").strip()
+    ]
+    if missing:
+        missing_list = ", ".join(missing)
+        raise RuntimeError(
+            "Faltan variables obligatorias de PRI: "
+            f"{missing_list}. Configúralas en el entorno del contenedor."
+        )
+
+    SECRETS_DIR.mkdir(parents=True, exist_ok=True)
+    os.chmod(SECRETS_DIR, 0o700)
+    secrets_file = SECRETS_DIR / "secrets.toml"
+    temporary_file = SECRETS_DIR / ".secrets.toml.tmp"
 
     lines: list[str] = []
     for key in SECRET_KEYS:
@@ -36,14 +58,14 @@ def write_streamlit_secrets() -> None:
             # JSON string escaping is compatible with TOML basic strings.
             lines.append(f"{key} = {json.dumps(value, ensure_ascii=False)}")
 
-    if not lines:
-        raise RuntimeError(
-            "No se encontraron secretos de PRI. Configura las variables "
-            "de entorno del contenedor antes de iniciar la aplicación."
-        )
-
-    secrets_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    os.chmod(secrets_file, 0o600)
+    try:
+        temporary_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        os.chmod(temporary_file, 0o600)
+        os.replace(temporary_file, secrets_file)
+        os.chmod(secrets_file, 0o600)
+    finally:
+        if temporary_file.exists():
+            temporary_file.unlink()
 
 
 def main() -> None:
