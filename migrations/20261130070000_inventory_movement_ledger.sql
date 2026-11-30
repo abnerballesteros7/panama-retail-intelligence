@@ -137,13 +137,19 @@ BEGIN
         RETURN NULL;
     END IF;
 
-    v_after := NEW.stock_quantity;
     IF TG_OP = 'INSERT' THEN
         v_before := 0;
+        v_after := NEW.stock_quantity;
         v_type := 'opening_balance';
         v_reason := 'Saldo inicial registrado automáticamente';
+    ELSIF TG_OP = 'DELETE' THEN
+        v_before := OLD.stock_quantity;
+        v_after := 0;
+        v_type := 'adjustment';
+        v_reason := 'Registro de inventario eliminado; saldo cerrado automáticamente';
     ELSE
         v_before := OLD.stock_quantity;
+        v_after := NEW.stock_quantity;
         v_type := 'adjustment';
         v_reason := 'Ajuste de existencia registrado automáticamente';
     END IF;
@@ -153,18 +159,15 @@ BEGIN
         RETURN NULL;
     END IF;
 
-    IF TG_OP = 'INSERT' AND v_delta < 0 THEN
-        v_type := 'adjustment';
-    END IF;
-
     PERFORM set_config('pri.inventory_movement_internal', 'on', true);
     INSERT INTO public.inventory_movements (
         supermarket_id, product_id, movement_type, quantity_delta,
         stock_before, stock_after, reason, created_by
     )
     VALUES (
-        NEW.supermarket_id, NEW.product_id, v_type, v_delta,
-        v_before, v_after, v_reason, auth.uid()
+        CASE WHEN TG_OP = 'DELETE' THEN OLD.supermarket_id ELSE NEW.supermarket_id END,
+        CASE WHEN TG_OP = 'DELETE' THEN OLD.product_id ELSE NEW.product_id END,
+        v_type, v_delta, v_before, v_after, v_reason, auth.uid()
     );
     PERFORM set_config('pri.inventory_movement_internal', 'off', true);
     RETURN NULL;
@@ -184,7 +187,7 @@ CREATE TRIGGER apply_inventory_movement_before_insert
 DROP TRIGGER IF EXISTS capture_inventory_stock_change_after_write
     ON public.inventory;
 CREATE TRIGGER capture_inventory_stock_change_after_write
-    AFTER INSERT OR UPDATE OF stock_quantity ON public.inventory
+    AFTER INSERT OR UPDATE OF stock_quantity OR DELETE ON public.inventory
     FOR EACH ROW EXECUTE FUNCTION public.capture_inventory_stock_change();
 
 DROP TRIGGER IF EXISTS audit_inventory_movements
