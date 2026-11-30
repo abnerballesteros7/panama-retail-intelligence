@@ -451,7 +451,7 @@ def _execute_import(supabase, principal: dict, branch_id: int,
                 .update({
                     "status": "failed",
                     "rows_processed": processed,
-                    "rows_failed": max(1, len(validation_errors) + len(write_errors)),
+                    "rows_failed": max(1, len(valid) - processed + len(validation_errors) + len(write_errors)),
                     "error_details": failure_details,
                 })
                 .eq("id", int(import_id))
