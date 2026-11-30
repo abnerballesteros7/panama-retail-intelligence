@@ -1,0 +1,531 @@
+"""Role-aware, read-only operational workspace for PRI organizations.
+
+All business queries use the authenticated Supabase client and remain subject
+to PostgreSQL RLS. This module never uses the service-role client.
+"""
+from __future__ import annotations
+
+from datetime import date, timedelta
+from typing import Any
+
+import pandas as pd
+import streamlit as st
+
+from src.pri_ai_core.security import (
+    AuthorizationError,
+    get_current_principal,
+    has_permission,
+)
+from src.supabase_client import get_supabase_client
+
+
+ROLE_TITLES = {
+    "owner": "Panel de propietario",
+    "manager": "Panel de administración operativa",
+    "analyst": "Panel de análisis empresarial",
+    "employee": "Panel de operaciones",
+}
+
+ROLE_DESCRIPTIONS = {
+    "owner": "Una visión consolidada de tu organización y sus sucursales autorizadas.",
+    "manager": "Supervisa la operación diaria de las sucursales que tienes asignadas.",
+    "analyst": "Explora el rendimiento comercial y los indicadores disponibles.",
+    "employee": "Consulta la información operativa disponible para tu sucursal.",
+}
+
+PAGE_PERMISSIONS = {
+    "Ventas": "sales.read",
+    "Inventario": "inventory.read",
+    "Productos": "products.read",
+    "Importaciones": "imports.read",
+    "Precios": "prices.read",
+    "Reportes": "reports.read",
+}
+
+
+def build_workspace_navigation(
+    role: str,
+    permissions_by_branch: dict[str, list[str]],
+) -> list[str]:
+    """Build navigation only from permissions resolved by the Security Engine."""
+    available = {
+        permission
+        for values in permissions_by_branch.values()
+        if isinstance(values, (list, tuple, set))
+        for permission in values
+        if isinstance(permission, str)
+    }
+    pages = ["Inicio"]
+    pages.extend(
+        page
+        for page, permission in PAGE_PERMISSIONS.items()
+        if permission in available
+    )
+    if role == "owner":
+        pages.append("Organización")
+    pages.append("PRI AI")
+    return pages
+
+
+def aggregate_sales(rows: list[dict[str, Any]]) -> pd.DataFrame:
+    """Normalize daily sales rows and aggregate revenue/units by date."""
+    if not rows:
+        return pd.DataFrame(columns=["Fecha", "Ingresos", "Unidades"])
+    frame = pd.DataFrame(rows)
+    required = {"sale_date", "quantity_sold", "total_amount"}
+    if not required.issubset(frame.columns):
+        raise ValueError("La consulta de ventas devolvió columnas incompletas.")
+    frame["sale_date"] = pd.to_datetime(frame["sale_date"], errors="coerce")
+    frame["quantity_sold"] = pd.to_numeric(
+        frame["quantity_sold"], errors="coerce"
+    )
+    frame["total_amount"] = pd.to_numeric(
+        frame["total_amount"], errors="coerce"
+    )
+    frame = frame.dropna(subset=["sale_date", "quantity_sold", "total_amount"])
+    if frame.empty:
+        return pd.DataFrame(columns=["Fecha", "Ingresos", "Unidades"])
+    result = (
+        frame.groupby(frame["sale_date"].dt.date, as_index=False)
+        .agg(
+            Ingresos=("total_amount", "sum"),
+            Unidades=("quantity_sold", "sum"),
+        )
+        .rename(columns={"sale_date": "Fecha"})
+    )
+    result["Fecha"] = result.iloc[:, 0].astype(str)
+    return result[["Fecha", "Ingresos", "Unidades"]].sort_values("Fecha")
+
+
+def _query_rows(supabase, table: str, columns: str, branch_ids: list[int],
+                *, start_date: date | None = None,
+                end_date: date | None = None,
+                order_column: str | None = None) -> list[dict]:
+    """Read only authorized rows through the caller's authenticated client."""
+    if not branch_ids:
+        return []
+    query = (
+        supabase.table(table)
+        .select(columns)
+        .in_("supermarket_id", branch_ids)
+        .limit(5000)
+    )
+    if start_date is not None:
+        query = query.gte("sale_date", start_date.isoformat())
+    if end_date is not None:
+        query = query.lte("sale_date", end_date.isoformat())
+    if order_column:
+        query = query.order(order_column, desc=True)
+    response = query.execute()
+    data = response.data or []
+    if not isinstance(data, list):
+        raise ValueError("Supabase devolvió una respuesta no válida.")
+    return data
+
+
+def _permissions_for_branches(principal: dict, branch_ids: list[int]) -> set[str]:
+    result: set[str] = set()
+    mapping = principal.get("permissions_by_branch", {})
+    for branch_id in branch_ids:
+        values = mapping.get(str(branch_id), [])
+        if isinstance(values, (list, tuple, set)):
+            result.update(str(value) for value in values)
+    return result
+
+
+def _money(value: float) -> str:
+    return f"$ {value:,.2f}"
+
+
+def _render_header(role: str, organization_names: list[str]) -> None:
+    st.markdown(
+        """
+        <style>
+        :root {
+            --pri-bg: #080F1B;
+            --pri-surface: #101D2D;
+            --pri-border: #21364B;
+            --pri-text: #EDF5FA;
+            --pri-muted: #8CA2B7;
+            --pri-teal: #35D0BC;
+        }
+        .stApp { background: var(--pri-bg); color: var(--pri-text); }
+        [data-testid="stSidebar"] {
+            background: linear-gradient(180deg, #0A1422 0%, #0B1727 100%);
+            border-right: 1px solid var(--pri-border);
+        }
+        .main .block-container {
+            max-width: 1600px;
+            padding: 2rem 2.5rem 3rem;
+        }
+        .pri-eyebrow {
+            color: var(--pri-teal);
+            font-size: .72rem;
+            font-weight: 850;
+            letter-spacing: .18em;
+            text-transform: uppercase;
+            margin-bottom: .55rem;
+        }
+        .pri-workspace-title {
+            color: var(--pri-text);
+            font-size: clamp(1.9rem, 3vw, 2.6rem);
+            font-weight: 820;
+            letter-spacing: -.05em;
+            line-height: 1.1;
+            margin: 0;
+        }
+        .pri-workspace-subtitle {
+            color: var(--pri-muted);
+            margin-top: .65rem;
+            margin-bottom: 1.2rem;
+        }
+        [data-testid="stVerticalBlockBorderWrapper"] {
+            background: var(--pri-surface);
+            border: 1px solid var(--pri-border);
+            border-radius: 14px;
+        }
+        [data-testid="stDataFrame"] {
+            border: 1px solid var(--pri-border);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        [data-testid="stButton"] button,
+        [data-testid="stDownloadButton"] button {
+            border-radius: 10px;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        f'<div class="pri-eyebrow">PANAMA RETAIL INTELLIGENCE · {role.upper()}</div>'
+        f'<div class="pri-workspace-title">{ROLE_TITLES[role]}</div>'
+        f'<div class="pri-workspace-subtitle">{ROLE_DESCRIPTIONS[role]}</div>',
+        unsafe_allow_html=True,
+    )
+    if organization_names:
+        st.caption("Organización: " + " · ".join(organization_names))
+
+
+def _render_kpis(
+    branch_ids: list[int],
+    permissions: set[str],
+    sales_rows: list[dict],
+    product_rows: list[dict],
+    inventory_rows: list[dict],
+    import_rows: list[dict],
+) -> None:
+    revenue = sum(float(row.get("total_amount") or 0) for row in sales_rows)
+    units = sum(float(row.get("quantity_sold") or 0) for row in sales_rows)
+    low_stock = sum(
+        float(row.get("stock_quantity") or 0)
+        <= float(row.get("minimum_stock") or 0)
+        for row in inventory_rows
+    )
+
+    metrics = []
+    if "sales.read" in permissions:
+        metrics.extend([
+            ("INGRESOS DEL PERÍODO", _money(revenue), f"{len(sales_rows):,} registros"),
+            ("UNIDADES VENDIDAS", f"{units:,.0f}", "Unidades registradas"),
+        ])
+    if "products.read" in permissions:
+        metrics.append(("PRODUCTOS", f"{len(product_rows):,}", "Catálogo visible"))
+    if "inventory.read" in permissions:
+        metrics.append(("ALERTAS DE STOCK", f"{low_stock:,}", "En o por debajo del mínimo"))
+    if "imports.read" in permissions:
+        pending = sum(row.get("status") in {"pending", "processing"} for row in import_rows)
+        metrics.append(("IMPORTACIONES", f"{len(import_rows):,}", f"{pending:,} pendientes"))
+
+    if not metrics:
+        st.info("Tu rol todavía no tiene indicadores de consulta asignados.")
+        return
+
+    columns = st.columns(min(4, len(metrics)), gap="medium")
+    for index, (label, value, detail) in enumerate(metrics):
+        with columns[index % len(columns)]:
+            with st.container(border=True):
+                st.caption(label)
+                st.subheader(value)
+                st.caption(detail)
+
+
+def _render_sales(sales_rows: list[dict]) -> None:
+    st.subheader("Rendimiento de ventas")
+    if not sales_rows:
+        st.info(
+            "Todavía no hay ventas diarias cargadas para el alcance seleccionado. "
+            "Cuando se complete una importación válida, aquí aparecerán los indicadores."
+        )
+        return
+    frame = aggregate_sales(sales_rows)
+    total_revenue = float(frame["Ingresos"].sum()) if not frame.empty else 0
+    total_units = float(frame["Unidades"].sum()) if not frame.empty else 0
+    a, b = st.columns(2)
+    a.metric("Ingresos", _money(total_revenue))
+    b.metric("Unidades", f"{total_units:,.0f}")
+    if not frame.empty:
+        st.line_chart(frame.set_index("Fecha")[["Ingresos"]], use_container_width=True)
+        st.dataframe(frame, use_container_width=True, hide_index=True)
+
+
+def _render_inventory(inventory_rows: list[dict]) -> None:
+    st.subheader("Inventario y niveles de reposición")
+    if not inventory_rows:
+        st.info("No hay registros de inventario para las sucursales seleccionadas.")
+        return
+    frame = pd.DataFrame(inventory_rows)
+    frame["stock_quantity"] = pd.to_numeric(frame["stock_quantity"], errors="coerce")
+    frame["minimum_stock"] = pd.to_numeric(frame["minimum_stock"], errors="coerce")
+    frame["Estado"] = frame.apply(
+        lambda row: "Reponer"
+        if pd.notna(row["stock_quantity"])
+        and pd.notna(row["minimum_stock"])
+        and row["stock_quantity"] <= row["minimum_stock"]
+        else "Disponible",
+        axis=1,
+    )
+    st.metric("Productos en alerta", int((frame["Estado"] == "Reponer").sum()))
+    st.dataframe(frame, use_container_width=True, hide_index=True)
+
+
+def _render_products(product_rows: list[dict]) -> None:
+    st.subheader("Catálogo de productos")
+    if not product_rows:
+        st.info("El catálogo todavía no tiene productos para este alcance.")
+        return
+    st.dataframe(pd.DataFrame(product_rows), use_container_width=True, hide_index=True)
+
+
+def _render_imports(import_rows: list[dict]) -> None:
+    st.subheader("Historial de importaciones")
+    if not import_rows:
+        st.info("Todavía no hay importaciones registradas.")
+        return
+    st.dataframe(pd.DataFrame(import_rows), use_container_width=True, hide_index=True)
+
+
+def _render_prices(price_rows: list[dict]) -> None:
+    st.subheader("Historial de precios")
+    if not price_rows:
+        st.info("Todavía no hay historial de precios para este alcance.")
+        return
+    st.dataframe(pd.DataFrame(price_rows), use_container_width=True, hide_index=True)
+
+
+def _render_organization(principal: dict) -> None:
+    st.subheader("Resumen de organización")
+    organizations = principal.get("organizations", [])
+    branches = principal.get("branches", [])
+    if not organizations:
+        st.info("No hay organizaciones activas disponibles.")
+        return
+    st.write("Esta sección muestra únicamente el alcance de organización validado.")
+    st.dataframe(
+        pd.DataFrame(organizations).rename(
+            columns={"id": "ID", "name": "Organización", "is_active": "Activa"}
+        ),
+        use_container_width=True,
+        hide_index=True,
+    )
+    st.dataframe(
+        pd.DataFrame(branches).rename(
+            columns={
+                "id": "ID sucursal",
+                "name": "Sucursal",
+                "organization_id": "ID organización",
+                "is_active": "Activa",
+            }
+        ),
+        use_container_width=True,
+        hide_index=True,
+    )
+    st.caption(
+        "La gestión de cuentas de usuario permanece reservada al Super Admin. "
+        "Las acciones de configuración de organización y sucursales se habilitarán "
+        "en una fase posterior, después de completar sus pruebas de interfaz."
+    )
+
+
+def show_workspace(role: str) -> None:
+    """Render the authenticated, permission-aware customer workspace."""
+    role = str(role or "").strip().lower()
+    if role not in ROLE_TITLES:
+        st.error("No se pudo identificar el rol operativo de tu cuenta.")
+        st.stop()
+
+    try:
+        supabase = get_supabase_client()
+        principal = get_current_principal(supabase)
+    except AuthorizationError as error:
+        st.error(str(error))
+        st.stop()
+    except Exception:
+        st.error("No se pudo cargar el espacio de trabajo. Intenta nuevamente.")
+        st.stop()
+
+    if principal.get("platform_role") != role:
+        st.error("El rol de la sesión no coincide con la autorización actual.")
+        st.stop()
+
+    branches = [
+        item for item in principal.get("branches", [])
+        if isinstance(item, dict)
+        and item.get("id") is not None
+        and item.get("is_active") is True
+    ]
+    organizations = [
+        item for item in principal.get("organizations", [])
+        if isinstance(item, dict) and item.get("is_active") is True
+    ]
+    organization_names = [str(item.get("name")) for item in organizations if item.get("name")]
+    branch_by_label = {
+        f"{item.get('name') or 'Sucursal'} · #{item['id']}": item
+        for item in branches
+    }
+
+    permissions_by_branch = principal.get("permissions_by_branch", {})
+    pages = build_workspace_navigation(role, permissions_by_branch)
+    st.sidebar.caption("PRI WORKSPACE")
+    st.sidebar.caption(f"Rol: {role.title()}")
+
+    if not branches:
+        _render_header(role, organization_names)
+        st.info(
+            "Tu cuenta está activa, pero todavía no tiene sucursales activas "
+            "visibles para la operación. Contacta al Super Admin."
+        )
+        page = st.sidebar.radio(
+            "Navegación", ["Inicio", "PRI AI"],
+            key=f"pri_workspace_nav_{role}_empty",
+            label_visibility="collapsed",
+        )
+        if page == "PRI AI":
+            from src.pri_ai import mostrar_pri_ai
+            mostrar_pri_ai()
+        return
+
+    all_label = "Todas mis sucursales"
+    options = [all_label] + list(branch_by_label)
+    selected_label = st.sidebar.selectbox(
+        "Alcance de sucursales",
+        options,
+        key=f"pri_workspace_branch_{role}",
+    )
+    if selected_label == all_label:
+        selected_branches = branches
+    else:
+        selected_branches = [branch_by_label[selected_label]]
+    branch_ids = [int(item["id"]) for item in selected_branches]
+    permissions = _permissions_for_branches(principal, branch_ids)
+
+    page = st.sidebar.radio(
+        "Navegación",
+        pages,
+        key=f"pri_workspace_navigation_{role}",
+        label_visibility="collapsed",
+    )
+
+    _render_header(role, organization_names)
+    selected_names = [str(item.get("name") or f"Sucursal {item['id']}") for item in selected_branches]
+    st.caption("Alcance: " + " · ".join(selected_names))
+
+    if page == "PRI AI":
+        from src.pri_ai import mostrar_pri_ai
+        mostrar_pri_ai()
+        return
+
+    start_date = date.today() - timedelta(days=29)
+    end_date = date.today()
+    if "sales.read" in permissions:
+        selected_range = st.date_input(
+            "Período de análisis",
+            value=(start_date, end_date),
+            key=f"pri_workspace_dates_{role}",
+            format="DD/MM/YYYY",
+        )
+        if isinstance(selected_range, (tuple, list)) and len(selected_range) == 2:
+            start_date, end_date = selected_range
+        elif isinstance(selected_range, (tuple, list)) and len(selected_range) == 1:
+            start_date = end_date = selected_range[0]
+
+    sales_rows: list[dict] = []
+    product_rows: list[dict] = []
+    inventory_rows: list[dict] = []
+    import_rows: list[dict] = []
+    price_rows: list[dict] = []
+
+    try:
+        if "sales.read" in permissions:
+            sales_rows = _query_rows(
+                supabase, "daily_sales",
+                "sale_date, quantity_sold, total_amount, supermarket_id",
+                branch_ids, start_date=start_date, end_date=end_date,
+                order_column="sale_date",
+            )
+        if "products.read" in permissions:
+            product_rows = _query_rows(
+                supabase, "products",
+                "name, sku, brand, category, is_active, supermarket_id",
+                branch_ids, order_column="name",
+            )
+        if "inventory.read" in permissions:
+            inventory_rows = _query_rows(
+                supabase, "inventory",
+                "product_id, stock_quantity, minimum_stock, updated_at, supermarket_id",
+                branch_ids, order_column="updated_at",
+            )
+        if "imports.read" in permissions:
+            import_rows = _query_rows(
+                supabase, "csv_imports",
+                "file_name, import_type, status, rows_processed, rows_failed, created_at, supermarket_id",
+                branch_ids, order_column="created_at",
+            )
+        if "prices.read" in permissions:
+            price_rows = _query_rows(
+                supabase, "price_history",
+                "product_id, price, recorded_at, source, supermarket_id",
+                branch_ids, order_column="recorded_at",
+            )
+    except Exception:
+        st.error(
+            "No se pudieron consultar algunos indicadores. "
+            "La sesión no obtuvo datos fuera de sus permisos."
+        )
+        return
+
+    if page == "Inicio":
+        _render_kpis(
+            branch_ids, permissions, sales_rows, product_rows,
+            inventory_rows, import_rows,
+        )
+        st.divider()
+        if "sales.read" in permissions:
+            _render_sales(sales_rows)
+        elif "inventory.read" in permissions:
+            _render_inventory(inventory_rows)
+        elif "products.read" in permissions:
+            _render_products(product_rows)
+        if role == "employee":
+            st.caption(
+                "Tu espacio muestra exclusivamente información disponible "
+                "para las sucursales asignadas a tu cuenta."
+            )
+    elif page == "Ventas":
+        _render_sales(sales_rows)
+    elif page == "Inventario":
+        _render_inventory(inventory_rows)
+    elif page == "Productos":
+        _render_products(product_rows)
+    elif page == "Importaciones":
+        _render_imports(import_rows)
+    elif page == "Precios":
+        _render_prices(price_rows)
+    elif page == "Reportes":
+        st.subheader("Reportes empresariales")
+        if "sales.read" in permissions:
+            _render_sales(sales_rows)
+        else:
+            st.info("No tienes permiso de lectura de ventas en el alcance seleccionado.")
+    elif page == "Organización":
+        _render_organization(principal)
