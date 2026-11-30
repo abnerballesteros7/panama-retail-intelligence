@@ -532,7 +532,8 @@ def show_workspace(role: str) -> None:
         from src.products import render_products_page
         render_products_page(supabase, principal, selected_branches)
     elif page == "Importaciones":
-        _render_imports(import_rows)
+        from src.imports import render_imports_page
+        render_imports_page(supabase, principal, selected_branches)
     elif page == "Precios":
         from src.prices import render_prices_page
         render_prices_page(supabase, principal, selected_branches)
