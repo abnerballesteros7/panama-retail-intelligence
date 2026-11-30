@@ -1,6 +1,6 @@
 import streamlit as st
 
-from src.auth import login
+from src.auth import _load_authorized_profile, login
 from src.supabase_client import get_supabase_client
 from src.turnstile import show_turnstile
 
@@ -197,41 +197,10 @@ def _mostrar_configuracion_password():
             st.warning("Las contraseñas no coinciden.")
         else:
             try:
-                # Validar el perfil y la membresía ANTES de cambiar la contraseña.
-                perfil_respuesta = (
-                    supabase.table("profiles")
-                    .select(
-                        "id, full_name, role, is_active, supermarket_id"
-                    )
-                    .eq("id", st.session_state.get("pri_auth_user_id", ""))
-                    .single()
-                    .execute()
-                )
-                perfil = perfil_respuesta.data
-
-                if not perfil or not perfil.get("is_active"):
-                    raise Exception(
-                        "La cuenta no tiene un perfil activo en PRI."
-                    )
-
-                if str(perfil.get("role", "")).strip().lower() != "super_admin":
-                    membresia_respuesta = (
-                        supabase.table("organization_members")
-                        .select("organization_id")
-                        .eq(
-                            "user_id",
-                            st.session_state.get("pri_auth_user_id", "")
-                        )
-                        .eq("is_active", True)
-                        .limit(1)
-                        .execute()
-                    )
-
-                    if not membresia_respuesta.data:
-                        raise Exception(
-                            "La cuenta no tiene una membresía activa "
-                            "en ninguna organización."
-                        )
+                # Aplicar exactamente las mismas reglas de autorización
+                # que se utilizan al iniciar y revalidar una sesión.
+                usuario_id = st.session_state.get("pri_auth_user_id", "")
+                perfil = _load_authorized_profile(supabase, usuario_id)
 
                 respuesta = supabase.auth.update_user({
                     "password": password
