@@ -6,6 +6,7 @@ Every database operation uses the authenticated Supabase client and RLS.
 from __future__ import annotations
 
 from datetime import date
+from zoneinfo import ZoneInfo
 from hashlib import sha256
 from decimal import Decimal, InvalidOperation
 from io import BytesIO
@@ -40,6 +41,12 @@ IMPORT_TYPES = {
         "required": {"sku", "stock_quantity"},
         "description": "Actualiza la existencia por SKU. minimum_stock es opcional.",
     },
+    "individual_sales": {
+        "label": "Ventas individuales (tickets)",
+        "permission": "sales.create",
+        "required": {"external_id", "sold_at", "sku", "quantity", "unit_price"},
+        "description": "Una fila por producto vendido. Las filas con el mismo ticket se guardan juntas en una transacción.",
+    },
     "prices": {
         "label": "Historial de precios",
         "permission": "prices.create",
@@ -71,6 +78,16 @@ HEADER_ALIASES = {
     "stock_minimo": "minimum_stock",
     "precio": "price",
     "origen": "source",
+    "ticket": "external_id",
+    "factura": "external_id",
+    "numero_ticket": "external_id",
+    "numero_factura": "external_id",
+    "id_ticket": "external_id",
+    "fecha_hora": "sold_at",
+    "fecha_venta_hora": "sold_at",
+    "cantidad_vendida": "quantity",
+    "precio_unitario": "unit_price",
+    "descuento": "discount",
 }
 
 
@@ -164,6 +181,31 @@ def validate_import_row(import_type: str, row: dict[str, Any]) -> dict[str, Any]
     if not sku or len(sku) > 160:
         raise ValueError("El SKU es obligatorio y debe tener máximo 160 caracteres.")
 
+    if import_type == "individual_sales":
+        external_id = str(row["external_id"]).strip()
+        if not external_id or len(external_id) > 160:
+            raise ValueError("external_id es obligatorio y debe tener máximo 160 caracteres.")
+        try:
+            sold_at_value = pd.to_datetime(str(row["sold_at"]).strip(), errors="raise").to_pydatetime()
+            if sold_at_value.tzinfo is None:
+                sold_at_value = sold_at_value.replace(tzinfo=ZoneInfo("America/Panama"))
+            sold_at = sold_at_value.isoformat()
+        except Exception:
+            raise ValueError("sold_at debe ser una fecha y hora válida.") from None
+        quantity = _decimal(row["quantity"], "quantity", allow_zero=False)
+        unit_price = _decimal(row["unit_price"], "unit_price")
+        discount = _decimal(row.get("discount") or "0", "discount")
+        if discount > quantity * unit_price:
+            raise ValueError("discount no puede superar el importe bruto de la línea.")
+        return {
+            "external_id": external_id,
+            "sold_at": sold_at,
+            "sku": sku,
+            "quantity": str(quantity),
+            "unit_price": str(unit_price),
+            "discount": str(discount),
+        }
+
     if import_type == "daily_sales":
         try:
             sale_date = pd.to_datetime(str(row["sale_date"]).strip(), errors="raise").date()
@@ -201,6 +243,9 @@ def _deduplicate_valid_rows(
         key_fields = ("sku", "sale_date")
     elif import_type == "inventory":
         key_fields = ("sku",)
+    elif import_type == "individual_sales":
+        # Multiple product lines per ticket are expected and must be preserved.
+        return valid, []
     else:
         # Multiple price observations for the same product are legitimate history.
         return valid, []
@@ -253,6 +298,73 @@ def _chunk(items: list[dict], size: int = BATCH_SIZE):
         yield items[start:start + size]
 
 
+def _write_individual_sales(supabase, branch_id: int, records: list[dict],
+                            product_by_sku: dict[str, int]) -> tuple[int, list[dict]]:
+    """Persist each ticket and all its lines through one atomic database RPC."""
+    grouped: dict[str, list[dict]] = {}
+    for record in records:
+        grouped.setdefault(record["values"]["external_id"], []).append(record)
+
+    processed = 0
+    errors: list[dict] = []
+    for external_id, ticket_rows in grouped.items():
+        sold_at_values = {row["values"]["sold_at"] for row in ticket_rows}
+        if len(sold_at_values) != 1:
+            errors.append({
+                "row": ticket_rows[0]["row_number"],
+                "error": f"El ticket {external_id} contiene distintas fechas u horas de venta; no se importó.",
+            })
+            continue
+
+        items = []
+        missing_skus = []
+        for record in ticket_rows:
+            values = record["values"]
+            product_id = product_by_sku.get(values["sku"].casefold())
+            if product_id is None:
+                missing_skus.append(values["sku"])
+                continue
+            items.append({
+                "product_id": product_id,
+                "quantity": values["quantity"],
+                "unit_price": values["unit_price"],
+                "discount": values["discount"],
+            })
+        if missing_skus:
+            errors.append({
+                "row": ticket_rows[0]["row_number"],
+                "error": f"Ticket {external_id} no importado; SKU no encontrado en esta sucursal: {', '.join(sorted(set(missing_skus)))}.",
+            })
+            continue
+
+        try:
+            response = supabase.rpc("pri_import_sale_with_items", {
+                "p_supermarket_id": branch_id,
+                "p_external_id": external_id,
+                "p_sold_at": next(iter(sold_at_values)),
+                "p_source": "csv",
+                "p_items": items,
+            }).execute()
+            data = getattr(response, "data", None)
+            if isinstance(data, list) and data:
+                data = data[0]
+            if not isinstance(data, dict) or data.get("sale_id") is None:
+                raise RuntimeError("La función de importación devolvió una respuesta no válida.")
+            if data.get("duplicate"):
+                errors.append({
+                    "row": ticket_rows[0]["row_number"],
+                    "error": f"Ticket {external_id} ya existe en esta sucursal; se omitió para evitar duplicados.",
+                })
+                continue
+            processed += len(ticket_rows)
+        except Exception:
+            errors.append({
+                "row": ticket_rows[0]["row_number"],
+                "error": f"No se pudo guardar el ticket {external_id}; el ticket completo fue revertido.",
+            })
+    return processed, errors
+
+
 def _write_records(supabase, import_type: str, branch_id: int,
                    records: list[dict], product_by_sku: dict[str, int]) -> tuple[int, list[dict]]:
     """Write batches, falling back to individual rows to isolate failures."""
@@ -262,6 +374,8 @@ def _write_records(supabase, import_type: str, branch_id: int,
         "inventory": "inventory",
         "prices": "price_history",
     }
+    if import_type == "individual_sales":
+        return _write_individual_sales(supabase, branch_id, records, product_by_sku)
     table = table_by_type[import_type]
     processed = 0
     errors: list[dict] = []
