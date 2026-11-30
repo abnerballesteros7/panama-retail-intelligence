@@ -5,8 +5,6 @@ tables. Every value displayed here is illustrative and cannot be persisted.
 """
 from __future__ import annotations
 
-from typing import Any
-
 import pandas as pd
 import streamlit as st
 
