@@ -2215,7 +2215,7 @@ def mostrar_usuarios(supabase):
                                                         "user_id", uid
                                                     ).in_(
                                                         "supermarket_id", ids_sucursales_org
-                                                    ).execute()
+                                                    ).eq("is_active", True).execute()
 
                                                 if nuevos_ids:
                                                     admin.table("user_supermarket_access").insert([
