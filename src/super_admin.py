@@ -698,7 +698,6 @@ def aplicar_diseno_pri():
 # ==========================================================
 # COMPONENTES VISUALES
 # ==========================================================
-
 def mostrar_encabezado(titulo, descripcion):
 
     st.markdown(
@@ -1397,8 +1396,7 @@ def mostrar_supermercados(supabase):
                             else:
                                 supabase.table(
                                     "Supermarkets"
-                                ).insert({
-                                    "name": nombre,
+                                ).insert({                                    "name": nombre,
                                     "slug": slug,
                                     "contact_email": correo,
                                     "organization_id": organizacion["id"],
@@ -2097,8 +2095,7 @@ def mostrar_usuarios(supabase):
                         if len(membresias_usuario) == 1:
                             membresia_actual = membresias_usuario[0]
                             org_id_edicion = membresia_actual["organization_id"]
-                            roles_edicion = (
-                                admin.table("roles")
+                            roles_edicion = (                                admin.table("roles")
                                 .select("id,name,slug")
                                 .eq("organization_id", org_id_edicion)
                                 .execute()
@@ -2634,6 +2631,7 @@ def show_super_admin():
 
     paginas = [
         ("⌂", "Inicio"),
+        ("▣", "Vista previa del Workspace"),
         ("✦", "PRI AI"),
         ("▦", "Organizaciones"),
         ("▤", "Supermercados"),
@@ -2724,6 +2722,9 @@ def show_super_admin():
 
     if pagina_actual == "Inicio":
         mostrar_inicio(supabase)
+    elif pagina_actual == "Vista previa del Workspace":
+        from src.workspace_preview import show_workspace_preview
+        show_workspace_preview()
     elif pagina_actual == "PRI AI":
         from src.pri_ai import mostrar_pri_ai
         mostrar_pri_ai(supabase)
@@ -2737,4 +2738,3 @@ def show_super_admin():
         mostrar_suscripciones(supabase)
     elif pagina_actual == "Configuración":
         mostrar_configuracion()
-
