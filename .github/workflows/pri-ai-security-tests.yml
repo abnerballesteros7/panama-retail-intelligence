@@ -8,6 +8,10 @@ on:
     paths:
       - "src/pri_ai_core/**"
       - "src/workspace.py"
+      - "src/imports.py"
+      - "src/prices.py"
+      - "src/products.py"
+      - "src/inventory.py"
       - "src/pri_ai.py"
       - "src/supabase_client.py"
       - "dashboard.py"
