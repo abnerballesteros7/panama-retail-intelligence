@@ -194,6 +194,17 @@ class PriAuthSessionTests(unittest.TestCase):
 
         self.assertTrue(supabase.auth.signed_out)
 
+    def test_owner_does_not_require_individual_branch_assignment(self):
+        state = session_state(role="owner")
+        tables = tables_for(role="owner")
+        tables["user_supermarket_access"] = []
+        supabase = FakeSupabase(tables)
+
+        with patch("src.auth.st.session_state", state):
+            self.assertTrue(validate_session(supabase))
+
+        self.assertNotIn("user_supermarket_access", supabase.queried_tables)
+
     def test_operational_member_without_active_branch_is_rejected(self):
         state = session_state(role="employee")
         tables = tables_for(role="employee")
