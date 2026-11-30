@@ -271,8 +271,11 @@ def get_current_principal(supabase) -> dict:
     for branch in branches:
         org_id = branch.get("organization_id")
         role = role_by_org.get(org_id)
-        principal["permissions_by_branch"][str(branch.get("id"))] = sorted(
+        branch_permissions = (
             keys_by_role.get(role.get("id"), set()) if role else set()
+        )
+        principal["permissions_by_branch"][str(branch.get("id"))] = sorted(
+            branch_permissions.difference(ORGANIZATION_SCOPED_PERMISSION_KEYS)
         )
 
     return principal
