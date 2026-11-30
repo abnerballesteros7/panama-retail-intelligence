@@ -42,14 +42,14 @@ def aggregate_report_rows(sales_rows: list[dict[str, Any]], products: list[dict[
     frame["SKU"] = frame["product_id"].astype(int).map(lambda value: product_map.get(value, ("", "—"))[1])
     frame["Sucursal"] = frame["supermarket_id"].astype(int).map(lambda value: branch_map.get(value, f"Sucursal #{value}"))
     daily = frame.groupby("Fecha", as_index=False).agg(Ingresos=("total_amount", "sum"), Unidades=("quantity_sold", "sum"), Registros=("product_id", "size")).sort_values("Fecha")
-    product_summary = frame.groupby(["Producto", "SKU"], as_index=False).agg(Ingresos=("total_amount", "sum"), Unidades=("quantity_sold", "sum"), Registros=("product_id", "size")).sort_values(["Ingresos", "Unidades"], ascending=False)
+    product_summary = frame.groupby(["product_id", "Producto", "SKU"], as_index=False).agg(Ingresos=("total_amount", "sum"), Unidades=("quantity_sold", "sum"), Registros=("product_id", "size")).sort_values(["Ingresos", "Unidades"], ascending=False)[["Producto", "SKU", "Ingresos", "Unidades", "Registros"]]
     branch_summary = frame.groupby("Sucursal", as_index=False).agg(Ingresos=("total_amount", "sum"), Unidades=("quantity_sold", "sum"), Registros=("product_id", "size")).sort_values("Ingresos", ascending=False)
     return daily[daily_columns], product_summary[product_columns], branch_summary[branch_columns]
 
 
 def _load_report_data(supabase, branch_ids: list[int], start_date: date, end_date: date) -> tuple[list[dict], list[dict]]:
     """Load every authorized daily-sales and product row in bounded pages."""
-    sales_query = (supabase.table("daily_sales").select("sale_date, product_id, quantity_sold, total_amount, supermarket_id").in_("supermarket_id", branch_ids).gte("sale_date", start_date.isoformat()).lte("sale_date", end_date.isoformat()).order("sale_date").order("id"))
+    sales_query = (supabase.table("daily_sales").select("sale_date, product_id, quantity_sold, total_amount, supermarket_id").in_("supermarket_id", branch_ids).gte("sale_date", start_date.isoformat()).lte("sale_date", end_date.isoformat()).order("sale_date").order("product_id").order("supermarket_id"))
     sales_rows = fetch_all_pages(sales_query, page_size=PAGE_SIZE)
     product_rows = fetch_all_pages(supabase.table("products").select("id, supermarket_id, name, sku").in_("supermarket_id", branch_ids).order("id"), page_size=PAGE_SIZE)
     return sales_rows, product_rows
