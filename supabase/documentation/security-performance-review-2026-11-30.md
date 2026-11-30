@@ -19,6 +19,7 @@ No es una certificación externa ni sustituye pruebas CRUD completas por cada ro
 - Se cargaron fixtures temporales para ambos tenants y se verificó que cada Owner solo ve una fila propia en cada una de estas siete tablas: `products`, `sales`, `sale_items`, `daily_sales`, `inventory`, `price_history` y `csv_imports`.
 - Para ambos Owners, los intentos de UPDATE sobre los dos tenants afectaron únicamente la fila propia (1 fila por tabla); los registros del otro tenant quedaron invisibles para la operación.
 - Con Owner A, los INSERT cross-tenant en esas siete tablas fueron rechazados por RLS. También se confirmó que puede insertar una sucursal en su propia organización y que no puede insertarla en la organización ajena.
+- Owner A no pudo modificar el perfil ni la membresía de un usuario de otro tenant (0 filas), eliminar físicamente su propia sucursal (0 filas) ni eliminar la organización ajena (0 filas). Esto respalda que la administración de cuentas y las eliminaciones físicas siguen siendo exclusivas del Super Admin.
 - Todas las pruebas de fixtures y escrituras se ejecutaron dentro de transacciones con `ROLLBACK`; no se dejaron datos de prueba persistentes.
 - La política de SELECT de `profiles` se consolidó en una única política equivalente para Super Admin, propietario autorizado y lectura del propio perfil.
 - La política de actualización de `pri_ai_settings` usa subconsultas para evitar reevaluaciones innecesarias de las funciones de identidad.
