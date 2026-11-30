@@ -172,6 +172,17 @@ class PriAIRoleMatrixTests(unittest.TestCase):
                 self.assertFalse(has_permission(
                     principal, "unassigned.permission", branch_id=11
                 ))
+                if "organization.manage" in assigned:
+                    self.assertTrue(has_permission(
+                        principal, "organization.manage", organization_id=6
+                    ))
+                else:
+                    self.assertFalse(has_permission(
+                        principal, "organization.manage", organization_id=6
+                    ))
+                self.assertFalse(has_permission(
+                    principal, "organization.manage", branch_id=11
+                ))
                 self.assertFalse(has_permission(
                     principal, assigned[0], branch_id=999
                 ))
@@ -197,6 +208,10 @@ class PriAIRoleMatrixTests(unittest.TestCase):
                 )
                 self.assertEqual(
                     context["organization_roles"][0]["role_slug"], role_slug
+                )
+                self.assertEqual(
+                    context["permissions"]["by_organization"]["6"],
+                    ["organization.manage"] if "organization.manage" in assigned else [],
                 )
                 self.assertEqual(
                     context["permissions"]["by_branch"]["11"],
