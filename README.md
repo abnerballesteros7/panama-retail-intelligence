@@ -351,7 +351,7 @@ Las pruebas automatizadas cubren contratos y comportamientos de la aplicación, 
 - **Identidad y autenticación:** etapa 2 cerrada. La suite de GitHub Actions ejecutó 78 pruebas correctamente. El flujo de invitaciones, configuración de contraseña, inicio y cierre de sesión también fue probado manualmente.
 - **Corrección de permisos de organizaciones y sucursales:** PR [#15](https://github.com/abnerballesteros7/panama-retail-intelligence/pull/15) fusionada. La migración de RLS está aplicada en Supabase y se validó el aislamiento de dos Owners mediante transacciones con `ROLLBACK`.
 - **PRI AI:** cuenta con implementación de orquestación, proveedor Gemini, controles de herramientas y selección central del modelo; continúa su validación de seguridad y operación.
-- **Workspace operativo inicial:** se incorporó navegación por rol y vistas de solo lectura para ventas, inventario, productos, importaciones, precios y organización, siempre con el cliente autenticado y alcance sujeto a RLS. La validación funcional con cuentas Manager, Analyst y Employee y datos operativos de prueba sigue pendiente.
+- **Workspace operativo inicial:** se incorporó navegación por rol y vistas de solo lectura para ventas, inventario, productos, importaciones, precios y organización. Las páginas comerciales se muestran según permisos por sucursal; la sección Organización requiere `organization.manage`. El acceso a datos usa el cliente autenticado y permanece sujeto a RLS. Las pruebas offline cubren la matriz de navegación y la agregación diaria sin `FutureWarning`; la validación visual y funcional con cuentas Manager, Analyst y Employee y datos operativos representativos sigue pendiente.
 
 ### Trabajo pendiente antes de producción
 
