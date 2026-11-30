@@ -190,6 +190,9 @@ CREATE TRIGGER capture_inventory_stock_change_after_write
     AFTER INSERT OR UPDATE OF stock_quantity OR DELETE ON public.inventory
     FOR EACH ROW EXECUTE FUNCTION public.capture_inventory_stock_change();
 
+REVOKE ALL ON FUNCTION public.apply_inventory_movement() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.capture_inventory_stock_change() FROM PUBLIC, anon, authenticated;
+
 DROP TRIGGER IF EXISTS audit_inventory_movements
     ON public.inventory_movements;
 CREATE TRIGGER audit_inventory_movements
