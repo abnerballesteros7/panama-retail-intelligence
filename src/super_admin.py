@@ -1267,8 +1267,9 @@ def mostrar_organizaciones(supabase):
             with tab_eliminar:
 
                 st.warning(
-                    "Esta acción es permanente. No se puede eliminar "
-                    "una organización que tenga sucursales o miembros."
+                    "Esta acción es permanente. Solo se permite eliminar "
+                    "una organización sin sucursales ni miembros. Sus roles "
+                    "predeterminados se eliminarán automáticamente."
                 )
 
                 confirmar = st.checkbox(
@@ -1297,21 +1298,13 @@ def mostrar_organizaciones(supabase):
                             org_id
                         )
 
-                        tiene_roles = verificar_dependencias(
-                            supabase,
-                            "roles",
-                            "organization_id",
-                            org_id
-                        )
-
-                        if (
-                            tiene_sucursales
-                            or tiene_miembros
-                            or tiene_roles
-                        ):
+                        # Los roles predeterminados se crean automáticamente.
+                        # La FK roles.organization_id y role_permissions.role_id
+                        # los elimina en cascada cuando la organización está vacía.
+                        if tiene_sucursales or tiene_miembros:
                             st.error(
                                 "No se puede eliminar: la organización "
-                                "tiene sucursales, miembros o roles asociados."
+                                "todavía tiene sucursales o miembros asociados."
                             )
                         else:
                             supabase.table(
