@@ -2121,6 +2121,50 @@ def mostrar_usuarios(supabase):
                                     st.rerun()
                                 except Exception as error:
                                     mostrar_error(error, "No se pudo reactivar la cuenta")
+
+                        with st.expander("Eliminar cuenta permanentemente"):
+                            st.warning(
+                                "La eliminación es irreversible. Si la cuenta "
+                                "tiene importaciones registradas, primero debes "
+                                "conservarla y desactivarla."
+                            )
+                            confirmar_eliminacion = st.checkbox(
+                                "Confirmo que deseo eliminar esta cuenta y sus accesos.",
+                                key=f"pri_confirmar_eliminar_{uid}"
+                            )
+                            if st.button(
+                                "Eliminar cuenta",
+                                key=f"pri_eliminar_{uid}",
+                                disabled=not confirmar_eliminacion
+                            ):
+                                try:
+                                    importaciones = (
+                                        admin.table("csv_imports")
+                                        .select("id")
+                                        .eq("uploaded_by", uid)
+                                        .limit(1)
+                                        .execute()
+                                        .data or []
+                                    )
+                                    if importaciones:
+                                        st.error(
+                                            "No se puede eliminar esta cuenta: "
+                                            "tiene importaciones asociadas. "
+                                            "Desactívala para conservar la trazabilidad."
+                                        )
+                                    else:
+                                        admin.auth.admin.delete_user(uid)
+                                        st.success(
+                                            "La cuenta y sus accesos fueron eliminados. "
+                                            "Los registros de auditoría conservan su historial."
+                                        )
+                                        st.rerun()
+                                except Exception as error:
+                                    mostrar_error(
+                                        error,
+                                        "No se pudo eliminar la cuenta. "
+                                        "No se confirmó ningún cambio."
+                                    )
             else:
                 st.info("No se encontraron usuarios.")
 
