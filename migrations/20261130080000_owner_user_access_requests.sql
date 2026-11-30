@@ -7,8 +7,7 @@ CREATE TABLE public.user_access_requests (
         REFERENCES public.organizations(id) ON DELETE RESTRICT,
     branch_id bigint NOT NULL
         REFERENCES public."Supermarkets"(id) ON DELETE RESTRICT,
-    requested_by uuid NOT NULL
-        REFERENCES auth.users(id) ON DELETE RESTRICT,
+    requested_by uuid NOT NULL,
     full_name text NOT NULL
         CHECK (char_length(btrim(full_name)) BETWEEN 2 AND 120),
     email text NOT NULL
@@ -18,10 +17,10 @@ CREATE TABLE public.user_access_requests (
         REFERENCES public.roles(id) ON DELETE RESTRICT,
     status text NOT NULL DEFAULT 'pending'
         CHECK (status IN ('pending', 'approved', 'rejected')),
-    reviewed_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+    reviewed_by uuid,
     reviewed_at timestamptz,
     review_note text,
-    processed_auth_user_id uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+    processed_auth_user_id uuid,
     created_at timestamptz NOT NULL DEFAULT now(),
     CONSTRAINT user_access_requests_review_state_check CHECK (
         (status = 'pending' AND reviewed_by IS NULL AND reviewed_at IS NULL
