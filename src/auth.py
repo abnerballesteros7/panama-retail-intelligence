@@ -66,7 +66,7 @@ def _load_authorized_profile(supabase, user_id):
     if role != "super_admin":
         memberships_response = (
             supabase.table("organization_members")
-            .select("organization_id")
+            .select("organization_id, role")
             .eq("user_id", str(user_id))
             .eq("is_active", True)
             .execute()
@@ -81,6 +81,19 @@ def _load_authorized_profile(supabase, user_id):
         if not organization_ids:
             raise PermissionError(
                 "La cuenta no tiene una membresía activa en PRI."
+            )
+
+        # profiles.role dirige la navegación y organization_members.role
+        # gobierna permisos RLS. Ambos deben coincidir para evitar que una
+        # cuenta tenga una identidad visual y otra autorización efectiva.
+        membership_roles = {
+            str(row.get("role") or "").strip().lower()
+            for row in memberships
+            if row.get("organization_id") is not None
+        }
+        if membership_roles != {role}:
+            raise PermissionError(
+                "El rol del perfil no coincide con el rol de sus membresías."
             )
 
         organizations_response = (
