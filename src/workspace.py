@@ -520,7 +520,8 @@ def show_workspace(role: str) -> None:
                 "para las sucursales asignadas a tu cuenta."
             )
     elif page == "Ventas":
-        _render_sales(sales_rows)
+        from src.reports import render_sales_page
+        render_sales_page(supabase, principal, selected_branches)
     elif page == "Inventario":
         from src.inventory import render_inventory_page
         render_inventory_page(supabase, principal, selected_branches)
