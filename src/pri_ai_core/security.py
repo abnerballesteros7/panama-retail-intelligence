@@ -103,7 +103,7 @@ def get_current_principal(supabase) -> dict:
             )
             principal["branches"] = _rows(
                 supabase.table("Supermarkets")
-                .select("id, name, organization_id, is_active")
+                .select("id, name, organization_id, contact_email, is_active")
                 .order("id")
                 .execute()
             )
@@ -219,7 +219,7 @@ def get_current_principal(supabase) -> dict:
     try:
         branches = _rows(
             supabase.table("Supermarkets")
-            .select("id, name, organization_id, is_active")
+            .select("id, name, organization_id, contact_email, is_active")
             .eq("is_active", True)
             .in_("organization_id", active_org_ids)
             .execute()
