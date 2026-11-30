@@ -7,6 +7,10 @@ on:
       - infra/azure-container-prep
     paths:
       - "src/pri_ai_core/**"
+      - "src/workspace.py"
+      - "src/pri_ai.py"
+      - "src/supabase_client.py"
+      - "dashboard.py"
       - "tests/**"
       - "requirements.txt"
       - ".github/workflows/pri-ai-security-tests.yml"
