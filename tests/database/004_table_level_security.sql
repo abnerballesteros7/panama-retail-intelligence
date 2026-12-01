@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(43);
+SELECT plan(47);
 
 -- =========================================================
 -- FIXTURES: una organización con cuatro roles y otra sucursal
@@ -436,17 +436,30 @@ SELECT throws_ok(
 );
 
 SELECT throws_ok(
-    $$INSERT INTO public.user_access_requests
+    $INSERT INTO public.user_access_requests
         (organization_id, branch_id, requested_by, full_name, email, requested_role_id)
       VALUES (
         940001, 940001, auth.uid(), 'Solicitud inválida',
         'role.invalid@example.com',
         (SELECT id FROM public.roles
           WHERE organization_id = 940001 AND slug = 'owner')
-      )$$,
+      )$,
     'P0001',
     'Only Manager, Analyst, or Employee roles may be requested.',
     'Owner no puede solicitar la asignación del rol Owner'
+);
+
+-- Segunda solicitud para validar el camino de rechazo por Super Admin.
+INSERT INTO public.user_access_requests (
+    organization_id, branch_id, full_name, email, requested_role_id
+)
+VALUES (
+    940001,
+    940001,
+    'Colaborador para rechazo',
+    'rechazo@example.com',
+    (SELECT id FROM public.roles
+      WHERE organization_id = 940001 AND slug = 'employee')
 );
 
 -- =========================================================
@@ -538,6 +551,63 @@ SELECT is(
     (SELECT count(*) FROM changed),
     1::bigint,
     'Super Admin puede modificar la configuración global de PRI AI'
+);
+
+-- El service_role es el canal exclusivo de la aplicación para registrar
+-- decisiones del Super Admin después de validar su sesión en Python.
+SET LOCAL ROLE service_role;
+
+WITH changed AS (
+    UPDATE public.user_access_requests
+       SET status = 'approved',
+           reviewed_by = auth.uid(),
+           reviewed_at = now(),
+           review_note = 'Aprobada en prueba aislada',
+           processed_auth_user_id = '94000000-0000-0000-0000-000000000005'
+     WHERE email = 'nuevo.empleado@example.com'
+       AND status = 'pending'
+    RETURNING id
+)
+SELECT is(
+    (SELECT count(*) FROM changed),
+    1::bigint,
+    'La solicitud pendiente puede pasar a approved con la cuenta vinculada'
+);
+
+SELECT is(
+    (SELECT count(*) FROM public.audit_logs
+      WHERE table_name = 'user_access_requests'
+        AND action = 'UPDATE'
+        AND user_id = auth.uid()),
+    1::bigint,
+    'La aprobación genera un evento de auditoría atribuido al Super Admin'
+);
+
+WITH changed AS (
+    UPDATE public.user_access_requests
+       SET status = 'rejected',
+           reviewed_by = auth.uid(),
+           reviewed_at = now(),
+           review_note = 'Rechazada en prueba aislada',
+           processed_auth_user_id = NULL
+     WHERE email = 'rechazo@example.com'
+       AND status = 'pending'
+    RETURNING id
+)
+SELECT is(
+    (SELECT count(*) FROM changed),
+    1::bigint,
+    'La solicitud pendiente puede pasar a rejected por el Super Admin'
+);
+
+SELECT is(
+    (SELECT count(*) FROM public.user_access_requests
+      WHERE email = 'rechazo@example.com'
+        AND status = 'rejected'
+        AND reviewed_by = auth.uid()
+        AND processed_auth_user_id IS NULL),
+    1::bigint,
+    'El rechazo conserva revisor y no vincula una cuenta Auth'
 );
 
 SELECT * FROM finish();
