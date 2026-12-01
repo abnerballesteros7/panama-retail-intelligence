@@ -17,6 +17,7 @@ from typing import Any
 from .security import (
     AuthorizationError,
     get_current_principal,
+    has_permission,
     require_permission,
     require_super_admin,
 )
@@ -488,6 +489,188 @@ def _get_sales_summary(supabase, principal: dict, arguments: dict) -> dict:
     }
 
 
+MAX_CONSOLIDATED_BRANCHES = 50
+
+
+def _get_consolidated_sales_analysis(
+    supabase, principal: dict, arguments: dict
+) -> dict:
+    """Aggregate authorized daily_sales summaries across visible active branches."""
+    _reject_unknown_arguments(arguments, {"start_date", "end_date"})
+    required = {"start_date", "end_date"}
+    missing = required - set(arguments)
+    if missing:
+        raise ToolExecutionError("Debes indicar start_date y end_date.")
+
+    start_date = _parse_iso_date(arguments["start_date"], "start_date")
+    end_date = _parse_iso_date(arguments["end_date"], "end_date")
+    if end_date < start_date:
+        raise ToolExecutionError(
+            "end_date no puede ser anterior a start_date."
+        )
+    if (end_date - start_date).days > 365:
+        raise ToolExecutionError(
+            "El período máximo permitido por consulta es de 366 días."
+        )
+
+    authorized_branches = [
+        branch
+        for branch in principal.get("branches", [])
+        if (
+            isinstance(branch, dict)
+            and branch.get("id") is not None
+            and branch.get("is_active") is True
+            and has_permission(
+                principal, "sales.read", branch_id=branch["id"]
+            )
+        )
+    ]
+    authorized_branches.sort(key=lambda item: str(item["id"]))
+
+    if not authorized_branches:
+        return {
+            "status": "no_authorized_branches",
+            "period": {
+                "start_date": start_date.isoformat(),
+                "end_date": end_date.isoformat(),
+            },
+            "source": "daily_sales",
+            "branches_queried": 0,
+            "branches_with_data": 0,
+            "branches_without_records": [],
+            "failed_branches": [],
+            "omitted_branch_count": 0,
+            "totals": None,
+            "monthly_breakdown": [],
+            "read_only": True,
+        }
+
+    selected_branches = authorized_branches[:MAX_CONSOLIDATED_BRANCHES]
+    omitted_branch_count = max(
+        0, len(authorized_branches) - len(selected_branches)
+    )
+
+    branch_results = []
+    branches_without_records = []
+    failed_branches = []
+    total_units = Decimal("0")
+    total_revenue = Decimal("0")
+    total_records = 0
+    monthly_totals: dict[str, dict[str, Decimal | int]] = {}
+
+    for branch in selected_branches:
+        branch_id = _parse_positive_id(branch["id"], "branch_id")
+        branch_name = branch.get("name") or f"Sucursal {branch_id}"
+        try:
+            summary = _get_sales_summary(
+                supabase,
+                principal,
+                {
+                    "branch_id": branch_id,
+                    "start_date": start_date.isoformat(),
+                    "end_date": end_date.isoformat(),
+                },
+            )
+        except (AuthorizationError, ToolExecutionError) as exc:
+            failed_branches.append({
+                "branch_id": branch_id,
+                "branch_name": branch_name,
+                "reason": str(exc),
+            })
+            continue
+        except Exception:
+            failed_branches.append({
+                "branch_id": branch_id,
+                "branch_name": branch_name,
+                "reason": "No se pudo completar la consulta de esta sucursal.",
+            })
+            continue
+
+        if summary["records_count"] == 0:
+            branches_without_records.append({
+                "branch_id": branch_id,
+                "branch_name": branch_name,
+                "status": "no_records_returned",
+            })
+            continue
+
+        units = Decimal(str(summary["units_sold"]))
+        revenue = Decimal(str(summary["sales_amount"]))
+        records = int(summary["records_count"])
+        total_units += units
+        total_revenue += revenue
+        total_records += records
+        branch_results.append({
+            "branch_id": branch_id,
+            "branch_name": branch_name,
+            "records_count": records,
+            "units_sold": float(units),
+            "sales_amount": float(revenue),
+        })
+
+        for day in summary["daily_breakdown"]:
+            month = day["date"][:7]
+            bucket = monthly_totals.setdefault(
+                month,
+                {
+                    "units_sold": Decimal("0"),
+                    "sales_amount": Decimal("0"),
+                    "records_count": 0,
+                },
+            )
+            bucket["units_sold"] += Decimal(str(day["units_sold"]))
+            bucket["sales_amount"] += Decimal(str(day["sales_amount"]))
+            bucket["records_count"] += int(day["records"])
+
+    incomplete = bool(
+        branches_without_records or failed_branches or omitted_branch_count
+    )
+    status = "partial" if incomplete else "complete"
+    totals = (
+        {
+            "records_count": total_records,
+            "units_sold": float(total_units),
+            "sales_amount": float(total_revenue),
+            "currency": "USD",
+            "scope": "branches_with_observed_records_only",
+        }
+        if total_records
+        else None
+    )
+
+    return {
+        "status": status,
+        "period": {
+            "start_date": start_date.isoformat(),
+            "end_date": end_date.isoformat(),
+        },
+        "source": "daily_sales",
+        "branches_available_with_sales_permission": len(authorized_branches),
+        "branches_queried": len(selected_branches),
+        "branches_with_data": len(branch_results),
+        "branches": branch_results,
+        "branches_without_records": branches_without_records,
+        "failed_branches": failed_branches,
+        "omitted_branch_count": omitted_branch_count,
+        "totals": totals,
+        "monthly_breakdown": [
+            {
+                "month": month,
+                "units_sold": float(values["units_sold"]),
+                "sales_amount": float(values["sales_amount"]),
+                "records_count": values["records_count"],
+            }
+            for month, values in sorted(monthly_totals.items())
+        ],
+        "limitations": [
+            "Solo incluye registros observados en daily_sales.",
+            "Una sucursal sin registros no se interpreta como ventas iguales a cero.",
+            "No incluye ventas POS, inventario ni historial de precios.",
+        ],
+        "read_only": True,
+    }
+
+
 # This registry is code-owned and immutable from model/user input. Add new
 # operations only after defining exact arguments, permission guards and tests.
 _TOOL_REGISTRY: dict[str, dict[str, Any]] = {
@@ -579,6 +762,29 @@ _TOOL_REGISTRY: dict[str, dict[str, Any]] = {
         "permission": None,
         "super_admin_only": False,
         "role_permissions_read": True,
+    },
+    "get_consolidated_sales_analysis": {
+        "description": "Consolida ventas diarias del período en todas las sucursales activas visibles para las que la sesión tiene sales.read. El backend determina las sucursales; no se aceptan IDs de sucursal del modelo. Solo lectura.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "start_date": {
+                    "type": "string",
+                    "description": "Fecha inicial inclusiva en formato YYYY-MM-DD.",
+                },
+                "end_date": {
+                    "type": "string",
+                    "description": "Fecha final inclusiva en formato YYYY-MM-DD.",
+                },
+            },
+            "required": ["start_date", "end_date"],
+            "additionalProperties": False,
+        },
+        "handler": None,
+        "permission": None,
+        "super_admin_only": False,
+        "business_data_read": True,
+        "consolidated_sales_read": True,
     },
     "get_sales_summary": {
         "description": "Consulta un resumen de ventas de una sucursal autorizada entre dos fechas. Solo lectura; requiere sales.read.",
@@ -686,6 +892,10 @@ def execute_tool(
             result = _get_sales_summary(
                 supabase, principal, safe_arguments
             )
+        elif tool_name == "get_consolidated_sales_analysis":
+            result = _get_consolidated_sales_analysis(
+                supabase, principal, safe_arguments
+            )
         elif tool_name == "get_role_permissions":
             result = _get_role_permissions(
                 supabase, principal, safe_arguments
@@ -717,7 +927,7 @@ def get_tools_engine_status() -> dict:
         "mode": "scope_metadata_and_read_only_business_data",
         "registered_tools": sorted(_TOOL_REGISTRY),
         "registered_tool_count": len(_TOOL_REGISTRY),
-        "database_read_tools": 2,
+        "database_read_tools": 3,
         "database_write_tools": 0,
         "arbitrary_sql_enabled": False,
         "model_tool_calling_enabled": True,
