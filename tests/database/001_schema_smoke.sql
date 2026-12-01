@@ -153,14 +153,14 @@ SELECT ok(
     LEFT JOIN pg_roles grantee_role ON grantee_role.oid = acl.grantee
     WHERE d.defaclobjtype = 'f'
       AND owner_role.rolname IN ('postgres', 'supabase_admin')
-      AND (d.defaclnamespace = 0 OR n.nspname = 'public')
+      AND (d.defaclnamespace = 0 OR n.nspname IN ('public', 'private'))
       AND acl.privilege_type = 'EXECUTE'
       AND (
         acl.grantee = 0
         OR grantee_role.rolname IN ('anon', 'authenticated')
       )
   ),
-  'Las funciones futuras no heredan EXECUTE para PUBLIC, anon o authenticated'
+  'Las funciones futuras en public/private no heredan EXECUTE para PUBLIC, anon o authenticated'
 );
 
 SELECT ok(
