@@ -1,4 +1,9 @@
-"""PRI AI Orchestrator: authenticated context, Gemini and controlled tools."""
+"""PRI AI Core cognitive coordinator: verified context, providers and tools.
+
+This module owns the authenticated request lifecycle. Language-model vendors
+are replaceable adapters; authorization, tool execution and business rules
+remain inside PRI.
+"""
 from __future__ import annotations
 
 from typing import Any
@@ -252,7 +257,7 @@ def _run_gemini(
     finally:
         provider.close()
 
-def orchestrate_turn(
+def run_cognitive_turn(
     supabase,
     user_message: str,
     *,
@@ -369,3 +374,7 @@ def orchestrate_turn(
             "tools_enabled": request["tools_enabled"],
         },
     }
+
+
+# Backward-compatible public name for existing integrations and tests.
+orchestrate_turn = run_cognitive_turn
