@@ -22,7 +22,10 @@ VALUES
     (17, 'users.manage',        'Administrar usuarios'),
     (18, 'branches.manage',     'Administrar sucursales'),
     (19, 'roles.manage',        'Administrar roles y permisos'),
-    (20, 'organization.manage', 'Administrar organización')
+    (20, 'organization.manage', 'Administrar organización'),
+    (21, 'operational_evidence.read', 'Consultar evidencia operativa'),
+    (22, 'operational_evidence.submit', 'Enviar evidencia operativa'),
+    (23, 'operational_evidence.review', 'Revisar evidencia operativa')
 ON CONFLICT (permission_key)
 DO UPDATE SET description = EXCLUDED.description;
 
