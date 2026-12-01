@@ -524,6 +524,93 @@ BEFORE INSERT OR UPDATE ON public.branch_product_assortment_evidence
 FOR EACH ROW
 EXECUTE FUNCTION private.prevent_operational_assortment_overlap();
 
+-- SECURITY DEFINER lookup keeps child INSERT policies independent of batch
+-- SELECT grants, without querying organization_members from an RLS policy.
+CREATE FUNCTION private.can_append_operational_evidence_child(
+    p_batch_id bigint,
+    p_supermarket_id bigint,
+    p_organization_id bigint,
+    p_evidence_kind text
+)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $
+    SELECT
+        NOT private.is_super_admin()
+        AND private.can_access_supermarket(p_supermarket_id)
+        AND private.has_permission(
+            p_supermarket_id, 'operational_evidence.submit'
+        )
+        AND EXISTS (
+            SELECT 1
+            FROM public.operational_evidence_batches b
+            WHERE b.id = p_batch_id
+              AND b.supermarket_id = p_supermarket_id
+              AND b.organization_id = p_organization_id
+              AND b.evidence_kind = p_evidence_kind
+              AND b.status = 'pending'
+              AND b.submitted_by = (SELECT auth.uid())
+        );
+$;
+
+-- A correction is a new immutable version. The prior approval remains in the
+-- event history, while the previous version becomes non-consumable.
+CREATE FUNCTION private.supersede_operational_evidence_batch()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $
+DECLARE
+    v_previous public.operational_evidence_batches%ROWTYPE;
+BEGIN
+    IF NEW.supersedes_batch_id IS NULL THEN
+        RETURN NEW;
+    END IF;
+
+    SELECT *
+      INTO v_previous
+      FROM public.operational_evidence_batches b
+     WHERE b.id = NEW.supersedes_batch_id
+       AND b.supermarket_id = NEW.supermarket_id
+       AND b.organization_id = NEW.organization_id
+       AND b.evidence_kind = NEW.evidence_kind
+     FOR UPDATE;
+
+    IF NOT FOUND OR v_previous.status <> 'approved' THEN
+        RAISE EXCEPTION 'Only an approved batch in the same tenant and evidence stream can be corrected'
+            USING ERRCODE = '23514';
+    END IF;
+
+    UPDATE public.operational_evidence_batches
+       SET status = 'superseded'
+     WHERE id = v_previous.id;
+
+    INSERT INTO public.operational_evidence_review_events (
+        organization_id, supermarket_id, batch_id,
+        event_type, actor_id, reason, batch_sha256, metadata
+    )
+    VALUES (
+        v_previous.organization_id, v_previous.supermarket_id, v_previous.id,
+        'superseded', NEW.submitted_by,
+        'Superseded by corrected evidence batch ' || NEW.id,
+        v_previous.content_sha256,
+        jsonb_build_object('superseded_by_batch_id', NEW.id)
+    );
+
+    RETURN NEW;
+END;
+$;
+
+CREATE TRIGGER trg_supersede_operational_evidence_batch
+AFTER INSERT ON public.operational_evidence_batches
+FOR EACH ROW
+WHEN (NEW.supersedes_batch_id IS NOT NULL)
+EXECUTE FUNCTION private.supersede_operational_evidence_batch();
+
 -- ---------------------------------------------------------------------------
 -- RLS: no recursive organization_members policies; use existing private
 -- SECURITY DEFINER authorization helpers with explicit tenant/branch scope.
@@ -567,14 +654,8 @@ FOR INSERT TO authenticated
 WITH CHECK (
     private.can_access_supermarket(supermarket_id)
     AND private.has_permission(supermarket_id, 'operational_evidence.submit')
-    AND EXISTS (
-        SELECT 1 FROM public.operational_evidence_batches b
-        WHERE b.id = batch_id
-          AND b.supermarket_id = supermarket_id
-          AND b.organization_id = organization_id
-          AND b.evidence_kind = 'branch_calendar'
-          AND b.status = 'pending'
-          AND b.submitted_by = (SELECT auth.uid())
+    AND private.can_append_operational_evidence_child(
+        batch_id, supermarket_id, organization_id, 'branch_calendar'
     )
 );
 
@@ -592,14 +673,8 @@ FOR INSERT TO authenticated
 WITH CHECK (
     private.can_access_supermarket(supermarket_id)
     AND private.has_permission(supermarket_id, 'operational_evidence.submit')
-    AND EXISTS (
-        SELECT 1 FROM public.operational_evidence_batches b
-        WHERE b.id = batch_id
-          AND b.supermarket_id = supermarket_id
-          AND b.organization_id = organization_id
-          AND b.evidence_kind = 'product_assortment'
-          AND b.status = 'pending'
-          AND b.submitted_by = (SELECT auth.uid())
+    AND private.can_append_operational_evidence_child(
+        batch_id, supermarket_id, organization_id, 'product_assortment'
     )
 );
 
@@ -638,5 +713,7 @@ REVOKE ALL ON FUNCTION private.prepare_operational_evidence_batch() FROM PUBLIC,
 REVOKE ALL ON FUNCTION private.record_operational_evidence_submission() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION private.apply_operational_evidence_review_event() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION private.prevent_operational_assortment_overlap() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION private.can_append_operational_evidence_child(bigint, bigint, bigint, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION private.supersede_operational_evidence_batch() FROM PUBLIC, anon, authenticated;
 
 COMMIT;
