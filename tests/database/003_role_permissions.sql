@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(18);
+SELECT plan(20);
 
 -- Fixtures: one organization, two branches, and one user per system role.
 INSERT INTO auth.users (id)
