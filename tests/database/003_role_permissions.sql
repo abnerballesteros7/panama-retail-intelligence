@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(14);
+SELECT plan(20);
 
 -- Fixtures: one organization, two branches, and one user per system role.
 INSERT INTO auth.users (id)
@@ -64,24 +64,24 @@ SELECT is(
     (SELECT count(*) FROM public.role_permissions rp
      JOIN public.roles r ON r.id = rp.role_id
      WHERE r.organization_id = 930001 AND r.slug = 'owner'),
-    20::bigint,
-    'Owner receives all 20 default permissions'
+    23::bigint,
+    'Owner receives all 23 default permissions'
 );
 
 SELECT is(
     (SELECT count(*) FROM public.role_permissions rp
      JOIN public.roles r ON r.id = rp.role_id
      WHERE r.organization_id = 930001 AND r.slug = 'manager'),
-    16::bigint,
-    'Manager receives 16 default permissions'
+    18::bigint,
+    'Manager receives 18 default permissions'
 );
 
 SELECT is(
     (SELECT count(*) FROM public.role_permissions rp
      JOIN public.roles r ON r.id = rp.role_id
      WHERE r.organization_id = 930001 AND r.slug = 'analyst'),
-    6::bigint,
-    'Analyst receives 6 default permissions'
+    7::bigint,
+    'Analyst receives 7 default permissions'
 );
 
 SELECT is(
@@ -109,6 +109,12 @@ SELECT is(
     'Owner can create sales in Branch A'
 );
 
+-- Owner evidence access includes read, submit and review.
+SELECT set_config('request.jwt.claim.sub', '93000000-0000-0000-0000-000000000001', true);
+SELECT is(private.has_permission(930001, 'operational_evidence.read'), true, 'Owner can read evidence');
+SELECT is(private.has_permission(930001, 'operational_evidence.submit'), true, 'Owner can submit evidence');
+SELECT is(private.has_permission(930001, 'operational_evidence.review'), true, 'Owner can review evidence');
+
 -- Manager: operational permissions, but no organization administration.
 SELECT set_config('request.jwt.claim.sub', '93000000-0000-0000-0000-000000000002', true);
 
@@ -130,6 +136,8 @@ SELECT is(
     'Manager cannot use permissions in an unassigned branch'
 );
 
+SELECT is(private.has_permission(930001, 'operational_evidence.review'), false, 'Manager cannot review evidence');
+
 -- Analyst: read and reporting permissions, without sales creation.
 SELECT set_config('request.jwt.claim.sub', '93000000-0000-0000-0000-000000000003', true);
 
@@ -145,6 +153,8 @@ SELECT is(
     'Analyst cannot create sales'
 );
 
+SELECT is(private.has_permission(930001, 'operational_evidence.submit'), false, 'Analyst cannot submit evidence');
+
 -- Employee: limited operational read permissions.
 SELECT set_config('request.jwt.claim.sub', '93000000-0000-0000-0000-000000000004', true);
 
@@ -159,6 +169,8 @@ SELECT is(
     false,
     'Employee cannot create products'
 );
+
+SELECT is(private.has_permission(930001, 'operational_evidence.read'), false, 'Employee cannot read evidence');
 
 -- Inactive profiles must lose their organization permissions.
 RESET ROLE;
