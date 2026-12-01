@@ -49,7 +49,11 @@ def evidence_rows():
         {"batch_id": 2, "product_id": 100,
          "assortment_status": "assorted",
          "effective_start": START, "effective_end": END,
-         "source_reference": "catalog", "source_row_number": 2}
+         "source_reference": "catalog", "source_row_number": 2},
+        {"batch_id": 2, "product_id": 200,
+         "assortment_status": "assorted",
+         "effective_start": "2026-11-01", "effective_end": "2026-11-30",
+         "source_reference": "catalog", "source_row_number": 3},
     ]
     return calendar, assortment
 
