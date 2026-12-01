@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(20);
+SELECT plan(21);
 
 SELECT is(
   (SELECT count(*)::int FROM pg_tables WHERE schemaname = 'public'),
@@ -96,6 +96,20 @@ SELECT ok(
   (SELECT prosecdef FROM pg_proc
    WHERE oid = 'private.is_super_admin()'::regprocedure),
   'is_super_admin utiliza SECURITY DEFINER'
+);
+
+SELECT ok(
+  NOT EXISTS (
+    SELECT 1
+    FROM pg_proc p
+    WHERE p.prosecdef
+      AND NOT EXISTS (
+        SELECT 1
+        FROM unnest(COALESCE(p.proconfig, ARRAY[]::text[])) AS setting
+        WHERE setting LIKE 'search_path=%'
+      )
+  ),
+  'Todas las funciones SECURITY DEFINER fijan un search_path explícito'
 );
 
 SELECT ok(
