@@ -65,6 +65,13 @@ class CalendarEvidenceCSVTests(unittest.TestCase):
                 period_start="2026-01-01", period_end="2026-01-01",
             )
 
+    def test_datetime_period_boundary_is_rejected(self):
+        from datetime import datetime
+        with self.assertRaisesRegex(EvidenceCSVError, "sin hora"):
+            validate_calendar_evidence_csv(
+                self.csv, period_start=datetime(2026, 1, 1), period_end="2026-01-03"
+            )
+
     def test_template_has_only_expected_headers(self):
         self.assertEqual(
             calendar_csv_template(),
