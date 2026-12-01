@@ -539,7 +539,7 @@ LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path TO ''
-AS $
+AS $$
     SELECT
         NOT private.is_super_admin()
         AND private.can_access_supermarket(p_supermarket_id)
@@ -556,7 +556,7 @@ AS $
               AND b.status = 'pending'
               AND b.submitted_by = (SELECT auth.uid())
         );
-$;
+$$;
 
 -- A correction is a new immutable version. The prior approval remains in the
 -- event history, while the previous version becomes non-consumable.
