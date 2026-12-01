@@ -14,7 +14,7 @@ AS $function$
 DECLARE
     v_email text;
 BEGIN
-    IF COALESCE(auth.role(), '') <> 'service_role' THEN
+    IF COALESCE((SELECT auth.jwt() ->> 'role'), '') <> 'service_role' THEN
         RAISE EXCEPTION 'Only the privileged review workflow may recover access requests.'
             USING ERRCODE = '42501';
     END IF;
