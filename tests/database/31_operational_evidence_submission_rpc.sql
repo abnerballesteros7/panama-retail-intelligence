@@ -247,7 +247,7 @@ SELECT set_config(
 
 SELECT lives_ok(
     $$SELECT public.submit_operational_evidence_batch(
-        960001, 960001, 'product_assortment', 'catalog_attestation',
+        960001, 960001, 'product_assortment', 'supplier_catalog_export',
         'December assortment', 'assortment.csv', repeat('e', 64), 96,
         DATE '2026-12-01', DATE '2026-12-02',
         '[]'::jsonb,
@@ -269,7 +269,7 @@ SELECT is(
 
 SELECT throws_ok(
     $$SELECT public.submit_operational_evidence_batch(
-        960001, 960001, 'product_assortment', 'catalog_attestation',
+        960001, 960001, 'product_assortment', 'supplier_catalog_export',
         'Incomplete assortment', 'incomplete-assortment.csv', repeat('f', 64), 64,
         DATE '2026-12-01', DATE '2026-12-02',
         '[]'::jsonb,
@@ -291,7 +291,7 @@ SELECT is(
 
 SELECT throws_ok(
     $$SELECT public.submit_operational_evidence_batch(
-        960001, 960001, 'product_assortment', 'catalog_attestation',
+        960001, 960001, 'product_assortment', 'supplier_catalog_export',
         'Overlapping assortment', 'overlap.csv', repeat('2', 64), 96,
         DATE '2026-12-01', DATE '2026-12-02',
         '[]'::jsonb,
@@ -314,7 +314,7 @@ SELECT is(
 
 SELECT throws_ok(
     $$SELECT public.submit_operational_evidence_batch(
-        960001, 960001, 'product_assortment', 'catalog_attestation',
+        960001, 960001, 'product_assortment', 'supplier_catalog_export',
         'Foreign product attempt', 'foreign-product.csv', repeat('1', 64), 64,
         DATE '2026-12-01', DATE '2026-12-02',
         '[]'::jsonb,
