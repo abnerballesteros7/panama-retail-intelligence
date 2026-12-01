@@ -92,6 +92,42 @@ class ForecastDatasetFingerprintTests(unittest.TestCase):
         self.assertEqual(manifest["temporal_validation"]["final_holdout_days"], 7)
         self.assertEqual(manifest["trend_window_days"], 28)
 
+    def test_result_fingerprint_is_stable_for_identical_runs(self):
+        rows = daily_rows()
+        first = forecast_product_demand(rows)
+        second = forecast_product_demand(rows)
+
+        self.assertEqual(first["result_fingerprint"], second["result_fingerprint"])
+        self.assertEqual(first["result_fingerprint"]["algorithm"], "sha256")
+        self.assertEqual(
+            first["result_fingerprint"]["canonicalization"],
+            "pri_forecast_result_v1",
+        )
+        self.assertEqual(len(first["result_fingerprint"]["value"]), 64)
+
+    def test_result_fingerprint_changes_when_dataset_changes(self):
+        original = daily_rows()
+        changed = [dict(row) for row in original]
+        changed[25]["units_sold"] += 2
+
+        first = forecast_product_demand(original)
+        second = forecast_product_demand(changed)
+
+        self.assertNotEqual(
+            first["result_fingerprint"]["value"],
+            second["result_fingerprint"]["value"],
+        )
+
+    def test_result_fingerprint_covers_metrics_and_forecast_output(self):
+        result = forecast_product_demand(daily_rows())
+        self.assertIn("selected_model", result)
+        self.assertIn("backtest", result)
+        self.assertIn("forecast", result)
+        self.assertEqual(
+            result["result_fingerprint"]["canonicalization"],
+            "pri_forecast_result_v1",
+        )
+
     def test_fingerprint_does_not_claim_source_authenticity(self):
         result = forecast_product_demand(daily_rows())
 
