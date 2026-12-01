@@ -91,7 +91,9 @@ Recomendaciones de reposición solo cuando PRI tenga datos fiables de inventario
 ### 7.2 — Motor predictivo baseline
 - Implementar baselines sencillos y deterministas (último valor, promedio móvil, estacional semanal y tendencia lineal reciente).
 - Crear pruebas unitarias y fixtures sintéticos.
-- Ejecutar backtesting temporal.
+- Seleccionar candidatos con backtesting rolling-origin exclusivamente sobre períodos anteriores.
+- Reservar un holdout cronológico final independiente (actualmente siete días) para evaluar los candidatos sin usar ese período para seleccionar al ganador.
+- Exigir historia suficiente para selección y holdout (actualmente 42 días consecutivos en el prototipo).
 - Comparar MAE/WAPE por escenario y establecer umbrales de aceptación antes de seleccionar un modelo más complejo; no asumir que un baseline gana en todos los patrones.
 
 **Criterio de salida:** resultados reproducibles, mejores o al menos competitivos frente al baseline acordado, sin fuga temporal.
@@ -153,12 +155,13 @@ La aceptación de Stage 7 no sustituye la aceptación real de Supabase aislado p
 
 ### Fase 7.2 — Prototipo baseline
 - Implementado módulo experimental puro Python con cuatro baselines: último valor, promedio móvil de 7 días, estacional semanal y tendencia lineal de hasta 28 días.
-- Añadidas pruebas sintéticas para crecimiento, demanda intermitente, demanda cero, cambio de nivel, estacionalidad con tendencia y descenso.
-- Validación CI aprobada para el commit 29077d5efb914207df62ea17c3b1eb3d16e4a0da, incluyendo pruebas Python, construcción Docker y PostgreSQL/pgTAP.
+- Añadida separación entre selección por rolling-origin y evaluación final independiente de siete días; el prototipo exige 42 días consecutivos para sostener tres folds de selección más el holdout.
+- Añadidas pruebas sintéticas para crecimiento, demanda intermitente, demanda cero, cambio de nivel, estacionalidad con tendencia y descenso, además de pruebas para verificar el límite temporal del holdout.
+- El commit 29077d5efb914207df62ea17c3b1eb3d16e4a0da pasó CI completo. Los cambios posteriores de separación temporal y pruebas se encuentran en una nueva ejecución CI; su estado debe confirmarse antes de declarar la fase 7.2 validada.
 - Los resultados son experimentos sintéticos reproducibles, no evidencia de precisión comercial ni validación con datos de supermercados.
 
 ### Próximo paso
-Endurecer el protocolo de evaluación de 7.2: separar selección de modelo y evaluación final, documentar métricas por patrón y comprobar que no exista fuga temporal. Después se decidirá, con evidencia, si conviene probar modelos ML adicionales. No integrar aún con Supabase/PRI AI ni crear tablas predictivas.
+Completar CI del protocolo de selección/holdout, revisar métricas por patrón y confirmar que no exista fuga temporal. Después se decidirá, con evidencia, si conviene probar modelos ML adicionales. No integrar aún con Supabase/PRI AI ni crear tablas predictivas.
 
 
 ## 12. Arquitectura de aprendizaje híbrido
