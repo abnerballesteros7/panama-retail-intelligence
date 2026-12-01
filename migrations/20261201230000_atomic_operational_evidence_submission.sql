@@ -16,7 +16,8 @@ CREATE FUNCTION public.submit_operational_evidence_batch(
     p_coverage_start date,
     p_coverage_end date,
     p_calendar_rows jsonb,
-    p_assortment_rows jsonb
+    p_assortment_rows jsonb,
+    p_supersedes_batch_id bigint DEFAULT NULL
 )
 RETURNS bigint
 LANGUAGE plpgsql
@@ -72,6 +73,19 @@ BEGIN
     END IF;
 
     v_expected_days := (p_coverage_end - p_coverage_start) + 1;
+
+    IF p_supersedes_batch_id IS NOT NULL AND NOT EXISTS (
+        SELECT 1
+        FROM public.operational_evidence_batches previous
+        WHERE previous.id = p_supersedes_batch_id
+          AND previous.organization_id = p_organization_id
+          AND previous.supermarket_id = p_supermarket_id
+          AND previous.evidence_kind = p_evidence_kind
+          AND previous.status = 'approved'
+    ) THEN
+        RAISE EXCEPTION 'A correction must reference an approved batch in the same tenant, branch and evidence stream'
+            USING ERRCODE = '23514';
+    END IF;
 
     IF p_evidence_kind = 'branch_calendar' THEN
         IF jsonb_array_length(p_calendar_rows) <> v_expected_days
@@ -148,6 +162,7 @@ BEGIN
         coverage_start,
         coverage_end,
         validator_version,
+        supersedes_batch_id,
         submitted_by
     )
     VALUES (
@@ -162,6 +177,7 @@ BEGIN
         p_coverage_start,
         p_coverage_end,
         'pri-evidence-submission-v1',
+        p_supersedes_batch_id,
         v_actor
     )
     RETURNING id INTO v_batch_id;
@@ -292,10 +308,10 @@ END;
 $$;
 
 REVOKE ALL ON FUNCTION public.submit_operational_evidence_batch(
-    bigint, bigint, text, text, text, text, text, bigint, date, date, jsonb, jsonb
+    bigint, bigint, text, text, text, text, text, bigint, date, date, jsonb, jsonb, bigint
 ) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.submit_operational_evidence_batch(
-    bigint, bigint, text, text, text, text, text, bigint, date, date, jsonb, jsonb
+    bigint, bigint, text, text, text, text, text, bigint, date, date, jsonb, jsonb, bigint
 ) TO authenticated;
 
 COMMIT;
