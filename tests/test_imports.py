@@ -9,6 +9,7 @@ from src.imports import (
     _execute_import,
     _write_individual_sales,
     _write_daily_sales_with_provenance,
+    _supports_daily_sales_provenance,
     _duplicate_import_result,
     normalize_headers,
     parse_csv_bytes,
@@ -242,6 +243,13 @@ class DailySalesProvenanceTests(unittest.TestCase):
 
 
 class ImportCoveragePeriodTests(unittest.TestCase):
+    def test_daily_sales_provenance_migration_missing_fails_closed(self):
+        supabase = Mock()
+        supabase.table.return_value.select.return_value.limit.return_value.execute.side_effect = RuntimeError(
+            "relation daily_sales_import_observations does not exist"
+        )
+        self.assertFalse(_supports_daily_sales_provenance(supabase))
+
     def test_daily_sales_import_requires_declared_period(self):
         with self.assertRaisesRegex(ValueError, "declarar el período"):
             _execute_import(
