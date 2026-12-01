@@ -91,7 +91,9 @@ def _render_calendar_upload() -> None:
     )
 
 
-def _render_assortment_upload(\n    supabase, principal: dict[str, Any], branch: dict[str, Any]\n) -> None:
+def _render_assortment_upload(
+    supabase, principal: dict[str, Any], branch: dict[str, Any]
+) -> None:
     st.markdown("#### Historial de surtido por producto")
     st.caption(
         "Cada SKU del catálogo autorizado de esta sucursal debe tener períodos "
