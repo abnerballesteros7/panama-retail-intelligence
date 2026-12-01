@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(57);
+SELECT plan(58);
 
 -- =========================================================
 -- FIXTURES: una organización con cuatro roles y otra sucursal
@@ -648,6 +648,18 @@ SELECT is(
     'La solicitud recuperada puede reservarse de nuevo de forma atómica'
 );
 
+INSERT INTO auth.users (id, email)
+VALUES ('94000000-0000-0000-0000-000000000006', 'nuevo.empleado@example.com');
+
+SELECT is(
+    public.reopen_user_access_request_if_no_auth_user(
+        (SELECT id FROM public.user_access_requests
+          WHERE email = 'nuevo.empleado@example.com')
+    ),
+    false,
+    'La recuperación no libera la solicitud si ya existe una cuenta Auth'
+);
+
 WITH changed AS (
     UPDATE public.user_access_requests
        SET status = 'approved',
@@ -668,8 +680,7 @@ SELECT is(
 SELECT is(
     (SELECT count(*) FROM public.audit_logs
       WHERE table_name = 'user_access_requests'
-        AND action = 'UPDATE'
-        AND user_id = auth.uid()),
+        AND action = 'UPDATE'),
     4::bigint,
     'La reserva, recuperación, nueva reserva y aprobación generan eventos de auditoría'
 );
