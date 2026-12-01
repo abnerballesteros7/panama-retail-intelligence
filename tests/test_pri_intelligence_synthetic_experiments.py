@@ -23,12 +23,20 @@ def synthetic_series(values, *, branch_id=11, product_id=101):
 
 
 class PriSyntheticDemandExperiments(unittest.TestCase):
-    def test_gradual_trend_is_evaluated_against_flat_baselines(self):
+    def test_linear_trend_baseline_handles_gradual_growth(self):
         values = [5 + index * 0.5 for index in range(56)]
         result = forecast_product_demand(synthetic_series(values))
         metrics = result["backtest"]["models"]
 
-        self.assertLess(metrics["naive_last"]["mae"], metrics["seasonal_naive_7"]["mae"])
+        self.assertLess(
+            metrics["linear_trend_28"]["mae"],
+            metrics["naive_last"]["mae"],
+        )
+        self.assertLess(
+            metrics["linear_trend_28"]["mae"],
+            metrics["seasonal_naive_7"]["mae"],
+        )
+        self.assertEqual(result["selected_model"], "linear_trend_28")
         self.assertEqual(result["history"]["days"], 56)
         self.assertEqual(len(result["forecast"]), 7)
 
@@ -69,13 +77,27 @@ class PriSyntheticDemandExperiments(unittest.TestCase):
         self.assertEqual(result["backtest"]["method"], "rolling_origin")
         self.assertEqual(
             set(result["backtest"]["models"]),
-            {"seasonal_naive_7", "moving_average_7", "naive_last"},
+            {
+                "seasonal_naive_7",
+                "moving_average_7",
+                "naive_last",
+                "linear_trend_28",
+            },
         )
         self.assertTrue(
             all(
                 metrics["observations"] > 0
                 for metrics in result["backtest"]["models"].values()
             )
+        )
+
+    def test_declining_trend_never_returns_negative_unit_forecasts(self):
+        values = [max(0, 12 - index * 0.6) for index in range(56)]
+        result = forecast_product_demand(synthetic_series(values), horizon_days=14)
+
+        self.assertEqual(len(result["forecast"]), 14)
+        self.assertTrue(
+            all(item["predicted_units"] >= 0 for item in result["forecast"])
         )
 
 
