@@ -43,6 +43,8 @@ $$;
 GRANT EXECUTE ON FUNCTION auth.role()
 TO anon, authenticated, service_role;
 GRANT SELECT ON auth.users TO authenticated, service_role;
+-- El rol privilegiado simula la creación de cuentas Auth en las pruebas aisladas.
+GRANT INSERT ON auth.users TO service_role;
 
 -- Habilitar pgTAP para las pruebas automatizadas
 CREATE EXTENSION IF NOT EXISTS pgtap;
