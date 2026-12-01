@@ -166,7 +166,7 @@ SELECT throws_ok(
 );
 
 SELECT throws_ok(
-    $UPDATE public.csv_imports
+    $$UPDATE public.csv_imports
          SET coverage_start = DATE '2026-11-30'
        WHERE id = 970001 AND supermarket_id = 970001$,
     '42501',
@@ -175,7 +175,7 @@ SELECT throws_ok(
 );
 
 SELECT throws_ok(
-    $UPDATE public.csv_imports
+    $$UPDATE public.csv_imports
          SET coverage_end = DATE '2026-12-03'
        WHERE id = 970001 AND supermarket_id = 970001$,
     '42501',
