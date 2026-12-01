@@ -32,7 +32,7 @@ class PriDemandForecastTests(unittest.TestCase):
             [item["predicted_units"] for item in result["forecast"]],
             [2, 3, 4, 5, 6, 8, 7],
         )
-        self.assertEqual(result["backtest"]["models"]["seasonal_naive_7"]["mae"], 0.0)
+        self.assertEqual(result["backtest"]["selection_period"]["models"]["seasonal_naive_7"]["mae"], 0.0)
 
     def test_supports_fourteen_day_horizon_and_extends_weekly_pattern(self):
         result = forecast_product_demand(weekly_fixture(), horizon_days=14)
@@ -85,8 +85,30 @@ class PriDemandForecastTests(unittest.TestCase):
             forecast_product_demand(rows)
 
     def test_rejects_short_history(self):
-        with self.assertRaisesRegex(ForecastInputError, "al menos 21 días"):
+        with self.assertRaisesRegex(ForecastInputError, "al menos 42 días"):
             forecast_product_demand(weekly_fixture(days=20))
+
+    def test_final_holdout_is_separate_from_model_selection(self):
+        result = forecast_product_demand(weekly_fixture(days=56))
+        holdout = result["backtest"]["final_holdout"]
+        selection = result["backtest"]["selection_period"]
+
+        self.assertLess(holdout["training_end_date"], holdout["evaluation_start_date"])
+        self.assertEqual(holdout["evaluation_start_date"], "2026-02-19")
+        self.assertEqual(holdout["evaluation_end_date"], "2026-02-25")
+        self.assertEqual(holdout["selected_model"], result["selected_model"])
+        self.assertEqual(
+            holdout["models"][result["selected_model"]]["observations"],
+            7,
+        )
+        self.assertGreater(
+            selection["models"][result["selected_model"]]["backtest_folds"],
+            0,
+        )
+
+    def test_rejects_history_too_short_for_independent_holdout(self):
+        with self.assertRaisesRegex(ForecastInputError, "al menos 42 días"):
+            forecast_product_demand(weekly_fixture(days=41))
 
     def test_rejects_unsupported_horizon(self):
         with self.assertRaisesRegex(ForecastInputError, "7 o 14"):
@@ -97,7 +119,7 @@ class PriDemandForecastTests(unittest.TestCase):
         for row in rows:
             row["units_sold"] = 0
         result = forecast_product_demand(rows)
-        for metrics in result["backtest"]["models"].values():
+        for metrics in result["backtest"]["selection_period"]["models"].values():
             self.assertIsNone(metrics["wape"])
 
 
