@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - infra/azure-container-prep
+      - 'stage6/**'
     paths:
       - "src/pri_ai_core/**"
       - "src/workspace.py"
