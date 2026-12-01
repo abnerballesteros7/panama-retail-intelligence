@@ -106,7 +106,7 @@ def build_calendar_assortment_contract(
             raise CalendarEvidenceError(f"El período de surtido {index + 1} no es válido.")
         period_start = _parse_date(period["start_date"], f"active_periods[{index}].start_date")
         raw_end = period.get("end_date")
-        period_end = end if raw_end is None else _parse_date(raw_end, f"active_periods[{index}].end_date")
+        period_end = coverage_end if raw_end is None else _parse_date(raw_end, f"active_periods[{index}].end_date")
         if period_start > period_end:
             raise CalendarEvidenceError(f"El período de surtido {index + 1} tiene fechas invertidas.")
         if period_start < coverage_start or period_end > coverage_end:
