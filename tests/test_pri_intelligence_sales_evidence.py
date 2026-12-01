@@ -122,7 +122,10 @@ class DailySalesEvidenceTests(unittest.TestCase):
             start_date=START, end_date=END,
         )
         self.assertEqual(result["status"], "sales_coverage_observed")
-        self.assertTrue(result["sales_evidence_ready"])
+        self.assertTrue(result["sales_evidence_loaded"])
+        self.assertFalse(result["sales_evidence_ready"])
+        self.assertFalse(result["coverage"]["forecast_eligible"])
+        self.assertIsNone(result["counts"]["possible_stockout_days"])
         self.assertFalse(result["forecast_eligible"])
         self.assertEqual(result["counts"]["explicit_zero_days"], 1)
         self.assertEqual(result["counts"]["missing_observation_days"], 1)
@@ -132,22 +135,39 @@ class DailySalesEvidenceTests(unittest.TestCase):
             "product_id": PRODUCT,
         })
 
-    @patch(
-        "src.pri_intelligence.sales_evidence.load_approved_operational_evidence_contract",
-        return_value=operational_contract(),
-    )
-    def test_never_enables_forecast_even_when_all_dates_have_rows(self, _loader):
-        client = FakeSupabase([
-            sales_row("2026-12-01", 1, 2),
-            sales_row("2026-12-02", 2, 4),
-            sales_row("2026-12-03", 3, 6),
-        ])
-        result = load_daily_sales_coverage_evidence(
-            client, principal(), branch_id=BRANCH, product_id=PRODUCT,
-            start_date=START, end_date=END,
-        )
-        self.assertTrue(result["structural_coverage_complete"] is False)
+    def test_never_enables_forecast_even_when_structural_coverage_is_complete(self):
+        first_day = date(2026, 10, 21)
+        days = [(first_day + timedelta(days=index)).isoformat() for index in range(42)]
+        contract = {
+            **operational_contract(),
+            "provenance": {
+                "branch_id": BRANCH,
+                "product_id": PRODUCT,
+                "calendar": {"batch_id": 101},
+                "assortment": {"batch_id": 102},
+            },
+            "calendar": {"operating_dates": days},
+            "assortment": {
+                "daily": [{"date": day, "status": "assorted"} for day in days]
+            },
+        }
+        rows = [sales_row(day, index + 1, (index + 1) * 2) for index, day in enumerate(days)]
+        client = FakeSupabase(rows)
+        with patch(
+            "src.pri_intelligence.sales_evidence.load_approved_operational_evidence_contract",
+            return_value=contract,
+        ):
+            result = load_daily_sales_coverage_evidence(
+                client, principal(), branch_id=BRANCH, product_id=PRODUCT,
+                start_date=days[0], end_date=days[-1],
+            )
+        self.assertTrue(result["structural_coverage_complete"])
+        self.assertTrue(result["sales_evidence_loaded"])
+        self.assertFalse(result["sales_evidence_ready"])
         self.assertFalse(result["forecast_eligible"])
+        self.assertFalse(result["coverage"]["forecast_eligible"])
+        self.assertFalse(result["coverage"]["stockout_evidence_evaluated"])
+        self.assertIsNone(result["counts"]["possible_stockout_days"])
         self.assertIn("stockout_history_not_evaluated", result["forecast_block_reasons"])
         self.assertIn(
             "daily_sales_source_completeness_not_attested",
