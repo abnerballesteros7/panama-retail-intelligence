@@ -185,15 +185,15 @@ SELECT is((SELECT count(*) FROM changed), 0::bigint,
     'Owner no puede activar ni desactivar membresías de usuarios');
 
 SELECT throws_ok(
-    $INSERT INTO public.user_supermarket_access
+    $$INSERT INTO public.user_supermarket_access
         (user_id, supermarket_id, is_active)
-      VALUES ('96000000-0000-0000-0000-000000000002', 960001, true)$,
+      VALUES ('96000000-0000-0000-0000-000000000002', 960001, true)$$,
     '42501',
     NULL,
     'Owner no puede asignar usuarios a sucursales');
 
 SELECT throws_ok(
-    $INSERT INTO public.organization_members
+    $$INSERT INTO public.organization_members
         (organization_id, user_id, role_id, is_active)
       VALUES (
         960001,
@@ -218,23 +218,23 @@ SELECT set_config(
 );
 
 SELECT lives_ok(
-    $INSERT INTO public.organizations
+    $$INSERT INTO public.organizations
         (id, name, slug, is_active, subscription_plan)
       VALUES (960003, 'PRI Super Admin Created Org',
-              'pri-super-admin-created-org', true, 'free')$,
+              'pri-super-admin-created-org', true, 'free')$$,
     'Super Admin puede crear organizaciones'
 );
 
 SELECT lives_ok(
-    $INSERT INTO public."Supermarkets"
+    $$INSERT INTO public."Supermarkets"
         (id, organization_id, name, slug, is_active)
       VALUES (960005, 960003, 'PRI Super Admin Created Branch',
-              'pri-super-admin-created-branch', true)$,
+              'pri-super-admin-created-branch', true)$$,
     'Super Admin puede crear sucursales de una organización'
 );
 
 SELECT lives_ok(
-    $INSERT INTO public.organization_members
+    $$INSERT INTO public.organization_members
         (organization_id, user_id, role_id, is_active)
       VALUES (
         960003,
@@ -242,14 +242,14 @@ SELECT lives_ok(
         (SELECT id FROM public.roles
           WHERE organization_id = 960003 AND slug = 'employee'),
         true
-      )$,
+      )$$,
     'Super Admin puede crear membresías y asignar roles'
 );
 
 SELECT lives_ok(
-    $INSERT INTO public.user_supermarket_access
+    $$INSERT INTO public.user_supermarket_access
         (user_id, supermarket_id, is_active)
-      VALUES ('96000000-0000-0000-0000-000000000001', 960005, true)$,
+      VALUES ('96000000-0000-0000-0000-000000000001', 960005, true)$$,
     'Super Admin puede asignar acceso a una sucursal'
 );
 
