@@ -27,7 +27,7 @@ The public submit_operational_evidence_batch RPC accepts normalized rows and cre
 - Assortment rows must cover every product in the selected branch catalog continuously across the declared period.
 - Composite foreign keys bind products to the selected branch.
 - Any invalid child row rolls back the batch and its submission event; no incomplete pending batch remains.
-- The validator version is assigned by the database function, not accepted from the browser.
+- The database submission-contract version is assigned by the database function, not accepted from the browser.
 - Review decisions are inserted as append-only events. Existing database triggers enforce actor identity, separation of duties, valid state transitions, and mandatory reasons.
 
 The Streamlit client uses the authenticated Supabase client only. It never uses service-role credentials.
