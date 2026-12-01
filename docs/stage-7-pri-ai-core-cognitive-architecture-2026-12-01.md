@@ -1,7 +1,7 @@
 # PRI AI Core — Núcleo Cognitivo de Panama Retail Intelligence
 
 **Fecha:** 1 de diciembre de 2026  
-**Estado:** arquitectura oficial adoptada; punto de entrada canónico, registro de capacidades y contratos tipados de resultados analíticos implementados. Los motores especializados aún no están conectados.
+**Estado:** arquitectura oficial adoptada; punto de entrada canónico, registro de capacidades, contratos tipados y primer adaptador experimental de PRI Intelligence implementados. No hay conexión a datos reales ni invocación desde el chat.
 
 ## 1. Decisión de arquitectura
 
@@ -68,6 +68,12 @@ Se rechazan fechas inválidas, períodos invertidos, alcances inconsistentes, un
 
 Este contrato valida estructura y trazabilidad; **no sustituye autorización, RLS ni validación del tenant**. La capacidad debe autenticar y autorizar antes de obtener datos y el motor debe demostrar que el alcance del resultado coincide con el alcance autorizado.
 
+### Adaptador experimental de pronóstico
+
+El módulo `src/pri_intelligence/adapter.py` añade `build_forecast_analytical_result()`, que transforma la salida del baseline de demanda a `AnalyticalResult`, preservando sucursal/producto, organización proporcionada por el caller confiable, horizonte, unidad, modelo, métricas del holdout, procedencia y advertencias. Está exportado desde `src.pri_intelligence`.
+
+El adaptador es una transformación pura: no consulta Supabase, no autentica, no autoriza, no registra una capacidad y no se expone al LLM. Requiere que un caller backend ya haya autorizado la serie y derive `organization_id` de contexto confiable. La clasificación permanece `caller_supplied_not_verified`; no se presenta el prototipo como resultado de datos verificados de un cliente.
+
 ## 5. Integración de motores especializados
 
 ### PRI Intelligence
@@ -114,6 +120,7 @@ La revocación de contribuciones ya incorporadas a un modelo requiere una polít
 - Se agregó `CapabilitySpec`, `CapabilityRegistry` y `execute_capability`.
 - Se agregaron pruebas de contrato, duplicados, capacidades desconocidas, argumentos extra/faltantes, tipos estrictos, reautenticación, autorización por sucursal y guard global de Super Admin.
 - Se agregaron contratos analíticos tipados y pruebas de períodos, alcance, procedencia, métricas finitas, payload JSON y protección contra mutaciones.
+- Se agregó un adaptador experimental que envuelve el pronóstico baseline en el contrato del Core, con pruebas para horizontes de 7/14 días y series inválidas.
 - El registro por defecto permanece vacío y no se conectó al flujo LLM.
 - No se cambió el proveedor activo, el comportamiento del chat, los permisos existentes ni la base de datos.
 
@@ -128,9 +135,10 @@ La revocación de contribuciones ya incorporadas a un modelo requiere una polít
 
 ## 10. Próximos hitos
 
-1. Registrar la primera capacidad real solo después de tener handler y pruebas autorizadas.
-2. Conectar PRI Intelligence primero con lectura de pronóstico en entorno aislado.
-3. Validar evidencia: fechas, unidades, alcance, versión, cobertura y métricas.
+1. Añadir un handler backend que derive identidad y alcance desde contexto autorizado, sin confiar en IDs del LLM.
+2. Registrar la capacidad de pronóstico solo después de implementar y probar ese handler.
+3. Conectar lectura de pronóstico en entorno aislado con datos autorizados.
+4. Validar evidencia: fechas, unidades, alcance, versión, cobertura y métricas.
 4. Implementar Decision Support con recomendaciones basadas en evidencia, sin escrituras.
 5. Gobernar conocimiento de métricas y reglas.
 6. Completar neutralidad de proveedor, credenciales, errores, telemetría y fallback.
