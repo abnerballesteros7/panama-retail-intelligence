@@ -1,7 +1,7 @@
 # Stage 7.6 — Consolidated multi-branch sales analysis
 
 Date: 2026-12-01  
-Status: Implemented on a feature branch; pending CI and review.
+Status: Merged into `main` on 2026-12-01 after successful full CI.
 
 ## Problem
 
@@ -46,4 +46,8 @@ Offline tests cover:
 - 366-day period validation.
 - Gemini orchestration receiving the consolidated tool result and completing without per-branch model calls.
 
-CI is required before merge. No production deployment is performed by this change.
+## Validation and release
+
+- Pull request #50 merged into `main` as commit `0711567a0d6d93db42416b3594e33adfb9fcaa92`.
+- Full GitHub Actions validation passed: Python test suite, production container build, isolated PostgreSQL 17 initialization/schema diagnostics, and pgTAP database tests.
+- No production deployment was performed. No live Supabase Principal data was accessed.
