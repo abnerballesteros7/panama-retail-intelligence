@@ -122,7 +122,7 @@ SELECT throws_ok(
 );
 
 SELECT throws_ok(
-    $SELECT public.pri_import_daily_sales_observation(
+    $$SELECT public.pri_import_daily_sales_observation(
         970001, 970001, 970101, DATE '2026-12-03', 1, 1, 3
     )$$,
     '42501',
@@ -131,7 +131,7 @@ SELECT throws_ok(
 );
 
 SELECT throws_ok(
-    $SELECT public.pri_import_daily_sales_observation(
+    $$SELECT public.pri_import_daily_sales_observation(
         970001, 970001, 970101, DATE '2026-12-01', 'NaN'::numeric, 0, 4
     )$$,
     '22023',
@@ -140,7 +140,7 @@ SELECT throws_ok(
 );
 
 SELECT throws_ok(
-    $SELECT public.pri_import_daily_sales_observation(
+    $$SELECT public.pri_import_daily_sales_observation(
         970001, 970001, 970101, DATE '2026-12-01', 1, 1, 10002
     )$$,
     '22023',
