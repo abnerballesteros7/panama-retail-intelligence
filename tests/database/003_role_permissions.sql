@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(14);
+SELECT plan(18);
 
 -- Fixtures: one organization, two branches, and one user per system role.
 INSERT INTO auth.users (id)
@@ -64,24 +64,24 @@ SELECT is(
     (SELECT count(*) FROM public.role_permissions rp
      JOIN public.roles r ON r.id = rp.role_id
      WHERE r.organization_id = 930001 AND r.slug = 'owner'),
-    20::bigint,
-    'Owner receives all 20 default permissions'
+    23::bigint,
+    'Owner receives all 23 default permissions'
 );
 
 SELECT is(
     (SELECT count(*) FROM public.role_permissions rp
      JOIN public.roles r ON r.id = rp.role_id
      WHERE r.organization_id = 930001 AND r.slug = 'manager'),
-    16::bigint,
-    'Manager receives 16 default permissions'
+    18::bigint,
+    'Manager receives 18 default permissions'
 );
 
 SELECT is(
     (SELECT count(*) FROM public.role_permissions rp
      JOIN public.roles r ON r.id = rp.role_id
      WHERE r.organization_id = 930001 AND r.slug = 'analyst'),
-    6::bigint,
-    'Analyst receives 6 default permissions'
+    7::bigint,
+    'Analyst receives 7 default permissions'
 );
 
 SELECT is(
@@ -108,6 +108,12 @@ SELECT is(
     true,
     'Owner can create sales in Branch A'
 );
+
+-- Owner evidence access includes read, submit and review.
+SELECT set_config('request.jwt.claim.sub', '93000000-0000-0000-0000-000000000001', true);
+SELECT is(private.has_permission(930001, 'operational_evidence.read'), true, 'Owner can read evidence');
+SELECT is(private.has_permission(930001, 'operational_evidence.submit'), true, 'Owner can submit evidence');
+SELECT is(private.has_permission(930001, 'operational_evidence.review'), true, 'Owner can review evidence');
 
 -- Manager: operational permissions, but no organization administration.
 SELECT set_config('request.jwt.claim.sub', '93000000-0000-0000-0000-000000000002', true);
