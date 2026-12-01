@@ -137,6 +137,7 @@ def _submit_batch(
     coverage_end: date,
     calendar_rows: list[dict[str, Any]] | None = None,
     assortment_rows: list[dict[str, Any]] | None = None,
+    supersedes_batch_id: int | None = None,
 ) -> int:
     """Submit a batch and all normalized rows in one PostgreSQL transaction."""
     params = {
@@ -152,6 +153,7 @@ def _submit_batch(
         "p_coverage_end": coverage_end.isoformat(),
         "p_calendar_rows": calendar_rows or [],
         "p_assortment_rows": assortment_rows or [],
+        "p_supersedes_batch_id": supersedes_batch_id,
     }
     response = supabase.rpc("submit_operational_evidence_batch", params).execute()
     batch_id = getattr(response, "data", None)
@@ -234,8 +236,15 @@ def _render_calendar_upload(supabase, principal: dict[str, Any], branch: dict[st
         "El envío quedará pendiente de revisión por otro usuario autorizado."
     )
 
+    supersedes_batch_id = _select_correction_batch(
+        supabase, branch_id, "branch_calendar",
+        f"pri_evidence_correct_calendar_{branch_id}",
+    )
     digest = hashlib.sha256(content).hexdigest()
-    submitted_key = f"pri_evidence_submitted_{branch_id}_branch_calendar"
+    submitted_key = (
+        f"pri_evidence_submitted_{branch_id}_branch_calendar_"
+        f"{supersedes_batch_id or 'new'}"
+    )
     already_submitted = st.session_state.get(submitted_key) == digest
     if already_submitted:
         st.info("Este mismo archivo ya se envió desde esta sesión.")
@@ -257,6 +266,7 @@ def _render_calendar_upload(supabase, principal: dict[str, Any], branch: dict[st
                 coverage_start=period[0],
                 coverage_end=period[1],
                 calendar_rows=_calendar_rows_for_submission(result),
+                supersedes_batch_id=supersedes_batch_id,
             )
         except Exception:
             st.error(
@@ -386,8 +396,15 @@ def _render_assortment_upload(
         "no autenticidad de la fuente. El envío quedará pendiente de revisión."
     )
 
+    supersedes_batch_id = _select_correction_batch(
+        supabase, branch_id, "product_assortment",
+        f"pri_evidence_correct_assortment_{branch_id}",
+    )
     digest = hashlib.sha256(content).hexdigest()
-    submitted_key = f"pri_evidence_submitted_{branch_id}_product_assortment"
+    submitted_key = (
+        f"pri_evidence_submitted_{branch_id}_product_assortment_"
+        f"{supersedes_batch_id or 'new'}"
+    )
     already_submitted = st.session_state.get(submitted_key) == digest
     if already_submitted:
         st.info("Este mismo archivo ya se envió desde esta sesión.")
@@ -409,6 +426,7 @@ def _render_assortment_upload(
                 coverage_start=coverage[0],
                 coverage_end=coverage[1],
                 assortment_rows=normalized_rows,
+                supersedes_batch_id=supersedes_batch_id,
             )
         except Exception:
             st.error(
@@ -420,6 +438,42 @@ def _render_assortment_upload(
         st.session_state[submitted_key] = digest
         st.success(f"Historial de surtido enviado. Lote de evidencia #{batch_id}.")
         st.rerun()
+
+
+def _select_correction_batch(
+    supabase,
+    branch_id: int,
+    evidence_kind: str,
+    key: str,
+) -> int | None:
+    """Let an authorized submitter link a correction to a prior approved version."""
+    try:
+        batches = fetch_all_pages(
+            supabase.table("operational_evidence_batches")
+            .select("id, coverage_start, coverage_end")
+            .eq("supermarket_id", branch_id)
+            .eq("evidence_kind", evidence_kind)
+            .eq("status", "approved")
+            .order("submitted_at", desc=True),
+            page_size=1000,
+        )
+    except Exception:
+        return None
+    if not batches:
+        return None
+    options: dict[str, int | None] = {"Nueva evidencia": None}
+    for batch in batches:
+        label = (
+            f"Lote #{batch['id']} · "
+            f"{batch.get('coverage_start')} a {batch.get('coverage_end')}"
+        )
+        options[label] = int(batch["id"])
+    selected = st.selectbox(
+        "¿Esta carga corrige un lote aprobado?",
+        list(options),
+        key=key,
+    )
+    return options[selected]
 
 
 def _fetch_evidence_batches(supabase, branch_id: int) -> list[dict[str, Any]]:
@@ -549,7 +603,8 @@ def _render_batch_details(
         "Tamaño (bytes)": batch.get("byte_size"),
         "Cobertura inicial": batch.get("coverage_start"),
         "Cobertura final": batch.get("coverage_end"),
-        "Versión del validador": batch.get("validator_version"),
+        "Corrige lote": batch.get("supersedes_batch_id") or "Nueva evidencia",
+        "Versión del contrato": batch.get("validator_version"),
         "Enviado": batch.get("submitted_at"),
         "Usuario remitente": batch.get("submitted_by"),
         "Revisado": batch.get("reviewed_at") or "Pendiente",
