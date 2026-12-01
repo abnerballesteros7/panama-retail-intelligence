@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(25);
+SELECT plan(29);
 
 -- Isolated tenants, identities, roles, branches and products.
 INSERT INTO auth.users (id, email)
@@ -58,6 +58,55 @@ INSERT INTO public.products (id, supermarket_id, sku, name, is_active)
 VALUES
     (950101, 950001, 'EVID-A-001', 'Evidence Product A', true),
     (950102, 950002, 'EVID-B-001', 'Evidence Product B', true);
+
+-- The migration also backfills roles that existed before it was applied.
+SELECT is(
+    (SELECT count(*)
+       FROM public.role_permissions rp
+       JOIN public.roles r ON r.id = rp.role_id
+       JOIN public.permissions p ON p.id = rp.permission_id
+      WHERE r.organization_id = 949999
+        AND r.slug = 'owner'
+        AND p.permission_key LIKE 'operational_evidence.%'),
+    3::bigint,
+    'Existing Owner role receives all three evidence permissions through backfill'
+);
+
+SELECT is(
+    (SELECT count(*)
+       FROM public.role_permissions rp
+       JOIN public.roles r ON r.id = rp.role_id
+       JOIN public.permissions p ON p.id = rp.permission_id
+      WHERE r.organization_id = 949999
+        AND r.slug = 'manager'
+        AND p.permission_key LIKE 'operational_evidence.%'),
+    2::bigint,
+    'Existing Manager role receives read and submit through backfill'
+);
+
+SELECT is(
+    (SELECT count(*)
+       FROM public.role_permissions rp
+       JOIN public.roles r ON r.id = rp.role_id
+       JOIN public.permissions p ON p.id = rp.permission_id
+      WHERE r.organization_id = 949999
+        AND r.slug = 'analyst'
+        AND p.permission_key LIKE 'operational_evidence.%'),
+    1::bigint,
+    'Existing Analyst role receives read through backfill'
+);
+
+SELECT is(
+    (SELECT count(*)
+       FROM public.role_permissions rp
+       JOIN public.roles r ON r.id = rp.role_id
+       JOIN public.permissions p ON p.id = rp.permission_id
+      WHERE r.organization_id = 949999
+        AND r.slug = 'employee'
+        AND p.permission_key LIKE 'operational_evidence.%'),
+    0::bigint,
+    'Existing Employee role receives no evidence permission through backfill'
+);
 
 -- New organizations receive the exact approved default permission matrix.
 SELECT is(
