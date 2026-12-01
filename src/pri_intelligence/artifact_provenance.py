@@ -15,7 +15,7 @@ ARTIFACT_SCHEMA = "pri_forecast_evaluation_artifact_v1"
 _UNKNOWN = "unknown"
 _HEX_64 = re.compile(r"^[0-9a-f]{64}$")
 _REVISION = re.compile(r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
-_PYTHON_VERSION = re.compile(r"^\\d+\\.\\d+\\.\\d+$")
+_PYTHON_VERSION = re.compile(r"^\d+\.\d+\.\d+$")
 _IMAGE_DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
 
 
