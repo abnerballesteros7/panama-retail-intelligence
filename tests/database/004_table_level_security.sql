@@ -436,14 +436,14 @@ SELECT throws_ok(
 );
 
 SELECT throws_ok(
-    $INSERT INTO public.user_access_requests
+    $body$INSERT INTO public.user_access_requests
         (organization_id, branch_id, requested_by, full_name, email, requested_role_id)
       VALUES (
         940001, 940001, auth.uid(), 'Solicitud inválida',
         'role.invalid@example.com',
         (SELECT id FROM public.roles
           WHERE organization_id = 940001 AND slug = 'owner')
-      )$,
+      )$body$,
     'P0001',
     'Only Manager, Analyst, or Employee roles may be requested.',
     'Owner no puede solicitar la asignación del rol Owner'
