@@ -198,26 +198,27 @@ SELECT is(
     'Owner no puede consultar los registros globales de auditoría'
 );
 
+-- El CTE de modificación debe estar en el nivel superior de la sentencia.
+WITH changed AS (
+    UPDATE public.profiles
+       SET full_name = 'Cambio no autorizado'
+     WHERE id = '94000000-0000-0000-0000-000000000002'
+    RETURNING id
+)
 SELECT is(
-    (WITH changed AS (
-        UPDATE public.profiles
-           SET full_name = 'Cambio no autorizado'
-         WHERE id = '94000000-0000-0000-0000-000000000002'
-        RETURNING id
-    )
-    SELECT count(*) FROM changed),
+    (SELECT count(*) FROM changed),
     0::bigint,
     'Owner no puede modificar perfiles de usuario'
 );
 
+WITH changed AS (
+    UPDATE public.pri_ai_settings
+       SET model = 'gemini-3.5-flash-lite',
+           updated_by = auth.uid()
+    RETURNING id
+)
 SELECT is(
-    (WITH changed AS (
-        UPDATE public.pri_ai_settings
-           SET model = 'gemini-3.5-flash-lite',
-               updated_by = auth.uid()
-        RETURNING id
-    )
-    SELECT count(*) FROM changed),
+    (SELECT count(*) FROM changed),
     0::bigint,
     'Owner no puede modificar la configuración global de PRI AI'
 );
@@ -261,14 +262,14 @@ SELECT ok(
     'Super Admin puede consultar los registros de auditoría'
 );
 
+WITH changed AS (
+    UPDATE public.pri_ai_settings
+       SET model = 'gemini-3.5-flash-lite',
+           updated_by = auth.uid()
+    RETURNING id
+)
 SELECT is(
-    (WITH changed AS (
-        UPDATE public.pri_ai_settings
-           SET model = 'gemini-3.5-flash-lite',
-               updated_by = auth.uid()
-        RETURNING id
-    )
-    SELECT count(*) FROM changed),
+    (SELECT count(*) FROM changed),
     1::bigint,
     'Super Admin puede modificar la configuración global de PRI AI'
 );
