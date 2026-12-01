@@ -1,181 +1,189 @@
-# PRI — Auditoría de preparación y validación automatizada de base de datos (01-DIC-2026)
+# PRI — Auditoría de preparación y validación de base de datos (01-DIC-2026)
 
 **Rama:** `stage6/database-testing-readiness-audit`  
 **Pull request:** [#45](https://github.com/abnerballesteros7/panama-retail-intelligence/pull/45)  
-**Evidencia principal:** [GitHub Actions #208](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46577970231)  
-**Entorno de validación:** PostgreSQL 17.12 aislado en Docker dentro de GitHub Actions.  
-**Producción Supabase:** sin cambios durante esta implementación y ejecución de pruebas.
+**Evidencia principal:** [GitHub Actions #240](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46580548501)  
+**Commit validado:** `455c4f17a904e8d18f3ebbff082507565270b59c`  
+**Entorno:** PostgreSQL 17.12 + pgTAP aislado en Docker/GitHub Actions.  
+**Producción Supabase:** sin cambios; ninguna migración de esta etapa se ha aplicado allí.
 
 ## 1. Resultado ejecutivo
 
-La reconstrucción automatizada del esquema y las suites de seguridad se ejecutaron satisfactoriamente en CI #214. Esta ejecución incorpora el control de concurrencia de solicitudes de acceso y una recuperación conservadora del estado de invitación.
+CI #240 terminó con `success` y validó el commit indicado:
 
-Resultados de CI #214 (commit `04fc6387da58f2572a80cff179b7eb29cf7c225c`):
-
-- 19 tablas públicas, 61 políticas RLS y 19 triggers no internos en el esquema reconstruido.
-- Cuatro suites pgTAP: **109/109 comprobaciones PASS**.
-- Python: **192 pruebas y 28 subpruebas PASS**.
+- 19 tablas públicas.
+- 61 políticas RLS.
+- 19 triggers no internos.
+- **110/110 comprobaciones pgTAP PASS**.
+- **192 pruebas Python y 28 subpruebas PASS**.
 - Construcción de la imagen Docker de producción: PASS.
-- Construcción e inicialización de PostgreSQL 17/pgTAP aislado: PASS.
-- Ambas migraciones nuevas de solicitudes de acceso se ejecutaron durante la inicialización aislada.
+- Construcción, inicio, inicialización y diagnóstico de PostgreSQL 17/pgTAP: PASS.
+- Limpieza del contenedor de pruebas: PASS.
 
-El resultado valida la reconstrucción automatizada y los comportamientos cubiertos. No equivale a probar todas las operaciones CRUD de las 19 tablas ni sustituye la aceptación funcional con cuentas de prueba en staging.
+Desglose pgTAP:
 
-## 2. Inventario del esquema reconstruido
+| Suite | Cobertura | Resultado |
+|---|---|---:|
+| `001_schema_smoke.sql` | Inventario, RLS, funciones, search_path, privilegios y secuencias | 26/26 |
+| `002_multi_tenant_isolation.sql` | Aislamiento entre organizaciones y Owners | 12/12 |
+| `003_role_permissions.sql` | Matriz Owner, Manager, Analyst y Employee | 14/14 |
+| `004_table_level_security.sql` | Seguridad por tabla, integridad tenant, auditoría y flujo de solicitudes | 58/58 |
+| **Total** | | **110/110** |
 
-| Tabla | Políticas RLS | Observación |
+Esta evidencia valida los casos automatizados cubiertos. No equivale a probar todas las combinaciones CRUD de las 19 tablas ni sustituye la aceptación funcional con cuentas reales en staging.
+
+## 2. Inventario del esquema
+
+El diagnóstico del contenedor encontró 19 tablas públicas, 61 políticas y 19 triggers no internos. Las 19 tablas tienen RLS habilitado.
+
+| Tabla | Políticas | Observación |
 |---|---:|---|
-| `Supermarkets` | 4 | Gestión de sucursales |
-| `audit_logs` | 1 | SELECT restringido |
-| `csv_imports` | 3 | SELECT/INSERT/UPDATE |
-| `daily_sales` | 4 | CRUD sujeto a permisos |
-| `inventory` | 4 | CRUD sujeto a permisos |
-| `inventory_movements` | 2 | SELECT/INSERT; ledger append-only |
+| `Supermarkets` | 4 | Sucursales |
+| `audit_logs` | 1 | Lectura Super Admin |
+| `csv_imports` | 3 | Importaciones |
+| `daily_sales` | 4 | Ventas diarias |
+| `inventory` | 4 | Existencias |
+| `inventory_movements` | 2 | Ledger append-only |
 | `organization_members` | 4 | Membresías |
-| `organizations` | 4 | Gestión de organizaciones |
+| `organizations` | 4 | Organizaciones |
 | `permissions` | 1 | Catálogo de permisos |
-| `pri_ai_settings` | 2 | SELECT/UPDATE |
-| `price_history` | 4 | CRUD sujeto a permisos |
-| `products` | 4 | CRUD sujeto a permisos |
-| `profiles` | 3 | Perfil y acceso administrativo |
-| `role_permissions` | 3 | Asignaciones de permisos |
+| `pri_ai_settings` | 2 | Configuración global |
+| `price_history` | 4 | Historial de precios |
+| `products` | 4 | Productos |
+| `profiles` | 3 | Perfiles |
+| `role_permissions` | 3 | Permisos por rol |
 | `roles` | 4 | Roles organizacionales |
 | `sale_items` | 4 | Líneas de tickets |
-| `sales` | 4 | Tickets de venta |
+| `sales` | 4 | Tickets |
 | `user_access_requests` | 2 | Solicitudes de acceso |
-| `user_supermarket_access` | 4 | Asignaciones de sucursal |
+| `user_supermarket_access` | 4 | Accesos a sucursales |
 | **Total** | **61** | **19 tablas** |
 
-El diagnóstico de CI consultó los catálogos PostgreSQL directamente. La suite de humo comprobó las 19 tablas con RLS habilitado.
+Las políticas están dirigidas a `authenticated`. La inspección del snapshot no encontró grants de tabla para `anon`; los permisos SQL de `authenticated` son específicos por tabla y RLS determina qué filas y operaciones están autorizadas. `service_role` conserva privilegios de servidor y no se usa como evidencia de aislamiento RLS.
 
-## 3. Estrategia de reconstrucción aislada
+## 3. Funciones privilegiadas, grants y RLS
 
-Se utiliza `tests/database/schema.sql` como snapshot del esquema para pruebas. El Dockerfile `tests/database/Dockerfile` construye una imagen basada en PostgreSQL 17.12 con pgTAP y `pg_prove`.
+### Funciones
 
-La inicialización del contenedor incluye:
+La inspección del snapshot identificó 22 funciones; 17 están declaradas `SECURITY DEFINER`. Las 17 tienen `search_path` explícito (vacío o `pg_catalog`) y sus referencias a objetos de aplicación están calificadas por esquema.
 
-1. `00-test-roles.sql`: crea roles mínimos de prueba, esquema `auth`, tabla simulada `auth.users` y simulación local de `auth.uid()`/`auth.role()`.
-2. `schema.sql`: restaura esquema, funciones, políticas, triggers, restricciones y permisos.
-3. `20-permissions-seed.sql`: carga los 20 permisos oficiales y sincroniza la secuencia.
-4. `30-function-default-privileges.sql`: aplica la migración de endurecimiento de privilegios predeterminados.
-5. `40-atomic-access-request-claim.sql`: aplica la migración de reserva atómica de solicitudes.
-6. `50-safe-access-request-recovery.sql`: aplica la migración de recuperación conservadora.
+Se verificaron las funciones de autorización `private.*`, auditoría, validación tenant, activación automática de RLS y la RPC de importación de tickets. La RPC `pri_import_sale_with_items` es invoker (no SECURITY DEFINER) y comprueba identidad, acceso a sucursal, permiso `sales.create`, pertenencia de productos a la sucursal e idempotencia del ticket.
 
-El entorno es desechable y aislado. Los roles y la tabla `auth.users` son simulaciones de CI; no son un proyecto Supabase real. No se ejecuta DDL ni DML contra Supabase de producción. El snapshot no se combina con las migraciones históricas anteriores: CI aplica explícitamente las migraciones seleccionadas que forman parte de esta validación.
+### Endurecimiento aplicado en la rama
 
-## 4. Suites pgTAP incorporadas
+- `20261201000000_harden_public_function_default_privileges.sql`: retira EXECUTE predeterminado para `PUBLIC`, `anon` y `authenticated` en funciones futuras creadas por `postgres`/ `supabase_admin`, en los esquemas de aplicación `public` y `private`. Conserva grants explícitos existentes.
+- La misma migración retira EXECUTE directo de `anon` y `authenticated` en `set_pri_ai_settings_updated_at()` y `sync_organization_member_role()`, que son helpers invocados por triggers.
+- `20261201030000_revoke_anon_sequence_privileges.sql`: revoca privilegios actuales de secuencias públicas para `PUBLIC` y `anon`, y evita que se concedan por defecto a esos roles en secuencias futuras.
+- pgTAP comprueba los permisos de las dos funciones auxiliares, los RPC de invitaciones, los privilegios predeterminados de funciones y el acceso actual/futuro de `anon` a secuencias.
 
-| Archivo | Cobertura | CI #208 |
-|---|---|---:|
-| `001_schema_smoke.sql` | Inventario, RLS, políticas, triggers, restricciones, helpers, `search_path`, roles y grants de funciones | 25/25 PASS |
-| `002_multi_tenant_isolation.sql` | Aislamiento entre organizaciones y Owners | 12/12 PASS |
-| `003_role_permissions.sql` | Matriz Owner, Manager, Analyst y Employee | 14/14 PASS |
-| `004_table_level_security.sql` | Acceso por tabla, integridad tenant, auditoría, revisión de solicitudes y reserva/recuperación | 58/58 PASS |
-| **Total** | | **109/109 PASS** |
+Las políticas RLS revisadas aplican controles de organización/sucursal y permisos. Las operaciones globales sobre perfiles, membresías, asignaciones de sucursal y configuración de plataforma están reservadas al Super Admin; los Owners no crean ni administran cuentas de usuario. Los Owners pueden gestionar únicamente su organización, sucursales y roles personalizados conforme a sus permisos.
 
-Los fixtures se crean dentro de transacciones y cada suite revierte sus datos al terminar.
+**Límite:** el inventario estático y las pruebas cubiertas no equivalen a una auditoría externa ni a una verificación en vivo de todos los ACL/owners de un proyecto Supabase. La aceptación de staging sigue pendiente.
 
-### Cobertura y límites
+## 4. Autenticación, cliente privilegiado y secretos
 
-Las pruebas incluyen UPDATE/DELETE seleccionados, integridad de líneas de venta, inventario, precios e importaciones, revisión/aprobación/rechazo de solicitudes por Super Admin, auditoría, `search_path` explícito en funciones `SECURITY DEFINER`, roles de prueba sin bypass RLS y privilegios predeterminados seguros.
+Revisión estática de los archivos de aplicación:
 
-Las pruebas nuevas comprueban:
-- Una solicitud pendiente puede reclamarse una sola vez y pasa a `processing`.
-- Una segunda reclamación de la misma solicitud no obtiene la reserva.
-- Una solicitud `processing` puede volver a `pending` si no existe una cuenta Auth con ese correo.
-- Si existe una cuenta Auth coincidente (comparación sin distinguir mayúsculas), la recuperación no la desbloquea.
-- Los RPC de reserva y recuperación no pueden ejecutarse por `anon` ni `authenticated`; solo `service_role` tiene EXECUTE.
+- `src/auth.py` autentica con Supabase Auth, carga el perfil desde la base, valida que esté activo y que el rol sea permitido.
+- Para usuarios no Super Admin, valida membresía activa, organización activa y acceso a una sucursal activa; rechaza la sesión si los roles del perfil y membresía no coinciden.
+- `validate_session()` vuelve a consultar el usuario autenticado y revalida el perfil/autorización en cada ejecución protegida de Streamlit. Ante error invalida la sesión local.
+- `dashboard.py` ejecuta la validación antes de enrutar; el Centro de Control y el cliente administrativo se usan desde la ruta Super Admin.
+- `src/supabase_client.py` lee credenciales desde `st.secrets`; el cliente administrativo usa `SUPABASE_SERVICE_ROLE_KEY` en el servidor.
+- `docker/entrypoint.py` toma secretos del entorno de ejecución, crea `secrets.toml` con permisos restrictivos y no los incorpora a la imagen.
+- `.gitignore` y `.dockerignore` excluyen archivos de secretos.
 
-No se afirma cobertura exhaustiva de todas las combinaciones CRUD de las 19 tablas ni de todos los escenarios de negocio. Las expectativas de escritura deben derivarse del contrato de cada tabla: por ejemplo, los registros de auditoría y movimientos pueden ser append-only.
+La inspección de código no verifica los valores reales ni los permisos del entorno de despliegue. No se copiaron, solicitaron ni imprimieron credenciales.
 
-## 5. Flujo de aprobación e invitación de usuarios
+**Aviso histórico que requiere reconfirmación:** la revisión de seguridad del 30-NOV-2026 registró `Leaked Password Protection Disabled` en Supabase Auth. Debe revisarse nuevamente en el entorno de staging y habilitarse si está disponible en el plan/configuración; si no, documentar el riesgo residual antes de producción.
 
-El flujo de invitaciones es distribuido entre PostgreSQL y Supabase Auth; no existe una transacción única que abarque el envío de correo y las escrituras en ambos servicios. Se incorporó una reserva para impedir que dos revisiones aprueben simultáneamente la misma solicitud:
+## 5. Invitaciones y solicitudes de acceso
 
-- `claim_user_access_request(bigint)` cambia atómicamente `pending` a `processing` mediante UPDATE condicionado por el estado actual.
-- El RPC es `SECURITY DEFINER`, tiene `search_path = ''`, verifica `auth.role() = service_role` y concede EXECUTE exclusivamente a `service_role`.
-- La aprobación crea la invitación, perfil, membresía y acceso a sucursal, y solo después cambia `processing` a `approved`.
-- Si falla una operación posterior y se conoce el ID Auth, PRI intenta compensar eliminando accesos, membresía, perfil y usuario Auth. Si la compensación falla, muestra los recursos que requieren revisión manual.
-- Si el intento de invitación devuelve un resultado ambiguo (por ejemplo, error de red), la solicitud permanece en `processing` para evitar enviar una segunda invitación a ciegas.
-- `reopen_user_access_request_if_no_auth_user(bigint)` bloquea la fila con `FOR UPDATE` y solo la devuelve a `pending` cuando no encuentra una cuenta Auth con ese correo. Si encuentra una cuenta, mantiene el bloqueo para conciliación manual.
+El flujo de invitaciones es distribuido entre PostgreSQL y Supabase Auth; no existe una transacción única que abarque el envío del correo y las escrituras en ambos servicios.
 
-**Límite importante:** la verificación de recuperación consulta Auth y PostgreSQL no puede coordinar una transacción distribuida con el proveedor de correo/Auth. La recuperación es conservadora, pero no reemplaza la conciliación manual de resultados ambiguos ni garantiza atomicidad entre el envío del correo y las escrituras de la aplicación. La tabla `auth.users` usada por pgTAP es una simulación local.
+- `claim_user_access_request(bigint)` reserva atómicamente una solicitud mediante transición `pending → processing`.
+- `reopen_user_access_request_if_no_auth_user(bigint)` bloquea la fila y solo devuelve `processing → pending` si no existe una cuenta Auth con ese correo.
+- Ambos RPC son `SECURITY DEFINER`, fijan `search_path = ''`, leen el claim de rol con `auth.jwt()` y conceden EXECUTE exclusivamente a `service_role`.
+- El fixture de CI simula `auth.jwt()` leyendo el objeto JSON de `request.jwt.claims`; no usa la función obsoleta `auth.role()`.
+- La aplicación evita reclamaciones duplicadas, no reenvía automáticamente invitaciones con resultado ambiguo y deja los casos inciertos para conciliación manual.
+- Si se conoce la cuenta Auth y falla una escritura posterior, intenta compensar eliminando accesos, membresía, perfil y usuario. Si la compensación queda incompleta, informa qué recursos requieren revisión.
 
-## 6. Integración continua y evidencia
+**Límite:** la recuperación conservadora reduce el riesgo de invitaciones duplicadas, pero no hace atómica la operación entre PostgreSQL, Auth y correo. Los fixtures de `auth.users` y helpers Auth son simulaciones locales; falta probar el flujo real de correo/invitación en staging.
 
-Workflow: `.github/workflows/pri-ai-security-tests.yml`.
+## 6. Reconstrucción y snapshot
 
-El pipeline ejecuta Python, construye la imagen de producción, construye la imagen PostgreSQL/pgTAP, inicializa una base aislada, diagnostica el esquema y ejecuta secuencialmente las cuatro suites pgTAP. El contenedor se elimina incluso si una etapa falla.
+El snapshot base está en `tests/database/schema.sql`. El Dockerfile `tests/database/Dockerfile` construye PostgreSQL 17.12 + pgTAP y aplica en orden:
 
-### CI #214 — evidencia confirmada
+1. `00-test-roles.sql`: roles mínimos, esquema `auth`, tabla simulada `auth.users`, `auth.uid()` y `auth.jwt()`.
+2. `schema.sql`: estructura, funciones, triggers, políticas, constraints y ACL del snapshot.
+3. `20-permissions-seed.sql`: catálogo de 20 permisos.
+4. Las cuatro migraciones versionadas de esta etapa: privilegios de funciones, reserva atómica, recuperación conservadora y revocación de secuencias.
 
-- Run: [#208 — PRI Security and Database Tests](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46577970231)
-- Run ID: `46578773668`.
-- Commit de la rama: `04fc6387da58f2572a80cff179b7eb29cf7c225c`.
+### Procedimiento de regeneración que debe usarse
+
+La regeneración queda condicionada a disponer de un proyecto Supabase de staging aislado, nunca producción:
+
+1. Confirmar que el origen de staging representa el esquema base esperado antes de aplicar las migraciones nuevas de Stage 6.
+2. Mantener la cadena de conexión de staging en una variable local/segura (`PRI_STAGING_DB_URL`); no escribirla en comandos guardados, logs ni archivos versionados.
+3. Usar Supabase CLI `db dump` con `--db-url`, salida a `tests/database/schema.sql` y alcance explícito de esquemas `public,private`. Consultar primero `supabase db dump --help` para confirmar los flags de la versión instalada. No usar `supabase link` hacia producción.
+4. Revisar el diff del snapshot: solo DDL/ACL, sin datos de clientes, usuarios Auth, contraseñas, tokens ni secretos.
+5. Reconstruir la imagen Docker de pruebas y ejecutar las cuatro suites pgTAP; aceptar el snapshot solo con CI verde y revisión del diff.
+6. Registrar fecha, origen (staging), versión PostgreSQL/CLI, commit y resultado CI.
+
+**Estado del procedimiento:** documentado como protocolo seguro, pero todavía no ejecutado de extremo a extremo porque no hay evidencia de un proyecto de staging aislado disponible. No se ejecutó `db reset` contra una base remota. La documentación de Supabase advierte que `db reset --db-url` elimina objetos de usuario en la base objetivo; no debe usarse en este flujo.
+
+## 7. Evidencia CI
+
+### CI #240 — validación del commit actual
+
+- Run: [#240 — PRI Security and Database Tests](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46580548501)
+- Run ID: `46580548501`.
+- Commit: `455c4f17a904e8d18f3ebbff082507565270b59c`.
 - Resultado global: `success`.
-- Job `Python, PostgreSQL and pgTAP`: `success`.
-- Python: 192 pruebas y 28 subpruebas aprobadas.
-- pgTAP: 25 + 12 + 14 + 58 = 109 comprobaciones aprobadas.
-- Imagen Docker de producción: paso aprobado.
-- Imagen PostgreSQL/pgTAP, inicio, inicialización y diagnóstico: pasos aprobados.
-- Migraciones de privilegios, reserva y recuperación ejecutadas en la base aislada.
+- Python: 192 pruebas y 28 subpruebas.
+- pgTAP: 26 + 12 + 14 + 58 = 110 comprobaciones aprobadas.
+- Docker de producción: PASS.
+- PostgreSQL/pgTAP: build, inicio, inicialización, diagnóstico y pruebas PASS.
+- Limpieza del contenedor: PASS.
 
-Los avisos de deprecación del runner/acciones no cambiaron el resultado del job; quedan como mantenimiento futuro del workflow.
-
-## 7. Revisión estática inicial de funciones privilegiadas
-
-La inspección del snapshot tests/database/schema.sql identificó 22 funciones: 17 están declaradas SECURITY DEFINER. Las 17 tienen un SET search_path explícito (vacío o pg_catalog) y sus referencias a objetos de aplicación están calificadas por esquema. Se revisaron además los cuerpos de las funciones de auditoría, validación tenant y activación automática de RLS.
-
-La migración de endurecimiento elimina EXECUTE directo para anon y authenticated en las dos funciones que solo sirven como helpers de triggers (set_pri_ai_settings_updated_at() y sync_organization_member_role()). CI #214 comprobó esta restricción en pgTAP.
-
-**Alcance pendiente:** esta inspección estática no constituye todavía una auditoría completa de ACL efectivos, ownership, permisos de esquema, todas las políticas RLS ni secretos/configuración de autenticación. Esos puntos siguen abiertos y deben verificarse antes de cerrar la etapa.
-
-## 7. Seguridad y límites del entorno
-
-- La base de pruebas es un contenedor PostgreSQL desechable de CI.
-- `anon`, `authenticated` y `service_role` se simulan para probar grants y RLS.
-- `auth.uid()` y `auth.role()` son helpers locales de prueba.
-- Los fixtures se revierten al terminar cada suite.
-- No se instaló pgTAP en Supabase de producción.
-- No se ejecutaron migraciones ni cambios de datos en producción.
-- `service_role` se usa para simular el canal privilegiado de revisión; no demuestra aislamiento RLS porque es un rol privilegiado.
-- La migración de privilegios predeterminados y las dos migraciones de solicitudes están validadas en CI aislado, pero **no se han aplicado a Supabase de producción**.
-- El resultado no reemplaza una revisión independiente de políticas, secretos, autenticación ni aceptación con usuarios reales.
-
-## 8. Checklist de cierre de la Etapa 6
+## 8. Checklist de cierre de Stage 6
 
 - [x] Reconstrucción PostgreSQL 17.12 en CI aislado.
 - [x] Diagnóstico de 19 tablas, 61 políticas RLS y 19 triggers.
-- [x] Cuatro suites pgTAP: 108/108 comprobaciones en CI #208.
-- [x] Python: 192 pruebas y 28 subpruebas en CI #208.
-- [x] Construcción Docker de producción y PostgreSQL/pgTAP.
-- [x] Migración de privilegios predeterminados ejecutada en CI aislado.
-- [x] Reserva atómica `pending → processing` y rechazo de reclamación duplicada probados.
-- [x] Recuperación conservadora probada para ausencia/presencia de cuenta Auth simulada.
-- [x] Manejo de compensación y reporte de reversión incompleta cubiertos por pruebas Python.
-- [ ] Aceptación funcional con cuentas de prueba en staging aislado (Super Admin, Owner, Manager, Analyst y Employee).
-- [ ] Pruebas de negocio en staging para organizaciones/sucursales, ventas, inventario, precios e importaciones.
-- [ ] Procedimiento reproducible de regeneración, comparación y revisión del snapshot.
-- [ ] Revisión final de SECURITY DEFINER, grants, RLS/policies, autenticación, secretos y drift del snapshot.
-- [ ] Aceptación documental final de la Etapa 6.
-- [ ] Fusión del PR #45, únicamente con autorización expresa.
+- [x] Cuatro suites pgTAP: 110/110 en CI #240.
+- [x] Python: 192 pruebas y 28 subpruebas en CI #240.
+- [x] Construcción de las imágenes Docker de producción y pruebas.
+- [x] Migración de privilegios predeterminados de funciones, validada en CI.
+- [x] Revocación de acceso de `PUBLIC`/`anon` a secuencias, validada en CI.
+- [x] Reserva atómica y recuperación conservadora de solicitudes, validadas en CI aislado.
+- [x] Revisión estática inicial de 22 funciones y 61 políticas RLS.
+- [x] Revisión estática de autenticación, cliente privilegiado y manejo de secretos.
+- [x] Protocolo seguro de regeneración del snapshot documentado.
+- [ ] Ejecutar regeneración/revisión del snapshot desde staging aislado.
+- [ ] Aceptación funcional con cuentas de prueba: Super Admin, Owner, Manager, Analyst y Employee.
+- [ ] Probar organizaciones/sucursales, ventas, inventario, precios e importaciones en staging.
+- [ ] Probar invitaciones por correo, activación y recuperación con Supabase Auth real.
+- [ ] Reconfirmar Leaked Password Protection y configuración de Auth en staging.
+- [ ] Revisar ACL efectivos/owners y drift en el proyecto de staging.
+- [ ] Aceptación documental final de Stage 6.
+- [ ] Fusión de PR #45, solo con autorización expresa.
 
-## 9. Próximos pasos
+## 9. Límites y estado operativo
 
-1. Preparar un staging aislado con cuentas de prueba y ejecutar la matriz funcional por rol, organización y sucursal.
-2. Documentar y verificar el procedimiento reproducible para regenerar y revisar `tests/database/schema.sql` ante cambios del esquema.
-3. Completar la revisión final de funciones privilegiadas, grants, políticas RLS, autenticación, secretos y diferencias entre snapshot/migraciones.
-4. Actualizar la evidencia y checklist después de cada validación.
-5. Mantener el PR #45 abierto y en borrador hasta completar la aceptación. Cualquier fusión requiere autorización expresa.
+- Las migraciones nuevas se probaron únicamente en PostgreSQL aislado de CI.
+- No se aplicó ninguna migración de Stage 6 a Supabase de producción.
+- No se usó producción para pruebas ni para regenerar el snapshot.
+- La simulación local de Auth no sustituye una prueba de staging.
+- 110/110 no significa CRUD exhaustivo en todas las tablas ni certificación de seguridad.
+- PR #45 permanece abierto y en borrador; no está fusionado.
 
 ## 10. Referencias
 
-- [GitHub Actions — ejecución #208](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46577970231)
+- [GitHub Actions — CI #240](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46580548501)
 - [Pull request #45](https://github.com/abnerballesteros7/panama-retail-intelligence/pull/45)
-- [Supabase — Testing and linting](https://supabase.com/docs/guides/local-development/cli/testing-and-linting)
-- [Supabase — Testing overview](https://supabase.com/docs/guides/local-development/testing/overview)
-- [Supabase — pgTAP](https://supabase.com/docs/guides/database/extensions/pgtap)
+- [Supabase CLI — db dump](https://supabase.com/docs/reference/cli/supabase-db-dump)
+- [Supabase — Database migrations](https://supabase.com/docs/guides/local-development/database-migrations)
+- [Supabase — Row Level Security](https://supabase.com/docs/guides/database/postgres/row-level-security)
 
 ---
 
-**Conclusión:** CI #208 confirma la reconstrucción aislada, 108/108 comprobaciones pgTAP, 192 pruebas Python y 28 subpruebas, además de las dos migraciones nuevas de reserva y recuperación. La Etapa 6 sigue abierta: faltan staging funcional, procedimiento de snapshot y revisión final de seguridad. Ninguna de las migraciones de esta etapa se ha aplicado a producción y el PR #45 continúa abierto y en borrador.
+**Conclusión:** la validación automatizada del commit actual está verde con 110/110 comprobaciones pgTAP y 192 pruebas Python más 28 subpruebas. Stage 6 todavía no se cierra: faltan staging funcional real, ejecución del procedimiento de snapshot desde staging, reconfirmación de Auth y aceptación final. PR #45 continúa abierto y en borrador.
