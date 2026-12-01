@@ -136,6 +136,8 @@ SELECT is(
     'Manager cannot use permissions in an unassigned branch'
 );
 
+SELECT is(private.has_permission(930001, 'operational_evidence.review'), false, 'Manager cannot review evidence');
+
 -- Analyst: read and reporting permissions, without sales creation.
 SELECT set_config('request.jwt.claim.sub', '93000000-0000-0000-0000-000000000003', true);
 
@@ -151,6 +153,8 @@ SELECT is(
     'Analyst cannot create sales'
 );
 
+SELECT is(private.has_permission(930001, 'operational_evidence.submit'), false, 'Analyst cannot submit evidence');
+
 -- Employee: limited operational read permissions.
 SELECT set_config('request.jwt.claim.sub', '93000000-0000-0000-0000-000000000004', true);
 
@@ -165,6 +169,8 @@ SELECT is(
     false,
     'Employee cannot create products'
 );
+
+SELECT is(private.has_permission(930001, 'operational_evidence.read'), false, 'Employee cannot read evidence');
 
 -- Inactive profiles must lose their organization permissions.
 RESET ROLE;
