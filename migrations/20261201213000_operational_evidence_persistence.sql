@@ -181,6 +181,8 @@ CREATE TABLE public.operational_evidence_batches (
         FOREIGN KEY (supermarket_id, organization_id)
         REFERENCES public."Supermarkets" (id, organization_id)
         ON DELETE RESTRICT,
+    CONSTRAINT operational_evidence_batches_tenant_unique
+        UNIQUE (id, supermarket_id, organization_id),
     CONSTRAINT operational_evidence_batches_tenant_kind_unique
         UNIQUE (id, supermarket_id, organization_id, evidence_kind),
     CONSTRAINT operational_evidence_batches_supersedes_fk
@@ -625,6 +627,8 @@ CREATE POLICY operational_evidence_batches_select_authorized
 ON public.operational_evidence_batches
 FOR SELECT TO authenticated
 USING (
+    NOT private.is_super_admin()
+    AND
     private.can_access_supermarket(supermarket_id)
     AND private.has_permission(supermarket_id, 'operational_evidence.read')
 );
@@ -644,6 +648,8 @@ CREATE POLICY branch_operating_calendar_evidence_select_authorized
 ON public.branch_operating_calendar_evidence
 FOR SELECT TO authenticated
 USING (
+    NOT private.is_super_admin()
+    AND
     private.can_access_supermarket(supermarket_id)
     AND private.has_permission(supermarket_id, 'operational_evidence.read')
 );
@@ -663,6 +669,8 @@ CREATE POLICY branch_product_assortment_evidence_select_authorized
 ON public.branch_product_assortment_evidence
 FOR SELECT TO authenticated
 USING (
+    NOT private.is_super_admin()
+    AND
     private.can_access_supermarket(supermarket_id)
     AND private.has_permission(supermarket_id, 'operational_evidence.read')
 );
@@ -682,6 +690,8 @@ CREATE POLICY operational_evidence_review_events_select_authorized
 ON public.operational_evidence_review_events
 FOR SELECT TO authenticated
 USING (
+    NOT private.is_super_admin()
+    AND
     private.can_access_supermarket(supermarket_id)
     AND private.has_permission(supermarket_id, 'operational_evidence.read')
 );
