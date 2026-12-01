@@ -51,3 +51,4 @@ reports/
 !tests/
 !tests/database/
 !tests/database/**
+!tests/database/*.sql
