@@ -163,10 +163,13 @@ def _load_expected_scope(
     operating_dates, _closed_dates = _validate_calendar_rows(
         calendar_rows, start=start, end=end
     )
+    if not isinstance(assortment_rows, list) or any(
+        not isinstance(row, dict) for row in assortment_rows
+    ):
+        raise ImportProvenanceError("El historial de surtido contiene filas inválidas.")
     product_ids = sorted({
         _positive_id(row.get("product_id"), "assortment.product_id")
         for row in assortment_rows
-        if isinstance(row, dict)
     })
     if not product_ids:
         raise ImportProvenanceError("El lote aprobado no declara productos para el período.")
