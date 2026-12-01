@@ -455,7 +455,7 @@ def render_admin_access_requests(
         requests = (
             admin.table("user_access_requests")
             .select("*")
-            .eq("status", "pending")
+            .in_("status", ["pending", "processing"])
             .order("created_at")
             .execute()
             .data or []
