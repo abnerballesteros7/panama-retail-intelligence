@@ -15,7 +15,7 @@ Public functions:
 - `validate_calendar_evidence_csv(content, period_start, period_end)`
 - `validate_assortment_evidence_csv(content, coverage_start, coverage_end, expected_skus)`
 
-Both validators accept UTF-8 text or bytes (including a UTF-8 BOM) and enforce a 5 MB file limit. They use Python's standard-library CSV parser and have no database, network, Streamlit, or LLM dependency.
+Both validators accept UTF-8 text or bytes (including a UTF-8 BOM), enforce a 5 MB file limit, and reject evidence periods longer than 100 years. They use Python's standard-library CSV parser and have no database, network, Streamlit, or LLM dependency.
 
 ## 2. Branch calendar CSV
 
