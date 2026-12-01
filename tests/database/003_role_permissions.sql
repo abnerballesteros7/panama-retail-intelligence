@@ -64,24 +64,24 @@ SELECT is(
     (SELECT count(*) FROM public.role_permissions rp
      JOIN public.roles r ON r.id = rp.role_id
      WHERE r.organization_id = 930001 AND r.slug = 'owner'),
-    23::bigint,
-    'Owner receives all 23 default permissions'
+    24::bigint,
+    'Owner receives all 24 default permissions'
 );
 
 SELECT is(
     (SELECT count(*) FROM public.role_permissions rp
      JOIN public.roles r ON r.id = rp.role_id
      WHERE r.organization_id = 930001 AND r.slug = 'manager'),
-    18::bigint,
-    'Manager receives 18 default permissions'
+    19::bigint,
+    'Manager receives 19 default permissions'
 );
 
 SELECT is(
     (SELECT count(*) FROM public.role_permissions rp
      JOIN public.roles r ON r.id = rp.role_id
      WHERE r.organization_id = 930001 AND r.slug = 'analyst'),
-    7::bigint,
-    'Analyst receives 7 default permissions'
+    8::bigint,
+    'Analyst receives 8 default permissions'
 );
 
 SELECT is(
