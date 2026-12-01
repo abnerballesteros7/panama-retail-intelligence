@@ -496,7 +496,7 @@ SELECT throws_ok(
         'role.invalid@example.com',
         (SELECT id FROM public.roles
           WHERE organization_id = 940001 AND slug = 'owner')
-      )$body$$,
+      )$body$,
     'P0001',
     'Only Manager, Analyst, or Employee roles may be requested.',
     'Owner no puede solicitar la asignación del rol Owner'
