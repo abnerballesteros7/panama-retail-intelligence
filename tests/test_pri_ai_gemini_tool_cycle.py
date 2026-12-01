@@ -203,28 +203,67 @@ class GeminiToolCycleTests(unittest.TestCase):
             {"error": "Se alcanzó el límite de consultas de esta respuesta."},
         )
 
-    def test_model_round_limit_is_enforced(self):
+    def test_model_round_limit_uses_one_final_synthesis_without_tools(self):
         self.client.models.generate_content.side_effect = [
             self.response(
                 [self.function_call()],
                 content=self.function_response_content,
             )
             for _ in range(orchestrator.MAX_MODEL_ROUNDS)
+        ] + [
+            self.response(text="Con los resultados obtenidos, este es el resumen.")
+        ]
+
+        with patch(
+            "src.pri_ai_core.orchestrator.execute_tool",
+            return_value={"ok": True, "result": {"sales_amount": 125.5}},
+        ) as execute:
+            reply = orchestrator._run_gemini(
+                self.supabase, self.request, "test-key", "test-model"
+            )
+
+        self.assertEqual(
+            reply,
+            "Con los resultados obtenidos, este es el resumen.",
+        )
+        self.assertEqual(execute.call_count, orchestrator.MAX_MODEL_ROUNDS)
+        self.assertEqual(
+            self.client.models.generate_content.call_count,
+            orchestrator.MAX_MODEL_ROUNDS + 1,
+        )
+        final_config = self.client.models.generate_content.call_args.kwargs["config"]
+        self.assertIsNone(final_config.kwargs["tools"])
+        self.assertIn("No solicites ni intentes ejecutar más herramientas", final_config.kwargs["system_instruction"])
+        self.client.close.assert_called_once()
+
+    def test_final_synthesis_cannot_start_another_tool_cycle(self):
+        self.client.models.generate_content.side_effect = [
+            self.response(
+                [self.function_call()],
+                content=self.function_response_content,
+            )
+            for _ in range(orchestrator.MAX_MODEL_ROUNDS)
+        ] + [
+            self.response(
+                [self.function_call()],
+                content=self.function_response_content,
+            )
         ]
 
         with patch(
             "src.pri_ai_core.orchestrator.execute_tool",
             return_value={"ok": True},
-        ):
+        ) as execute:
             with self.assertRaises(orchestrator.OrchestrationError) as raised:
                 orchestrator._run_gemini(
                     self.supabase, self.request, "test-key", "test-model"
                 )
 
-        self.assertIn("demasiados pasos", str(raised.exception))
+        self.assertIn("límite seguro de consultas", str(raised.exception))
+        self.assertEqual(execute.call_count, orchestrator.MAX_MODEL_ROUNDS)
         self.assertEqual(
             self.client.models.generate_content.call_count,
-            orchestrator.MAX_MODEL_ROUNDS,
+            orchestrator.MAX_MODEL_ROUNDS + 1,
         )
         self.client.close.assert_called_once()
 
