@@ -12,6 +12,7 @@ from typing import Any
 import pandas as pd
 import streamlit as st
 
+from src.db_pagination import fetch_all_pages
 from src.pri_ai_core.security import has_permission
 from src.pri_intelligence.evidence_csv import (
     EvidenceCSVError,
@@ -108,14 +109,13 @@ def _render_assortment_upload(\n    supabase, principal: dict[str, Any], branch:
                 "El historial de surtido no está disponible."
             )
             return
-        response = (
+        query = (
             supabase.table("products")
             .select("sku")
             .eq("supermarket_id", branch["id"])
             .order("sku")
-            .execute()
         )
-        products = response.data or []
+        products = fetch_all_pages(query, page_size=1000)
         skus = sorted({
             str(row.get("sku")).strip()
             for row in products
