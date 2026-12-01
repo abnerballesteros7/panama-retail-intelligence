@@ -9,7 +9,7 @@
 
 La auditoría pasó de identificar un bloqueo de reproducibilidad a disponer de una reconstrucción automatizada y una batería pgTAP ampliada, ejecutada satisfactoriamente en CI.
 
-La ejecución **GitHub Actions #162** terminó con conclusión `success`. En el contenedor aislado, el paso de diagnóstico confirmó:
+La ejecución **GitHub Actions #166** terminó con conclusión `success`. En el contenedor aislado, el paso de diagnóstico confirmó:
 
 - 19 tablas públicas.
 - 61 políticas RLS.
@@ -17,7 +17,7 @@ La ejecución **GitHub Actions #162** terminó con conclusión `success`. En el 
 - Base de datos: `pri_security_rebuild`.
 - Usuario de diagnóstico: `postgres`.
 
-Las cuatro suites pgTAP pasaron: **79/79 comprobaciones**. También finalizaron correctamente la suite Python, la construcción de la imagen Docker de producción y la imagen PostgreSQL/pgTAP de pruebas.
+Las cuatro suites pgTAP pasaron: **89/89 comprobaciones**. También finalizaron correctamente la suite Python, la construcción de la imagen Docker de producción y la imagen PostgreSQL/pgTAP de pruebas.
 
 Este resultado valida la reconstrucción automatizada y los comportamientos cubiertos por las pruebas. No equivale a una auditoría exhaustiva de cada operación CRUD de las 19 tablas ni sustituye la aceptación funcional con cuentas reales de prueba.
 
@@ -62,19 +62,19 @@ No se ejecuta DDL ni DML contra Supabase de producción para iniciar la suite. T
 
 ## 4. Suites pgTAP incorporadas
 
-| Archivo | Cobertura | Resultado CI #162 |
+| Archivo | Cobertura | Resultado CI #166 |
 |---|---|---:|
 | `001_schema_smoke.sql` | Inventario, RLS, políticas, triggers, restricciones y helpers | 20/20 PASS |
 | `002_multi_tenant_isolation.sql` | Aislamiento entre dos organizaciones y sus Owners | 12/12 PASS |
 | `003_role_permissions.sql` | Matriz de permisos Owner, Manager, Analyst y Employee | 14/14 PASS |
-| `004_table_level_security.sql` | Acceso por tabla, UPDATE/DELETE, integridad entre sucursales, ventas y productos, flujo de solicitudes Owner, grants, auditoría y PRI AI settings | 33/33 PASS |
-| **Total** | | **79/79 PASS** |
+| `004_table_level_security.sql` | Acceso por tabla, UPDATE/DELETE, integridad entre sucursales, ventas y productos, flujo de solicitudes Owner, grants, auditoría y PRI AI settings | 43/43 PASS |
+| **Total** | | **89/89 PASS** |
 
 Los fixtures se crean dentro de transacciones y cada archivo termina con `ROLLBACK`, evitando que los datos sintéticos de una suite persistan en la base de pruebas.
 
 ### Límites de cobertura actuales
 
-Las 79 comprobaciones cubren estructura, aislamiento multiempresa, permisos por rol y controles seleccionados a nivel de tabla. La ampliación valida UPDATE/DELETE de productos y ventas, integridad de las líneas de venta entre sucursal/venta/producto y reglas relevantes del flujo de solicitudes de acceso de Owners. No afirma probar todas las combinaciones de SELECT/INSERT/UPDATE/DELETE para cada tabla, todos los triggers de negocio ni todas las restricciones de integridad posibles.
+Las 89 comprobaciones cubren estructura, aislamiento multiempresa, permisos por rol y controles seleccionados a nivel de tabla. La ampliación valida UPDATE/DELETE de productos y ventas, integridad de las líneas de venta entre sucursal/venta/producto y reglas relevantes del flujo de solicitudes de acceso de Owners. No afirma probar todas las combinaciones de SELECT/INSERT/UPDATE/DELETE para cada tabla, todos los triggers de negocio ni todas las restricciones de integridad posibles.
 
 La siguiente expansión de cobertura debe priorizar, según el contrato de cada tabla:
 
@@ -105,10 +105,10 @@ Los filtros de `push` incluyen `migrations/**` y `supabase/**`. Los cambios de e
 
 ### Evidencia de CI
 
-- Run: [#162 — PRI Security and Database Tests](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46570088613)
+- Run: [#166 — PRI Security and Database Tests](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46571222321)
 - Resultado: `success`.
 - Diagnóstico: 19 tablas, 61 políticas, 19 triggers.
-- pgTAP: cuatro archivos aprobados, 79 comprobaciones (20 + 12 + 14 + 33).
+- pgTAP: cuatro archivos aprobados, 89 comprobaciones (20 + 12 + 14 + 43).
 - Python tests: paso aprobado.
 - Docker build de producción: paso aprobado.
 - Docker build PostgreSQL/pgTAP: paso aprobado.
@@ -136,7 +136,7 @@ La ejecución se realizó en el contexto de validación del PR #45. El PR perman
 
 ## 8. Referencias
 
-- [GitHub Actions — ejecución #162](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46570088613)
+- [GitHub Actions — ejecución #166](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46571222321)
 - [Pull request #45](https://github.com/abnerballesteros7/panama-retail-intelligence/pull/45)
 - [Supabase — Testing and linting](https://supabase.com/docs/guides/local-development/cli/testing-and-linting)
 - [Supabase — Testing overview](https://supabase.com/docs/guides/local-development/testing/overview)
@@ -144,4 +144,4 @@ La ejecución se realizó en el contexto de validación del PR #45. El PR perman
 
 ---
 
-**Conclusión:** la reconstrucción de esquema para pruebas es reproducible en CI y las cuatro suites pasan con 79/79 comprobaciones. La ampliación añadió evidencia para UPDATE/DELETE, integridad de líneas de venta y solicitudes de acceso de Owners. La Etapa 6 sigue abierta hasta completar la cobertura restante, la revisión documental y la aceptación funcional final.
+**Conclusión:** la reconstrucción de esquema para pruebas es reproducible en CI y las cuatro suites pasan con 89/89 comprobaciones. La ampliación añadió evidencia para UPDATE/DELETE, integridad de líneas de venta, inventario y movimientos del ledger. La Etapa 6 sigue abierta hasta completar la cobertura restante, la revisión documental y la aceptación funcional final.
