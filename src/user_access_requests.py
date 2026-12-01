@@ -173,6 +173,7 @@ def render_owner_access_requests(supabase, principal: dict[str, Any]) -> None:
         rows = []
         status_labels = {
             "pending": "Pendiente de revisión",
+            "processing": "En proceso · requiere verificación si queda bloqueada",
             "approved": "Aprobada · invitación enviada",
             "rejected": "Rechazada",
         }
@@ -469,6 +470,18 @@ def render_admin_access_requests(
 
     for request in requests:
         request_id = int(request["id"])
+        if request.get("status") == "processing":
+            with st.container(border=True):
+                st.warning(
+                    f"Solicitud #{request_id} de {request.get('email') or 'correo desconocido'} "
+                    "está en proceso y no admite otra aprobación."
+                )
+                st.caption(
+                    "Verifica Supabase Auth, el perfil, la membresía y el acceso a la sucursal. "
+                    "No reenvíes la invitación mientras no confirmes si el correo anterior salió "
+                    "y si la cuenta ya existe."
+                )
+            continue
         organization_id = int(request["organization_id"])
         branch_id = int(request["branch_id"])
         role_id = int(request["requested_role_id"])
