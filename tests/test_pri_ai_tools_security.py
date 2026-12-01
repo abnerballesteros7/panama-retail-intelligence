@@ -178,6 +178,122 @@ class PriAIToolsSecurityTests(unittest.TestCase):
         self.assertIn(("gte", "sale_date", "2026-11-01"), supabase.query.filters)
         self.assertIn(("lte", "sale_date", "2026-11-02"), supabase.query.filters)
 
+    def test_consolidated_sales_analysis_aggregates_authorized_branches(self):
+        supabase = FakeSupabase([
+            {
+                "sale_date": "2026-11-01",
+                "quantity_sold": 3,
+                "total_amount": 10.50,
+            },
+            {
+                "sale_date": "2026-11-02",
+                "quantity_sold": 2,
+                "total_amount": 7.25,
+            },
+        ])
+        current = principal(sales_read=True)
+        current["branches"].append({
+            "id": 12,
+            "name": "Sucursal B",
+            "organization_id": 6,
+            "is_active": True,
+        })
+        current["permissions_by_branch"]["12"] = ["sales.read"]
+
+        result = self.run_tool(
+            supabase,
+            "get_consolidated_sales_analysis",
+            {
+                "start_date": "2026-11-01",
+                "end_date": "2026-11-30",
+            },
+            current,
+        )
+
+        summary = result["result"]
+        self.assertEqual(summary["status"], "complete")
+        self.assertEqual(summary["branches_queried"], 2)
+        self.assertEqual(summary["branches_with_data"], 2)
+        self.assertEqual(summary["totals"]["records_count"], 4)
+        self.assertEqual(summary["totals"]["units_sold"], 10.0)
+        self.assertEqual(summary["totals"]["sales_amount"], 35.5)
+        self.assertEqual(len(summary["branches"]), 2)
+        self.assertEqual(summary["monthly_breakdown"][0]["month"], "2026-11")
+        self.assertEqual(supabase.tables, ["daily_sales", "daily_sales"])
+        self.assertIn(
+            ("eq", "supermarket_id", 11),
+            supabase.query.filters,
+        )
+        self.assertIn(
+            ("eq", "supermarket_id", 12),
+            supabase.query.filters,
+        )
+        self.assertTrue(summary["read_only"])
+
+    def test_consolidated_sales_never_queries_branch_without_sales_permission(self):
+        supabase = FakeSupabase([{
+            "sale_date": "2026-11-01",
+            "quantity_sold": 3,
+            "total_amount": 10.50,
+        }])
+        current = principal(sales_read=True)
+        current["branches"].append({
+            "id": 12,
+            "name": "Sucursal B",
+            "organization_id": 6,
+            "is_active": True,
+        })
+        current["permissions_by_branch"]["12"] = []
+
+        result = self.run_tool(
+            supabase,
+            "get_consolidated_sales_analysis",
+            {
+                "start_date": "2026-11-01",
+                "end_date": "2026-11-30",
+            },
+            current,
+        )
+
+        summary = result["result"]
+        self.assertEqual(summary["branches_available_with_sales_permission"], 1)
+        self.assertEqual(summary["branches_queried"], 1)
+        self.assertEqual([item["branch_id"] for item in summary["branches"]], [11])
+        self.assertEqual(supabase.tables, ["daily_sales"])
+
+    def test_consolidated_sales_does_not_treat_missing_records_as_zero_sales(self):
+        supabase = FakeSupabase([])
+        result = self.run_tool(
+            supabase,
+            "get_consolidated_sales_analysis",
+            {
+                "start_date": "2026-11-01",
+                "end_date": "2026-11-30",
+            },
+            principal(sales_read=True),
+        )
+
+        summary = result["result"]
+        self.assertEqual(summary["status"], "partial")
+        self.assertIsNone(summary["totals"])
+        self.assertEqual(summary["branches_with_data"], 0)
+        self.assertEqual(
+            summary["branches_without_records"][0]["status"],
+            "no_records_returned",
+        )
+
+    def test_consolidated_sales_rejects_period_over_366_days(self):
+        with self.assertRaises(tools.ToolExecutionError):
+            self.run_tool(
+                FakeSupabase(),
+                "get_consolidated_sales_analysis",
+                {
+                    "start_date": "2025-01-01",
+                    "end_date": "2026-01-02",
+                },
+                principal(sales_read=True),
+            )
+
     def test_sales_period_over_366_days_is_rejected(self):
         with self.assertRaises(tools.ToolExecutionError):
             self.run_tool(
@@ -195,17 +311,20 @@ class PriAIToolsSecurityTests(unittest.TestCase):
         definitions = tools.get_tool_definitions(principal(sales_read=False))
         names = {item["function"]["name"] for item in definitions}
         self.assertNotIn("get_sales_summary", names)
+        self.assertNotIn("get_consolidated_sales_analysis", names)
 
     def test_sales_tool_is_offered_with_sales_permission(self):
         definitions = tools.get_tool_definitions(principal(sales_read=True))
         names = {item["function"]["name"] for item in definitions}
         self.assertIn("get_sales_summary", names)
+        self.assertIn("get_consolidated_sales_analysis", names)
 
     def test_engine_has_no_write_tools_or_arbitrary_sql(self):
         status = tools.get_tools_engine_status()
         self.assertEqual(status["database_write_tools"], 0)
         self.assertFalse(status["arbitrary_sql_enabled"])
-        self.assertEqual(status["registered_tool_count"], 7)
+        self.assertEqual(status["registered_tool_count"], 8)
+        self.assertEqual(status["database_read_tools"], 3)
 
 
 if __name__ == "__main__":
