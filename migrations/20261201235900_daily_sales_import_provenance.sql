@@ -119,8 +119,11 @@ BEGIN
        OR p_total_amount IS NULL
        OR p_source_row_number IS NULL
        OR p_source_row_number < 2
+       OR p_source_row_number > 10001
        OR p_quantity_sold < 0
-       OR p_total_amount < 0 THEN
+       OR p_total_amount < 0
+       OR p_quantity_sold::text IN ('NaN', 'Infinity', '-Infinity')
+       OR p_total_amount::text IN ('NaN', 'Infinity', '-Infinity') THEN
         RAISE EXCEPTION 'Invalid daily sales import observation'
             USING ERRCODE = '22023';
     END IF;
