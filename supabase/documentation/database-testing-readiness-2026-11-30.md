@@ -9,7 +9,7 @@
 
 La auditoría pasó de identificar un bloqueo de reproducibilidad a disponer de una reconstrucción automatizada y una batería pgTAP ampliada, ejecutada satisfactoriamente en CI.
 
-La ejecución **GitHub Actions #166** terminó con conclusión `success`. En el contenedor aislado, el paso de diagnóstico confirmó:
+La ejecución **GitHub Actions #178** terminó con conclusión `success`. En el contenedor aislado, el paso de diagnóstico confirmó:
 
 - 19 tablas públicas.
 - 61 políticas RLS.
@@ -17,7 +17,7 @@ La ejecución **GitHub Actions #166** terminó con conclusión `success`. En el 
 - Base de datos: `pri_security_rebuild`.
 - Usuario de diagnóstico: `postgres`.
 
-Las cuatro suites pgTAP pasaron: **89/89 comprobaciones**. También finalizaron correctamente la suite Python, la construcción de la imagen Docker de producción y la imagen PostgreSQL/pgTAP de pruebas.
+Las cuatro suites pgTAP pasaron: **99/99 comprobaciones**. También finalizaron correctamente la suite Python, la construcción de la imagen Docker de producción y la imagen PostgreSQL/pgTAP de pruebas.
 
 Este resultado valida la reconstrucción automatizada y los comportamientos cubiertos por las pruebas. No equivale a una auditoría exhaustiva de cada operación CRUD de las 19 tablas ni sustituye la aceptación funcional con cuentas reales de prueba.
 
@@ -62,25 +62,25 @@ No se ejecuta DDL ni DML contra Supabase de producción para iniciar la suite. T
 
 ## 4. Suites pgTAP incorporadas
 
-| Archivo | Cobertura | Resultado CI #166 |
+| Archivo | Cobertura | Resultado CI #178 |
 |---|---|---:|
 | `001_schema_smoke.sql` | Inventario, RLS, políticas, triggers, restricciones y helpers | 20/20 PASS |
 | `002_multi_tenant_isolation.sql` | Aislamiento entre dos organizaciones y sus Owners | 12/12 PASS |
 | `003_role_permissions.sql` | Matriz de permisos Owner, Manager, Analyst y Employee | 14/14 PASS |
-| `004_table_level_security.sql` | Acceso por tabla, UPDATE/DELETE, integridad entre sucursales, ventas y productos, flujo de solicitudes Owner, grants, auditoría y PRI AI settings | 43/43 PASS |
-| **Total** | | **89/89 PASS** |
+| `004_table_level_security.sql` | Acceso por tabla, UPDATE/DELETE, integridad tenant de inventario, precios e importaciones, revisión/aprobación y rechazo de solicitudes por Super Admin, auditoría y PRI AI settings | 53/53 PASS |
+| **Total** | | **99/99 PASS** |
 
 Los fixtures se crean dentro de transacciones y cada archivo termina con `ROLLBACK`, evitando que los datos sintéticos de una suite persistan en la base de pruebas.
 
 ### Límites de cobertura actuales
 
-Las 89 comprobaciones cubren estructura, aislamiento multiempresa, permisos por rol y controles seleccionados a nivel de tabla. La ampliación valida UPDATE/DELETE de productos y ventas, integridad de las líneas de venta entre sucursal/venta/producto y reglas relevantes del flujo de solicitudes de acceso de Owners. No afirma probar todas las combinaciones de SELECT/INSERT/UPDATE/DELETE para cada tabla, todos los triggers de negocio ni todas las restricciones de integridad posibles.
+Las 99 comprobaciones cubren estructura, aislamiento multiempresa, permisos por rol y controles seleccionados a nivel de tabla. La suite ampliada valida UPDATE/DELETE de productos y ventas, integridad de líneas de venta entre sucursal/venta/producto, movimientos de inventario, precios e importaciones, y revisión/aprobación/rechazo de solicitudes por Super Admin con auditoría. No afirma probar todas las combinaciones de SELECT/INSERT/UPDATE/DELETE para cada tabla, todos los triggers de negocio ni todas las restricciones posibles.
 
 La siguiente expansión de cobertura debe priorizar, según el contrato de cada tabla:
 
 - UPDATE y DELETE autorizados y denegados en otras tablas operativas que lo requieran.
-- Integridad tenant adicional para precios e importaciones, además de casos límite de inventario y movimientos.
-- Casos límite adicionales de `user_access_requests`, incluyendo revisión/aprobación por Super Admin y vinculación de cuentas.
+- Ampliar los casos límite de precios e importaciones y las operaciones de inventario/movimientos que correspondan al contrato de cada tabla.
+- Profundizar en escenarios de concurrencia y recuperación del flujo de invitación de cuentas, además de aceptación funcional con cuentas reales de prueba.
 - Restricciones de escritura y lectura de `audit_logs`, `inventory_movements`, `profiles`, `organization_members` y `user_supermarket_access`.
 
 No se debe asumir que todas las tablas necesitan CRUD completo. Las expectativas deben derivarse de sus grants, políticas, triggers y contrato funcional.
@@ -105,10 +105,10 @@ Los filtros de `push` incluyen `migrations/**` y `supabase/**`. Los cambios de e
 
 ### Evidencia de CI
 
-- Run: [#166 — PRI Security and Database Tests](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46571222321)
+- Run: [#178 — PRI Security and Database Tests](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46573627093)
 - Resultado: `success`.
 - Diagnóstico: 19 tablas, 61 políticas, 19 triggers.
-- pgTAP: cuatro archivos aprobados, 89 comprobaciones (20 + 12 + 14 + 43).
+- pgTAP: cuatro archivos aprobados, 99 comprobaciones (20 + 12 + 14 + 53).
 - Python tests: paso aprobado.
 - Docker build de producción: paso aprobado.
 - Docker build PostgreSQL/pgTAP: paso aprobado.
@@ -123,20 +123,19 @@ La ejecución se realizó en el contexto de validación del PR #45. El PR perman
 - Los fixtures se revierten al terminar cada suite.
 - No se instaló pgTAP en Supabase de producción.
 - No se ejecutaron migraciones ni cambios de datos en producción.
-- La suite no utiliza `service_role` para demostrar aislamiento RLS.
+- La suite utiliza `service_role` únicamente para simular el canal privilegiado de revisión de solicitudes; no lo utiliza para demostrar aislamiento RLS.
 - El resultado no reemplaza una revisión independiente de políticas, funciones privilegiadas, secretos, autenticación ni pruebas de aceptación con usuarios reales.
 
 ## 7. Próximos pasos
 
-1. Ampliar selectivamente la cobertura de integridad y operaciones de inventario, precios, importaciones y movimientos.
-2. Completar casos de revisión y aprobación de solicitudes de acceso por Super Admin.
-3. Revisar que el snapshot se regenere de forma controlada cuando cambie el esquema de referencia y que las diferencias se revisen antes de actualizarlo.
-4. Completar la revisión global de seguridad, documentación y aceptación funcional de la Etapa 6.
-5. Mantener el PR #45 abierto y en borrador hasta completar esa revisión; cualquier fusión requiere autorización expresa.
+1. Revisar escenarios límite y concurrencia de las invitaciones por correo, incluida la recuperación ante fallos parciales entre Auth y la base de datos.
+2. Revisar que el snapshot se regenere de forma controlada cuando cambie el esquema de referencia y que las diferencias se revisen antes de actualizarlo.
+3. Completar la revisión global de seguridad, documentación y aceptación funcional de la Etapa 6.
+4. Mantener el PR #45 abierto y en borrador hasta completar esa revisión; cualquier fusión requiere autorización expresa.
 
 ## 8. Referencias
 
-- [GitHub Actions — ejecución #166](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46571222321)
+- [GitHub Actions — ejecución #178](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46573627093)
 - [Pull request #45](https://github.com/abnerballesteros7/panama-retail-intelligence/pull/45)
 - [Supabase — Testing and linting](https://supabase.com/docs/guides/local-development/cli/testing-and-linting)
 - [Supabase — Testing overview](https://supabase.com/docs/guides/local-development/testing/overview)
@@ -144,4 +143,4 @@ La ejecución se realizó en el contexto de validación del PR #45. El PR perman
 
 ---
 
-**Conclusión:** la reconstrucción de esquema para pruebas es reproducible en CI y las cuatro suites pasan con 89/89 comprobaciones. La ampliación añadió evidencia para UPDATE/DELETE, integridad de líneas de venta, inventario y movimientos del ledger. La Etapa 6 sigue abierta hasta completar la cobertura restante, la revisión documental y la aceptación funcional final.
+**Conclusión:** la reconstrucción de esquema para pruebas es reproducible en CI y las cuatro suites pasan con 99/99 comprobaciones. La ampliación añadió evidencia para UPDATE/DELETE, integridad de líneas de venta, inventario, precios, importaciones y revisión de solicitudes por Super Admin. La Etapa 6 sigue abierta hasta completar la cobertura restante, la revisión documental y la aceptación funcional final.
