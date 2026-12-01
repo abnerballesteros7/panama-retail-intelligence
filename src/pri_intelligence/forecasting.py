@@ -11,6 +11,7 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta
 from hashlib import sha256
 import json
+import re
 from math import isfinite
 from statistics import fmean
 from typing import Any
@@ -183,6 +184,47 @@ def _evaluation_manifest(
     return manifest, fingerprint
 
 
+
+BUILD_PROVENANCE_FIELDS = {
+    "source_revision": r"^[0-9a-fA-F]{40}([0-9a-fA-F]{24})?$",
+    "dependency_lock_sha256": r"^[0-9a-fA-F]{64}$",
+    "dependency_manifest_sha256": r"^[0-9a-fA-F]{64}$",
+    "runtime_image_digest": r"^sha256:[0-9a-fA-F]{64}$",
+    "python_version": r"^[0-9]+\\.[0-9]+\\.[0-9]+([+.-][A-Za-z0-9.-]+)?$",
+}
+
+
+def _artifact_provenance(metadata: dict[str, Any] | None) -> dict[str, Any]:
+    """Normalize explicit build metadata without pretending to verify its claims."""
+    if metadata is None:
+        metadata = {}
+    if not isinstance(metadata, dict):
+        raise ForecastInputError("build_provenance debe ser un objeto.")
+    unknown = set(metadata) - set(BUILD_PROVENANCE_FIELDS)
+    if unknown:
+        raise ForecastInputError("build_provenance contiene campos no admitidos.")
+
+    normalized: dict[str, str] = {}
+    for field, pattern in BUILD_PROVENANCE_FIELDS.items():
+        value = metadata.get(field)
+        if value is None:
+            normalized[field] = "unknown"
+            continue
+        if not isinstance(value, str) or not re.fullmatch(pattern, value):
+            raise ForecastInputError(f"{field} no tiene un formato válido.")
+        normalized[field] = value.lower() if field != "python_version" else value
+
+    known = [value for value in normalized.values() if value != "unknown"]
+    return {
+        "schema": "pri_forecast_build_provenance_v1",
+        "status": "partially_declared" if known else "unknown",
+        "claims_verified": False,
+        "attestation": "none",
+        "metadata_source": "caller_supplied_unverified",
+        **normalized,
+    }
+
+
 def _result_fingerprint(result: dict[str, Any]) -> dict[str, str]:
     """Fingerprint the deterministic evaluation output, excluding this digest."""
     canonical_payload = {
@@ -194,6 +236,7 @@ def _result_fingerprint(result: dict[str, Any]) -> dict[str, str]:
         "selected_model": result["selected_model"],
         "backtest": result["backtest"],
         "forecast": result["forecast"],
+        "build_provenance": result["build_provenance"],
     }
     canonical_bytes = json.dumps(
         canonical_payload, ensure_ascii=True, sort_keys=True,
@@ -285,7 +328,7 @@ def _backtest(values: list[float]) -> dict[str, dict[str, Any]]:
     return results
 
 
-def forecast_product_demand(rows: list[dict[str, Any]], horizon_days: int = 7) -> dict[str, Any]:
+def forecast_product_demand(\n    rows: list[dict[str, Any]],\n    horizon_days: int = 7,\n    *,\n    build_provenance: dict[str, Any] | None = None,\n) -> dict[str, Any]:
     """Forecast one product/branch with temporal model selection and final holdout.
 
     The final seven observed days are held out from model selection. The winner
@@ -300,7 +343,7 @@ def forecast_product_demand(rows: list[dict[str, Any]], horizon_days: int = 7) -
     ):
         raise ForecastInputError("horizon_days debe ser 7 o 14.")
 
-    branch_id, product_id, normalized = _normalize_series(rows)
+    provenance = _artifact_provenance(build_provenance)\n    branch_id, product_id, normalized = _normalize_series(rows)
     dates = [item[0] for item in normalized]
     values = [item[1] for item in normalized]
 
@@ -342,6 +385,7 @@ def forecast_product_demand(rows: list[dict[str, Any]], horizon_days: int = 7) -
         "dataset_fingerprint": dataset_fingerprint,
         "evaluation_manifest": evaluation_manifest,
         "evaluation_fingerprint": evaluation_fingerprint,
+        "build_provenance": provenance,
         "selected_model": selected_model,
         "backtest": {
             "method": "rolling_origin_with_final_holdout",
