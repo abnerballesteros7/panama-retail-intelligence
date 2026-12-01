@@ -128,6 +128,52 @@ class ForecastDatasetFingerprintTests(unittest.TestCase):
             "pri_forecast_result_v1",
         )
 
+    def test_build_provenance_defaults_to_unknown_without_inventing_metadata(self):
+        result = forecast_product_demand(daily_rows())
+        provenance = result["build_provenance"]
+
+        self.assertEqual(provenance["status"], "unknown")
+        self.assertEqual(provenance["metadata_source"], "caller_supplied_unverified")
+        self.assertFalse(provenance["claims_verified"])
+        self.assertEqual(provenance["source_revision"], "unknown")
+        self.assertEqual(provenance["dependency_lock_sha256"], "unknown")
+        self.assertEqual(provenance["runtime_image_digest"], "unknown")
+
+    def test_build_provenance_accepts_explicit_well_formed_claims(self):
+        metadata = {
+            "source_revision": "a" * 40,
+            "dependency_lock_sha256": "b" * 64,
+            "dependency_manifest_sha256": "c" * 64,
+            "runtime_image_digest": "sha256:" + "d" * 64,
+            "python_version": "3.13.2",
+        }
+        result = forecast_product_demand(daily_rows(), build_provenance=metadata)
+
+        self.assertEqual(result["build_provenance"]["status"], "partially_declared")
+        self.assertEqual(result["build_provenance"]["source_revision"], "a" * 40)
+        self.assertFalse(result["build_provenance"]["claims_verified"])
+
+    def test_build_provenance_changes_result_fingerprint(self):
+        first = forecast_product_demand(daily_rows())
+        second = forecast_product_demand(
+            daily_rows(), build_provenance={"source_revision": "a" * 40}
+        )
+
+        self.assertNotEqual(
+            first["result_fingerprint"]["value"],
+            second["result_fingerprint"]["value"],
+        )
+
+    def test_build_provenance_rejects_malformed_or_unknown_fields(self):
+        with self.assertRaises(ValueError):
+            forecast_product_demand(
+                daily_rows(), build_provenance={"source_revision": "main"}
+            )
+        with self.assertRaises(ValueError):
+            forecast_product_demand(
+                daily_rows(), build_provenance={"unreviewed_field": "value"}
+            )
+
     def test_fingerprint_does_not_claim_source_authenticity(self):
         result = forecast_product_demand(daily_rows())
 
