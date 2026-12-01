@@ -151,7 +151,7 @@ Controles del prototipo:
 - No consulta base de datos, no llama a proveedores LLM, no escribe datos y no está integrado con PRI AI.
 - Las pruebas usan series sintéticas deterministas para tendencia creciente/decreciente, demanda intermitente, ceros confirmados, cambio de nivel y estacionalidad con tendencia; no constituyen evidencia de precisión comercial.
 
-Se añadieron pruebas en `tests/test_pri_intelligence_forecasting.py` y `tests/test_pri_intelligence_synthetic_experiments.py`. El CI del commit `29077d5efb914207df62ea17c3b1eb3d16e4a0da` completó correctamente las suites Python, construcción de imágenes y pruebas PostgreSQL/pgTAP. Después se endureció la evaluación para separar selección y holdout, se elevó la historia mínima a 42 días y se añadieron pruebas específicas de esa separación. La nueva revisión CI de esos cambios está en curso; no debe considerarse validada hasta que finalice correctamente.
+Se añadieron pruebas en `tests/test_pri_intelligence_forecasting.py` y `tests/test_pri_intelligence_synthetic_experiments.py`. Después se endureció la evaluación para separar selección y holdout, se elevó la historia mínima a 42 días y se añadieron pruebas específicas de esa separación. La ejecución CI `46591365936`, sobre el HEAD `ad0f5b1547beccd3600fff84ba7d7e03b2e23580`, terminó correctamente: suite Python, construcción de la imagen de producción, construcción e inicialización de PostgreSQL 17, diagnóstico del esquema, pruebas pgTAP y limpieza del contenedor. Esto valida la ejecución automatizada en CI; no demuestra precisión comercial ni sustituye la evaluación con datos reales autorizados.
 
 No se recomienda crear migraciones ni tablas de persistencia de pronósticos todavía. Primero deben conocerse frecuencia de cálculo, volumen, retención, claves tenant-safe y políticas RLS necesarias.
 
@@ -159,8 +159,8 @@ No se recomienda crear migraciones ni tablas de persistencia de pronósticos tod
 
 **Resultado 7.1 (revisión estática):** fuentes y estructura candidatas identificadas; riesgos de doble conteo y calidad documentados; no se puede declarar todavía que existan datos reales suficientes.
 
-**Prototipo 7.2:** motor baseline experimental con cuatro candidatos, backtesting para selección y holdout final separado. El CI previo del motor pasó; la revisión de la nueva separación temporal está pendiente de su ejecución propia.
+**Prototipo 7.2:** motor baseline experimental con cuatro candidatos, backtesting para selección y holdout final separado. La revisión CI del HEAD actual terminó correctamente en la ejecución `46591365936`.
 
-**Siguiente paso:** completar CI de la separación selección/holdout, revisar resultados por escenario y evaluar modelos ML adicionales solo cuando exista evidencia suficiente. La validación con datos reales seguirá condicionada a un entorno Supabase aislado autorizado.
+**Siguiente paso:** formalizar el protocolo de evaluación comparativa y ampliar experimentos sintéticos controlados. Los modelos ML adicionales solo se considerarán después de medir cobertura y calidad de datos reales en un entorno Supabase aislado autorizado. No se conectará Supabase Principal.
 
 La aceptación real de Supabase aislado pendiente de Stage 6 sigue siendo un requisito separado antes de producción comercial.
