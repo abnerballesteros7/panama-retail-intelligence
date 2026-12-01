@@ -34,11 +34,9 @@ RETURNS jsonb
 LANGUAGE sql
 STABLE
 AS $$
-    SELECT jsonb_build_object(
-        'role', nullif(
-            current_setting('request.jwt.claim.role', true),
-            ''
-        )
+    SELECT COALESCE(
+        NULLIF(current_setting('request.jwt.claims', true), '')::jsonb,
+        '{}'::jsonb
     );
 $$;
 
