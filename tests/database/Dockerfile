@@ -10,3 +10,4 @@ COPY tests/database/00-test-roles.sql /docker-entrypoint-initdb.d/00-test-roles.
 COPY tests/database/schema.sql /docker-entrypoint-initdb.d/10-schema.sql
 COPY tests/database/001_schema_smoke.sql /tests/001_schema_smoke.sql
 COPY tests/database/002_multi_tenant_isolation.sql /tests/002_multi_tenant_isolation.sql
+COPY tests/database/003_role_permissions.sql /tests/003_role_permissions.sql
