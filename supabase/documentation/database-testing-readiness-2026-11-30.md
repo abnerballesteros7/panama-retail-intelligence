@@ -2,14 +2,14 @@
 
 **Rama:** `stage6/database-testing-readiness-audit`  
 **Pull request:** [#45](https://github.com/abnerballesteros7/panama-retail-intelligence/pull/45)  
-**Evidencia principal:** [GitHub Actions #284](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46583579276)  
-**Commit validado:** `72209f0f2a5a68f2710b9f1e8acee0de4fedaebd`  
+**Evidencia principal:** [GitHub Actions #286 (reintento, intento 2)](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46583903052)  
+**Commit validado:** `d117b19f19f300f6f83fa61232065f9feeb3d73a`  
 **Entorno:** PostgreSQL 17.12 + pgTAP aislado en Docker/GitHub Actions.  
 **Producción Supabase:** sin cambios; ninguna migración de esta etapa se ha aplicado allí.
 
 ## 1. Resultado ejecutivo
 
-CI #284 terminó con `success` y validó el commit indicado:
+CI #286 terminó con `success` en el intento 2 y validó el commit indicado:
 
 - 19 tablas públicas.
 - 61 políticas RLS.
@@ -136,14 +136,14 @@ La regeneración queda condicionada a disponer de un proyecto Supabase de stagin
 
 ## 7. Evidencia CI
 
-### CI #284 y #285 — validación final del commit actual
+### CI #286 y #287 — validación final del commit actual
 
-- [#284 — push](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46583579276): `success`.
-- [#285 — pull request](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46583583746): `success`.
-- Commit: `72209f0f2a5a68f2710b9f1e8acee0de4fedaebd`.
-- Python: 192 pruebas y 28 subpruebas.
-- pgTAP: 28 + 12 + 14 + 58 + 24 + 23 = 159 comprobaciones aprobadas.
-- Docker de producción: PASS.
+- [#286 — push, intento 2](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46583903052): `success`. El primer intento tuvo una terminación inesperada de conexión PostgreSQL durante la suite de esquema; el reintento completo pasó sin cambios de código.
+- [#287 — pull request](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46583909738): `success`.
+- Commit: `d117b19f19f300f6f83fa61232065f9feeb3d73a`.
+- Python: 192 pruebas y 28 subpruebas en ambas ejecuciones.
+- pgTAP: 28 + 12 + 14 + 58 + 24 + 23 = 159 comprobaciones aprobadas en ambas ejecuciones.
+- Docker de producción: PASS en ambas ejecuciones.
 - PostgreSQL 17.12/pgTAP: build, inicio, inicialización, diagnóstico y seis suites PASS.
 - Limpieza del contenedor: PASS.
 
@@ -180,7 +180,7 @@ La regeneración queda condicionada a disponer de un proyecto Supabase de stagin
 
 ## 10. Referencias
 
-- [GitHub Actions — CI #284](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46583579276)
+- [GitHub Actions — CI #286, intento 2](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46583903052)
 - [Pull request #45](https://github.com/abnerballesteros7/panama-retail-intelligence/pull/45)
 - [Supabase CLI — db dump](https://supabase.com/docs/reference/cli/supabase-db-dump)
 - [Supabase — Database migrations](https://supabase.com/docs/guides/local-development/database-migrations)
@@ -188,4 +188,4 @@ La regeneración queda condicionada a disponer de un proyecto Supabase de stagin
 
 ---
 
-**Conclusión:** la validación automatizada del commit `72209f0f2a5a68f2710b9f1e8acee0de4fedaebd` está verde con 159/159 comprobaciones pgTAP y 192 pruebas Python más 28 subpruebas. Stage 6 todavía no se cierra: faltan staging funcional real, ejecución del procedimiento de snapshot desde staging, reconfirmación de Auth y aceptación final. PR #45 continúa abierto y en borrador.
+**Conclusión:** el alcance automatizable de Stage 6 queda completado y validado en CI aislado: 159/159 comprobaciones pgTAP y 192 pruebas Python más 28 subpruebas, con CI de push y pull request exitosos para el mismo commit. La aceptación de Supabase real queda expresamente diferida porque no se creó staging: antes de producción comercial aún deben realizarse las pruebas funcionales de Auth/roles, comprobar ACL efectivos y protección de contraseñas filtradas, y regenerar/verificar el snapshot desde un entorno aislado. Ninguna migración de esta etapa se aplicó a producción. PR #45 continúa abierto y en borrador, pendiente de autorización específica para salir de draft y fusionarse.
