@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(24);
+SELECT plan(25);
 
 SELECT is(
   (SELECT count(*)::int FROM pg_tables WHERE schemaname = 'public'),
@@ -141,6 +141,22 @@ SELECT ok(
     'service_role', 'public.reopen_user_access_request_if_no_auth_user(bigint)', 'EXECUTE'
   ),
   'Solo service_role puede reservar y recuperar solicitudes de acceso'
+);
+
+SELECT ok(
+  NOT has_function_privilege(
+    'anon', 'public.set_pri_ai_settings_updated_at()', 'EXECUTE'
+  )
+  AND NOT has_function_privilege(
+    'authenticated', 'public.set_pri_ai_settings_updated_at()', 'EXECUTE'
+  )
+  AND NOT has_function_privilege(
+    'anon', 'public.sync_organization_member_role()', 'EXECUTE'
+  )
+  AND NOT has_function_privilege(
+    'authenticated', 'public.sync_organization_member_role()', 'EXECUTE'
+  ),
+  'Los roles de aplicación no ejecutan directamente funciones reservadas a triggers'
 );
 
 SELECT ok(
