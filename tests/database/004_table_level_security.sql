@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(55);
+SELECT plan(57);
 
 -- =========================================================
 -- FIXTURES: una organización con cuatro roles y otra sucursal
@@ -630,6 +630,24 @@ SELECT is(
     'Una segunda aprobación no puede reclamar una solicitud ya procesada'
 );
 
+SELECT is(
+    public.reopen_user_access_request_if_no_auth_user(
+        (SELECT id FROM public.user_access_requests
+          WHERE email = 'nuevo.empleado@example.com')
+    ),
+    true,
+    'Una solicitud bloqueada vuelve a pendientes si no existe cuenta Auth'
+);
+
+SELECT is(
+    public.claim_user_access_request(
+        (SELECT id FROM public.user_access_requests
+          WHERE email = 'nuevo.empleado@example.com')
+    ),
+    true,
+    'La solicitud recuperada puede reservarse de nuevo de forma atómica'
+);
+
 WITH changed AS (
     UPDATE public.user_access_requests
        SET status = 'approved',
@@ -652,8 +670,8 @@ SELECT is(
       WHERE table_name = 'user_access_requests'
         AND action = 'UPDATE'
         AND user_id = auth.uid()),
-    2::bigint,
-    'La reserva y la aprobación generan eventos de auditoría atribuidos al Super Admin'
+    4::bigint,
+    'La reserva, recuperación, nueva reserva y aprobación generan eventos de auditoría'
 );
 
 WITH changed AS (
