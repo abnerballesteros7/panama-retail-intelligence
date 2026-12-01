@@ -33,6 +33,9 @@ MODEL_ORDER = (
     "naive_last",
     "linear_trend_28",
 )
+FORECAST_ENGINE_ID = "pri_deterministic_baselines"
+FORECAST_ENGINE_VERSION = "1"
+FORECAST_SELECTION_METRIC = "mae"
 
 
 class ForecastInputError(ValueError):
@@ -142,6 +145,42 @@ def _dataset_fingerprint(
         "canonicalization": "pri_forecast_daily_series_v1",
         "value": sha256(canonical_bytes).hexdigest(),
     }
+
+
+def _evaluation_manifest(
+    dataset_fingerprint: dict[str, str],
+    horizon_days: int,
+) -> tuple[dict[str, Any], dict[str, str]]:
+    """Describe and fingerprint the complete deterministic evaluation contract."""
+    manifest = {
+        "schema": "pri_forecast_evaluation_v1",
+        "engine": {
+            "id": FORECAST_ENGINE_ID,
+            "version": FORECAST_ENGINE_VERSION,
+        },
+        "dataset_fingerprint": dataset_fingerprint["value"],
+        "horizon_days": horizon_days,
+        "model_order": list(MODEL_ORDER),
+        "selection_metric": FORECAST_SELECTION_METRIC,
+        "selection_method": "rolling_origin_with_final_holdout",
+        "temporal_validation": {
+            "minimum_training_days": BACKTEST_TRAINING_DAYS,
+            "selection_fold_horizon_days": BACKTEST_HORIZON_DAYS,
+            "minimum_selection_folds": MINIMUM_SELECTION_FOLDS,
+            "final_holdout_days": FINAL_HOLDOUT_DAYS,
+        },
+        "trend_window_days": TREND_WINDOW_DAYS,
+    }
+    canonical_bytes = json.dumps(
+        manifest, ensure_ascii=True, sort_keys=True,
+        separators=(",", ":"), allow_nan=False,
+    ).encode("utf-8")
+    fingerprint = {
+        "algorithm": "sha256",
+        "canonicalization": "pri_forecast_evaluation_v1",
+        "value": sha256(canonical_bytes).hexdigest(),
+    }
+    return manifest, fingerprint
 
 
 def _linear_trend(training_values: list[float], horizon: int) -> list[float]:
@@ -262,6 +301,9 @@ def forecast_product_demand(rows: list[dict[str, Any]], horizon_days: int = 7) -
     last_day = dates[-1]
     holdout_start = dates[-FINAL_HOLDOUT_DAYS]
     dataset_fingerprint = _dataset_fingerprint(branch_id, product_id, normalized)
+    evaluation_manifest, evaluation_fingerprint = _evaluation_manifest(
+        dataset_fingerprint, horizon_days
+    )
 
     return {
         "status": "experimental_baseline",
@@ -275,6 +317,8 @@ def forecast_product_demand(rows: list[dict[str, Any]], horizon_days: int = 7) -
         },
         "horizon_days": horizon_days,
         "dataset_fingerprint": dataset_fingerprint,
+        "evaluation_manifest": evaluation_manifest,
+        "evaluation_fingerprint": evaluation_fingerprint,
         "selected_model": selected_model,
         "backtest": {
             "method": "rolling_origin_with_final_holdout",

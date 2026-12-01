@@ -52,6 +52,46 @@ class ForecastDatasetFingerprintTests(unittest.TestCase):
         self.assertNotEqual(baseline, other_branch)
         self.assertNotEqual(baseline, other_product)
 
+    def test_evaluation_fingerprint_is_stable_for_identical_runs(self):
+        rows = daily_rows()
+        first = forecast_product_demand(rows)
+        second = forecast_product_demand(rows)
+
+        self.assertEqual(first["evaluation_manifest"], second["evaluation_manifest"])
+        self.assertEqual(first["evaluation_fingerprint"], second["evaluation_fingerprint"])
+        self.assertEqual(first["evaluation_fingerprint"]["algorithm"], "sha256")
+        self.assertEqual(
+            first["evaluation_fingerprint"]["canonicalization"],
+            "pri_forecast_evaluation_v1",
+        )
+        self.assertEqual(len(first["evaluation_fingerprint"]["value"]), 64)
+
+    def test_evaluation_fingerprint_changes_with_horizon(self):
+        rows = daily_rows()
+        seven_days = forecast_product_demand(rows, horizon_days=7)
+        fourteen_days = forecast_product_demand(rows, horizon_days=14)
+
+        self.assertEqual(
+            seven_days["dataset_fingerprint"], fourteen_days["dataset_fingerprint"]
+        )
+        self.assertNotEqual(
+            seven_days["evaluation_fingerprint"]["value"],
+            fourteen_days["evaluation_fingerprint"]["value"],
+        )
+
+    def test_manifest_records_engine_selection_and_temporal_contract(self):
+        manifest = forecast_product_demand(daily_rows())["evaluation_manifest"]
+
+        self.assertEqual(manifest["engine"]["id"], "pri_deterministic_baselines")
+        self.assertEqual(manifest["engine"]["version"], "1")
+        self.assertEqual(manifest["selection_metric"], "mae")
+        self.assertEqual(manifest["selection_method"], "rolling_origin_with_final_holdout")
+        self.assertEqual(manifest["model_order"], [
+            "seasonal_naive_7", "moving_average_7", "naive_last", "linear_trend_28"
+        ])
+        self.assertEqual(manifest["temporal_validation"]["final_holdout_days"], 7)
+        self.assertEqual(manifest["trend_window_days"], 28)
+
     def test_fingerprint_does_not_claim_source_authenticity(self):
         result = forecast_product_demand(daily_rows())
 
