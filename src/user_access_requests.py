@@ -204,7 +204,9 @@ def _auth_user_id(invitation: Any) -> str:
     return str(getattr(user, "id", "") or "")
 
 
-def _rollback_invited_user(admin, user_id: str) -> None:
+def _rollback_invited_user(admin, user_id: str) -> list[str]:
+    """Best-effort compensation; return every resource that could not be removed."""
+    failures = []
     for table, column in (
         ("user_supermarket_access", "user_id"),
         ("organization_members", "user_id"),
@@ -212,12 +214,13 @@ def _rollback_invited_user(admin, user_id: str) -> None:
     ):
         try:
             admin.table(table).delete().eq(column, user_id).execute()
-        except Exception:
-            pass
+        except Exception as error:
+            failures.append(f"{table} ({type(error).__name__})")
     try:
         admin.auth.admin.delete_user(user_id)
-    except Exception:
-        pass
+    except Exception as error:
+        failures.append(f"Supabase Auth ({type(error).__name__})")
+    return failures
 
 
 def _reviewer_id(supabase) -> str:
@@ -368,9 +371,16 @@ def _approve_request(
                 "La solicitud dejó de estar pendiente; se revirtió la cuenta creada."
             )
         return new_user_id
-    except Exception:
+    except Exception as error:
         if new_user_id:
-            _rollback_invited_user(admin, new_user_id)
+            rollback_failures = _rollback_invited_user(admin, new_user_id)
+            if rollback_failures:
+                raise RuntimeError(
+                    "La aprobación falló y la reversión quedó incompleta. "
+                    "Requiere revisión manual de: "
+                    + ", ".join(rollback_failures)
+                    + ". No reenvíes la invitación hasta verificar la cuenta."
+                ) from error
         raise
 
 
@@ -507,7 +517,9 @@ def render_admin_access_requests(
                     show_error(
                         error,
                         f"No se pudo aprobar la solicitud #{request_id}. "
-                        "Si se creó una cuenta parcialmente, PRI intentó revertirla.",
+                        "Si ya se envió un correo, verifica primero el estado de la cuenta "
+                        "en Auth antes de reenviar. Si la reversión quedó incompleta, "
+                        "requiere revisión manual.",
                     )
             elif reject:
                 try:
