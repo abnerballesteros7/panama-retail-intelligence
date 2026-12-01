@@ -316,8 +316,23 @@ def _approve_request(
 
     role = role_rows[0]
     reviewer_id = _reviewer_id(supabase)
+    claim = admin.rpc(
+        "claim_user_access_request",
+        {"p_request_id": request_id},
+    ).execute()
+    if getattr(claim, "data", None) is not True:
+        raise ValueError(
+            "La solicitud ya fue reclamada o procesada por otra sesión. "
+            "No se enviará otra invitación."
+        )
+
     new_user_id = ""
+    invitation_attempted = False
     try:
+        # From this point, a network error may have an ambiguous outcome:
+        # the provider could have sent the email even if no response arrived.
+        # Keep the request locked for manual reconciliation in that case.
+        invitation_attempted = True
         invitation = admin.auth.admin.invite_user_by_email(
             email,
             options={
@@ -361,7 +376,7 @@ def _approve_request(
                 "processed_auth_user_id": new_user_id,
             })
             .eq("id", request_id)
-            .eq("status", "pending")
+            .eq("status", "processing")
             .select("id")
             .execute()
             .data or []
@@ -377,10 +392,28 @@ def _approve_request(
             if rollback_failures:
                 raise RuntimeError(
                     "La aprobación falló y la reversión quedó incompleta. "
+                    "La solicitud permanece bloqueada en processing. "
                     "Requiere revisión manual de: "
                     + ", ".join(rollback_failures)
                     + ". No reenvíes la invitación hasta verificar la cuenta."
                 ) from error
+        if not invitation_attempted:
+            try:
+                admin.table("user_access_requests").update({
+                    "status": "pending",
+                }).eq("id", request_id).eq("status", "processing").execute()
+            except Exception as release_error:
+                raise RuntimeError(
+                    "La aprobación falló y no se pudo liberar la reserva "
+                    "de la solicitud. Requiere revisión manual."
+                ) from release_error
+        else:
+            raise RuntimeError(
+                "La invitación pudo haberse enviado, pero el proceso no "
+                "terminó de forma confirmada. La solicitud permanece en "
+                "processing para evitar una segunda invitación. Verifica "
+                "Supabase Auth y los accesos antes de resolverla manualmente."
+            ) from error
         raise
 
 
