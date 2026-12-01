@@ -26,7 +26,7 @@ CREATE FUNCTION private.prevent_daily_sales_import_coverage_mutation()
 RETURNS trigger
 LANGUAGE plpgsql
 SET search_path TO ''
-AS $
+AS $$
 BEGIN
     IF OLD.coverage_start IS DISTINCT FROM NEW.coverage_start
        OR OLD.coverage_end IS DISTINCT FROM NEW.coverage_end THEN
@@ -35,7 +35,7 @@ BEGIN
     END IF;
     RETURN NEW;
 END;
-$;
+$$;
 
 CREATE TRIGGER trg_daily_sales_import_coverage_immutable
 BEFORE UPDATE OF coverage_start, coverage_end ON public.csv_imports
