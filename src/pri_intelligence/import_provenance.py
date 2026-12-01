@@ -167,20 +167,24 @@ def _load_expected_scope(
         not isinstance(row, dict) for row in assortment_rows
     ):
         raise ImportProvenanceError("El historial de surtido contiene filas inválidas.")
-    product_ids = sorted({
-        _positive_id(row.get("product_id"), "assortment.product_id")
-        for row in assortment_rows
-    })
+    product_rows_by_id: dict[int, list[dict[str, Any]]] = {}
+    for row in assortment_rows:
+        product_id = _positive_id(row.get("product_id"), "assortment.product_id")
+        interval_start = _day(row.get("effective_start"), "assortment.effective_start")
+        interval_end = _day(row.get("effective_end"), "assortment.effective_end")
+        if interval_end < interval_start:
+            raise ImportProvenanceError("El historial de surtido contiene un intervalo invertido.")
+        if interval_start <= end and interval_end >= start:
+            product_rows_by_id.setdefault(product_id, []).append(row)
+
+    product_ids = sorted(product_rows_by_id)
     if not product_ids:
         raise ImportProvenanceError("El lote aprobado no declara productos para el período.")
 
     expected: list[dict[str, Any]] = []
     operating = set(operating_dates)
     for product_id in product_ids:
-        product_rows = [
-            row for row in assortment_rows
-            if isinstance(row, dict) and _positive_id(row.get("product_id"), "product_id") == product_id
-        ]
+        product_rows = product_rows_by_id[product_id]
         active_periods = _validate_assortment_rows(
             product_rows, branch_product_id=product_id, start=start, end=end
         )
