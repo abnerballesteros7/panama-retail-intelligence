@@ -609,7 +609,7 @@ SELECT is(
 -- El service_role es el canal exclusivo de la aplicación para registrar
 -- decisiones del Super Admin después de validar su sesión en Python.
 SET LOCAL ROLE service_role;
-SELECT set_config('request.jwt.claim.role', 'service_role', true);
+SELECT set_config('request.jwt.claims', '{"role":"service_role"}', true);
 
 SELECT is(
     public.claim_user_access_request(
