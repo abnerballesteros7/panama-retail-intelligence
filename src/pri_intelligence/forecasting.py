@@ -190,7 +190,7 @@ BUILD_PROVENANCE_FIELDS = {
     "dependency_lock_sha256": r"^[0-9a-fA-F]{64}$",
     "dependency_manifest_sha256": r"^[0-9a-fA-F]{64}$",
     "runtime_image_digest": r"^sha256:[0-9a-fA-F]{64}$",
-    "python_version": r"^[0-9]+\\.[0-9]+\\.[0-9]+([+.-][A-Za-z0-9.-]+)?$",
+    "python_version": r"^[0-9]+\.[0-9]+\.[0-9]+([+.-][A-Za-z0-9.-]+)?$",
 }
 
 
