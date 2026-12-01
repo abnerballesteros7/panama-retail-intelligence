@@ -12,7 +12,7 @@ from typing import Any
 import pandas as pd
 import streamlit as st
 
-from src.pri_ai_core.security import AuthorizationError, has_permission
+from src.pri_ai_core.security import has_permission
 from src.pri_intelligence.evidence_csv import (
     EvidenceCSVError,
     assortment_csv_template,
@@ -90,7 +90,7 @@ def _render_calendar_upload() -> None:
     )
 
 
-def _render_assortment_upload(supabase, branch: dict[str, Any]) -> None:
+def _render_assortment_upload(\n    supabase, principal: dict[str, Any], branch: dict[str, Any]\n) -> None:
     st.markdown("#### Historial de surtido por producto")
     st.caption(
         "Cada SKU del catálogo autorizado de esta sucursal debe tener períodos "
@@ -98,7 +98,7 @@ def _render_assortment_upload(supabase, branch: dict[str, Any]) -> None:
     )
     try:
         if not has_permission(
-            st.session_state.get("pri_evidence_principal", {}),
+            principal,
             "products.read",
             branch_id=branch["id"],
         ):
@@ -221,4 +221,4 @@ def render_operational_evidence_page(supabase, principal: dict[str, Any]) -> Non
     st.divider()
     _render_calendar_upload()
     st.divider()
-    _render_assortment_upload(supabase, branch)
+    _render_assortment_upload(supabase, principal, branch)
