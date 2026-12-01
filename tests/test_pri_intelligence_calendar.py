@@ -93,6 +93,16 @@ class CalendarAssortmentContractTests(unittest.TestCase):
         with self.assertRaises(CalendarEvidenceError):
             build(calendar_complete=1)
 
+    def test_open_ended_active_period_stops_at_evidence_coverage_end(self):
+        result = build(
+            assortment_coverage_end="2026-01-04",
+            active_periods=[{"start_date": "2026-01-02", "end_date": None}],
+        )
+        self.assertEqual(
+            result["assortment"]["active_periods"][0]["end_date"],
+            "2026-01-04",
+        )
+
     def test_active_periods_must_fit_declared_evidence_coverage(self):
         with self.assertRaises(CalendarEvidenceError):
             build(active_periods=[
