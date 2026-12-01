@@ -115,14 +115,14 @@ SELECT is(
 
 SELECT lives_ok(
     $$INSERT INTO public.products (id, supermarket_id, sku, name)
-      VALUES (940103, 940001, 'PRI-SEC-A-002', 'Producto creado por Manager')$$$,
+      VALUES (940103, 940001, 'PRI-SEC-A-002', 'Producto creado por Manager')$,
     'Manager puede crear productos en su sucursal'
 );
 
 SELECT lives_ok(
     $$UPDATE public.products
          SET name = 'Producto actualizado por Manager'
-       WHERE id = 940101$$$,
+       WHERE id = 940101$,
     'Manager puede actualizar productos de su sucursal'
 );
 
@@ -133,14 +133,14 @@ SELECT is(
 );
 
 SELECT lives_ok(
-    $$DELETE FROM public.products WHERE id = 940103$$$,
+    $$DELETE FROM public.products WHERE id = 940103$,
     'Manager puede eliminar un producto de su sucursal'
 );
 
 SELECT throws_ok(
     $$UPDATE public.products
       SET supermarket_id = 940002
-      WHERE id = 940101$$$,
+      WHERE id = 940101$,
     '42501',
     NULL,
     'Manager no puede trasladar un producto a otra organización'
@@ -154,14 +154,14 @@ SELECT is(
 
 SELECT lives_ok(
     $$INSERT INTO public.sales (id, supermarket_id, sold_at, total_amount, source)
-      VALUES (940202, 940001, now(), 10.00, 'security_test')$$$,
+      VALUES (940202, 940001, now(), 10.00, 'security_test')$,
     'Manager puede registrar ventas en su sucursal'
 );
 
 SELECT lives_ok(
     $$UPDATE public.sales
          SET total_amount = 12.50
-       WHERE id = 940202$$$,
+       WHERE id = 940202$,
     'Manager puede actualizar ventas de su sucursal'
 );
 
@@ -172,7 +172,7 @@ SELECT is(
 );
 
 SELECT lives_ok(
-    $$DELETE FROM public.sales WHERE id = 940202$$$,
+    $$DELETE FROM public.sales WHERE id = 940202$,
     'Manager puede eliminar una venta de su sucursal'
 );
 
@@ -181,14 +181,14 @@ SELECT lives_ok(
 SELECT lives_ok(
     $$INSERT INTO public.sale_items
         (id, sale_id, product_id, quantity, unit_price, discount, supermarket_id)
-      VALUES (940301, 940201, 940101, 2, 3.50, 0, 940001)$$$,
+      VALUES (940301, 940201, 940101, 2, 3.50, 0, 940001)$,
     'Manager puede agregar una línea con venta y producto de la misma sucursal'
 );
 
 SELECT throws_ok(
     $$INSERT INTO public.sale_items
         (id, sale_id, product_id, quantity, unit_price, discount, supermarket_id)
-      VALUES (940302, 940201, 940102, 1, 4.00, 0, 940001)$$$,
+      VALUES (940302, 940201, 940102, 1, 4.00, 0, 940001)$,
     'P0001',
     'La sucursal del artículo, la venta y el producto deben coincidir',
     'Se rechaza una línea que mezcla venta y producto de organizaciones distintas'
@@ -206,7 +206,7 @@ SELECT lives_ok(
     VALUES (
         940001, 940101, 'entry', 5,
         999, 1004, 'Entrada de prueba', '94000000-0000-0000-0000-000000000005'
-    )$$$,
+    )$,
     'Manager puede registrar una entrada de inventario'
 );
 
@@ -241,7 +241,7 @@ SELECT lives_ok(
     $$INSERT INTO public.inventory_movements (
         supermarket_id, product_id, movement_type, quantity_delta, reason
     )
-    VALUES (940001, 940101, 'exit', -2, 'Salida de prueba')$$$,
+    VALUES (940001, 940101, 'exit', -2, 'Salida de prueba')$,
     'Manager puede registrar una salida de inventario'
 );
 
@@ -256,7 +256,7 @@ SELECT throws_ok(
     $$INSERT INTO public.inventory_movements (
         supermarket_id, product_id, movement_type, quantity_delta, reason
     )
-    VALUES (940001, 940101, 'exit', -10, 'Salida excede existencia')$$$,
+    VALUES (940001, 940101, 'exit', -10, 'Salida excede existencia')$,
     'P0001',
     'Inventory movement would result in negative stock',
     'Se rechaza una salida que produciría inventario negativo'
@@ -266,7 +266,7 @@ SELECT throws_ok(
     $$INSERT INTO public.inventory_movements (
         supermarket_id, product_id, movement_type, quantity_delta, reason
     )
-    VALUES (940001, 940102, 'entry', 1, 'Producto otra sucursal')$$$,
+    VALUES (940001, 940102, 'entry', 1, 'Producto otra sucursal')$,
     'P0001',
     'El producto no pertenece a este supermercado',
     'No se puede registrar un movimiento con producto de otra sucursal'
@@ -275,7 +275,7 @@ SELECT throws_ok(
 SELECT lives_ok(
     $$UPDATE public.inventory
        SET stock_quantity = 4
-     WHERE supermarket_id = 940001 AND product_id = 940101$$$,
+     WHERE supermarket_id = 940001 AND product_id = 940101$,
     'Un ajuste directo autorizado de inventario se registra automáticamente'
 );
 
@@ -380,7 +380,7 @@ SELECT set_config(
 
 SELECT throws_ok(
     $$INSERT INTO public.sales (id, supermarket_id, sold_at, total_amount, source)
-      VALUES (940203, 940001, now(), 5.00, 'security_test')$$$,
+      VALUES (940203, 940001, now(), 5.00, 'security_test')$,
     '42501',
     NULL,
     'Employee no puede registrar ventas'
@@ -482,7 +482,7 @@ SELECT throws_ok(
         'branch.invalid@example.com',
         (SELECT id FROM public.roles
           WHERE organization_id = 940001 AND slug = 'employee')
-      )$$$,
+      )$,
     'P0001',
     'The selected branch is not active in this organization.',
     'Owner no puede solicitar acceso a una sucursal de otra organización'
@@ -539,7 +539,7 @@ SELECT throws_ok(
         'manager.request@example.com',
         (SELECT id FROM public.roles
           WHERE organization_id = 940001 AND slug = 'employee')
-      )$$$,
+      )$,
     'P0001',
     'You are not authorized to request access for this organization.',
     'Manager no puede crear solicitudes de acceso reservadas al Owner'
