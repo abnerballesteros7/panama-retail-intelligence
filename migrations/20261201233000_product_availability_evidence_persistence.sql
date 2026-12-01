@@ -286,7 +286,9 @@ BEGIN
           FROM jsonb_array_elements(p_events) AS item(value)
          WHERE jsonb_typeof(item.value) <> 'object'
             OR item.value->>'product_id' IS NULL
+            OR item.value->>'observation_kind' IS NULL
             OR item.value->>'observation_kind' NOT IN ('point', 'interval')
+            OR item.value->>'availability_status' IS NULL
             OR item.value->>'availability_status' NOT IN (
                 'confirmed_stockout', 'possible_stockout', 'confirmed_available'
             )
