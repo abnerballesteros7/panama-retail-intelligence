@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(33);
+SELECT plan(43);
 
 -- =========================================================
 -- FIXTURES: una organización con cuatro roles y otra sucursal
@@ -192,6 +192,103 @@ SELECT throws_ok(
     'P0001',
     'La sucursal del artículo, la venta y el producto deben coincidir',
     'Se rechaza una línea que mezcla venta y producto de organizaciones distintas'
+);
+
+-- =========================================================
+-- INVENTORY: ledger append-only y sincronización de existencias
+-- =========================================================
+
+SELECT lives_ok(
+    $INSERT INTO public.inventory_movements (
+        supermarket_id, product_id, movement_type, quantity_delta,
+        stock_before, stock_after, reason, created_by
+    )
+    VALUES (
+        940001, 940101, 'entry', 5,
+        999, 1004, 'Entrada de prueba', '94000000-0000-0000-0000-000000000005'
+    )$,
+    'Manager puede registrar una entrada de inventario'
+);
+
+SELECT is(
+    (SELECT stock_quantity FROM public.inventory
+      WHERE supermarket_id = 940001 AND product_id = 940101),
+    5::numeric,
+    'La entrada incrementa el inventario de forma atómica'
+);
+
+SELECT is(
+    (SELECT created_by FROM public.inventory_movements
+      WHERE supermarket_id = 940001 AND product_id = 940101
+      ORDER BY id DESC LIMIT 1),
+    '94000000-0000-0000-0000-000000000002'::uuid,
+    'El trigger reemplaza el actor falsificado por auth.uid()'
+);
+
+SELECT is(
+    (SELECT count(*) FROM public.inventory_movements
+      WHERE supermarket_id = 940001
+        AND product_id = 940101
+        AND movement_type = 'entry'
+        AND quantity_delta = 5
+        AND stock_before = 0
+        AND stock_after = 5),
+    1::bigint,
+    'El ledger calcula stock_before y stock_after sin aceptar valores falsificados'
+);
+
+SELECT lives_ok(
+    $INSERT INTO public.inventory_movements (
+        supermarket_id, product_id, movement_type, quantity_delta, reason
+    )
+    VALUES (940001, 940101, 'exit', -2, 'Salida de prueba')$,
+    'Manager puede registrar una salida de inventario'
+);
+
+SELECT is(
+    (SELECT stock_quantity FROM public.inventory
+      WHERE supermarket_id = 940001 AND product_id = 940101),
+    3::numeric,
+    'La salida reduce el inventario de forma atómica'
+);
+
+SELECT throws_ok(
+    $INSERT INTO public.inventory_movements (
+        supermarket_id, product_id, movement_type, quantity_delta, reason
+    )
+    VALUES (940001, 940101, 'exit', -10, 'Salida excede existencia')$,
+    'P0001',
+    'Inventory movement would result in negative stock',
+    'Se rechaza una salida que produciría inventario negativo'
+);
+
+SELECT throws_ok(
+    $INSERT INTO public.inventory_movements (
+        supermarket_id, product_id, movement_type, quantity_delta, reason
+    )
+    VALUES (940001, 940102, 'entry', 1, 'Producto otra sucursal')$,
+    '23503',
+    NULL,
+    'No se puede registrar un movimiento con producto de otra sucursal'
+);
+
+SELECT lives_ok(
+    $UPDATE public.inventory
+       SET stock_quantity = 4
+     WHERE supermarket_id = 940001 AND product_id = 940101$,
+    'Un ajuste directo autorizado de inventario se registra automáticamente'
+);
+
+SELECT is(
+    (SELECT count(*) FROM public.inventory_movements
+      WHERE supermarket_id = 940001
+        AND product_id = 940101
+        AND movement_type = 'adjustment'
+        AND quantity_delta = 1
+        AND stock_before = 3
+        AND stock_after = 4),
+    1::bigint,
+    'El trigger registra en el ledger el ajuste directo de existencias'
 );
 
 -- =========================================================
