@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(22);
+SELECT plan(23);
 
 SELECT is(
   (SELECT count(*)::int FROM pg_tables WHERE schemaname = 'public'),
@@ -119,6 +119,26 @@ SELECT ok(
   AND (SELECT NOT rolbypassrls FROM pg_roles WHERE rolname = 'authenticated')
   AND (SELECT rolbypassrls FROM pg_roles WHERE rolname = 'service_role'),
   'Los roles anon/authenticated ejercitan RLS y service_role conserva BYPASSRLS'
+);
+
+SELECT ok(
+  NOT EXISTS (
+    SELECT 1
+    FROM pg_default_acl d
+    LEFT JOIN pg_namespace n ON n.oid = d.defaclnamespace
+    JOIN pg_roles owner_role ON owner_role.oid = d.defaclrole
+    CROSS JOIN LATERAL aclexplode(d.defaclacl) acl
+    LEFT JOIN pg_roles grantee_role ON grantee_role.oid = acl.grantee
+    WHERE d.defaclobjtype = 'f'
+      AND owner_role.rolname IN ('postgres', 'supabase_admin')
+      AND (d.defaclnamespace = 0 OR n.nspname = 'public')
+      AND acl.privilege_type = 'EXECUTE'
+      AND (
+        acl.grantee = 0
+        OR grantee_role.rolname IN ('anon', 'authenticated')
+      )
+  ),
+  'Las funciones futuras no heredan EXECUTE para PUBLIC, anon o authenticated'
 );
 
 SELECT ok(
