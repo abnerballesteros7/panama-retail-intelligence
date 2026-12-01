@@ -479,7 +479,7 @@ $$;
 CREATE TRIGGER trg_apply_operational_evidence_review_event
 BEFORE INSERT ON public.operational_evidence_review_events
 FOR EACH ROW
-WHEN (NEW.event_type <> 'submitted')
+WHEN (NEW.event_type IN ('approved', 'rejected', 'revoked'))
 EXECUTE FUNCTION private.apply_operational_evidence_review_event();
 
 -- ---------------------------------------------------------------------------
@@ -713,7 +713,8 @@ REVOKE ALL ON FUNCTION private.prepare_operational_evidence_batch() FROM PUBLIC,
 REVOKE ALL ON FUNCTION private.record_operational_evidence_submission() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION private.apply_operational_evidence_review_event() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION private.prevent_operational_assortment_overlap() FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION private.can_append_operational_evidence_child(bigint, bigint, bigint, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION private.can_append_operational_evidence_child(bigint, bigint, bigint, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.can_append_operational_evidence_child(bigint, bigint, bigint, text) TO authenticated;
 REVOKE ALL ON FUNCTION private.supersede_operational_evidence_batch() FROM PUBLIC, anon, authenticated;
 
 COMMIT;
