@@ -1,9 +1,9 @@
-"""Shared PRI AI workspace for all platform roles."""
+"""Shared PRI AI workspace, powered by the PRI AI Core cognitive coordinator."""
 import streamlit as st
 import time
 import threading
 
-from src.pri_ai_core.orchestrator import OrchestrationError, orchestrate_turn
+from src.pri_ai_core.orchestrator import OrchestrationError, run_cognitive_turn
 from src.pri_ai_core.security import AuthorizationError, get_current_principal
 from src.pri_ai_core.settings import (
     AVAILABLE_GEMINI_MODELS,
@@ -352,7 +352,7 @@ def _render_chat(context, supabase):
     with st.chat_message("assistant"):
         with st.spinner("PRI AI está preparando tu respuesta…"):
             try:
-                result = orchestrate_turn(
+                result = run_cognitive_turn(
                     supabase=supabase,
                     user_message=prompt,
                     history=history_for_turn,
