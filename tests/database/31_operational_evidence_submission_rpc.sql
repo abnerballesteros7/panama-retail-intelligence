@@ -290,7 +290,7 @@ SELECT is(
 );
 
 SELECT throws_ok(
-    $SELECT public.submit_operational_evidence_batch(
+    $$SELECT public.submit_operational_evidence_batch(
         960001, 960001, 'product_assortment', 'catalog_attestation',
         'Overlapping assortment', 'overlap.csv', repeat('2', 64), 96,
         DATE '2026-12-01', DATE '2026-12-02',
@@ -299,7 +299,7 @@ SELECT throws_ok(
           {"product_id":960101,"assortment_status":"assorted","effective_start":"2026-12-01","effective_end":"2026-12-02","source_reference":"ERP catalog","source_row_number":2},
           {"product_id":960101,"assortment_status":"not_assorted","effective_start":"2026-12-02","effective_end":"2026-12-02","source_reference":"ERP correction","source_row_number":3}
         ]'::jsonb
-    )$,
+    )$$,
     '23514',
     NULL,
     'Overlapping assortment intervals are rejected'
