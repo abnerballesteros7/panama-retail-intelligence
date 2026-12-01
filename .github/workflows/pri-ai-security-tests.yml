@@ -82,6 +82,28 @@ jobs:
           docker logs pri-db-tests
           exit 1
 
+      - name: Diagnose restored database schema
+        run: |
+          docker logs pri-db-tests
+          docker exec pri-db-tests psql -U postgres -d pri_security_rebuild -c "
+            SELECT current_database() AS database,
+                   current_user AS connected_as,
+                   current_setting('search_path') AS search_path;
+            SELECT count(*) AS ordinary_tables
+              FROM pg_tables
+             WHERE schemaname = 'public';
+            SELECT count(*) AS public_policies
+              FROM pg_policies
+             WHERE schemaname = 'public';
+            SELECT count(*) AS non_internal_triggers
+              FROM pg_trigger
+             WHERE NOT tgisinternal;
+            SELECT schemaname, tablename
+              FROM pg_tables
+             WHERE schemaname = 'public'
+             ORDER BY tablename;
+          "
+
       - name: Run pgTAP database tests
         run: |
           docker exec pri-db-tests \
