@@ -2,14 +2,14 @@
 
 **Rama:** `stage6/database-testing-readiness-audit`  
 **Pull request:** [#45](https://github.com/abnerballesteros7/panama-retail-intelligence/pull/45)  
-**Evidencia principal:** [GitHub Actions #280](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46583139486)  
-**Commit validado:** `5e31f049c341b48f35184c8dd1757aa095068dfc`  
+**Evidencia principal:** [GitHub Actions #284](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46583579276)  
+**Commit validado:** `72209f0f2a5a68f2710b9f1e8acee0de4fedaebd`  
 **Entorno:** PostgreSQL 17.12 + pgTAP aislado en Docker/GitHub Actions.  
 **Producción Supabase:** sin cambios; ninguna migración de esta etapa se ha aplicado allí.
 
 ## 1. Resultado ejecutivo
 
-CI #280 terminó con `success` y validó el commit indicado:
+CI #284 terminó con `success` y validó el commit indicado:
 
 - 19 tablas públicas.
 - 61 políticas RLS.
@@ -136,12 +136,11 @@ La regeneración queda condicionada a disponer de un proyecto Supabase de stagin
 
 ## 7. Evidencia CI
 
-### CI #280 — validación ampliada del commit actual
+### CI #284 y #285 — validación final del commit actual
 
-- Run: [#280 — PRI Security and Database Tests](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46583139486)
-- Run ID: `46583139486`.
-- Commit: `5e31f049c341b48f35184c8dd1757aa095068dfc`.
-- Evento: `push`; resultado global: `success`.
+- [#284 — push](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46583579276): `success`.
+- [#285 — pull request](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46583583746): `success`.
+- Commit: `72209f0f2a5a68f2710b9f1e8acee0de4fedaebd`.
 - Python: 192 pruebas y 28 subpruebas.
 - pgTAP: 28 + 12 + 14 + 58 + 24 + 23 = 159 comprobaciones aprobadas.
 - Docker de producción: PASS.
@@ -152,8 +151,8 @@ La regeneración queda condicionada a disponer de un proyecto Supabase de stagin
 
 - [x] Reconstrucción PostgreSQL 17.12 en CI aislado.
 - [x] Diagnóstico de 19 tablas, 61 políticas RLS y 19 triggers.
-- [x] Seis suites pgTAP: 159/159 en CI #280.
-- [x] Python: 192 pruebas y 28 subpruebas en CI #280.
+- [x] Seis suites pgTAP: 159/159 en CI #284.
+- [x] Python: 192 pruebas y 28 subpruebas en CI #284.
 - [x] Construcción de las imágenes Docker de producción y pruebas.
 - [x] Migraciones de privilegios predeterminados de funciones y tablas, validadas en CI.
 - [x] Revocación de acceso de `PUBLIC`/`anon` a secuencias y eliminación de privilegios predeterminados de tablas para `PUBLIC`, `anon` y `authenticated`, validadas en CI.
@@ -181,7 +180,7 @@ La regeneración queda condicionada a disponer de un proyecto Supabase de stagin
 
 ## 10. Referencias
 
-- [GitHub Actions — CI #280](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46583139486)
+- [GitHub Actions — CI #284](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46583579276)
 - [Pull request #45](https://github.com/abnerballesteros7/panama-retail-intelligence/pull/45)
 - [Supabase CLI — db dump](https://supabase.com/docs/reference/cli/supabase-db-dump)
 - [Supabase — Database migrations](https://supabase.com/docs/guides/local-development/database-migrations)
@@ -189,4 +188,4 @@ La regeneración queda condicionada a disponer de un proyecto Supabase de stagin
 
 ---
 
-**Conclusión:** la validación automatizada del commit `5e31f049c341b48f35184c8dd1757aa095068dfc` está verde con 159/159 comprobaciones pgTAP y 192 pruebas Python más 28 subpruebas. Stage 6 todavía no se cierra: faltan staging funcional real, ejecución del procedimiento de snapshot desde staging, reconfirmación de Auth y aceptación final. PR #45 continúa abierto y en borrador.
+**Conclusión:** la validación automatizada del commit `72209f0f2a5a68f2710b9f1e8acee0de4fedaebd` está verde con 159/159 comprobaciones pgTAP y 192 pruebas Python más 28 subpruebas. Stage 6 todavía no se cierra: faltan staging funcional real, ejecución del procedimiento de snapshot desde staging, reconfirmación de Auth y aceptación final. PR #45 continúa abierto y en borrador.
