@@ -9,7 +9,7 @@
 
 La auditoría pasó de identificar un bloqueo de reproducibilidad a disponer de una reconstrucción automatizada y una batería pgTAP ampliada, ejecutada satisfactoriamente en CI.
 
-La ejecución **GitHub Actions #178** terminó con conclusión `success`. En el contenedor aislado, el paso de diagnóstico confirmó:
+La ejecución **GitHub Actions #187** terminó con conclusión `success`. En esta ejecución también se aplicó la migración de endurecimiento de privilegios predeterminados dentro del contenedor aislado. En el contenedor aislado, el paso de diagnóstico confirmó:
 
 - 19 tablas públicas.
 - 61 políticas RLS.
@@ -17,7 +17,7 @@ La ejecución **GitHub Actions #178** terminó con conclusión `success`. En el 
 - Base de datos: `pri_security_rebuild`.
 - Usuario de diagnóstico: `postgres`.
 
-Las cuatro suites pgTAP pasaron: **99/99 comprobaciones**. También finalizaron correctamente la suite Python, la construcción de la imagen Docker de producción y la imagen PostgreSQL/pgTAP de pruebas.
+Las cuatro suites pgTAP pasaron: **102/102 comprobaciones**. También finalizaron correctamente 189 pruebas Python (más 28 subpruebas), la construcción de la imagen Docker de producción y la imagen PostgreSQL/pgTAP de pruebas.
 
 Este resultado valida la reconstrucción automatizada y los comportamientos cubiertos por las pruebas. No equivale a una auditoría exhaustiva de cada operación CRUD de las 19 tablas ni sustituye la aceptación funcional con cuentas reales de prueba.
 
@@ -57,24 +57,25 @@ La inicialización del contenedor se realiza en este orden:
 1. `00-test-roles.sql`: crea los roles mínimos de prueba, el esquema `auth`, una tabla `auth.users` y una simulación local de `auth.uid()`.
 2. `schema.sql`: restaura el esquema, funciones, políticas, triggers, restricciones y permisos necesarios para las pruebas.
 3. `20-permissions-seed.sql`: carga el catálogo oficial de 20 permisos y sincroniza su secuencia.
+4. `30-function-default-privileges.sql`: aplica la migración `migrations/20261201000000_harden_public_function_default_privileges.sql` para retirar los permisos EXECUTE predeterminados de `PUBLIC`, `anon` y `authenticated` sobre futuras funciones creadas por `postgres` o `supabase_admin`.
 
-No se ejecuta DDL ni DML contra Supabase de producción para iniciar la suite. Tampoco se deben reejecutar sobre el snapshot las ocho migraciones incrementales históricas: el snapshot representa el estado de esquema de referencia para esta batería, no una migración base que deba combinarse con esas migraciones.
+No se ejecuta DDL ni DML contra Supabase de producción para iniciar la suite. El snapshot es una base de referencia previa a la nueva migración de privilegios predeterminados; CI aplica esa migración de forma aislada antes de ejecutar pgTAP. Tampoco se reejecutan sobre el snapshot las ocho migraciones incrementales históricas anteriores: el snapshot no es una migración base que deba combinarse con ellas.
 
 ## 4. Suites pgTAP incorporadas
 
 | Archivo | Cobertura | Resultado CI #178 |
 |---|---|---:|
-| `001_schema_smoke.sql` | Inventario, RLS, políticas, triggers, restricciones y helpers | 20/20 PASS |
+| `001_schema_smoke.sql` | Inventario, RLS, políticas, triggers, restricciones, helpers, `search_path` seguro, roles de prueba y privilegios predeterminados de funciones | 23/23 PASS |
 | `002_multi_tenant_isolation.sql` | Aislamiento entre dos organizaciones y sus Owners | 12/12 PASS |
 | `003_role_permissions.sql` | Matriz de permisos Owner, Manager, Analyst y Employee | 14/14 PASS |
 | `004_table_level_security.sql` | Acceso por tabla, UPDATE/DELETE, integridad tenant de inventario, precios e importaciones, revisión/aprobación y rechazo de solicitudes por Super Admin, auditoría y PRI AI settings | 53/53 PASS |
-| **Total** | | **99/99 PASS** |
+| **Total** | | **102/102 PASS** |
 
 Los fixtures se crean dentro de transacciones y cada archivo termina con `ROLLBACK`, evitando que los datos sintéticos de una suite persistan en la base de pruebas.
 
 ### Límites de cobertura actuales
 
-Las 99 comprobaciones cubren estructura, aislamiento multiempresa, permisos por rol y controles seleccionados a nivel de tabla. La suite ampliada valida UPDATE/DELETE de productos y ventas, integridad de líneas de venta entre sucursal/venta/producto, movimientos de inventario, precios e importaciones, y revisión/aprobación/rechazo de solicitudes por Super Admin con auditoría. No afirma probar todas las combinaciones de SELECT/INSERT/UPDATE/DELETE para cada tabla, todos los triggers de negocio ni todas las restricciones posibles.
+Las 102 comprobaciones cubren estructura, aislamiento multiempresa, permisos por rol y controles seleccionados a nivel de tabla. La suite ampliada valida UPDATE/DELETE de productos y ventas, integridad de líneas de venta entre sucursal/venta/producto, movimientos de inventario, precios e importaciones, revisión/aprobación/rechazo de solicitudes por Super Admin con auditoría, `search_path` explícito en funciones `SECURITY DEFINER`, roles de prueba sin bypass RLS y privilegios predeterminados de funciones con mínimo privilegio. No afirma probar todas las combinaciones CRUD de las 19 tablas ni todos los triggers de negocio.
 
 La siguiente expansión de cobertura debe priorizar, según el contrato de cada tabla:
 
@@ -105,13 +106,14 @@ Los filtros de `push` incluyen `migrations/**` y `supabase/**`. Los cambios de e
 
 ### Evidencia de CI
 
-- Run: [#178 — PRI Security and Database Tests](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46573627093)
+- Run: [#187 — PRI Security and Database Tests](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46574994138)
 - Resultado: `success`.
 - Diagnóstico: 19 tablas, 61 políticas, 19 triggers.
-- pgTAP: cuatro archivos aprobados, 99 comprobaciones (20 + 12 + 14 + 53).
-- Python tests: paso aprobado.
+- pgTAP: cuatro archivos aprobados, 102 comprobaciones (23 + 12 + 14 + 53).
+- Python: 189 pruebas aprobadas y 28 subpruebas.
 - Docker build de producción: paso aprobado.
 - Docker build PostgreSQL/pgTAP: paso aprobado.
+- La migración de privilegios predeterminados se ejecutó durante la inicialización aislada antes de pgTAP.
 
 La ejecución se realizó en el contexto de validación del PR #45. El PR permanece abierto y en borrador; esta actualización documental no lo fusiona ni cambia su estado.
 
@@ -124,18 +126,21 @@ La ejecución se realizó en el contexto de validación del PR #45. El PR perman
 - No se instaló pgTAP en Supabase de producción.
 - No se ejecutaron migraciones ni cambios de datos en producción.
 - La suite utiliza `service_role` únicamente para simular el canal privilegiado de revisión de solicitudes; no lo utiliza para demostrar aislamiento RLS.
-- El resultado no reemplaza una revisión independiente de políticas, funciones privilegiadas, secretos, autenticación ni pruebas de aceptación con usuarios reales.
+- La migración de endurecimiento está añadida al repositorio y validada en CI aislado; no se ha aplicado a Supabase de producción.
+- El flujo de invitaciones sigue siendo una operación distribuida entre Supabase Auth y PostgreSQL: el correo puede haberse enviado antes de un fallo posterior. PRI ahora informa si la compensación falla, pero no puede retirar un correo ya enviado ni garantizar exclusión mutua entre revisiones concurrentes.
+- El resultado no reemplaza una revisión independiente de políticas, secretos, autenticación ni pruebas de aceptación con usuarios reales.
 
 ## 7. Próximos pasos
 
-1. Revisar escenarios límite y concurrencia de las invitaciones por correo, incluida la recuperación ante fallos parciales entre Auth y la base de datos.
-2. Revisar que el snapshot se regenere de forma controlada cuando cambie el esquema de referencia y que las diferencias se revisen antes de actualizarlo.
-3. Completar la revisión global de seguridad, documentación y aceptación funcional de la Etapa 6.
-4. Mantener el PR #45 abierto y en borrador hasta completar esa revisión; cualquier fusión requiere autorización expresa.
+1. Diseñar una reserva transaccional/estado `processing` para impedir aprobaciones concurrentes de una misma solicitud, con migración y pruebas específicas; definir también recuperación de invitaciones ya enviadas.
+2. Ejecutar aceptación funcional con cuentas de prueba en un entorno de staging aislado, sin usar datos ni credenciales de producción.
+3. Definir el procedimiento reproducible para regenerar y revisar el snapshot cuando cambie el esquema.
+4. Completar revisión final de seguridad y documentación de la Etapa 6.
+5. Mantener el PR #45 abierto y en borrador hasta completar esa revisión; cualquier fusión requiere autorización expresa.
 
 ## 8. Referencias
 
-- [GitHub Actions — ejecución #178](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46573627093)
+- [GitHub Actions — ejecución #187](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46574994138)
 - [Pull request #45](https://github.com/abnerballesteros7/panama-retail-intelligence/pull/45)
 - [Supabase — Testing and linting](https://supabase.com/docs/guides/local-development/cli/testing-and-linting)
 - [Supabase — Testing overview](https://supabase.com/docs/guides/local-development/testing/overview)
@@ -143,4 +148,4 @@ La ejecución se realizó en el contexto de validación del PR #45. El PR perman
 
 ---
 
-**Conclusión:** la reconstrucción de esquema para pruebas es reproducible en CI y las cuatro suites pasan con 99/99 comprobaciones. La ampliación añadió evidencia para UPDATE/DELETE, integridad de líneas de venta, inventario, precios, importaciones y revisión de solicitudes por Super Admin. La Etapa 6 sigue abierta hasta completar la cobertura restante, la revisión documental y la aceptación funcional final.
+**Conclusión:** la reconstrucción de esquema para pruebas es reproducible en CI y las cuatro suites pasan con 102/102 comprobaciones. La ampliación añadió evidencia para UPDATE/DELETE, integridad de líneas de venta, inventario, precios, importaciones, revisión de solicitudes por Super Admin y privilegios predeterminados seguros para futuras funciones. La Etapa 6 sigue abierta hasta completar la cobertura restante, la revisión documental y la aceptación funcional final.
