@@ -1,18 +1,27 @@
-# PRI — Auditoría de preparación para pruebas de base de datos (30-NOV-2026)
+# PRI — Auditoría de preparación y validación automatizada de base de datos (01-DIC-2026)
 
-**Rama de auditoría:** `stage6/database-testing-readiness-audit`  
-**Alcance:** inspección de GitHub y consultas de solo lectura al proyecto Supabase conectado.  
-**Cambios en Supabase:** ninguno. No se instaló pgTAP ni se ejecutó DDL o DML.
+**Rama:** `stage6/database-testing-readiness-audit`  
+**Pull request:** [#45](https://github.com/abnerballesteros7/panama-retail-intelligence/pull/45)  
+**Entorno de validación:** PostgreSQL 17.12 aislado en Docker dentro de GitHub Actions.  
+**Producción Supabase:** sin cambios durante esta implementación y ejecución de pruebas.
 
 ## 1. Resultado ejecutivo
 
-La base conectada tiene **19 tablas públicas**, todas con RLS habilitado, y **61 políticas RLS**. El rol `anon` no tiene grants directos sobre las tablas públicas inspeccionadas.
+La auditoría pasó de identificar un bloqueo de reproducibilidad a disponer de una reconstrucción automatizada y una primera batería pgTAP ejecutada en CI.
 
-La automatización existente es una suite offline de Python más una construcción Docker. No ejecuta pruebas SQL, no levanta una base local de Supabase y no ejecuta pgTAP.
+La ejecución **GitHub Actions #159** terminó con conclusión `success`. En el contenedor aislado, el paso de diagnóstico confirmó:
 
-La matriz documentada de **46/46 comprobaciones** de la Etapa 3 fue una validación transaccional ejecutada directamente en Supabase y revertida con `ROLLBACK`. La evidencia documentada cubre lectura por rol, bloqueos de escritura para Employee/Analyst, actualizaciones permitidas para Manager y aislamiento cross-tenant. No debe confundirse con una suite CRUD automatizada completa ni con cobertura de INSERT/UPDATE/DELETE para todas las tablas.
+- 19 tablas públicas.
+- 61 políticas RLS.
+- 19 triggers no internos.
+- Base de datos: `pri_security_rebuild`.
+- Usuario de diagnóstico: `postgres`.
 
-## 2. Inventario actual del esquema público
+Las cuatro suites pgTAP pasaron: **64/64 comprobaciones**. También finalizaron correctamente la suite Python y la construcción de la imagen Docker de producción.
+
+Este resultado valida la reconstrucción automatizada y los comportamientos cubiertos por las pruebas. No equivale a una auditoría exhaustiva de cada operación CRUD de las 19 tablas ni sustituye la aceptación funcional con cuentas reales de prueba.
+
+## 2. Inventario del esquema reconstruido
 
 | Tabla | Políticas RLS | Observación |
 |---|---:|---|
@@ -33,112 +42,107 @@ La matriz documentada de **46/46 comprobaciones** de la Etapa 3 fue una validaci
 | `roles` | 4 | Roles organizacionales |
 | `sale_items` | 4 | Líneas de tickets |
 | `sales` | 4 | Tickets de venta |
-| `user_access_requests` | 2 | SELECT/INSERT por Owner |
+| `user_access_requests` | 2 | Solicitudes de acceso |
 | `user_supermarket_access` | 4 | Asignaciones de sucursal |
 | **Total** | **61** | **19 tablas** |
 
-Todas las 19 tablas tienen RLS habilitado. Ninguna tiene `FORCE ROW LEVEL SECURITY`. Esto se registra como estado observado; la suite debe probar las solicitudes bajo los roles reales de la aplicación y no asumir que habilitar RLS por sí solo demuestra aislamiento.
+El paso de diagnóstico de CI consultó los catálogos PostgreSQL directamente y devolvió esos recuentos. La suite de humo además comprobó las 19 tablas con RLS habilitado.
 
-Las dos tablas que explican la diferencia con los documentos antiguos son:
+## 3. Estrategia de reconstrucción aislada
 
-- `inventory_movements`, incorporada por `20261130065412_inventory_movement_ledger`.
-- `user_access_requests`, incorporada por `20261130071644_owner_user_access_requests`.
+Se incorporó `tests/database/schema.sql`, un snapshot del esquema utilizado exclusivamente para las pruebas. El Dockerfile `tests/database/Dockerfile` crea una imagen basada en PostgreSQL 17.12 e instala pgTAP y su adaptador para `pg_prove`.
 
-Los documentos anteriores que reportan 17 tablas y 59 políticas necesitan actualizarse cuando exista una base de pruebas reproducible y se cierre la auditoría automatizada.
+La inicialización del contenedor se realiza en este orden:
 
-## 3. Migraciones y reproducibilidad
+1. `00-test-roles.sql`: crea los roles mínimos de prueba, el esquema `auth`, una tabla `auth.users` y una simulación local de `auth.uid()`.
+2. `schema.sql`: restaura el esquema, funciones, políticas, triggers, restricciones y permisos necesarios para las pruebas.
+3. `20-permissions-seed.sql`: carga el catálogo oficial de 20 permisos y sincroniza su secuencia.
 
-Supabase reporta estas ocho migraciones aplicadas:
+No se ejecuta DDL ni DML contra Supabase de producción para iniciar la suite. Tampoco se deben reejecutar sobre el snapshot las ocho migraciones incrementales históricas: el snapshot representa el estado de esquema de referencia para esta batería, no una migración base que deba combinarse con esas migraciones.
 
-1. `20261128043238_pri_ai_global_model_settings`
-2. `20261130031007_move_pri_rls_helpers_to_private_schema`
-3. `20261130040333_owner_org_branch_permissions`
-4. `20261130041005_rls_policy_performance`
-5. `20261130055311_csv_import_file_idempotency`
-6. `20261130060454_atomic_individual_sales_import`
-7. `20261130065412_inventory_movement_ledger`
-8. `20261130071644_owner_user_access_requests`
+## 4. Suites pgTAP incorporadas
 
-El repositorio conserva esas migraciones incrementales bajo `migrations/`. La inspección no encontró `supabase/config.toml` ni un directorio `supabase/migrations/`. Tampoco se encontró en el repositorio una migración base que cree desde cero las tablas principales (`organizations`, `profiles`, `products`, `sales`, etc.).
+| Archivo | Cobertura | Resultado CI #159 |
+|---|---|---:|
+| `001_schema_smoke.sql` | Inventario, RLS, políticas, triggers, restricciones y helpers | 20/20 PASS |
+| `002_multi_tenant_isolation.sql` | Aislamiento entre dos organizaciones y sus Owners | 12/12 PASS |
+| `003_role_permissions.sql` | Matriz de permisos Owner, Manager, Analyst y Employee | 14/14 PASS |
+| `004_table_level_security.sql` | Acceso por tabla, operaciones autorizadas/denegadas, anon, ledger, auditoría y PRI AI settings | 18/18 PASS |
+| **Total** | | **64/64 PASS** |
 
-**Bloqueo técnico:** no es correcto agregar simplemente `supabase test db` a CI y asumir que funcionará. La base local necesita un esquema inicial reproducible. Las ocho migraciones incrementales presuponen objetos preexistentes y no reconstruyen por sí solas la base completa desde cero.
+Los fixtures se crean dentro de transacciones y cada archivo termina con `ROLLBACK`, evitando que los datos sintéticos de una suite persistan en la base de pruebas.
 
-No se debe copiar el esquema actual completo como una migración inicial y después volver a ejecutar sobre él las ocho migraciones incrementales: eso duplicaría cambios y produciría conflictos. Primero hay que definir una estrategia de snapshot/base de pruebas que preserve la historia de migraciones ya aplicada en producción.
+### Límites de cobertura actuales
 
-## 4. Automatización existente
+Las 64 comprobaciones cubren estructura, aislamiento multiempresa, permisos por rol y controles seleccionados a nivel de tabla. No afirman probar todas las combinaciones de SELECT/INSERT/UPDATE/DELETE para cada tabla, todos los triggers de negocio ni todas las restricciones de integridad posibles.
 
-Workflow inspeccionado: `.github/workflows/pri-ai-security-tests.yml`.
+La siguiente expansión de cobertura debe priorizar, según el contrato de cada tabla:
 
-Actualmente ejecuta:
+- UPDATE y DELETE autorizados y denegados para tablas operativas.
+- Falsificación de `supermarket_id`, usuario solicitante y estado.
+- Integridad tenant entre sucursales, productos, ventas y líneas.
+- Comportamiento de `user_access_requests` y su trigger de validación.
+- Restricciones de escritura y lectura de `audit_logs`, `inventory_movements`, `profiles`, `organization_members` y `user_supermarket_access`.
 
-1. Checkout.
-2. Python 3.12.
-3. Instalación de `requirements.txt` y pytest.
-4. `python -m pytest -q`.
-5. `docker build --tag pri:ci .`.
+No se debe asumir que todas las tablas necesitan CRUD completo. Las expectativas deben derivarse de sus grants, políticas, triggers y contrato funcional.
 
-No instala Supabase CLI, no ejecuta `supabase start`, no ejecuta `supabase test db` y no usa pgTAP.
+## 5. Integración continua
 
-**Corrección incorporada en esta rama de auditoría:** el filtro de rutas del evento `push` ahora incluye `migrations/**` y `supabase/**`, por lo que los cambios de esquema y configuración también disparan las comprobaciones offline existentes. Este ajuste corrige la omisión de activación, pero **no agrega todavía pruebas SQL ni pgTAP**.
+Workflow: `.github/workflows/pri-ai-security-tests.yml`.
 
-### Alcance de pruebas Python revisado
+El pipeline ahora ejecuta:
 
-- `tests/test_inventory.py`: validaciones de payload y aritmética de movimientos; no consulta PostgreSQL.
-- `tests/test_user_access_requests.py`: validación de correo, roles y filtros de ámbito con datos en memoria; no consulta RLS.
-- `tests/test_auth_session.py`: sesión y autorización de aplicación con clientes Supabase simulados.
-- `tests/test_pri_ai_*.py` y otros módulos: pruebas offline de componentes de aplicación.
+1. Checkout y configuración de Python 3.12.
+2. Instalación de dependencias y pytest.
+3. `python -m pytest -q`.
+4. Construcción de la imagen Docker de producción.
+5. Construcción de la imagen PostgreSQL/pgTAP de pruebas.
+6. Inicio de una base PostgreSQL aislada.
+7. Diagnóstico de tablas, políticas, triggers y logs de inicialización.
+8. Ejecución secuencial de las cuatro suites pgTAP.
+9. Eliminación del contenedor de pruebas incluso si falla una etapa.
 
-Estas pruebas son útiles y deben conservarse. No sustituyen pruebas RLS ejecutadas en PostgreSQL.
+Los filtros de `push` incluyen `migrations/**` y `supabase/**`. Los cambios de esquema y configuración relevantes disparan las comprobaciones del workflow.
 
-## 5. Estado de extensiones y seguridad observado
+### Evidencia de CI
 
-- pgTAP aparece disponible en el catálogo de extensiones, pero no está instalado en la base conectada.
-- No se instaló pgTAP en producción.
-- No hay grants directos de tablas públicas para `anon`.
-- Las 19 tablas tienen RLS habilitado.
-- Se observaron 61 políticas públicas.
-- Las funciones `SECURITY DEFINER` inspeccionadas no conceden `EXECUTE` a `anon`; los helpers de autorización están en `private` y usan `search_path = ''`.
+- Run: [#159 — PRI Security and Database Tests](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46569004921)
+- Resultado: `success`.
+- Diagnóstico: 19 tablas, 61 políticas, 19 triggers.
+- pgTAP: cuatro archivos aprobados, 64 comprobaciones.
+- Python tests: paso aprobado.
+- Docker build de producción: paso aprobado.
+- Docker build PostgreSQL/pgTAP: paso aprobado.
 
-La ausencia de `FORCE ROW LEVEL SECURITY` no se trata automáticamente como vulnerabilidad: las pruebas deben ejecutar las consultas como `anon` y `authenticated`, nunca como propietario de las tablas o `service_role` cuando se pretenda validar RLS.
+La ejecución se realizó en el contexto de validación del PR #45. El PR permanece abierto y en borrador; esta auditoría no lo fusiona ni cambia su estado.
 
-## 6. Diseño de pruebas requerido
+## 6. Seguridad y límites del entorno
 
-La futura suite pgTAP debe comprobar, por tabla y según su contrato:
+- La base de pruebas es un contenedor PostgreSQL desechable de CI.
+- Los roles `anon`, `authenticated` y `service_role` se simulan para probar grants y RLS.
+- `auth.uid()` lee el claim JWT de la sesión de prueba.
+- Los fixtures se revierten al terminar cada suite.
+- No se instaló pgTAP en Supabase de producción.
+- No se ejecutaron migraciones ni cambios de datos en producción.
+- La suite no utiliza `service_role` para demostrar aislamiento RLS.
+- El resultado no reemplaza una revisión independiente de políticas, funciones privilegiadas, secretos, autenticación ni pruebas de aceptación con usuarios reales.
 
-1. Existencia de tabla, RLS, políticas y grants esperados.
-2. Lectura propia, lectura de la misma organización y denegación cross-tenant.
-3. INSERT permitido y denegado, incluyendo intentos de falsificar tenant, usuario o estado.
-4. UPDATE permitido y denegado, incluyendo intentos de mover una fila a otro tenant.
-5. DELETE permitido y denegado; las tablas append-only o administrativas deben probar explícitamente el rechazo.
-6. Integridad referencial tenant entre sucursal, producto, venta y líneas.
-7. Restricciones especiales:
-   - `audit_logs`: lectura solo Super Admin; escritura por trigger privilegiado.
-   - `inventory_movements`: solo SELECT/INSERT para authenticated; no UPDATE/DELETE directos.
-   - `user_access_requests`: solo SELECT/INSERT para authenticated; trigger fuerza solicitante/estado y valida organización, sucursal y rol.
-   - `pri_ai_settings`: lectura autorizada y UPDATE reservado a Super Admin.
-   - `profiles`, `organization_members` y `user_supermarket_access`: administración de cuentas reservada al Super Admin.
-8. Matriz de roles Owner, Manager, Analyst y Employee.
-9. Contexto anónimo sin grants de tabla.
-10. Fixtures dentro de transacciones revertidas, sin datos persistentes de prueba.
+## 7. Próximos pasos
 
-No se debe asumir que todas las tablas necesitan CRUD completo. Las expectativas deben derivarse de sus grants, políticas, triggers y contrato funcional actual.
-
-## 7. Próximos pasos seguros
-
-1. Obtener un snapshot reproducible del esquema actual sin datos de clientes y diseñar cómo cargarlo en el entorno local de pruebas sin reejecutar migraciones históricas.
-2. Añadir configuración local Supabase y pruebas pgTAP contra ese esquema aislado.
-3. Ejecutar las pruebas localmente con Supabase CLI y verificar que cada archivo revierte sus fixtures.
-4. Integrar Supabase CLI y pgTAP en GitHub Actions; la activación por cambios en `migrations/**` y `supabase/**` ya quedó corregida en esta rama, pero falta incorporar la ejecución de pruebas SQL.
-5. Mantener separadas las pruebas offline Python, las pruebas SQL locales y la aceptación manual con cuentas reales de prueba.
-6. Actualizar los documentos de seguridad y cierre con los resultados verificables.
+1. Ampliar la matriz de pruebas de tabla para cubrir las operaciones y restricciones que aún no están verificadas.
+2. Añadir pruebas específicas para triggers y flujos de solicitudes de acceso de Owners.
+3. Revisar que el snapshot se regenere de forma controlada cuando cambie el esquema de referencia y que las diferencias se revisen antes de actualizarlo.
+4. Actualizar los documentos de cierre de seguridad con los límites y resultados de esta ejecución.
+5. Mantener el PR #45 abierto y en borrador hasta completar la revisión global de la Etapa 6 y recibir autorización expresa para cualquier fusión.
 
 ## 8. Referencias
 
+- [GitHub Actions — ejecución #159](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46569004921)
+- [Pull request #45](https://github.com/abnerballesteros7/panama-retail-intelligence/pull/45)
 - [Supabase — Testing and linting](https://supabase.com/docs/guides/local-development/cli/testing-and-linting)
 - [Supabase — Testing overview](https://supabase.com/docs/guides/local-development/testing/overview)
 - [Supabase — pgTAP](https://supabase.com/docs/guides/database/extensions/pgtap)
-- [Supabase — CLI supabase test db](https://supabase.com/docs/reference/cli/supabase-test-db)
 
 ---
 
-**Conclusión:** PRI ya tiene una base RLS activa y pruebas transaccionales manuales importantes. El siguiente trabajo no es instalar pgTAP en producción: es hacer reproducible el esquema para que la suite SQL corra de forma aislada y automática sin poner en riesgo los datos de clientes.
+**Conclusión:** la reconstrucción de esquema para pruebas ya es reproducible en CI y las cuatro suites iniciales pasan con 64/64 comprobaciones. La auditoría automatizada avanzó sustancialmente, pero la Etapa 6 sigue abierta hasta ampliar la cobertura pendiente, actualizar la documentación restante y completar la revisión final.
