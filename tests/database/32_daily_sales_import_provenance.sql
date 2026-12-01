@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(16);
+SELECT plan(18);
 
 INSERT INTO auth.users (id, email)
 VALUES
@@ -163,6 +163,24 @@ SELECT throws_ok(
     '42501',
     NULL,
     'Authenticated cannot delete immutable provenance rows'
+);
+
+SELECT throws_ok(
+    $UPDATE public.csv_imports
+         SET coverage_start = DATE '2026-11-30'
+       WHERE id = 970001 AND supermarket_id = 970001$,
+    '42501',
+    NULL,
+    'Uploader-declared coverage start cannot be rewritten after import creation'
+);
+
+SELECT throws_ok(
+    $UPDATE public.csv_imports
+         SET coverage_end = DATE '2026-12-03'
+       WHERE id = 970001 AND supermarket_id = 970001$,
+    '42501',
+    NULL,
+    'Uploader-declared coverage end cannot be rewritten after import creation'
 );
 
 UPDATE public.csv_imports
