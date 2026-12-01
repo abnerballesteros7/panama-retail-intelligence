@@ -36,3 +36,8 @@ migrations/
 # Local logs and generated reports
 *.log
 reports/
+
+# Include database security tests in the dedicated test image
+!tests/
+!tests/database/
+!tests/database/**

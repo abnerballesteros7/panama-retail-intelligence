@@ -1,0 +1,134 @@
+BEGIN;
+
+SELECT plan(20);
+
+SELECT is(
+  (SELECT count(*)::int FROM pg_tables WHERE schemaname = 'public'),
+  19,
+  'PRI contiene las 19 tablas esperadas'
+);
+
+SELECT is(
+  (SELECT count(*)::int FROM pg_policies WHERE schemaname = 'public'),
+  61,
+  'PRI conserva las 61 politicas RLS'
+);
+
+SELECT is(
+  (SELECT count(*)::int FROM pg_trigger WHERE NOT tgisinternal),
+  19,
+  'PRI conserva los 19 triggers'
+);
+
+SELECT is(
+  (SELECT count(*)::int FROM pg_constraint c
+   JOIN pg_namespace n ON n.oid = c.connamespace
+   WHERE n.nspname = 'public' AND c.contype <> 'n'),
+  93,
+  'PRI conserva las 93 restricciones distintas de NOT NULL'
+);
+
+SELECT is(
+  (SELECT count(*)::int
+   FROM pg_attribute a
+   JOIN pg_class c ON c.oid = a.attrelid
+   JOIN pg_namespace n ON n.oid = c.relnamespace
+   WHERE n.nspname IN ('public','auth')
+     AND c.relkind IN ('r','p')
+     AND a.attnum > 0
+     AND NOT a.attisdropped
+     AND a.attnotnull),
+  111,
+  'PRI conserva las 111 columnas NOT NULL'
+);
+
+SELECT is(
+  (SELECT count(*)::int FROM pg_class
+   WHERE relkind = 'r'
+     AND relnamespace = 'public'::regnamespace
+     AND relrowsecurity),
+  19,
+  'Las 19 tablas tienen RLS habilitado'
+);
+
+SELECT ok(
+  NOT EXISTS (
+    SELECT 1 FROM pg_tables t
+    WHERE t.schemaname = 'public'
+      AND NOT EXISTS (
+        SELECT 1 FROM pg_class c
+        WHERE c.relname = t.tablename
+          AND c.relnamespace = 'public'::regnamespace
+          AND c.relrowsecurity
+      )
+  ),
+  'No existen tablas publicas sin RLS'
+);
+
+SELECT ok(to_regprocedure('auth.uid()') IS NOT NULL,
+  'Existe auth.uid()');
+
+SELECT ok(to_regprocedure('private.is_super_admin()') IS NOT NULL,
+  'Existe private.is_super_admin()');
+
+SELECT ok(to_regprocedure('private.can_access_supermarket(bigint)') IS NOT NULL,
+  'Existe private.can_access_supermarket(bigint)');
+
+SELECT ok(to_regprocedure('private.can_manage_org(bigint)') IS NOT NULL,
+  'Existe private.can_manage_org(bigint)');
+
+SELECT ok(to_regprocedure('private.has_permission(bigint,text)') IS NOT NULL,
+  'Existe private.has_permission(bigint,text)');
+
+SELECT ok(to_regprocedure('private.has_org_permission(bigint,text)') IS NOT NULL,
+  'Existe private.has_org_permission(bigint,text)');
+
+SELECT ok(to_regprocedure('private.current_user_role()') IS NOT NULL,
+  'Existe private.current_user_role()');
+
+SELECT ok(
+  (SELECT prosecdef FROM pg_proc
+   WHERE oid = 'private.can_manage_org(bigint)'::regprocedure),
+  'can_manage_org utiliza SECURITY DEFINER'
+);
+
+SELECT ok(
+  (SELECT prosecdef FROM pg_proc
+   WHERE oid = 'private.is_super_admin()'::regprocedure),
+  'is_super_admin utiliza SECURITY DEFINER'
+);
+
+SELECT ok(
+  EXISTS (
+    SELECT 1 FROM pg_trigger
+    WHERE tgname = 'trg_pri_default_roles'
+      AND NOT tgisinternal
+  ),
+  'Existe el trigger de roles predeterminados'
+);
+
+SELECT ok(
+  EXISTS (
+    SELECT 1 FROM pg_trigger
+    WHERE tgname = 'trg_sync_organization_member_role'
+      AND NOT tgisinternal
+  ),
+  'Existe el trigger de sincronizacion de roles'
+);
+
+SELECT is(
+  set_config('request.jwt.claim.sub',
+    '25365789-46e6-4cd4-b5b0-e8b893e05cc5', true)::text,
+  '25365789-46e6-4cd4-b5b0-e8b893e05cc5',
+  'Se puede establecer el contexto JWT local'
+);
+
+SELECT is(
+  auth.uid(),
+  '25365789-46e6-4cd4-b5b0-e8b893e05cc5'::uuid,
+  'auth.uid() devuelve el usuario del contexto JWT'
+);
+
+SELECT * FROM finish();
+
+ROLLBACK;

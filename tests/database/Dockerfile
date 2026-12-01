@@ -1,0 +1,12 @@
+FROM postgres:17.12
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        postgresql-17-pgtap \
+        libtap-parser-sourcehandler-pgtap-perl \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY tests/database/00-test-roles.sql /docker-entrypoint-initdb.d/00-test-roles.sql
+COPY tests/database/schema.sql /docker-entrypoint-initdb.d/10-schema.sql
+COPY tests/database/001_schema_smoke.sql /tests/001_schema_smoke.sql
+COPY tests/database/002_multi_tenant_isolation.sql /tests/002_multi_tenant_isolation.sql

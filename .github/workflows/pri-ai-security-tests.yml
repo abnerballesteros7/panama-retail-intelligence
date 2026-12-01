@@ -1,4 +1,4 @@
-name: PRI AI Security Tests
+name: PRI Security and Database Tests
 
 on:
   push:
@@ -34,9 +34,9 @@ permissions:
 
 jobs:
   security-tests:
-    name: Offline security tests
+    name: Python, PostgreSQL and pgTAP
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
 
     steps:
       - name: Checkout repository
@@ -54,8 +54,44 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt pytest
 
-      - name: Run complete automated test suite
+      - name: Run Python test suite
         run: python -m pytest -q
 
       - name: Build production container image
         run: docker build --tag pri:ci .
+
+      - name: Build PostgreSQL 17 database test image
+        run: docker build -f tests/database/Dockerfile -t pri-db-tests:ci .
+
+      - name: Start isolated PostgreSQL database
+        run: |
+          docker run -d \
+            --name pri-db-tests \
+            -e POSTGRES_PASSWORD=pri_ci_local_only \
+            -e POSTGRES_DB=pri_security_rebuild \
+            pri-db-tests:ci
+
+      - name: Wait for PostgreSQL initialization
+        run: |
+          for attempt in $(seq 1 30); do
+            if docker exec pri-db-tests pg_isready -U postgres -d pri_security_rebuild; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs pri-db-tests
+          exit 1
+
+      - name: Run pgTAP database tests
+        run: |
+          docker exec pri-db-tests \
+            pg_prove -U postgres -d pri_security_rebuild \
+            /tests/001_schema_smoke.sql
+
+          docker exec pri-db-tests \
+            pg_prove -U postgres -d pri_security_rebuild \
+            /tests/002_multi_tenant_isolation.sql
+
+      - name: Remove database test container
+        if: always()
+        run: docker rm -f pri-db-tests || true
