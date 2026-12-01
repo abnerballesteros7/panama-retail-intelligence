@@ -282,7 +282,7 @@ SELECT lives_ok(
            auth.uid(), 'Calendar source reviewed', content_sha256
       FROM public.operational_evidence_batches
      WHERE content_sha256 = repeat('b', 64)$$,
-    'Owner can approve a different user's pending batch'
+    'Owner can approve a different user''s pending batch'
 );
 
 SELECT is(
