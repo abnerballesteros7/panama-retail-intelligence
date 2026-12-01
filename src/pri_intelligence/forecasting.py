@@ -8,7 +8,7 @@ zero sales.
 """
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from math import isfinite
 from statistics import fmean
 from typing import Any
@@ -32,8 +32,8 @@ def _positive_id(value: Any, field: str) -> int:
 
 
 def _parse_day(value: Any) -> date:
-    if isinstance(value, date) and not isinstance(value, type(date.min)):
-        # datetime is a date subclass; reject it because this contract is daily.
+    # datetime subclasses date, so reject it explicitly before accepting date.
+    if isinstance(value, datetime):
         raise ForecastInputError("sale_date debe ser una fecha diaria sin hora.")
     if isinstance(value, date):
         return value
