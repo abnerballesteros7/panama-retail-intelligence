@@ -42,16 +42,23 @@ BEGIN
 
     IF p_organization_id IS NULL
        OR p_supermarket_id IS NULL
+       OR p_evidence_kind IS NULL
        OR p_evidence_kind NOT IN ('branch_calendar', 'product_assortment')
        OR p_source_category IS NULL
-       OR char_length(btrim(p_source_category)) NOT BETWEEN 1 AND 80
+       OR p_source_category NOT IN (
+           'branch_manager_attestation', 'pos_calendar_export',
+           'erp_calendar_export', 'supplier_catalog_export',
+           'other_documented_source'
+       )
        OR p_content_sha256 IS NULL
        OR p_content_sha256 !~ '^[0-9a-f]{64}$'
        OR p_byte_size IS NULL
        OR p_byte_size <= 0
+       OR p_byte_size > 5242880
        OR p_coverage_start IS NULL
        OR p_coverage_end IS NULL
-       OR p_coverage_end < p_coverage_start THEN
+       OR p_coverage_end < p_coverage_start
+       OR (p_coverage_end - p_coverage_start) > 36524 THEN
         RAISE EXCEPTION 'Invalid operational evidence batch metadata'
             USING ERRCODE = '23514';
     END IF;
@@ -87,6 +94,8 @@ BEGIN
                OR item.operating_status NOT IN (
                    'expected_reporting_day', 'confirmed_closed'
                )
+               OR item.source_reference IS NULL
+               OR char_length(btrim(item.source_reference)) = 0
                OR item.source_row_number IS NOT NULL
                   AND item.source_row_number <= 0
         ) THEN
@@ -117,6 +126,8 @@ BEGIN
                OR item.effective_end < item.effective_start
                OR item.effective_start < p_coverage_start
                OR item.effective_end > p_coverage_end
+               OR item.source_reference IS NULL
+               OR char_length(btrim(item.source_reference)) = 0
                OR item.source_row_number IS NOT NULL
                   AND item.source_row_number <= 0
         ) THEN
@@ -150,7 +161,7 @@ BEGIN
         p_byte_size,
         p_coverage_start,
         p_coverage_end,
-        'pri-evidence-csv-v1',
+        'pri-evidence-submission-v1',
         v_actor
     )
     RETURNING id INTO v_batch_id;
@@ -234,6 +245,24 @@ BEGIN
                  )
            ) THEN
             RAISE EXCEPTION 'Assortment evidence must cover every product in the selected branch catalog'
+                USING ERRCODE = '23514';
+        END IF;
+
+        IF EXISTS (
+            SELECT 1
+            FROM (
+                SELECT
+                    e.product_id,
+                    e.effective_start,
+                    lag(e.effective_end) OVER (
+                        PARTITION BY e.product_id ORDER BY e.effective_start
+                    ) AS previous_end
+                FROM public.branch_product_assortment_evidence e
+                WHERE e.batch_id = v_batch_id
+            ) ordered_intervals
+            WHERE ordered_intervals.previous_end >= ordered_intervals.effective_start
+        ) THEN
+            RAISE EXCEPTION 'Assortment intervals must not overlap for a product'
                 USING ERRCODE = '23514';
         END IF;
 
