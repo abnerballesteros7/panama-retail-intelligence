@@ -156,19 +156,20 @@ def _predict(model: str, training_values: list[float], horizon: int) -> list[flo
 
 
 def _error_metrics(actual: list[float], predicted: list[float]) -> dict[str, Any]:
+    """Summarize accuracy and signed forecast bias over the same observations."""
     if not actual or len(actual) != len(predicted):
         raise ForecastInputError("No se pueden calcular métricas con períodos vacíos o desiguales.")
-    absolute_errors = [abs(a - p) for a, p in zip(actual, predicted)]
-    mae = fmean(absolute_errors)
+    errors = [prediction - observed for observed, prediction in zip(actual, predicted)]
+    absolute_errors = [abs(error) for error in errors]
     actual_total = sum(actual)
-    wape = (
-        sum(absolute_errors) / actual_total
-        if actual_total > 0
-        else None
-    )
+    wape = sum(absolute_errors) / actual_total if actual_total > 0 else None
+    bias = fmean(errors)
+    bias_pct = sum(errors) / actual_total if actual_total > 0 else None
     return {
-        "mae": round(mae, 4),
+        "mae": round(fmean(absolute_errors), 4),
         "wape": round(wape, 6) if wape is not None else None,
+        "bias_units_per_day": round(bias, 4),
+        "bias_pct": round(bias_pct, 6) if bias_pct is not None else None,
         "observations": len(actual),
     }
 
