@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(53);
+SELECT plan(55);
 
 -- =========================================================
 -- FIXTURES: una organización con cuatro roles y otra sucursal
@@ -609,6 +609,26 @@ SELECT is(
 -- El service_role es el canal exclusivo de la aplicación para registrar
 -- decisiones del Super Admin después de validar su sesión en Python.
 SET LOCAL ROLE service_role;
+SELECT set_config('request.jwt.claim.role', 'service_role', true);
+
+SELECT is(
+    public.claim_user_access_request(
+        (SELECT id FROM public.user_access_requests
+          WHERE email = 'nuevo.empleado@example.com'
+            AND status = 'pending')
+    ),
+    true,
+    'El flujo privilegiado reclama atómicamente una solicitud pendiente'
+);
+
+SELECT is(
+    public.claim_user_access_request(
+        (SELECT id FROM public.user_access_requests
+          WHERE email = 'nuevo.empleado@example.com')
+    ),
+    false,
+    'Una segunda aprobación no puede reclamar una solicitud ya procesada'
+);
 
 WITH changed AS (
     UPDATE public.user_access_requests
@@ -618,7 +638,7 @@ WITH changed AS (
            review_note = 'Aprobada en prueba aislada',
            processed_auth_user_id = '94000000-0000-0000-0000-000000000005'
      WHERE email = 'nuevo.empleado@example.com'
-       AND status = 'pending'
+       AND status = 'processing'
     RETURNING id
 )
 SELECT is(
