@@ -8,6 +8,7 @@ import pandas as pd
 from src.imports import (
     _execute_import,
     _write_individual_sales,
+    _write_daily_sales_with_provenance,
     _duplicate_import_result,
     normalize_headers,
     parse_csv_bytes,
@@ -177,6 +178,104 @@ class ImportValidationTests(unittest.TestCase):
         self.assertEqual(len(errors), 1)
         supabase.rpc.assert_not_called()
 
+
+
+class DailySalesProvenanceTests(unittest.TestCase):
+    def test_daily_sales_rpc_persists_explicit_zero_and_row_provenance(self):
+        supabase = Mock()
+        supabase.rpc.return_value.execute.return_value = SimpleNamespace(
+            data={"accepted": True, "import_id": 72}
+        )
+        records = [{
+            "row_number": 4,
+            "values": {
+                "sku": "A-1",
+                "sale_date": "2026-12-01",
+                "quantity_sold": "0",
+                "total_amount": "0",
+            },
+        }]
+        processed, errors = _write_daily_sales_with_provenance(
+            supabase, 72, 11, records, {"a-1": 101}
+        )
+        self.assertEqual(processed, 1)
+        self.assertEqual(errors, [])
+        supabase.rpc.assert_called_once()
+        name, args = supabase.rpc.call_args.args
+        self.assertEqual(name, "pri_import_daily_sales_observation")
+        self.assertEqual(args["p_import_id"], 72)
+        self.assertEqual(args["p_supermarket_id"], 11)
+        self.assertEqual(args["p_product_id"], 101)
+        self.assertEqual(args["p_quantity_sold"], "0")
+        self.assertEqual(args["p_total_amount"], "0")
+        self.assertEqual(args["p_source_row_number"], 4)
+
+    def test_daily_sales_missing_sku_is_not_sent_to_rpc(self):
+        supabase = Mock()
+        processed, errors = _write_daily_sales_with_provenance(
+            supabase, 72, 11,
+            [{"row_number": 2, "values": {"sku": "MISSING"}}],
+            {},
+        )
+        self.assertEqual(processed, 0)
+        self.assertEqual(len(errors), 1)
+        supabase.rpc.assert_not_called()
+
+    def test_daily_sales_rpc_failure_is_reported_for_that_row(self):
+        supabase = Mock()
+        supabase.rpc.return_value.execute.side_effect = RuntimeError("duplicate")
+        processed, errors = _write_daily_sales_with_provenance(
+            supabase, 72, 11,
+            [{
+                "row_number": 8,
+                "values": {
+                    "sku": "A-1",
+                    "sale_date": "2026-12-01",
+                    "quantity_sold": "1",
+                    "total_amount": "2",
+                },
+            }],
+            {"a-1": 101},
+        )
+        self.assertEqual(processed, 0)
+        self.assertEqual(errors[0]["row"], 8)
+
+
+class ImportCoveragePeriodTests(unittest.TestCase):
+    def test_daily_sales_import_requires_declared_period(self):
+        with self.assertRaisesRegex(ValueError, "declarar el período"):
+            _execute_import(
+                Mock(), {"user_id": "test-user"}, 11, "sales.csv",
+                "daily_sales", [], [],
+            )
+
+    def test_daily_sales_import_rejects_row_outside_declared_period(self):
+        with self.assertRaisesRegex(ValueError, "fuera del período"):
+            _execute_import(
+                Mock(), {"user_id": "test-user"}, 11, "sales.csv",
+                "daily_sales",
+                [{
+                    "row_number": 2,
+                    "values": {
+                        "sku": "A-1",
+                        "sale_date": "2026-12-02",
+                        "quantity_sold": "1",
+                        "total_amount": "2",
+                    },
+                }],
+                [],
+                coverage_start="2026-12-01",
+                coverage_end="2026-12-01",
+            )
+
+    def test_daily_sales_import_rejects_period_over_366_days(self):
+        with self.assertRaisesRegex(ValueError, "no superar 366 días"):
+            _execute_import(
+                Mock(), {"user_id": "test-user"}, 11, "sales.csv",
+                "daily_sales", [], [],
+                coverage_start="2025-01-01",
+                coverage_end="2026-01-02",
+            )
 
 
 class ImportIdempotencyTests(unittest.TestCase):
