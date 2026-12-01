@@ -28,19 +28,21 @@ GRANT USAGE ON SCHEMA auth TO anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION auth.uid()
 TO anon, authenticated, service_role;
 
--- Simulación local de auth.role() para probar RPCs restringidas a service_role.
-CREATE FUNCTION auth.role()
-RETURNS text
+-- Simulación local de auth.jwt() para validar claims de rol en RPCs.
+CREATE FUNCTION auth.jwt()
+RETURNS jsonb
 LANGUAGE sql
 STABLE
-AS $$
-    SELECT nullif(
-        current_setting('request.jwt.claim.role', true),
-        ''
+AS $
+    SELECT jsonb_build_object(
+        'role', nullif(
+            current_setting('request.jwt.claim.role', true),
+            ''
+        )
     );
-$$;
+$;
 
-GRANT EXECUTE ON FUNCTION auth.role()
+GRANT EXECUTE ON FUNCTION auth.jwt()
 TO anon, authenticated, service_role;
 GRANT SELECT ON auth.users TO authenticated, service_role;
 -- El rol privilegiado simula la creación de cuentas Auth en las pruebas aisladas.
