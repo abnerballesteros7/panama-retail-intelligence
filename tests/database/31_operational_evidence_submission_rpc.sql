@@ -144,7 +144,7 @@ SELECT set_config(
 );
 
 SELECT lives_ok(
-    $SELECT public.submit_operational_evidence_batch(
+    $$SELECT public.submit_operational_evidence_batch(
         960001, 960001, 'branch_calendar', 'branch_manager_attestation',
         'Corrected December operating calendar', 'calendar-correction.csv',
         repeat('3', 64), 132, DATE '2026-12-01', DATE '2026-12-02',
@@ -155,7 +155,7 @@ SELECT lives_ok(
         '[]'::jsonb,
         (SELECT id FROM public.operational_evidence_batches
           WHERE content_sha256 = repeat('a', 64))
-    )$,
+    )$$,
     'Manager can submit a corrected immutable version of approved evidence'
 );
 
