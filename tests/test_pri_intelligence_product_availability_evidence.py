@@ -3,6 +3,7 @@ from types import SimpleNamespace
 import unittest
 
 from src.pri_intelligence.product_availability_evidence import (
+    SUBMISSION_CONTRACT_VERSION,
     ProductAvailabilityEvidenceError,
     build_approved_product_availability_contract,
     load_approved_product_availability_contract,
@@ -150,6 +151,9 @@ def principal():
 
 
 class ProductAvailabilityEvidenceTests(unittest.TestCase):
+    def test_submission_contract_version_matches_database_rpc(self):
+        self.assertEqual(SUBMISSION_CONTRACT_VERSION, "pri-availability-submission-v1")
+
     def test_builds_classification_from_approved_interval(self):
         result = build()
         self.assertEqual(result["status"], "availability_classified")
