@@ -1,10 +1,11 @@
-name: PRI AI Security Tests
+name: PRI Security and Database Tests
 
 on:
   push:
     branches:
       - main
       - infra/azure-container-prep
+      - 'stage6/**'
     paths:
       - "src/pri_ai_core/**"
       - "src/workspace.py"
@@ -16,6 +17,8 @@ on:
       - "src/supabase_client.py"
       - "dashboard.py"
       - "tests/**"
+      - "migrations/**"
+      - "supabase/**"
       - "requirements.txt"
       - "Dockerfile"
       - ".dockerignore"
@@ -32,9 +35,9 @@ permissions:
 
 jobs:
   security-tests:
-    name: Offline security tests
+    name: Python, PostgreSQL and pgTAP
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
 
     steps:
       - name: Checkout repository
@@ -52,8 +55,82 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt pytest
 
-      - name: Run complete automated test suite
+      - name: Run Python test suite
         run: python -m pytest -q
 
       - name: Build production container image
         run: docker build --tag pri:ci .
+
+      - name: Build PostgreSQL 17 database test image
+        run: docker build -f tests/database/Dockerfile -t pri-db-tests:ci .
+
+      - name: Start isolated PostgreSQL database
+        run: |
+          docker run -d \
+            --name pri-db-tests \
+            -e POSTGRES_PASSWORD=pri_ci_local_only \
+            -e POSTGRES_DB=pri_security_rebuild \
+            pri-db-tests:ci
+
+      - name: Wait for PostgreSQL initialization
+        run: |
+          for attempt in $(seq 1 30); do
+            if docker exec pri-db-tests pg_isready -U postgres -d pri_security_rebuild; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs pri-db-tests
+          exit 1
+
+      - name: Diagnose restored database schema
+        run: |
+          docker logs pri-db-tests
+          docker exec pri-db-tests psql -U postgres -d pri_security_rebuild -c "
+            SELECT current_database() AS database,
+                   current_user AS connected_as,
+                   current_setting('search_path') AS search_path;
+            SELECT count(*) AS ordinary_tables
+              FROM pg_tables
+             WHERE schemaname = 'public';
+            SELECT count(*) AS public_policies
+              FROM pg_policies
+             WHERE schemaname = 'public';
+            SELECT count(*) AS non_internal_triggers
+              FROM pg_trigger
+             WHERE NOT tgisinternal;
+            SELECT schemaname, tablename
+              FROM pg_tables
+             WHERE schemaname = 'public'
+             ORDER BY tablename;
+          "
+
+      - name: Run pgTAP database tests
+        run: |
+          docker exec pri-db-tests \
+            pg_prove -U postgres -d pri_security_rebuild \
+            /tests/001_schema_smoke.sql
+
+          docker exec pri-db-tests \
+            pg_prove -U postgres -d pri_security_rebuild \
+            /tests/002_multi_tenant_isolation.sql
+
+          docker exec pri-db-tests \
+            pg_prove -U postgres -d pri_security_rebuild \
+            /tests/003_role_permissions.sql
+
+          docker exec pri-db-tests \
+            pg_prove -U postgres -d pri_security_rebuild \
+            /tests/004_table_level_security.sql
+
+          docker exec pri-db-tests \
+            pg_prove -U postgres -d pri_security_rebuild \
+            /tests/005_sales_import_integrity.sql
+
+          docker exec pri-db-tests \
+            pg_prove -U postgres -d pri_security_rebuild \
+            /tests/006_owner_organization_boundaries.sql
+
+      - name: Remove database test container
+        if: always()
+        run: docker rm -f pri-db-tests || true

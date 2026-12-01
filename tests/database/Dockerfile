@@ -1,0 +1,24 @@
+FROM postgres:17.12
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        postgresql-17-pgtap \
+        libtap-parser-sourcehandler-pgtap-perl \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY tests/database/00-test-roles.sql /docker-entrypoint-initdb.d/00-test-roles.sql
+COPY tests/database/schema.sql /docker-entrypoint-initdb.d/10-schema.sql
+COPY tests/database/20-permissions-seed.sql /docker-entrypoint-initdb.d/20-permissions-seed.sql
+COPY migrations/20261201000000_harden_public_function_default_privileges.sql /docker-entrypoint-initdb.d/30-function-default-privileges.sql
+COPY migrations/20261201010000_atomic_access_request_claim.sql /docker-entrypoint-initdb.d/40-atomic-access-request-claim.sql
+COPY migrations/20261201020000_safe_access_request_recovery.sql /docker-entrypoint-initdb.d/50-safe-access-request-recovery.sql
+COPY migrations/20261201030000_revoke_anon_sequence_privileges.sql /docker-entrypoint-initdb.d/60-revoke-anon-sequence-privileges.sql
+COPY migrations/20261201040000_harden_public_table_default_privileges.sql /docker-entrypoint-initdb.d/70-table-default-privileges.sql
+
+COPY tests/database/001_schema_smoke.sql /tests/001_schema_smoke.sql
+COPY tests/database/002_multi_tenant_isolation.sql /tests/002_multi_tenant_isolation.sql
+COPY tests/database/003_role_permissions.sql /tests/003_role_permissions.sql
+COPY tests/database/004_table_level_security.sql /tests/004_table_level_security.sql
+COPY tests/database/005_sales_import_integrity.sql /tests/005_sales_import_integrity.sql
+
+COPY tests/database/006_owner_organization_boundaries.sql /tests/006_owner_organization_boundaries.sql

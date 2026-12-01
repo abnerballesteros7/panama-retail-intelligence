@@ -173,6 +173,7 @@ def render_owner_access_requests(supabase, principal: dict[str, Any]) -> None:
         rows = []
         status_labels = {
             "pending": "Pendiente de revisión",
+            "processing": "En proceso · requiere verificación si queda bloqueada",
             "approved": "Aprobada · invitación enviada",
             "rejected": "Rechazada",
         }
@@ -204,7 +205,9 @@ def _auth_user_id(invitation: Any) -> str:
     return str(getattr(user, "id", "") or "")
 
 
-def _rollback_invited_user(admin, user_id: str) -> None:
+def _rollback_invited_user(admin, user_id: str) -> list[str]:
+    """Best-effort compensation; return every resource that could not be removed."""
+    failures = []
     for table, column in (
         ("user_supermarket_access", "user_id"),
         ("organization_members", "user_id"),
@@ -212,12 +215,13 @@ def _rollback_invited_user(admin, user_id: str) -> None:
     ):
         try:
             admin.table(table).delete().eq(column, user_id).execute()
-        except Exception:
-            pass
+        except Exception as error:
+            failures.append(f"{table} ({type(error).__name__})")
     try:
         admin.auth.admin.delete_user(user_id)
-    except Exception:
-        pass
+    except Exception as error:
+        failures.append(f"Supabase Auth ({type(error).__name__})")
+    return failures
 
 
 def _reviewer_id(supabase) -> str:
@@ -253,6 +257,9 @@ def _approve_request(
     auth_users: list[Any],
     redirect_url: str,
 ) -> str:
+    if request.get("status") != "pending":
+        raise ValueError("La solicitud ya no está pendiente y no puede aprobarse.")
+
     request_id = int(request["id"])
     organization_id = int(request["organization_id"])
     branch_id = int(request["branch_id"])
@@ -310,8 +317,23 @@ def _approve_request(
 
     role = role_rows[0]
     reviewer_id = _reviewer_id(supabase)
+    claim = admin.rpc(
+        "claim_user_access_request",
+        {"p_request_id": request_id},
+    ).execute()
+    if getattr(claim, "data", None) is not True:
+        raise ValueError(
+            "La solicitud ya fue reclamada o procesada por otra sesión. "
+            "No se enviará otra invitación."
+        )
+
     new_user_id = ""
+    invitation_attempted = False
     try:
+        # From this point, a network error may have an ambiguous outcome:
+        # the provider could have sent the email even if no response arrived.
+        # Keep the request locked for manual reconciliation in that case.
+        invitation_attempted = True
         invitation = admin.auth.admin.invite_user_by_email(
             email,
             options={
@@ -355,7 +377,7 @@ def _approve_request(
                 "processed_auth_user_id": new_user_id,
             })
             .eq("id", request_id)
-            .eq("status", "pending")
+            .eq("status", "processing")
             .select("id")
             .execute()
             .data or []
@@ -365,10 +387,55 @@ def _approve_request(
                 "La solicitud dejó de estar pendiente; se revirtió la cuenta creada."
             )
         return new_user_id
-    except Exception:
+    except Exception as error:
         if new_user_id:
-            _rollback_invited_user(admin, new_user_id)
+            rollback_failures = _rollback_invited_user(admin, new_user_id)
+            if rollback_failures:
+                raise RuntimeError(
+                    "La aprobación falló y la reversión quedó incompleta. "
+                    "La solicitud permanece bloqueada en processing. "
+                    "Requiere revisión manual de: "
+                    + ", ".join(rollback_failures)
+                    + ". No reenvíes la invitación hasta verificar la cuenta."
+                ) from error
+        if not invitation_attempted:
+            try:
+                admin.table("user_access_requests").update({
+                    "status": "pending",
+                }).eq("id", request_id).eq("status", "processing").execute()
+            except Exception as release_error:
+                raise RuntimeError(
+                    "La aprobación falló y no se pudo liberar la reserva "
+                    "de la solicitud. Requiere revisión manual."
+                ) from release_error
+        else:
+            raise RuntimeError(
+                "La invitación pudo haberse enviado, pero el proceso no "
+                "terminó de forma confirmada. La solicitud permanece en "
+                "processing para evitar una segunda invitación. Verifica "
+                "Supabase Auth y los accesos antes de resolverla manualmente."
+            ) from error
         raise
+
+
+def _reject_request(admin, supabase, request_id: int, review_note: str = "") -> bool:
+    """Reject one pending request after verifying the active Super Admin session."""
+    reviewer_id = _reviewer_id(supabase)
+    updated = (
+        admin.table("user_access_requests")
+        .update({
+            "status": "rejected",
+            "reviewed_by": reviewer_id,
+            "reviewed_at": datetime.now(timezone.utc).isoformat(),
+            "review_note": str(review_note or "").strip() or "Solicitud rechazada.",
+        })
+        .eq("id", int(request_id))
+        .eq("status", "pending")
+        .select("id")
+        .execute()
+        .data or []
+    )
+    return bool(updated)
 
 
 def render_admin_access_requests(
@@ -388,7 +455,7 @@ def render_admin_access_requests(
         requests = (
             admin.table("user_access_requests")
             .select("*")
-            .eq("status", "pending")
+            .in_("status", ["pending", "processing"])
             .order("created_at")
             .execute()
             .data or []
@@ -403,6 +470,44 @@ def render_admin_access_requests(
 
     for request in requests:
         request_id = int(request["id"])
+        if request.get("status") == "processing":
+            with st.container(border=True):
+                st.warning(
+                    f"Solicitud #{request_id} de {request.get('email') or 'correo desconocido'} "
+                    "está en proceso y no admite otra aprobación."
+                )
+                st.caption(
+                    "Verifica Supabase Auth, el perfil, la membresía y el acceso a la sucursal. "
+                    "No reenvíes la invitación mientras no confirmes si el correo anterior salió "
+                    "y si la cuenta ya existe."
+                )
+                if st.button(
+                    "Devolver a pendientes solo si no existe cuenta Auth",
+                    key=f"pri_recover_access_request_{request_id}",
+                    use_container_width=True,
+                ):
+                    try:
+                        recovered = admin.rpc(
+                            "reopen_user_access_request_if_no_auth_user",
+                            {"p_request_id": request_id},
+                        ).execute()
+                        if getattr(recovered, "data", None) is True:
+                            st.success(
+                                "No existe una cuenta Auth para ese correo. "
+                                "La solicitud volvió a pendientes y puede revisarse otra vez."
+                            )
+                            st.rerun()
+                        else:
+                            st.warning(
+                                "La solicitud sigue bloqueada: existe una cuenta Auth "
+                                "o el estado cambió. Revisa la cuenta y sus accesos manualmente."
+                            )
+                    except Exception as error:
+                        show_error(
+                            error,
+                            f"No se pudo recuperar la solicitud #{request_id}",
+                        )
+            continue
         organization_id = int(request["organization_id"])
         branch_id = int(request["branch_id"])
         role_id = int(request["requested_role_id"])
@@ -484,24 +589,14 @@ def render_admin_access_requests(
                     show_error(
                         error,
                         f"No se pudo aprobar la solicitud #{request_id}. "
-                        "Si se creó una cuenta parcialmente, PRI intentó revertirla.",
+                        "Si ya se envió un correo, verifica primero el estado de la cuenta "
+                        "en Auth antes de reenviar. Si la reversión quedó incompleta, "
+                        "requiere revisión manual.",
                     )
             elif reject:
                 try:
-                    reviewer_id = _reviewer_id(supabase)
-                    updated = (
-                        admin.table("user_access_requests")
-                        .update({
-                            "status": "rejected",
-                            "reviewed_by": reviewer_id,
-                            "reviewed_at": datetime.now(timezone.utc).isoformat(),
-                            "review_note": review_note.strip() or "Solicitud rechazada.",
-                        })
-                        .eq("id", request_id)
-                        .eq("status", "pending")
-                        .select("id")
-                        .execute()
-                        .data or []
+                    updated = _reject_request(
+                        admin, supabase, request_id, review_note
                     )
                     if not updated:
                         st.warning("La solicitud ya fue procesada por otra sesión.")
