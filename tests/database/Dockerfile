@@ -14,6 +14,7 @@ COPY migrations/20261201010000_atomic_access_request_claim.sql /docker-entrypoin
 COPY migrations/20261201020000_safe_access_request_recovery.sql /docker-entrypoint-initdb.d/50-safe-access-request-recovery.sql
 COPY migrations/20261201030000_revoke_anon_sequence_privileges.sql /docker-entrypoint-initdb.d/60-revoke-anon-sequence-privileges.sql
 COPY migrations/20261201040000_harden_public_table_default_privileges.sql /docker-entrypoint-initdb.d/70-table-default-privileges.sql
+COPY migrations/20261201213000_operational_evidence_persistence.sql /docker-entrypoint-initdb.d/80-operational-evidence-persistence.sql
 
 COPY tests/database/001_schema_smoke.sql /tests/001_schema_smoke.sql
 COPY tests/database/002_multi_tenant_isolation.sql /tests/002_multi_tenant_isolation.sql
@@ -22,3 +23,4 @@ COPY tests/database/004_table_level_security.sql /tests/004_table_level_security
 COPY tests/database/005_sales_import_integrity.sql /tests/005_sales_import_integrity.sql
 
 COPY tests/database/006_owner_organization_boundaries.sql /tests/006_owner_organization_boundaries.sql
+COPY tests/database/30_operational_evidence_persistence.sql /tests/30_operational_evidence_persistence.sql
