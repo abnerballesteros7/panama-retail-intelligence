@@ -28,6 +28,7 @@ class CalendarEvidenceCSVTests(unittest.TestCase):
             "expected_reporting_day": 2, "confirmed_closed": 1
         })
         self.assertEqual(result["trust"], "unverified_pending_authorized_review")
+        self.assertEqual(result["days"][0]["source_row_number"], 2)
 
     def test_missing_calendar_date_is_rejected(self):
         with self.assertRaisesRegex(EvidenceCSVError, "Calendario incompleto"):
