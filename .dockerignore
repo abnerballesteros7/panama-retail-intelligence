@@ -36,6 +36,7 @@ migrations/
 migrations/*
 !migrations/20261201000000_harden_public_function_default_privileges.sql
 !migrations/20261201010000_atomic_access_request_claim.sql
+!migrations/20261201020000_safe_access_request_recovery.sql
 
 # Local logs and generated reports
 *.log
