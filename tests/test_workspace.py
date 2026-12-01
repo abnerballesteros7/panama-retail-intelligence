@@ -64,6 +64,16 @@ class WorkspaceNavigationTests(unittest.TestCase):
         self.assertNotIn("Usuarios", pages)
         self.assertIn("Personal", pages)
 
+    def test_owner_with_branch_management_sees_evidence_page(self):
+        pages = build_workspace_navigation(
+            "owner",
+            {"11": ["products.read"]},
+            {"6": ["branches.manage"]},
+        )
+        self.assertIn("Evidencia operativa", pages)
+        self.assertNotIn("Organización", pages)
+        self.assertNotIn("Personal", pages)
+
     def test_owner_without_organization_permission_does_not_see_page(self):
         pages = build_workspace_navigation(
             "owner",
