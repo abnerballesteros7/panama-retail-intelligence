@@ -18,3 +18,4 @@ COPY tests/database/001_schema_smoke.sql /tests/001_schema_smoke.sql
 COPY tests/database/002_multi_tenant_isolation.sql /tests/002_multi_tenant_isolation.sql
 COPY tests/database/003_role_permissions.sql /tests/003_role_permissions.sql
 COPY tests/database/004_table_level_security.sql /tests/004_table_level_security.sql
+COPY tests/database/005_sales_import_integrity.sql /tests/005_sales_import_integrity.sql
