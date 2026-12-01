@@ -1,155 +1,137 @@
 # PRI AI Core — Núcleo Cognitivo de Panama Retail Intelligence
 
 **Fecha:** 1 de diciembre de 2026  
-**Estado:** arquitectura oficial adoptada y primera formalización del punto de entrada. No representa todavía integración de todos los motores especializados.
+**Estado:** arquitectura oficial adoptada; punto de entrada canónico y registro de capacidades implementados. Los motores especializados aún no están conectados.
 
 ## 1. Decisión de arquitectura
 
-PRI AI Core es el **Núcleo Cognitivo de PRI**. Coordina el ciclo de una solicitud conversacional: valida la identidad, construye el contexto autorizado, selecciona un proveedor de lenguaje registrado, publica herramientas permitidas, coordina sus llamadas y devuelve una respuesta.
+PRI AI Core es el **Núcleo Cognitivo de PRI**. Coordina el ciclo de una solicitud: autentica, construye contexto autorizado, selecciona un proveedor de lenguaje registrado, coordina herramientas y capacidades, valida resultados y prepara una respuesta.
 
 El proveedor LLM (Gemini inicialmente) es un adaptador sustituible. No es propietario de las reglas comerciales, los datos, la autorización, la lógica analítica ni el conocimiento de PRI.
 
-**PRI Intelligence no es el cerebro de PRI AI Core.** Es el motor analítico especializado de la plataforma. PRI Decision Support es la capa que convertirá resultados analíticos y reglas comerciales verificadas en opciones y recomendaciones explicables.
+**PRI Intelligence no es el cerebro de PRI AI Core.** Es el motor analítico especializado. PRI Decision Support convierte resultados analíticos y reglas comerciales verificadas en opciones y recomendaciones explicables.
 
-## 2. Mapa de componentes
+## 2. Mapa de componentes y estado
 
-| Componente | Responsabilidad | Estado actual |
+| Componente | Responsabilidad | Estado real |
 |---|---|---|
-| **PRI AI Core** | Orquestar solicitudes y coordinar motores | Implementado parcialmente: flujo conversacional y punto de entrada canónico |
-| **Language Provider Adapter** | Traducir contratos internos al SDK del proveedor | Contrato y registro implementados; Gemini es el único adaptador registrado |
-| **Security Engine** | Identidad, roles, permisos y alcance tenant | Implementado para el flujo actual; revalida al ejecutar herramientas |
-| **Context Engine** | Preparar contexto de identidad, organizaciones, sucursales y permisos | Implementado |
-| **Tools Engine** | Ejecutar herramientas explícitas y allowlisted | Implementado; herramientas actuales de metadatos y consultas de solo lectura |
-| **PRI Intelligence** | Calidad de datos, análisis, pronósticos, detección de anomalías y modelos | Prototipo baseline de pronóstico independiente; aún no conectado al Core |
-| **PRI Decision Support** | Evaluar opciones y formular recomendaciones con evidencia y reglas | Diseñado como capacidad futura; no implementado |
-| **PRI Knowledge** | Mantener conocimiento de producto, métricas, definiciones y procedimientos | Concepto futuro; no existe aún una base de conocimiento centralizada |
-| **Usage & Billing** | Medir consumo generativo, aplicar cuotas y conciliar costos | Arquitectura documentada; sin cuotas ni cobros implementados |
+| **PRI AI Core** | Orquestar solicitudes y coordinar motores | Flujo conversacional y punto de entrada canónico implementados |
+| **Provider Adapter** | Traducir contratos al SDK del proveedor | Contratos/registro implementados; Gemini único adaptador registrado |
+| **Security Engine** | Identidad, roles, permisos y alcance tenant | Implementado en flujo actual; herramientas revalidan permisos |
+| **Context Engine** | Contexto de identidad, organizaciones, sucursales y permisos | Implementado |
+| **Tools Engine** | Herramientas allowlisted y de solo lectura | Implementado |
+| **Capability Registry** | Catálogo interno code-owned, contratos, tipos y autorización | Implementado como infraestructura; registro por defecto aún vacío |
+| **PRI Intelligence** | Calidad, análisis, pronósticos y anomalías | Prototipo baseline de pronóstico independiente; no conectado |
+| **PRI Decision Support** | Opciones y recomendaciones explicables | Diseñado; no implementado |
+| **PRI Knowledge** | Definiciones KPI, diccionario, reglas y procedimientos | Concepto; no hay base centralizada implementada |
+| **Usage & Billing** | Consumo, cuotas y costos | Arquitectura documentada; sin cuotas/cobros activos |
 
 ## 3. Flujo cognitivo objetivo
 
-1. **Receive:** recibir la solicitud desde Workspace.
-2. **Authenticate:** obtener la identidad desde Supabase Auth; nunca confiar en session_state, prompt o IDs del LLM como autorización.
-3. **Authorize:** derivar roles, organizaciones, sucursales y permisos efectivos mediante Security Engine y RLS.
-4. **Understand:** preparar el contexto conversacional y determinar qué información falta.
-5. **Plan:** decidir si la solicitud requiere respuesta conversacional, herramienta de consulta o motor especializado.
-6. **Execute:** invocar únicamente capacidades registradas. Cada herramienta vuelve a autenticar y validar permisos.
-7. **Validate:** revisar que los resultados tengan alcance, período, procedencia y formato válidos.
-8. **Explain:** usar el proveedor de lenguaje para redactar una respuesta fiel a los resultados.
-9. **Observe:** registrar latencia, proveedor/modelo, errores y, cuando se implemente Usage & Billing, uso y costo reportados.
+1. **Receive:** Workspace recibe la solicitud.
+2. **Authenticate:** identidad desde Supabase Auth; nunca confiar en session_state, prompt o IDs del LLM como autorización.
+3. **Authorize:** Security Engine deriva rol, organización, sucursal y permisos; RLS protege la base.
+4. **Understand:** prepara contexto y determina qué información falta.
+5. **Plan:** decide entre respuesta conversacional, herramienta actual o capacidad especializada registrada.
+6. **Execute:** invoca solo código y capacidades registradas por la aplicación.
+7. **Validate:** verifica alcance, período, unidad, procedencia, cobertura y formato.
+8. **Explain:** el proveedor LLM redacta fielmente los resultados.
+9. **Observe:** registra latencia, proveedor/modelo y errores; Usage & Billing se integrará cuando exista.
 
-El proveedor de lenguaje puede proponer una llamada a herramienta, pero no ejecuta SQL, no concede permisos y no llama directamente a motores con acceso libre a datos.
+El LLM puede proponer el nombre y argumentos de una capacidad disponible, pero no registrar handlers, importar módulos, ejecutar SQL/Python, conceder permisos ni elegir el tenant efectivo.
 
-## 4. Contrato de responsabilidad
+## 4. Capability Registry — implementación actual
 
-### PRI AI Core es responsable de
-- Coordinar el ciclo de la solicitud.
-- Construir y transportar contexto verificado.
-- Mantener límites de rondas y llamadas.
-- Invocar proveedores registrados mediante contratos neutrales.
-- Ejecutar herramientas de una lista cerrada.
-- Manejar errores, fallback configurado y telemetría.
-- Exigir que los resultados sean explicables y trazables.
+El módulo `src/pri_ai_core/capabilities.py` introduce:
+- `CapabilitySpec`: contrato inmutable con nombre, descripción, alcance, permiso, argumentos requeridos, tipos permitidos y handler interno.
+- `CapabilityRegistry`: registro en memoria, propiedad del código de la aplicación; rechaza nombres duplicados y capacidades desconocidas.
+- `describe()`: expone solo metadatos seguros, nunca handlers ni detalles de Python.
+- `execute()`: reautentica al usuario en cada ejecución, valida argumentos estrictamente, rechaza claves adicionales y vuelve a comprobar permisos para el branch/organization exacto; las capacidades globales requieren Super Admin.
+- `execute_capability()`: punto de entrada para el registro por defecto.
 
-### PRI AI Core no debe
-- Contener la lógica matemática de los pronósticos.
-- Permitir que Gemini calcule métricas comerciales a partir de texto inventado.
-- Aceptar SQL, Python o nombres de tablas arbitrarios del modelo.
-- Convertir IDs del prompt en permisos.
-- Leer datos de otra organización o sucursal.
-- Ejecutar acciones de escritura sin un flujo futuro explícito, autorizado y auditado.
-- Entrenar modelos automáticamente a partir de conversaciones o transacciones.
+**Importante:** el registro global está vacío por ahora. No se registró ningún handler de PRI Intelligence y el LLM todavía no puede invocar estas capacidades desde el chat. Esta entrega construye la infraestructura y sus límites de seguridad; no simula capacidades inexistentes.
 
-## 5. Integración de los motores especializados
+Los handlers solo pueden ser suministrados por código confiable. No existe registro dinámico desde prompts, nombres de módulos, archivos externos ni respuestas del modelo.
+
+## 5. Integración de motores especializados
 
 ### PRI Intelligence
-El Core podrá solicitar capacidades analíticas mediante contratos tipados, por ejemplo:
-- forecast_product_demand
-- analyze_sales_trend
-- detect_sales_anomaly
-- assess_data_quality
 
-Estos nombres son ejemplos de capacidades futuras, no herramientas disponibles hoy. Cada contrato deberá especificar alcance, período, unidad, versión de modelo, cobertura, métricas y advertencias. El motor recibirá un contexto tenant validado por backend; no confiará en organization_id o branch_id elegidos por el LLM.
+Futuras capacidades podrán incluir `forecast_product_demand`, `analyze_sales_trend`, `detect_sales_anomaly` y `assess_data_quality`. Son ejemplos de diseño, no herramientas disponibles hoy.
 
-El primer prototipo de pronóstico permanece como módulo Python independiente. Antes de conectarlo se requieren datos reales autorizados en un entorno aislado, evaluación temporal y pruebas negativas de aislamiento.
+Cada contrato deberá especificar organización/sucursal, período, unidad, versión de modelo, cobertura, métricas, incertidumbre y advertencias. El motor recibirá contexto tenant validado por backend; nunca confiará en IDs elegidos por el LLM.
+
+El prototipo baseline permanece como módulo Python independiente. Antes de conectarlo se requieren datos reales autorizados en entorno aislado, evaluación temporal y pruebas negativas de aislamiento.
 
 ### PRI Decision Support
-Recibirá resultados validados de PRI Intelligence, reglas operativas y restricciones del negocio. Devolverá opciones con:
-- evidencia y datos de respaldo;
-- impacto esperado y supuestos;
-- nivel de confianza o incertidumbre cuando exista método válido;
-- riesgos y condiciones;
-- explicación de por qué se recomienda una opción.
 
-No realizará compras, cambios de inventario o precios automáticamente en la primera versión.
+Recibirá resultados validados, reglas operativas y restricciones. Devolverá opciones con evidencia, supuestos, impacto estimado, incertidumbre, riesgos y explicación. No realizará compras, cambios de inventario o precios automáticamente en la primera versión.
 
 ### PRI Knowledge
-Será la fuente gobernada de definiciones de KPIs, diccionario de datos, reglas comerciales, documentación de capacidades y procedimientos. Las fuentes deberán versionarse y respetar permisos; no debe confundirse el conocimiento de PRI con datos privados de clientes.
+
+Será la fuente gobernada y versionada de definiciones KPI, diccionario de datos, reglas comerciales, capacidades y procedimientos. Respetará permisos y separación de datos privados entre clientes.
 
 ## 6. Aprendizaje híbrido
 
-Se mantiene la decisión adoptada para PRI Intelligence:
-- modelo global solo con datos cuya contribución haya sido autorizada expresamente;
-- especialización local con datos de la propia organización;
-- organizaciones que no consientan contribución global siguen funcionando con baseline general y especialización local cuando haya datos suficientes;
-- pipeline controlado: ingesta, validación, preparación, entrenamiento, evaluación, aprobación, publicación y monitoreo;
-- Gemini no se entrena con datos comerciales de clientes ni se convierte en el motor de pronóstico.
+- Modelo global solo con datos cuya contribución haya sido autorizada expresamente.
+- Especialización local con datos de la propia organización.
+- Sin consentimiento global, cada organización sigue funcionando con baseline general y especialización local cuando haya datos suficientes.
+- Pipeline controlado: ingesta, validación, preparación, entrenamiento, evaluación, aprobación, publicación y monitoreo.
+- Gemini no se entrena con datos comerciales de clientes ni es el motor de pronóstico.
 
-La revocación de contribuciones ya incorporadas a un modelo requiere una política y un procedimiento técnico específicos; no se promete olvido instantáneo sin un mecanismo validado.
+La revocación de contribuciones ya incorporadas a un modelo requiere una política y un procedimiento técnico específicos; no se promete olvido instantáneo sin mecanismo validado.
 
 ## 7. Seguridad y aislamiento
 
-- La identidad procede de Supabase Auth y el alcance se deriva en backend.
-- RLS permanece como defensa de base de datos; el Core no la sustituye.
-- Cada ejecución de herramienta reautentica y revalida permisos.
-- Los motores especializados no aceptan un tenant arbitrario enviado por el modelo.
-- Cachés, datasets, métricas y artefactos se aíslan por organización y sucursal.
-- El proveedor LLM recibe solo el contexto mínimo necesario y resultados permitidos.
-- Secretos del proveedor solo viven en configuración segura del servidor.
-- Las pruebas de integración se ejecutan offline o en entornos aislados, nunca contra Supabase Principal.
+- Identidad desde Supabase Auth; alcance derivado en backend.
+- RLS sigue siendo defensa de base de datos; el Core no la sustituye.
+- Cada capacidad reautentica y revalida permisos al ejecutarse.
+- No se acepta tenant arbitrario enviado por el modelo como autoridad.
+- Cachés, datasets, métricas y artefactos aislados por organización/sucursal.
+- El proveedor recibe solo el contexto mínimo necesario y resultados permitidos.
+- Secretos solo en configuración segura del servidor.
+- Pruebas offline o en entornos aislados; nunca contra Supabase Principal.
 
-## 8. Primera formalización implementada en esta entrega
+## 8. Implementación de esta entrega
 
-- Se declara run_cognitive_turn como punto de entrada canónico del PRI AI Core.
-- orchestrate_turn se conserva como alias retrocompatible para no romper consumidores existentes.
-- El Workspace de PRI AI pasa a invocar el punto de entrada canónico.
-- El Core sigue utilizando el registro de proveedores y los contratos neutrales existentes.
-- No cambia el comportamiento funcional del chat, las herramientas, los permisos, el proveedor activo ni la configuración de Gemini.
+- `run_cognitive_turn` es el punto de entrada canónico; `orchestrate_turn` sigue como alias retrocompatible.
+- Workspace invoca el punto de entrada canónico.
+- Se agregó `CapabilitySpec`, `CapabilityRegistry` y `execute_capability`.
+- Se agregaron pruebas de contrato, duplicados, capacidades desconocidas, argumentos extra/faltantes, tipos estrictos, reautenticación, autorización por sucursal y guard global de Super Admin.
+- El registro por defecto permanece vacío y no se conectó al flujo LLM.
+- No se cambió el proveedor activo, el comportamiento del chat, los permisos existentes ni la base de datos.
 
-## 9. Estado real y límites
+## 9. Límites actuales
 
-A la fecha de este documento:
 - Gemini es el único proveedor LLM registrado.
-- El Core aún usa configuración y manejo de errores específicos de Gemini en partes del flujo.
-- PRI Intelligence todavía no está conectado al Core.
-- PRI Decision Support y PRI Knowledge no están implementados.
-- No existe todavía un router de motores especializado, registro de capacidades analíticas, ejecución en background ni modelo de conocimiento centralizado.
-- No hay entrenamiento ML/DL de producción, consentimiento global implementado, ni registry de modelos.
+- Persisten partes del flujo con configuración y manejo de errores específicos de Gemini.
+- No hay capacidades analíticas registradas ni integración de PRI Intelligence.
+- Decision Support y PRI Knowledge no están implementados.
+- No existe entrenamiento ML/DL de producción, consentimiento global implementado ni model registry.
 - Usage & Billing sigue siendo diseño; no hay cuotas, cobros ni ledger activo.
-
-Esta separación es intencional: se formaliza primero el límite de arquitectura y después se implementan integraciones pequeñas, verificables y tenant-safe.
 
 ## 10. Próximos hitos
 
-1. **Core contracts:** definir interfaces de motor especializado, resultado analítico, procedencia y errores normalizados.
-2. **Capability registry:** crear un registro code-owned de capacidades con esquemas de entrada/salida y permisos; no permitir imports dinámicos desde el LLM.
-3. **Intelligence adapter:** conectar primero un caso de lectura de pronóstico con datos autorizados y entorno aislado.
-4. **Evidence validation:** validar fechas, unidades, alcance, versión, cobertura y métricas antes de que el LLM redacte.
-5. **Decision Support:** introducir recomendaciones basadas en evidencia y reglas explícitas, sin acciones de escritura.
-6. **Knowledge governance:** incorporar diccionario de métricas y documentación versionada.
-7. **Provider neutrality:** completar configuración, credenciales, errores, telemetría y fallback neutrales para que cambiar Gemini no requiera reescribir la lógica de PRI.
-8. **Usage & Billing:** integrar medición de todas las llamadas y rondas cuando el contrato de uso esté implementado.
+1. Definir contratos tipados de resultados analíticos, procedencia y errores.
+2. Registrar la primera capacidad real solo después de tener handler y pruebas autorizadas.
+3. Conectar PRI Intelligence primero con lectura de pronóstico en entorno aislado.
+4. Validar evidencia: fechas, unidades, alcance, versión, cobertura y métricas.
+5. Implementar Decision Support con recomendaciones basadas en evidencia, sin escrituras.
+6. Gobernar conocimiento de métricas y reglas.
+7. Completar neutralidad de proveedor, credenciales, errores, telemetría y fallback.
+8. Integrar Usage & Billing cuando existan los contratos y el control de consumo.
 
-## 11. Criterios para considerar el Core integrado
+## 11. Criterios de integración completa
 
-- El Core puede responder sin proveedor LLM cuando una capacidad determinista autorizada pueda resolver la solicitud.
-- Un proveedor LLM no puede acceder directamente a bases de datos ni motores internos.
-- Cada capacidad se valida en backend con identidad y permisos actuales.
+- El Core puede resolver consultas deterministas sin LLM cuando proceda.
+- El proveedor no accede directamente a DB ni motores internos.
+- Cada capacidad valida identidad y permisos actuales.
 - No hay lecturas cross-tenant ni filtración de artefactos.
-- Las respuestas numéricas corresponden exactamente a resultados de motores y muestran período/unidad/procedencia.
+- Los números corresponden a resultados de motores y muestran período/unidad/procedencia.
 - Las recomendaciones separan hechos, inferencias, supuestos y acciones propuestas.
-- Los errores de un motor no se presentan como resultados exitosos.
-- Los tests offline cubren límites, autorización, datos inválidos, fallbacks y aislamiento.
-- El cambio de proveedor se prueba sin alterar reglas comerciales o analíticas.
+- Los errores nunca se presentan como resultados exitosos.
+- Pruebas cubren autorización, límites, entradas inválidas, fallbacks y aislamiento.
+- Cambiar de proveedor no altera reglas comerciales ni analíticas.
 
 ---
 **Principio rector:** el proveedor aporta lenguaje; PRI aporta contexto empresarial, seguridad, conocimiento, analítica y lógica de decisión.
