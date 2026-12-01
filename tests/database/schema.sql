@@ -512,68 +512,44 @@ BEGIN
     INSERT INTO public.roles
         (organization_id, name, slug, description, is_system)
     VALUES
-        (NEW.id, 'Owner', 'owner',
-         'Administración completa de la organización', TRUE),
-        (NEW.id, 'Manager', 'manager',
-         'Administración de sucursales autorizadas', TRUE),
-        (NEW.id, 'Analyst', 'analyst',
-         'Consulta de datos e informes', TRUE),
-        (NEW.id, 'Employee', 'employee',
-         'Acceso operativo limitado', TRUE)
+        (NEW.id, 'Owner', 'owner', 'Administración completa de la organización', TRUE),
+        (NEW.id, 'Manager', 'manager', 'Administración de sucursales autorizadas', TRUE),
+        (NEW.id, 'Analyst', 'analyst', 'Consulta de datos e informes', TRUE),
+        (NEW.id, 'Employee', 'employee', 'Acceso operativo limitado', TRUE)
     ON CONFLICT (organization_id, slug) DO NOTHING;
 
-    -- Manager: lectura y operaciones sobre sucursales.
     INSERT INTO public.role_permissions (role_id, permission_id)
-    SELECT r.id, p.id
-    FROM public.roles r
-    CROSS JOIN public.permissions p
-    WHERE r.organization_id = NEW.id
-      AND r.slug = 'manager'
+    SELECT r.id, p.id FROM public.roles r CROSS JOIN public.permissions p
+    WHERE r.organization_id = NEW.id AND r.slug = 'manager'
       AND p.permission_key IN (
-        'products.read', 'products.create',
-        'products.update', 'products.delete',
-        'sales.read', 'sales.create',
-        'sales.update', 'sales.delete',
+        'products.read', 'products.create', 'products.update', 'products.delete',
+        'sales.read', 'sales.create', 'sales.update', 'sales.delete',
         'inventory.read', 'inventory.update',
         'prices.read', 'prices.create', 'prices.update',
-        'imports.read', 'imports.create',
-        'reports.read'
+        'imports.read', 'imports.create', 'reports.read',
+        'operational_evidence.read', 'operational_evidence.submit'
       )
     ON CONFLICT DO NOTHING;
 
-    -- Analyst: consulta e informes.
     INSERT INTO public.role_permissions (role_id, permission_id)
-    SELECT r.id, p.id
-    FROM public.roles r
-    CROSS JOIN public.permissions p
-    WHERE r.organization_id = NEW.id
-      AND r.slug = 'analyst'
+    SELECT r.id, p.id FROM public.roles r CROSS JOIN public.permissions p
+    WHERE r.organization_id = NEW.id AND r.slug = 'analyst'
       AND p.permission_key IN (
-        'products.read', 'sales.read',
-        'inventory.read', 'prices.read',
-        'imports.read', 'reports.read'
+        'products.read', 'sales.read', 'inventory.read',
+        'prices.read', 'imports.read', 'reports.read',
+        'operational_evidence.read'
       )
     ON CONFLICT DO NOTHING;
 
-    -- Employee: consulta operativa limitada.
     INSERT INTO public.role_permissions (role_id, permission_id)
-    SELECT r.id, p.id
-    FROM public.roles r
-    CROSS JOIN public.permissions p
-    WHERE r.organization_id = NEW.id
-      AND r.slug = 'employee'
-      AND p.permission_key IN (
-        'products.read', 'sales.read', 'inventory.read'
-      )
+    SELECT r.id, p.id FROM public.roles r CROSS JOIN public.permissions p
+    WHERE r.organization_id = NEW.id AND r.slug = 'employee'
+      AND p.permission_key IN ('products.read', 'sales.read', 'inventory.read')
     ON CONFLICT DO NOTHING;
 
-    -- Owner tiene todos los permisos.
     INSERT INTO public.role_permissions (role_id, permission_id)
-    SELECT r.id, p.id
-    FROM public.roles r
-    CROSS JOIN public.permissions p
-    WHERE r.organization_id = NEW.id
-      AND r.slug = 'owner'
+    SELECT r.id, p.id FROM public.roles r CROSS JOIN public.permissions p
+    WHERE r.organization_id = NEW.id AND r.slug = 'owner'
     ON CONFLICT DO NOTHING;
 
     RETURN NEW;
