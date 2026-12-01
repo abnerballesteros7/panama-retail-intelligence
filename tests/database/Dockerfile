@@ -19,3 +19,5 @@ COPY tests/database/002_multi_tenant_isolation.sql /tests/002_multi_tenant_isola
 COPY tests/database/003_role_permissions.sql /tests/003_role_permissions.sql
 COPY tests/database/004_table_level_security.sql /tests/004_table_level_security.sql
 COPY tests/database/005_sales_import_integrity.sql /tests/005_sales_import_integrity.sql
+
+COPY tests/database/006_owner_organization_boundaries.sql /tests/006_owner_organization_boundaries.sql
