@@ -214,7 +214,7 @@ SELECT throws_ok(
 );
 
 SELECT throws_ok(
-    $SELECT public.submit_product_availability_evidence_batch(
+    $$SELECT public.submit_product_availability_evidence_batch(
         970001, 970001, 'pos_availability_export',
         '   ', 'bad.csv', repeat('9', 64), 100,
         DATE '2026-12-01', DATE '2026-12-01',
@@ -225,7 +225,7 @@ SELECT throws_ok(
           "observed_at":"2026-12-01T10:00:00-05:00",
           "source_reference":"row 1"
         }]'::jsonb
-    )$,
+    )$$,
     '23514',
     NULL,
     'A blank batch source reference is rejected'
