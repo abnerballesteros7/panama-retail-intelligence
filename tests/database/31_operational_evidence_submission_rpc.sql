@@ -91,6 +91,13 @@ SELECT is(
     'Atomic calendar submission records its submission event'
 );
 
+SELECT is(
+    (SELECT validator_version FROM public.operational_evidence_batches
+      WHERE content_sha256 = repeat('a', 64)),
+    'pri-evidence-csv-v1',
+    'Validator version is assigned by the database submission function'
+);
+
 SELECT throws_ok(
     $$INSERT INTO public.operational_evidence_review_events (
         organization_id, supermarket_id, batch_id, event_type,
