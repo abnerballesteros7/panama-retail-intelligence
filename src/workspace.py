@@ -179,7 +179,8 @@ def _render_header(role: str, organization_names: list[str]) -> None:
         .pri-workspace-subtitle {
             color: var(--pri-muted);
             margin-top: .65rem;
-            margin-bottom: 1.2rem;        }
+            margin-bottom: 1.2rem;
+        }
         [data-testid="stVerticalBlockBorderWrapper"] {
             background: var(--pri-surface);
             border: 1px solid var(--pri-border);
@@ -358,7 +359,8 @@ def show_workspace(role: str) -> None:
     try:
         supabase = get_supabase_client()
         principal = get_current_principal(supabase)
-    except AuthorizationError as error:        st.error(str(error))
+    except AuthorizationError as error:
+        st.error(str(error))
         st.stop()
     except Exception:
         st.error("No se pudo cargar el espacio de trabajo. Intenta nuevamente.")
