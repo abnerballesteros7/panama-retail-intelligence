@@ -9,6 +9,7 @@ RUN apt-get update \
 COPY tests/database/00-test-roles.sql /docker-entrypoint-initdb.d/00-test-roles.sql
 COPY tests/database/schema.sql /docker-entrypoint-initdb.d/10-schema.sql
 COPY tests/database/20-permissions-seed.sql /docker-entrypoint-initdb.d/20-permissions-seed.sql
+COPY migrations/20261201000000_harden_public_function_default_privileges.sql /docker-entrypoint-initdb.d/30-function-default-privileges.sql
 
 COPY tests/database/001_schema_smoke.sql /tests/001_schema_smoke.sql
 COPY tests/database/002_multi_tenant_isolation.sql /tests/002_multi_tenant_isolation.sql
