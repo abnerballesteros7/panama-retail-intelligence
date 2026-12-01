@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(18);
+SELECT plan(30);
 
 -- =========================================================
 -- FIXTURES: una organización con cuatro roles y otra sucursal
@@ -119,6 +119,24 @@ SELECT lives_ok(
     'Manager puede crear productos en su sucursal'
 );
 
+SELECT lives_ok(
+    $$UPDATE public.products
+         SET name = 'Producto actualizado por Manager'
+       WHERE id = 940101$$,
+    'Manager puede actualizar productos de su sucursal'
+);
+
+SELECT is(
+    (SELECT name FROM public.products WHERE id = 940101),
+    'Producto actualizado por Manager',
+    'El cambio autorizado del producto queda guardado'
+);
+
+SELECT lives_ok(
+    $$DELETE FROM public.products WHERE id = 940103$$,
+    'Manager puede eliminar un producto de su sucursal'
+);
+
 SELECT throws_ok(
     $$UPDATE public.products
       SET supermarket_id = 940002
@@ -138,6 +156,42 @@ SELECT lives_ok(
     $$INSERT INTO public.sales (id, supermarket_id, sold_at, total_amount, source)
       VALUES (940202, 940001, now(), 10.00, 'security_test')$$,
     'Manager puede registrar ventas en su sucursal'
+);
+
+SELECT lives_ok(
+    $$UPDATE public.sales
+         SET total_amount = 12.50
+       WHERE id = 940202$$,
+    'Manager puede actualizar ventas de su sucursal'
+);
+
+SELECT is(
+    (SELECT total_amount FROM public.sales WHERE id = 940202),
+    12.50::numeric,
+    'El cambio autorizado de la venta queda guardado'
+);
+
+SELECT lives_ok(
+    $$DELETE FROM public.sales WHERE id = 940202$$,
+    'Manager puede eliminar una venta de su sucursal'
+);
+
+-- Las líneas deben pertenecer simultáneamente a la sucursal de la venta
+-- y a la sucursal del producto.
+SELECT lives_ok(
+    $$INSERT INTO public.sale_items
+        (id, sale_id, product_id, quantity, unit_price, discount, supermarket_id)
+      VALUES (940301, 940201, 940101, 2, 3.50, 0, 940001)$$,
+    'Manager puede agregar una línea con venta y producto de la misma sucursal'
+);
+
+SELECT throws_ok(
+    $$INSERT INTO public.sale_items
+        (id, sale_id, product_id, quantity, unit_price, discount, supermarket_id)
+      VALUES (940302, 940201, 940102, 1, 4.00, 0, 940001)$$,
+    'P0001',
+    'La sucursal del artículo, la venta y el producto deben coincidir',
+    'Se rechaza una línea que mezcla venta y producto de organizaciones distintas'
 );
 
 -- =========================================================
@@ -183,7 +237,7 @@ SELECT throws_ok(
 );
 
 -- =========================================================
--- OWNER: no puede leer auditoría global ni administrar cuentas
+-- OWNER: auditoría restringida y solicitudes de acceso
 -- =========================================================
 
 SELECT set_config(
@@ -223,6 +277,111 @@ SELECT is(
     'Owner no puede modificar la configuración global de PRI AI'
 );
 
+-- El trigger debe normalizar los datos y sobrescribir cualquier intento
+-- de falsificar al solicitante o presentar la solicitud como aprobada.
+WITH created AS (
+    INSERT INTO public.user_access_requests (
+        organization_id,
+        branch_id,
+        requested_by,
+        full_name,
+        email,
+        requested_role_id,
+        status,
+        reviewed_by,
+        reviewed_at,
+        review_note,
+        processed_auth_user_id
+    )
+    VALUES (
+        940001,
+        940001,
+        '94000000-0000-0000-0000-000000000005',
+        '  Empleado de Prueba  ',
+        '  NUEVO.EMPLEADO@EXAMPLE.COM ',
+        (SELECT id FROM public.roles
+          WHERE organization_id = 940001 AND slug = 'employee'),
+        'approved',
+        '94000000-0000-0000-0000-000000000005',
+        now(),
+        'No debe conservarse',
+        '94000000-0000-0000-0000-000000000005'
+    )
+    RETURNING requested_by, full_name, email, status,
+              reviewed_by, reviewed_at, review_note, processed_auth_user_id
+)
+SELECT is(
+    (SELECT count(*) FROM created
+      WHERE requested_by = '94000000-0000-0000-0000-000000000001'
+        AND full_name = 'Empleado de Prueba'
+        AND email = 'nuevo.empleado@example.com'
+        AND status = 'pending'
+        AND reviewed_by IS NULL
+        AND reviewed_at IS NULL
+        AND review_note IS NULL
+        AND processed_auth_user_id IS NULL),
+    1::bigint,
+    'Owner crea solicitud y el trigger normaliza y fuerza el estado pending'
+);
+
+SELECT throws_ok(
+    $$INSERT INTO public.user_access_requests
+        (organization_id, branch_id, requested_by, full_name, email, requested_role_id)
+      VALUES (
+        940001, 940002, auth.uid(), 'Solicitud inválida',
+        'branch.invalid@example.com',
+        (SELECT id FROM public.roles
+          WHERE organization_id = 940001 AND slug = 'employee')
+      )$$,
+    'P0001',
+    'The selected branch is not active in this organization.',
+    'Owner no puede solicitar acceso a una sucursal de otra organización'
+);
+
+SELECT throws_ok(
+    $$INSERT INTO public.user_access_requests
+        (organization_id, branch_id, requested_by, full_name, email, requested_role_id)
+      VALUES (
+        940001, 940001, auth.uid(), 'Solicitud inválida',
+        'role.invalid@example.com',
+        (SELECT id FROM public.roles
+          WHERE organization_id = 940001 AND slug = 'owner')
+      )$$,
+    'P0001',
+    'Only Manager, Analyst, or Employee roles may be requested.',
+    'Owner no puede solicitar la asignación del rol Owner'
+);
+
+-- =========================================================
+-- MANAGER: no puede crear ni consultar solicitudes de acceso
+-- =========================================================
+
+SELECT set_config(
+    'request.jwt.claim.sub',
+    '94000000-0000-0000-0000-000000000002',
+    true
+);
+
+SELECT is(
+    (SELECT count(*) FROM public.user_access_requests),
+    0::bigint,
+    'Manager no puede consultar solicitudes de acceso de la organización'
+);
+
+SELECT throws_ok(
+    $$INSERT INTO public.user_access_requests
+        (organization_id, branch_id, requested_by, full_name, email, requested_role_id)
+      VALUES (
+        940001, 940001, auth.uid(), 'Solicitud de Manager',
+        'manager.request@example.com',
+        (SELECT id FROM public.roles
+          WHERE organization_id = 940001 AND slug = 'employee')
+      )$$,
+    'P0001',
+    'You are not authorized to request access for this organization.',
+    'Manager no puede crear solicitudes de acceso reservadas al Owner'
+);
+
 -- =========================================================
 -- GRANTS: anon y el ledger de inventario
 -- =========================================================
@@ -245,6 +404,16 @@ SELECT ok(
 SELECT ok(
     NOT has_table_privilege('authenticated', 'public.inventory_movements', 'DELETE'),
     'authenticated no tiene permiso SQL DELETE sobre el ledger de inventario'
+);
+
+SELECT ok(
+    NOT has_table_privilege('authenticated', 'public.user_access_requests', 'UPDATE'),
+    'authenticated no tiene permiso SQL UPDATE sobre solicitudes de acceso'
+);
+
+SELECT ok(
+    NOT has_table_privilege('authenticated', 'public.user_access_requests', 'DELETE'),
+    'authenticated no tiene permiso SQL DELETE sobre solicitudes de acceso'
 );
 
 -- =========================================================
