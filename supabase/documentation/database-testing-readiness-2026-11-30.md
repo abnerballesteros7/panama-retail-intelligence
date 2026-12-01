@@ -8,12 +8,12 @@
 
 ## 1. Resultado ejecutivo
 
-La reconstrucción automatizada del esquema y las suites de seguridad se ejecutaron satisfactoriamente en CI #208. Esta ejecución incorpora el control de concurrencia de solicitudes de acceso y una recuperación conservadora del estado de invitación.
+La reconstrucción automatizada del esquema y las suites de seguridad se ejecutaron satisfactoriamente en CI #214. Esta ejecución incorpora el control de concurrencia de solicitudes de acceso y una recuperación conservadora del estado de invitación.
 
-Resultados de CI #208:
+Resultados de CI #214 (commit `04fc6387da58f2572a80cff179b7eb29cf7c225c`):
 
 - 19 tablas públicas, 61 políticas RLS y 19 triggers no internos en el esquema reconstruido.
-- Cuatro suites pgTAP: **108/108 comprobaciones PASS**.
+- Cuatro suites pgTAP: **109/109 comprobaciones PASS**.
 - Python: **192 pruebas y 28 subpruebas PASS**.
 - Construcción de la imagen Docker de producción: PASS.
 - Construcción e inicialización de PostgreSQL 17/pgTAP aislado: PASS.
@@ -67,11 +67,11 @@ El entorno es desechable y aislado. Los roles y la tabla `auth.users` son simula
 
 | Archivo | Cobertura | CI #208 |
 |---|---|---:|
-| `001_schema_smoke.sql` | Inventario, RLS, políticas, triggers, restricciones, helpers, `search_path`, roles y grants de funciones | 24/24 PASS |
+| `001_schema_smoke.sql` | Inventario, RLS, políticas, triggers, restricciones, helpers, `search_path`, roles y grants de funciones | 25/25 PASS |
 | `002_multi_tenant_isolation.sql` | Aislamiento entre organizaciones y Owners | 12/12 PASS |
 | `003_role_permissions.sql` | Matriz Owner, Manager, Analyst y Employee | 14/14 PASS |
 | `004_table_level_security.sql` | Acceso por tabla, integridad tenant, auditoría, revisión de solicitudes y reserva/recuperación | 58/58 PASS |
-| **Total** | | **108/108 PASS** |
+| **Total** | | **109/109 PASS** |
 
 Los fixtures se crean dentro de transacciones y cada suite revierte sus datos al terminar.
 
@@ -107,20 +107,28 @@ Workflow: `.github/workflows/pri-ai-security-tests.yml`.
 
 El pipeline ejecuta Python, construye la imagen de producción, construye la imagen PostgreSQL/pgTAP, inicializa una base aislada, diagnostica el esquema y ejecuta secuencialmente las cuatro suites pgTAP. El contenedor se elimina incluso si una etapa falla.
 
-### CI #208 — evidencia confirmada
+### CI #214 — evidencia confirmada
 
 - Run: [#208 — PRI Security and Database Tests](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46577970231)
-- Run ID: `46577970231`.
-- Commit de la rama: `5f5d6cc7223d684eb0e68874a7a5eb397cad35e0`.
+- Run ID: `46578773668`.
+- Commit de la rama: `04fc6387da58f2572a80cff179b7eb29cf7c225c`.
 - Resultado global: `success`.
 - Job `Python, PostgreSQL and pgTAP`: `success`.
 - Python: 192 pruebas y 28 subpruebas aprobadas.
-- pgTAP: 24 + 12 + 14 + 58 = 108 comprobaciones aprobadas.
+- pgTAP: 25 + 12 + 14 + 58 = 109 comprobaciones aprobadas.
 - Imagen Docker de producción: paso aprobado.
 - Imagen PostgreSQL/pgTAP, inicio, inicialización y diagnóstico: pasos aprobados.
 - Migraciones de privilegios, reserva y recuperación ejecutadas en la base aislada.
 
 Los avisos de deprecación del runner/acciones no cambiaron el resultado del job; quedan como mantenimiento futuro del workflow.
+
+## 7. Revisión estática inicial de funciones privilegiadas
+
+La inspección del snapshot tests/database/schema.sql identificó 22 funciones: 17 están declaradas SECURITY DEFINER. Las 17 tienen un SET search_path explícito (vacío o pg_catalog) y sus referencias a objetos de aplicación están calificadas por esquema. Se revisaron además los cuerpos de las funciones de auditoría, validación tenant y activación automática de RLS.
+
+La migración de endurecimiento elimina EXECUTE directo para anon y authenticated en las dos funciones que solo sirven como helpers de triggers (set_pri_ai_settings_updated_at() y sync_organization_member_role()). CI #214 comprobó esta restricción en pgTAP.
+
+**Alcance pendiente:** esta inspección estática no constituye todavía una auditoría completa de ACL efectivos, ownership, permisos de esquema, todas las políticas RLS ni secretos/configuración de autenticación. Esos puntos siguen abiertos y deben verificarse antes de cerrar la etapa.
 
 ## 7. Seguridad y límites del entorno
 
