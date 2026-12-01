@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(23);
+SELECT plan(24);
 
 SELECT is(
   (SELECT count(*)::int FROM pg_tables WHERE schemaname = 'public'),
@@ -119,6 +119,19 @@ SELECT ok(
   AND (SELECT NOT rolbypassrls FROM pg_roles WHERE rolname = 'authenticated')
   AND (SELECT rolbypassrls FROM pg_roles WHERE rolname = 'service_role'),
   'Los roles anon/authenticated ejercitan RLS y service_role conserva BYPASSRLS'
+);
+
+SELECT ok(
+  NOT has_function_privilege(
+    'anon', 'public.claim_user_access_request(bigint)', 'EXECUTE'
+  )
+  AND NOT has_function_privilege(
+    'authenticated', 'public.claim_user_access_request(bigint)', 'EXECUTE'
+  )
+  AND has_function_privilege(
+    'service_role', 'public.claim_user_access_request(bigint)', 'EXECUTE'
+  ),
+  'Solo service_role puede ejecutar la reserva atómica de solicitudes'
 );
 
 SELECT ok(
