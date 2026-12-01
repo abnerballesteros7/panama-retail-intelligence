@@ -41,6 +41,7 @@ migrations/*
 !migrations/20261201040000_harden_public_table_default_privileges.sql
 !migrations/20261201213000_operational_evidence_persistence.sql
 !migrations/20261201230000_atomic_operational_evidence_submission.sql
+!migrations/20261201233000_product_availability_evidence_persistence.sql
 !migrations/20261201235900_daily_sales_import_provenance.sql
 
 # Local logs and generated reports
