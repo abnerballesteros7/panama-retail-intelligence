@@ -368,9 +368,58 @@ def _write_individual_sales(supabase, branch_id: int, records: list[dict],
     return processed, errors
 
 
-def _write_records(supabase, import_type: str, branch_id: int,
-                   records: list[dict], product_by_sku: dict[str, int]) -> tuple[int, list[dict]]:
+def _write_daily_sales_with_provenance(
+    supabase, import_id: int, branch_id: int,
+    records: list[dict], product_by_sku: dict[str, int],
+) -> tuple[int, list[dict]]:
+    """Persist each daily-sales fact and immutable import snapshot atomically."""
+    processed = 0
+    errors: list[dict] = []
+    for record in records:
+        values = record["values"]
+        product_id = product_by_sku.get(values["sku"].casefold())
+        if product_id is None:
+            errors.append({
+                "row": record["row_number"],
+                "error": f"SKU no encontrado en esta sucursal: {values['sku']}",
+            })
+            continue
+        try:
+            response = supabase.rpc("pri_import_daily_sales_observation", {
+                "p_import_id": int(import_id),
+                "p_supermarket_id": int(branch_id),
+                "p_product_id": int(product_id),
+                "p_sale_date": values["sale_date"],
+                "p_quantity_sold": values["quantity_sold"],
+                "p_total_amount": values["total_amount"],
+                "p_source_row_number": int(record["row_number"]),
+            }).execute()
+            data = getattr(response, "data", None)
+            if isinstance(data, list) and data:
+                data = data[0]
+            if not isinstance(data, dict) or data.get("accepted") is not True:
+                raise RuntimeError("La función de importación devolvió una respuesta no válida.")
+            processed += 1
+        except Exception:
+            errors.append({
+                "row": record["row_number"],
+                "error": "No se pudo guardar la venta diaria y su evidencia de importación.",
+            })
+    return processed, errors
+
+
+def _write_records(
+    supabase, import_type: str, branch_id: int,
+    records: list[dict], product_by_sku: dict[str, int],
+    import_id: int | None = None,
+) -> tuple[int, list[dict]]:
     """Write batches, falling back to individual rows to isolate failures."""
+    if import_type == "daily_sales":
+        if import_id is None:
+            raise ValueError("La importación diaria requiere un identificador de procedencia.")
+        return _write_daily_sales_with_provenance(
+            supabase, import_id, branch_id, records, product_by_sku
+        )
     table_by_type = {
         "products": "products",
         "daily_sales": "daily_sales",
@@ -486,18 +535,72 @@ def _load_products(supabase, branch_id: int) -> dict[str, int]:
 
 
 def _history(supabase, branch_id: int) -> list[dict]:
-    response = (
+    query = (
         supabase.table("csv_imports")
-        .select("id, file_name, import_type, status, rows_processed, rows_failed, error_details, created_at")
+        .select("id, file_name, import_type, status, rows_processed, rows_failed, error_details, coverage_start, coverage_end, created_at")
         .eq("supermarket_id", branch_id)
         .order("created_at", desc=True)
         .limit(100)
-        .execute()
     )
+    try:
+        response = query.execute()
+    except Exception as error:
+        message = str(error).lower()
+        missing_coverage_schema = (
+            ("coverage_start" in message or "coverage_end" in message)
+            and (
+                "does not exist" in message
+                or "42703" in message
+                or "schema cache" in message
+            )
+        )
+        if not missing_coverage_schema:
+            raise
+        response = (
+            supabase.table("csv_imports")
+            .select("id, file_name, import_type, status, rows_processed, rows_failed, error_details, created_at")
+            .eq("supermarket_id", branch_id)
+            .order("created_at", desc=True)
+            .limit(100)
+            .execute()
+        )
     data = response.data or []
     if not isinstance(data, list):
         raise ValueError("Respuesta de historial no válida.")
+    for item in data:
+        item.setdefault("coverage_start", None)
+        item.setdefault("coverage_end", None)
     return data
+
+
+def _supports_daily_sales_provenance(supabase) -> bool:
+    """Fail closed until the provenance migration is installed."""
+    try:
+        (
+            supabase.table("daily_sales_import_observations")
+            .select("id")
+            .limit(1)
+            .execute()
+        )
+        (
+            supabase.table("csv_imports")
+            .select("coverage_start, coverage_end")
+            .limit(1)
+            .execute()
+        )
+        return True
+    except Exception as error:
+        message = str(error).lower()
+        missing_schema = any(token in message for token in (
+            "daily_sales_import_observations",
+            "coverage_start",
+            "coverage_end",
+        )) and any(token in message for token in (
+            "does not exist", "42p01", "42703", "schema cache", "not found",
+        ))
+        if missing_schema:
+            return False
+        raise RuntimeError("No se pudo verificar la trazabilidad de ventas diarias.") from error
 
 
 def _supports_file_hash(supabase) -> bool:
@@ -556,11 +659,38 @@ def _duplicate_import_result(existing: dict) -> dict:
     }
 
 
-def _execute_import(supabase, principal: dict, branch_id: int,
-                    file_name: str, import_type: str, valid: list[dict],
-                    validation_errors: list[dict],
-                    file_hash: str | None = None) -> dict:
+def _execute_import(
+    supabase, principal: dict, branch_id: int,
+    file_name: str, import_type: str, valid: list[dict],
+    validation_errors: list[dict], file_hash: str | None = None,
+    coverage_start: date | str | None = None,
+    coverage_end: date | str | None = None,
+) -> dict:
     """Create import audit record, process data, and persist its outcome."""
+    if import_type == "daily_sales":
+        if coverage_start is None or coverage_end is None:
+            raise ValueError("Debes declarar el período completo cubierto por el archivo.")
+        coverage_start = (
+            date.fromisoformat(coverage_start) if isinstance(coverage_start, str)
+            else coverage_start
+        )
+        coverage_end = (
+            date.fromisoformat(coverage_end) if isinstance(coverage_end, str)
+            else coverage_end
+        )
+        if not isinstance(coverage_start, date) or not isinstance(coverage_end, date):
+            raise ValueError("El período declarado no es válido.")
+        if coverage_end < coverage_start or (coverage_end - coverage_start).days > 365:
+            raise ValueError("El período debe ser válido y no superar 366 días.")
+        outside = [
+            row["row_number"] for row in valid
+            if not coverage_start <= date.fromisoformat(row["values"]["sale_date"]) <= coverage_end
+        ]
+        if outside:
+            raise ValueError(
+                "Hay filas fuera del período declarado (filas CSV: "
+                + ", ".join(str(number) for number in outside[:10]) + ")."
+            )
     hash_supported = _supports_file_hash(supabase) if file_hash else False
     if file_hash and hash_supported:
         existing = _find_import_by_hash(supabase, branch_id, import_type, file_hash)
@@ -577,6 +707,9 @@ def _execute_import(supabase, principal: dict, branch_id: int,
         "rows_failed": len(validation_errors),
         "error_details": validation_errors[:100],
     }
+    if import_type == "daily_sales":
+        log_payload["coverage_start"] = coverage_start.isoformat()
+        log_payload["coverage_end"] = coverage_end.isoformat()
     if file_hash and hash_supported:
         log_payload["file_hash"] = file_hash
     try:
@@ -610,7 +743,8 @@ def _execute_import(supabase, principal: dict, branch_id: int,
             product_by_sku = _load_products(supabase, branch_id)
 
         processed, write_errors = _write_records(
-            supabase, import_type, branch_id, valid, product_by_sku
+            supabase, import_type, branch_id, valid, product_by_sku,
+            import_id=int(import_id),
         )
         all_errors = (validation_errors + write_errors)[:100]
         failed = len(validation_errors) + len(write_errors)
@@ -724,6 +858,51 @@ def render_imports_page(supabase, principal: dict,
                 try:
                     frame = parse_csv_bytes(uploaded.getvalue())
                     valid, validation_errors = validate_dataframe(selected_type, frame)
+                    coverage_start = None
+                    coverage_end = None
+                    coverage_valid = True
+                    if selected_type == "daily_sales":
+                        try:
+                            provenance_supported = _supports_daily_sales_provenance(supabase)
+                        except RuntimeError:
+                            provenance_supported = False
+                        if not provenance_supported:
+                            coverage_valid = False
+                            st.warning(
+                                "La importación de ventas diarias está temporalmente bloqueada "
+                                "hasta aplicar la migración de trazabilidad de PRI. "
+                                "No se guardarán ventas sin su evidencia de procedencia."
+                            )
+                        coverage_range = st.date_input(
+                            "Período completo que cubre el archivo (incluye días sin ventas)",
+                            value=(date.today(), date.today()),
+                            key=f"pri_daily_sales_coverage_{branch_id}",
+                        )
+                        if (
+                            provenance_supported
+                            and isinstance(coverage_range, (tuple, list))
+                            and len(coverage_range) == 2
+                            and isinstance(coverage_range[0], date)
+                            and isinstance(coverage_range[1], date)
+                        ):
+                            coverage_start, coverage_end = coverage_range
+                            if coverage_end < coverage_start or (coverage_end - coverage_start).days > 365:
+                                coverage_valid = False
+                                st.error("El período debe ser válido y no superar 366 días.")
+                            else:
+                                outside_rows = [
+                                    row["row_number"] for row in valid
+                                    if not coverage_start <= date.fromisoformat(row["values"]["sale_date"]) <= coverage_end
+                                ]
+                                if outside_rows:
+                                    coverage_valid = False
+                                    st.error(
+                                        "Hay ventas fuera del período declarado. Filas CSV: "
+                                        + ", ".join(str(number) for number in outside_rows[:10])
+                                    )
+                        elif provenance_supported:
+                            coverage_valid = False
+                            st.info("Selecciona la fecha inicial y final del período.")
                     st.caption(
                         f"Filas detectadas: {len(frame):,} · "
                         f"Válidas: {len(valid):,} · "
@@ -744,7 +923,7 @@ def render_imports_page(supabase, principal: dict,
                     if st.button(
                         "Procesar importación",
                         key=f"pri_import_run_{branch_id}_{selected_type}",
-                        disabled=not confirmed or not valid,
+                        disabled=not confirmed or not valid or not coverage_valid,
                         type="primary",
                     ):
                         try:
@@ -757,6 +936,8 @@ def render_imports_page(supabase, principal: dict,
                                 valid,
                                 validation_errors,
                                 file_hash=sha256(uploaded.getvalue()).hexdigest(),
+                                coverage_start=coverage_start,
+                                coverage_end=coverage_end,
                             )
                             if result["status"] == "duplicate":
                                 st.warning(
@@ -814,6 +995,12 @@ def render_imports_page(supabase, principal: dict,
         "Estado": item.get("status"),
         "Filas guardadas": item.get("rows_processed", 0),
         "Filas con error": item.get("rows_failed", 0),
+        "Período declarado": (
+            f"{item.get('coverage_start')} → {item.get('coverage_end')}"
+            if item.get("import_type") == "daily_sales"
+            and item.get("coverage_start") and item.get("coverage_end")
+            else "—"
+        ),
         "Fecha": item.get("created_at"),
     } for item in history]
     st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
@@ -827,6 +1014,8 @@ def render_imports_page(supabase, principal: dict,
     st.caption(
         "Los archivos se procesan en memoria y no se conservan como archivos. "
         "PRI almacena el historial, los contadores y hasta 100 detalles de error. "
+        "Las ventas diarias conservan una evidencia inmutable por fila vinculada a su importación; "
+        "el período declarado es una manifestación del usuario, no una certificación del POS/ERP. "
         "Las ventas individuales se registran por ticket mediante una operación atómica: "
         "si una línea falla, el ticket completo se revierte."
     )
