@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(24);
+SELECT plan(25);
 
 -- Isolated tenants, identities, roles, branches and products.
 INSERT INTO auth.users (id, email)
@@ -9,7 +9,7 @@ VALUES
     ('95000000-0000-0000-0000-000000000002', 'evidence.manager.a@example.test'),
     ('95000000-0000-0000-0000-000000000003', 'evidence.analyst.a@example.test'),
     ('95000000-0000-0000-0000-000000000004', 'evidence.employee.a@example.test'),
-    ('95000000-0000-0000-0000/000000000005', 'evidence.owner.b@example.test');
+    ('95000000-0000-0000-0000-000000000005', 'evidence.owner.b@example.test');
 
 INSERT INTO public.organizations (id, name, slug, is_active, subscription_plan)
 VALUES
