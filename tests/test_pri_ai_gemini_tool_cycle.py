@@ -155,6 +155,69 @@ class GeminiToolCycleTests(unittest.TestCase):
         self.assertEqual(function_part.response, {"result": tool_result})
         self.client.close.assert_called_once()
 
+    def test_consolidated_sales_analysis_uses_one_bounded_tool_call(self):
+        self.client.models.generate_content.side_effect = [
+            self.response(
+                [self.function_call(
+                    name="get_consolidated_sales_analysis",
+                    args={
+                        "start_date": "2026-09-01",
+                        "end_date": "2026-11-30",
+                    },
+                )],
+                content=self.function_response_content,
+            ),
+            self.response(
+                text="El consolidado observado suma 125.50 USD en las sucursales consultadas."
+            ),
+        ]
+        self.request["tool_definitions"] = [{
+            "type": "function",
+            "function": {
+                "name": "get_consolidated_sales_analysis",
+                "description": "Consolida ventas en sucursales autorizadas.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "start_date": {"type": "string"},
+                        "end_date": {"type": "string"},
+                    },
+                    "required": ["start_date", "end_date"],
+                    "additionalProperties": False,
+                },
+            },
+        }]
+
+        with patch(
+            "src.pri_ai_core.orchestrator.execute_tool",
+            return_value={
+                "ok": True,
+                "tool": "get_consolidated_sales_analysis",
+                "result": {
+                    "status": "complete",
+                    "totals": {
+                        "sales_amount": 125.5,
+                        "currency": "USD",
+                    },
+                },
+            },
+        ) as execute:
+            reply = orchestrator._run_gemini(
+                self.supabase, self.request, "test-key", "test-model"
+            )
+
+        self.assertIn("125.50 USD", reply)
+        execute.assert_called_once_with(
+            self.supabase,
+            "get_consolidated_sales_analysis",
+            {
+                "start_date": "2026-09-01",
+                "end_date": "2026-11-30",
+            },
+        )
+        self.assertEqual(self.client.models.generate_content.call_count, 2)
+        self.client.close.assert_called_once()
+
     def test_tool_authorization_error_is_returned_to_model_as_error(self):
         self.client.models.generate_content.side_effect = [
             self.response(
