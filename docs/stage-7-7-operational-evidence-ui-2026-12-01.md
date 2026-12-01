@@ -29,6 +29,7 @@ The public submit_operational_evidence_batch RPC accepts normalized rows and cre
 - Any invalid child row rolls back the batch and its submission event; no incomplete pending batch remains.
 - The database submission-contract version is assigned by the database function, not accepted from the browser.
 - Review decisions are inserted as append-only events. Existing database triggers enforce actor identity, separation of duties, valid state transitions, and mandatory reasons.
+- A correction may reference an approved batch in the same organization, branch, and evidence stream. The new version starts pending; the prior version becomes superseded and retains its approval and event history.
 
 The Streamlit client uses the authenticated Supabase client only. It never uses service-role credentials.
 
