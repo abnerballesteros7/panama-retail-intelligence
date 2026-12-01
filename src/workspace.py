@@ -71,7 +71,12 @@ def build_workspace_navigation(
     )
     if "organization.manage" in organization_permissions:
         pages.extend(["Organización", "Personal"])
-    if "branches.manage" in organization_permissions:
+    evidence_permissions = {
+        "operational_evidence.read",
+        "operational_evidence.submit",
+        "operational_evidence.review",
+    }
+    if available.intersection(evidence_permissions):
         pages.append("Evidencia operativa")
     pages.append("PRI AI")
     return pages

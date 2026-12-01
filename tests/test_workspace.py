@@ -64,22 +64,38 @@ class WorkspaceNavigationTests(unittest.TestCase):
         self.assertNotIn("Usuarios", pages)
         self.assertIn("Personal", pages)
 
-    def test_owner_with_branch_management_sees_evidence_page(self):
+    def test_owner_with_evidence_permissions_sees_evidence_page(self):
         pages = build_workspace_navigation(
             "owner",
-            {"11": ["products.read"]},
+            {"11": ["products.read", "operational_evidence.read"]},
             {"6": ["branches.manage"]},
         )
         self.assertIn("Evidencia operativa", pages)
         self.assertNotIn("Organización", pages)
         self.assertNotIn("Personal", pages)
 
-    def test_owner_without_organization_permission_does_not_see_page(self):
+    def test_manager_with_submit_permission_sees_evidence_page(self):
+        pages = build_workspace_navigation(
+            "manager",
+            {"11": ["sales.read", "operational_evidence.read", "operational_evidence.submit"]},
+        )
+        self.assertIn("Evidencia operativa", pages)
+        self.assertNotIn("Organización", pages)
+
+    def test_analyst_with_read_permission_sees_evidence_page(self):
+        pages = build_workspace_navigation(
+            "analyst",
+            {"11": ["reports.read", "operational_evidence.read"]},
+        )
+        self.assertIn("Evidencia operativa", pages)
+
+    def test_branch_management_alone_does_not_grant_evidence_page(self):
         pages = build_workspace_navigation(
             "owner",
-            {"11": ["products.read", "reports.read"]},
+            {"11": ["products.read"]},
             {"6": ["branches.manage"]},
         )
+        self.assertNotIn("Evidencia operativa", pages)
         self.assertNotIn("Organización", pages)
         self.assertNotIn("Personal", pages)
 
