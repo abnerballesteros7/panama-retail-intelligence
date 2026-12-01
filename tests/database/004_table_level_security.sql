@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(47);
+SELECT plan(53);
 
 -- =========================================================
 -- FIXTURES: una organización con cuatro roles y otra sucursal
@@ -292,6 +292,50 @@ SELECT is(
 );
 
 -- =========================================================
+-- PRICES AND IMPORTS: aislamiento por sucursal y permisos
+-- =========================================================
+
+SELECT lives_ok(
+    $INSERT INTO public.price_history
+        (supermarket_id, product_id, price, source)
+      VALUES (940001, 940101, 4.25, 'security_test')$,
+    'Manager puede registrar un precio para un producto de su sucursal'
+);
+
+SELECT throws_ok(
+    $INSERT INTO public.price_history
+        (supermarket_id, product_id, price, source)
+      VALUES (940001, 940102, 8.50, 'security_test')$,
+    'P0001',
+    'El producto no pertenece a este supermercado',
+    'Se rechaza un precio cuyo producto pertenece a otra sucursal'
+);
+
+SELECT lives_ok(
+    $INSERT INTO public.csv_imports
+        (supermarket_id, uploaded_by, file_name, import_type, status)
+      VALUES (940001, auth.uid(), 'manager-prices.csv', 'prices', 'pending')$,
+    'Manager puede registrar una importación para su sucursal'
+);
+
+SELECT lives_ok(
+    $UPDATE public.csv_imports
+       SET status = 'processing'
+     WHERE supermarket_id = 940001
+       AND file_name = 'manager-prices.csv'$,
+    'Manager puede actualizar el estado de su propia importación'
+);
+
+SELECT throws_ok(
+    $INSERT INTO public.csv_imports
+        (supermarket_id, uploaded_by, file_name, import_type, status)
+      VALUES (940002, auth.uid(), 'foreign-import.csv', 'prices', 'pending')$,
+    '42501',
+    NULL,
+    'Manager no puede crear importaciones para otra organización'
+);
+
+-- =========================================================
 -- ANALYST: lectura permitida, escritura operativa denegada
 -- =========================================================
 
@@ -308,11 +352,20 @@ SELECT is(
 );
 
 SELECT throws_ok(
-    $$INSERT INTO public.products (id, supermarket_id, sku, name)
-      VALUES (940104, 940001, 'PRI-SEC-AN-001', 'Producto no autorizado')$$,
+    $INSERT INTO public.products (id, supermarket_id, sku, name)
+      VALUES (940104, 940001, 'PRI-SEC-AN-001', 'Producto no autorizado')$,
     '42501',
     NULL,
     'Analyst no puede crear productos'
+);
+
+SELECT throws_ok(
+    $INSERT INTO public.price_history
+        (supermarket_id, product_id, price, source)
+      VALUES (940001, 940101, 5.00, 'security_test')$,
+    '42501',
+    NULL,
+    'Analyst no puede registrar precios'
 );
 
 -- =========================================================
