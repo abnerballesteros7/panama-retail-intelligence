@@ -29,7 +29,7 @@ def make_batch(**overrides):
         "byte_size": 128,
         "coverage_start": START,
         "coverage_end": END,
-        "validator_version": "pri-evidence-submission-v1",
+        "validator_version": "pri-availability-submission-v1",
         "validation_status": "passed",
         "status": "approved",
         "submitted_by": "manager-user",
