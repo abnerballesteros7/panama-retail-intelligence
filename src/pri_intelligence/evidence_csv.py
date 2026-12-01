@@ -140,6 +140,7 @@ def validate_calendar_evidence_csv(
             "date": day.isoformat(),
             "status": status,
             "source_reference": values["source_reference"],
+            "source_row_number": line_number,
         }
 
     expected = _days_inclusive(start, end)
