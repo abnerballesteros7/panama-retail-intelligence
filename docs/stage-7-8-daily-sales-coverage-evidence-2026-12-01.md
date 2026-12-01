@@ -27,7 +27,7 @@ The adapter refuses to query sales if operational evidence is absent, pending, r
 
 ## Forecast safety
 
-The result is a coverage diagnostic only. `forecast_eligible` is always false, even when the daily structural coverage classifier reports a complete series.
+The result is a coverage diagnostic only. `sales_evidence_loaded` means the scoped rows were read; `sales_evidence_ready` remains false because source completeness is not attested. Both the outer result and nested coverage contract keep `forecast_eligible=false`, even when all 42+ expected dates have explicit rows.
 
 Two independent gates remain unresolved:
 1. Historical stockout/availability evidence has not been validated. Current inventory is a snapshot and cannot prove past availability.
@@ -37,4 +37,4 @@ No missing daily row is synthesized as zero. No forecast is run, no PRI AI capab
 
 ## Tests
 
-Offline tests cover exact branch/product filters, explicit zero versus missing dates, permission denial before querying, dependency on approved operational evidence, wrong-branch rows, period bounds, and the permanent forecast-disabled boundary.
+Offline tests cover exact branch/product filters, explicit zero versus missing dates, permission denial before querying, dependency on approved operational evidence, wrong-branch rows, period bounds, and the permanent forecast-disabled boundary even when 42 consecutive dates are structurally complete.
