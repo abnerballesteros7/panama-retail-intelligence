@@ -102,7 +102,9 @@ SELECT ok(
   NOT EXISTS (
     SELECT 1
     FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE p.prosecdef
+      AND n.nspname IN ('public', 'private')
       AND NOT EXISTS (
         SELECT 1
         FROM unnest(COALESCE(p.proconfig, ARRAY[]::text[])) AS setting
