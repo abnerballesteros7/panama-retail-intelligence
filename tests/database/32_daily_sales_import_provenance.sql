@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(14);
+SELECT plan(16);
 
 INSERT INTO auth.users (id, email)
 VALUES
@@ -122,12 +122,30 @@ SELECT throws_ok(
 );
 
 SELECT throws_ok(
-    $$SELECT public.pri_import_daily_sales_observation(
+    $SELECT public.pri_import_daily_sales_observation(
         970001, 970001, 970101, DATE '2026-12-03', 1, 1, 3
-    )$$,
+    )$,
     '42501',
     NULL,
     'Observation outside the uploader-declared period is rejected'
+);
+
+SELECT throws_ok(
+    $SELECT public.pri_import_daily_sales_observation(
+        970001, 970001, 970101, DATE '2026-12-01', 'NaN'::numeric, 0, 4
+    )$,
+    '22023',
+    NULL,
+    'Non-finite sales quantities are rejected'
+);
+
+SELECT throws_ok(
+    $SELECT public.pri_import_daily_sales_observation(
+        970001, 970001, 970101, DATE '2026-12-01', 1, 1, 10002
+    )$,
+    '22023',
+    NULL,
+    'Source row numbers beyond the bounded CSV contract are rejected'
 );
 
 SELECT throws_ok(
