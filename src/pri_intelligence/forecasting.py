@@ -163,7 +163,11 @@ def forecast_product_demand(rows: list[dict[str, Any]], horizon_days: int = 7) -
     caller to provide a complete, authorized daily series. Only 7- or 14-day
     horizons are accepted. Model choice is based on rolling temporal backtests.
     """
-    if isinstance(horizon_days, bool) or horizon_days not in ALLOWED_FORECAST_HORIZONS:
+    if (
+        isinstance(horizon_days, bool)
+        or not isinstance(horizon_days, int)
+        or horizon_days not in ALLOWED_FORECAST_HORIZONS
+    ):
         raise ForecastInputError("horizon_days debe ser 7 o 14.")
 
     branch_id, product_id, normalized = _normalize_series(rows)
