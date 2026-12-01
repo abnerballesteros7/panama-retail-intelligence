@@ -1,6 +1,7 @@
 """Deterministic commercial-intelligence primitives for PRI."""
 
 from .adapter import build_forecast_analytical_result
+from .artifact_provenance import EvaluationArtifactError, build_evaluation_artifact
 from .coverage import CoverageInputError, classify_daily_coverage
 from .forecasting import ForecastInputError, forecast_product_demand
 from .evidence_csv import (
@@ -16,8 +17,10 @@ __all__ = [
     "CoverageInputError",
     "ForecastInputError",
     "EvidenceCSVError",
+    "EvaluationArtifactError",
     "assortment_csv_template",
     "calendar_csv_template",
+    "build_evaluation_artifact",
     "build_forecast_analytical_result",
     "classify_daily_coverage",
     "forecast_product_demand",
