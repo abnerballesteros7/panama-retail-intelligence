@@ -7,7 +7,7 @@ forecast eligibility by itself.
 from __future__ import annotations
 
 import csv
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from io import StringIO
 from typing import Any, Iterable
 
