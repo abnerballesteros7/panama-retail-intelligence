@@ -13,6 +13,7 @@ from typing import Any, Iterable
 
 
 MAX_EVIDENCE_CSV_BYTES = 5 * 1024 * 1024
+MAX_EVIDENCE_PERIOD_DAYS = 36_525
 CALENDAR_COLUMNS = ("business_date", "day_status", "source_reference")
 ASSORTMENT_COLUMNS = (
     "sku", "status", "effective_from", "effective_to", "source_reference"
@@ -118,6 +119,8 @@ def validate_calendar_evidence_csv(
     end = _period_date(period_end, "period_end")
     if start > end:
         raise EvidenceCSVError("period_start no puede ser posterior a period_end.")
+    if (end - start).days + 1 > MAX_EVIDENCE_PERIOD_DAYS:
+        raise EvidenceCSVError("El período supera el máximo permitido de 100 años.")
 
     rows = _read_rows(content, CALENDAR_COLUMNS)
     by_day: dict[date, dict[str, str]] = {}
@@ -205,6 +208,8 @@ def validate_assortment_evidence_csv(
     end = _period_date(coverage_end, "coverage_end")
     if start > end:
         raise EvidenceCSVError("coverage_start no puede ser posterior a coverage_end.")
+    if (end - start).days + 1 > MAX_EVIDENCE_PERIOD_DAYS:
+        raise EvidenceCSVError("La cobertura supera el máximo permitido de 100 años.")
     authorized = _normalize_expected_skus(expected_skus)
     rows = _read_rows(content, ASSORTMENT_COLUMNS)
 
