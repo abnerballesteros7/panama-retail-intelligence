@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(22);
+SELECT plan(25);
 
 -- Fixtures: two tenants, a Manager and an Analyst assigned only to Branch A.
 INSERT INTO auth.users (id)
@@ -153,7 +153,37 @@ SELECT throws_ok(
 );
 
 SELECT throws_ok(
-    $$SELECT public.pri_import_sale_with_items(
+    $SELECT public.pri_import_sale_with_items(
+        950001, 'POS-EXCESS-DISCOUNT', now(), 'csv',
+        '[{"product_id":950101,"quantity":1,"unit_price":1,"discount":1.01}]'::jsonb
+    )$,
+    '22023',
+    'Invalid ticket item values',
+    'La RPC rechaza descuentos superiores al importe de la línea'
+);
+
+SELECT throws_ok(
+    $SELECT public.pri_import_sale_with_items(
+        950001, 'POS-NEGATIVE-PRICE', now(), 'csv',
+        '[{"product_id":950101,"quantity":1,"unit_price":-1}]'::jsonb
+    )$,
+    '22023',
+    'Invalid ticket item values',
+    'La RPC rechaza precios unitarios negativos'
+);
+
+SELECT throws_ok(
+    $SELECT public.pri_import_sale_with_items(
+        950001, 'POS-NULL-DATE', NULL, 'csv',
+        '[{"product_id":950101,"quantity":1,"unit_price":1}]'::jsonb
+    )$,
+    '22023',
+    'A ticket requires a timestamp and an items array',
+    'La RPC exige fecha y hora para cada ticket'
+);
+
+SELECT throws_ok(
+    $SELECT public.pri_import_sale_with_items(
         950001, 'POS-FOREIGN-PRODUCT', now(), 'csv',
         '[{"product_id":950103,"quantity":1,"unit_price":1}]'::jsonb
     )$$,
