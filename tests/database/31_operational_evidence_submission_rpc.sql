@@ -94,7 +94,7 @@ SELECT is(
 SELECT is(
     (SELECT validator_version FROM public.operational_evidence_batches
       WHERE content_sha256 = repeat('a', 64)),
-    'pri-evidence-csv-v1',
+    'pri-evidence-submission-v1',
     'Validator version is assigned by the database submission function'
 );
 
