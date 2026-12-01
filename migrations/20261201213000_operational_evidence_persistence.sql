@@ -565,7 +565,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path TO ''
-AS $
+AS $supersede$
 DECLARE
     v_previous public.operational_evidence_batches%ROWTYPE;
 BEGIN
@@ -605,7 +605,7 @@ BEGIN
 
     RETURN NEW;
 END;
-$;
+$supersede$;
 
 CREATE TRIGGER trg_supersede_operational_evidence_batch
 AFTER INSERT ON public.operational_evidence_batches
