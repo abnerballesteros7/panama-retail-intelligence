@@ -17,7 +17,7 @@ COPY migrations/20261201030000_revoke_anon_sequence_privileges.sql /docker-entry
 COPY migrations/20261201040000_harden_public_table_default_privileges.sql /docker-entrypoint-initdb.d/70-table-default-privileges.sql
 COPY migrations/20261201213000_operational_evidence_persistence.sql /docker-entrypoint-initdb.d/80-operational-evidence-persistence.sql
 COPY migrations/20261201230000_atomic_operational_evidence_submission.sql /docker-entrypoint-initdb.d/90-atomic-operational-evidence-submission.sql
-COPY migrations/20261201235900_daily_sales_import_provenance.sql /docker-entrypoint-initdb.d/100-daily-sales-import-provenance.sql
+COPY migrations/20261201235900_daily_sales_import_provenance.sql /docker-entrypoint-initdb.d/zz-daily-sales-import-provenance.sql
 
 COPY tests/database/001_schema_smoke.sql /tests/001_schema_smoke.sql
 COPY tests/database/002_multi_tenant_isolation.sql /tests/002_multi_tenant_isolation.sql
