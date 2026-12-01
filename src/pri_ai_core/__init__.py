@@ -1,5 +1,12 @@
 """PRI AI Core — the cognitive coordination layer of Panama Retail Intelligence."""
 
+from .capabilities import (
+    CAPABILITY_REGISTRY,
+    CapabilityError,
+    CapabilityRegistry,
+    CapabilitySpec,
+    execute_capability,
+)
 from .context import build_pri_ai_context, get_context_summary
 from .orchestrator import (
     OrchestrationError,
@@ -23,9 +30,14 @@ from .tools import (
 
 __all__ = [
     "AuthorizationError",
+    "CAPABILITY_REGISTRY",
+    "CapabilityError",
+    "CapabilityRegistry",
+    "CapabilitySpec",
     "OrchestrationError",
     "ToolExecutionError",
     "build_pri_ai_context",
+    "execute_capability",
     "execute_tool",
     "get_context_summary",
     "get_current_principal",
