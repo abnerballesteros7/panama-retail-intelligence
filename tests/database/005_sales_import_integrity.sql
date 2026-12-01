@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(25);
+SELECT plan(24);
 
 -- Fixtures: two tenants, a Manager and an Analyst assigned only to Branch A.
 INSERT INTO auth.users (id)
@@ -68,15 +68,13 @@ WITH result AS (
 SELECT is((SELECT (payload->>'duplicate')::boolean FROM result), false,
     'La importación crea un ticket nuevo y no lo marca como duplicado');
 
-WITH result AS (
-    SELECT public.pri_import_sale_with_items(
-        950001, 'POS-950001-0001', now(), 'csv',
-        '[{"product_id":950101,"quantity":2,"unit_price":3.50,"discount":1.00},
-          {"product_id":950102,"quantity":1,"unit_price":4.00,"discount":0}]'::jsonb
-    ) AS payload
-)
-SELECT is((SELECT (payload->>'items_inserted')::integer FROM result), 2,
-    'La importación registra las dos líneas del ticket');
+SELECT is(
+    (SELECT count(*) FROM public.sale_items si
+      JOIN public.sales s ON s.id = si.sale_id
+     WHERE s.external_id = 'POS-950001-0001'),
+    2::bigint,
+    'La importación registra las dos líneas del ticket'
+);
 
 SELECT is(
     (SELECT total_amount FROM public.sales WHERE external_id = 'POS-950001-0001'),
