@@ -1,7 +1,7 @@
 # PRI AI Core — Núcleo Cognitivo de Panama Retail Intelligence
 
 **Fecha:** 1 de diciembre de 2026  
-**Estado:** arquitectura oficial adoptada; punto de entrada canónico y registro de capacidades implementados. Los motores especializados aún no están conectados.
+**Estado:** arquitectura oficial adoptada; punto de entrada canónico, registro de capacidades y contratos tipados de resultados analíticos implementados. Los motores especializados aún no están conectados.
 
 ## 1. Decisión de arquitectura
 
@@ -53,6 +53,21 @@ El módulo `src/pri_ai_core/capabilities.py` introduce:
 
 Los handlers solo pueden ser suministrados por código confiable. No existe registro dinámico desde prompts, nombres de módulos, archivos externos ni respuestas del modelo.
 
+## 4.1 Analytical Result Contracts — implementación actual
+
+El módulo `src/pri_ai_core/contracts.py` define un sobre común, independiente del proveedor, para que cualquier motor entregue evidencia verificable al Core:
+
+- `AnalyticalScope`: tipo de alcance y referencias de organización, sucursal y producto.
+- `AnalyticalPeriod`: fechas ISO y número de observaciones.
+- `AnalyticalModel`: nombre, versión, método de evaluación y métricas.
+- `DataProvenance`: fuente, clasificación de datos y referencia de autorización cuando corresponde.
+- `AnalyticalResult`: estado, capacidad, alcance, período, unidad, modelo, procedencia, payload y advertencias.
+- `to_dict()`: exporta una copia JSON-compatible; el payload interno queda protegido contra mutaciones posteriores.
+
+Se rechazan fechas inválidas, períodos invertidos, alcances inconsistentes, unidades ausentes, métricas no finitas, payloads no serializables y clasificaciones de datos no reconocidas. Los estados distinguen éxito, resultado experimental y datos insuficientes; el contrato no permite etiquetar un resultado como comercialmente preciso sin evidencia.
+
+Este contrato valida estructura y trazabilidad; **no sustituye autorización, RLS ni validación del tenant**. La capacidad debe autenticar y autorizar antes de obtener datos y el motor debe demostrar que el alcance del resultado coincide con el alcance autorizado.
+
 ## 5. Integración de motores especializados
 
 ### PRI Intelligence
@@ -98,6 +113,7 @@ La revocación de contribuciones ya incorporadas a un modelo requiere una polít
 - Workspace invoca el punto de entrada canónico.
 - Se agregó `CapabilitySpec`, `CapabilityRegistry` y `execute_capability`.
 - Se agregaron pruebas de contrato, duplicados, capacidades desconocidas, argumentos extra/faltantes, tipos estrictos, reautenticación, autorización por sucursal y guard global de Super Admin.
+- Se agregaron contratos analíticos tipados y pruebas de períodos, alcance, procedencia, métricas finitas, payload JSON y protección contra mutaciones.
 - El registro por defecto permanece vacío y no se conectó al flujo LLM.
 - No se cambió el proveedor activo, el comportamiento del chat, los permisos existentes ni la base de datos.
 
@@ -112,14 +128,13 @@ La revocación de contribuciones ya incorporadas a un modelo requiere una polít
 
 ## 10. Próximos hitos
 
-1. Definir contratos tipados de resultados analíticos, procedencia y errores.
-2. Registrar la primera capacidad real solo después de tener handler y pruebas autorizadas.
-3. Conectar PRI Intelligence primero con lectura de pronóstico en entorno aislado.
-4. Validar evidencia: fechas, unidades, alcance, versión, cobertura y métricas.
-5. Implementar Decision Support con recomendaciones basadas en evidencia, sin escrituras.
-6. Gobernar conocimiento de métricas y reglas.
-7. Completar neutralidad de proveedor, credenciales, errores, telemetría y fallback.
-8. Integrar Usage & Billing cuando existan los contratos y el control de consumo.
+1. Registrar la primera capacidad real solo después de tener handler y pruebas autorizadas.
+2. Conectar PRI Intelligence primero con lectura de pronóstico en entorno aislado.
+3. Validar evidencia: fechas, unidades, alcance, versión, cobertura y métricas.
+4. Implementar Decision Support con recomendaciones basadas en evidencia, sin escrituras.
+5. Gobernar conocimiento de métricas y reglas.
+6. Completar neutralidad de proveedor, credenciales, errores, telemetría y fallback.
+7. Integrar Usage & Billing cuando existan los contratos y el control de consumo.
 
 ## 11. Criterios de integración completa
 
