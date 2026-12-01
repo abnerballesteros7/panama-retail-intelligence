@@ -71,6 +71,8 @@ def build_workspace_navigation(
     )
     if "organization.manage" in organization_permissions:
         pages.extend(["Organización", "Personal"])
+    if "branches.manage" in organization_permissions:
+        pages.append("Evidencia operativa")
     pages.append("PRI AI")
     return pages
 
@@ -177,8 +179,7 @@ def _render_header(role: str, organization_names: list[str]) -> None:
         .pri-workspace-subtitle {
             color: var(--pri-muted);
             margin-top: .65rem;
-            margin-bottom: 1.2rem;
-        }
+            margin-bottom: 1.2rem;        }
         [data-testid="stVerticalBlockBorderWrapper"] {
             background: var(--pri-surface);
             border: 1px solid var(--pri-border);
@@ -357,8 +358,7 @@ def show_workspace(role: str) -> None:
     try:
         supabase = get_supabase_client()
         principal = get_current_principal(supabase)
-    except AuthorizationError as error:
-        st.error(str(error))
+    except AuthorizationError as error:        st.error(str(error))
         st.stop()
     except Exception:
         st.error("No se pudo cargar el espacio de trabajo. Intenta nuevamente.")
@@ -543,3 +543,6 @@ def show_workspace(role: str) -> None:
     elif page == "Personal":
         from src.user_access_requests import render_owner_access_requests
         render_owner_access_requests(supabase, principal)
+    elif page == "Evidencia operativa":
+        from src.operational_evidence import render_operational_evidence_page
+        render_operational_evidence_page(supabase, principal)
