@@ -90,18 +90,35 @@ class FakeRpc:
         self.params = params
 
     def execute(self):
-        if self.function_name != "claim_user_access_request":
-            raise AssertionError(f"Unexpected RPC: {self.function_name}")
         request_id = self.params["p_request_id"]
         rows = self.admin.rows["user_access_requests"]
-        matches = [
-            row for row in rows
-            if row.get("id") == request_id and row.get("status") == "pending"
-        ]
-        if not matches:
-            return SimpleNamespace(data=False)
-        matches[0]["status"] = "processing"
-        return SimpleNamespace(data=True)
+        if self.function_name == "claim_user_access_request":
+            matches = [
+                row for row in rows
+                if row.get("id") == request_id and row.get("status") == "pending"
+            ]
+            if not matches:
+                return SimpleNamespace(data=False)
+            matches[0]["status"] = "processing"
+            return SimpleNamespace(data=True)
+
+        if self.function_name == "reopen_user_access_request_if_no_auth_user":
+            matches = [
+                row for row in rows
+                if row.get("id") == request_id and row.get("status") == "processing"
+            ]
+            if not matches:
+                return SimpleNamespace(data=False)
+            email = str(matches[0].get("email") or "").lower()
+            if any(
+                str(user.get("email") or "").lower() == email
+                for user in self.admin.auth_users
+            ):
+                return SimpleNamespace(data=False)
+            matches[0]["status"] = "pending"
+            return SimpleNamespace(data=True)
+
+        raise AssertionError(f"Unexpected RPC: {self.function_name}")
 
 
 class FakeAdmin:
@@ -123,6 +140,7 @@ class FakeAdmin:
             "user_supermarket_access": [],
         }
         self.invited_email = None
+        self.auth_users = []
         self.invitation_count = 0
         self.invitation_options = None
         self.auth = SimpleNamespace(admin=SimpleNamespace(
@@ -264,6 +282,33 @@ class UserAccessRequestValidationTests(unittest.TestCase):
         self.assertEqual(
             admin.rows["user_access_requests"][0]["status"], "approved"
         )
+
+    def test_processing_request_recovers_when_no_auth_user_exists(self):
+        admin = FakeAdmin()
+        admin.rows["user_access_requests"][0].update({
+            "status": "processing",
+            "email": "staff@example.com",
+        })
+        result = admin.rpc(
+            "reopen_user_access_request_if_no_auth_user",
+            {"p_request_id": 31},
+        ).execute()
+        self.assertTrue(result.data)
+        self.assertEqual(admin.rows["user_access_requests"][0]["status"], "pending")
+
+    def test_processing_request_stays_locked_when_auth_user_exists(self):
+        admin = FakeAdmin()
+        admin.rows["user_access_requests"][0].update({
+            "status": "processing",
+            "email": "staff@example.com",
+        })
+        admin.auth_users.append({"email": "STAFF@example.com"})
+        result = admin.rpc(
+            "reopen_user_access_request_if_no_auth_user",
+            {"p_request_id": 31},
+        ).execute()
+        self.assertFalse(result.data)
+        self.assertEqual(admin.rows["user_access_requests"][0]["status"], "processing")
 
     def test_approval_compensates_when_branch_access_insert_fails(self):
         admin = FakeAdmin()
