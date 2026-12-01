@@ -481,6 +481,32 @@ def render_admin_access_requests(
                     "No reenvíes la invitación mientras no confirmes si el correo anterior salió "
                     "y si la cuenta ya existe."
                 )
+                if st.button(
+                    "Devolver a pendientes solo si no existe cuenta Auth",
+                    key=f"pri_recover_access_request_{request_id}",
+                    use_container_width=True,
+                ):
+                    try:
+                        recovered = admin.rpc(
+                            "reopen_user_access_request_if_no_auth_user",
+                            {"p_request_id": request_id},
+                        ).execute()
+                        if getattr(recovered, "data", None) is True:
+                            st.success(
+                                "No existe una cuenta Auth para ese correo. "
+                                "La solicitud volvió a pendientes y puede revisarse otra vez."
+                            )
+                            st.rerun()
+                        else:
+                            st.warning(
+                                "La solicitud sigue bloqueada: existe una cuenta Auth "
+                                "o el estado cambió. Revisa la cuenta y sus accesos manualmente."
+                            )
+                    except Exception as error:
+                        show_error(
+                            error,
+                            f"No se pudo recuperar la solicitud #{request_id}",
+                        )
             continue
         organization_id = int(request["organization_id"])
         branch_id = int(request["branch_id"])
