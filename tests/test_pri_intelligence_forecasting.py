@@ -114,6 +114,45 @@ class PriDemandForecastTests(unittest.TestCase):
         with self.assertRaisesRegex(ForecastInputError, "7 o 14"):
             forecast_product_demand(weekly_fixture(), horizon_days=30)
 
+    def test_final_holdout_values_do_not_change_model_selection(self):
+        original = weekly_fixture(days=56)
+        altered = [dict(row) for row in original]
+        for index, row in enumerate(altered[-7:]):
+            row["units_sold"] = 1000 + index
+
+        baseline_result = forecast_product_demand(original)
+        altered_result = forecast_product_demand(altered)
+
+        self.assertEqual(
+            baseline_result["selected_model"],
+            altered_result["selected_model"],
+        )
+        self.assertEqual(
+            baseline_result["backtest"]["selection_period"]["models"],
+            altered_result["backtest"]["selection_period"]["models"],
+        )
+        self.assertNotEqual(
+            baseline_result["backtest"]["final_holdout"]["models"],
+            altered_result["backtest"]["final_holdout"]["models"],
+        )
+
+    def test_selection_backtest_has_at_least_three_complete_folds(self):
+        result = forecast_product_demand(weekly_fixture(days=42))
+        for metrics in result["backtest"]["selection_period"]["models"].values():
+            self.assertGreaterEqual(metrics["backtest_folds"], 3)
+            self.assertEqual(
+                metrics["observations"],
+                metrics["backtest_folds"] * 7,
+            )
+
+    def test_zero_error_tie_uses_documented_deterministic_model_order(self):
+        rows = weekly_fixture(days=56)
+        for row in rows:
+            row["units_sold"] = 0
+
+        result = forecast_product_demand(rows)
+        self.assertEqual(result["selected_model"], "seasonal_naive_7")
+
     def test_wape_is_null_when_backtest_actuals_sum_to_zero(self):
         rows = weekly_fixture()
         for row in rows:
