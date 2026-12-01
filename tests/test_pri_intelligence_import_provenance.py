@@ -249,7 +249,8 @@ class DailySalesImportProvenanceTests(unittest.TestCase):
         duplicate["source_row_number"] = 5
         data["daily_sales_import_observations"].append(duplicate)
         result = self._load(data)
-        self.assertEqual(result["status"], "incomplete")
+        self.assertEqual(result["status"], "unavailable")
+        self.assertFalse(result["completeness_verified"])
         self.assertIn("invalid_or_duplicate_observations", result["reason_codes"])
 
     def test_rejects_missing_approved_scope(self):
