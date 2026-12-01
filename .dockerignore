@@ -39,6 +39,7 @@ migrations/*
 !migrations/20261201020000_safe_access_request_recovery.sql
 !migrations/20261201030000_revoke_anon_sequence_privileges.sql
 !migrations/20261201040000_harden_public_table_default_privileges.sql
+!migrations/20261201213000_operational_evidence_persistence.sql
 
 # Local logs and generated reports
 *.log
