@@ -924,6 +924,12 @@ def render_imports_page(supabase, principal: dict,
         "Estado": item.get("status"),
         "Filas guardadas": item.get("rows_processed", 0),
         "Filas con error": item.get("rows_failed", 0),
+        "Período declarado": (
+            f"{item.get('coverage_start')} → {item.get('coverage_end')}"
+            if item.get("import_type") == "daily_sales"
+            and item.get("coverage_start") and item.get("coverage_end")
+            else "—"
+        ),
         "Fecha": item.get("created_at"),
     } for item in history]
     st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
@@ -937,6 +943,8 @@ def render_imports_page(supabase, principal: dict,
     st.caption(
         "Los archivos se procesan en memoria y no se conservan como archivos. "
         "PRI almacena el historial, los contadores y hasta 100 detalles de error. "
+        "Las ventas diarias conservan una evidencia inmutable por fila vinculada a su importación; "
+        "el período declarado es una manifestación del usuario, no una certificación del POS/ERP. "
         "Las ventas individuales se registran por ticket mediante una operación atómica: "
         "si una línea falla, el ticket completo se revierte."
     )
