@@ -133,9 +133,24 @@ No convertir automáticamente los casos 3 y 4 en cero.
 8. Reportar MAE y WAPE junto con cobertura y número de series evaluables; definir el tratamiento de denominador cero.
 9. Repetir la prueba de aislamiento por organización/sucursal y rol usando identidades de staging.
 
-## 8. Decisión técnica para Stage 7.2
+## 8. Prototipo inicial de Stage 7.2
 
-La arquitectura puede preparar un prototipo de motor baseline con datos sintéticos deterministas para validar el algoritmo, interfaz de resultados y pruebas. Dichos resultados deben llevar una etiqueta inequívoca de **datos sintéticos / demostración**, no presentarse como predicciones de clientes.
+Se añadió `src/pri_intelligence/forecasting.py`, un motor experimental puro de Python con tres baselines transparentes:
+- `naive_last`: repite la última observación.
+- `moving_average_7`: repite el promedio de los últimos siete días.
+- `seasonal_naive_7`: repite el patrón de los últimos siete días.
+
+La selección se realiza comparando MAE mediante backtesting temporal rolling-origin con horizonte de evaluación de siete días. También calcula WAPE cuando el total real del período es mayor que cero; si el denominador es cero, devuelve `null`.
+
+Controles del prototipo:
+- Exige una sola sucursal y un solo producto por serie.
+- Exige al menos 21 días consecutivos explícitos.
+- Rechaza fechas duplicadas, días faltantes, IDs inválidos y unidades negativas/no finitas.
+- Solo acepta horizontes de 7 o 14 días.
+- No consulta base de datos, no llama a proveedores LLM, no escribe datos y no está integrado con PRI AI.
+- Las pruebas usan series sintéticas deterministas y no constituyen evidencia de precisión comercial.
+
+Se añadieron pruebas en `tests/test_pri_intelligence_forecasting.py`. La validación CI del commit más reciente está en ejecución al momento de esta actualización; no se declara todavía que el nuevo código haya pasado CI.
 
 No se recomienda crear migraciones ni tablas de persistencia de pronósticos todavía. Primero deben conocerse frecuencia de cálculo, volumen, retención, claves tenant-safe y políticas RLS necesarias.
 
@@ -143,6 +158,8 @@ No se recomienda crear migraciones ni tablas de persistencia de pronósticos tod
 
 **Resultado 7.1 (revisión estática):** fuentes y estructura candidatas identificadas; riesgos de doble conteo y calidad documentados; no se puede declarar todavía que existan datos reales suficientes.
 
-**Siguiente paso:** construir un prototipo de baseline con datos sintéticos deterministas y pruebas de backtesting temporal, manteniéndolo aislado de datos de clientes. En paralelo, dejar preparada una lista de verificaciones para cuando exista un entorno Supabase de staging autorizado.
+**Primer prototipo 7.2:** motor baseline experimental implementado y pruebas sintéticas añadidas; validación CI pendiente.
+
+**Siguiente paso:** completar CI, revisar cualquier fallo y después ampliar la evaluación sintética con patrones de tendencia, ceros, demanda intermitente y series con cambios de nivel. La validación con datos reales seguirá condicionada a un entorno Supabase aislado autorizado.
 
 La aceptación real de Supabase aislado pendiente de Stage 6 sigue siendo un requisito separado antes de producción comercial.
