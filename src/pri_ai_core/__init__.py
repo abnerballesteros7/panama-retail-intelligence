@@ -1,10 +1,11 @@
-"""PRI AI Core: security, context, orchestration and tools."""
+"""PRI AI Core — the cognitive coordination layer of Panama Retail Intelligence."""
 
 from .context import build_pri_ai_context, get_context_summary
 from .orchestrator import (
     OrchestrationError,
     orchestrate_turn,
     prepare_assistant_request,
+    run_cognitive_turn,
 )
 from .security import (
     AuthorizationError,
@@ -33,6 +34,7 @@ __all__ = [
     "has_permission",
     "orchestrate_turn",
     "prepare_assistant_request",
+    "run_cognitive_turn",
     "require_permission",
     "require_super_admin",
 ]
