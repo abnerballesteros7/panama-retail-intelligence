@@ -20,6 +20,31 @@ ALTER TABLE public.csv_imports
     ADD CONSTRAINT csv_imports_id_supermarket_id_key
     UNIQUE (id, supermarket_id);
 
+-- The uploader-declared coverage is part of the import's provenance contract.
+-- It is set at import creation and cannot be rewritten later to manufacture coverage.
+CREATE FUNCTION private.prevent_daily_sales_import_coverage_mutation()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path TO ''
+AS $
+BEGIN
+    IF OLD.coverage_start IS DISTINCT FROM NEW.coverage_start
+       OR OLD.coverage_end IS DISTINCT FROM NEW.coverage_end THEN
+        RAISE EXCEPTION 'Daily sales import coverage is immutable'
+            USING ERRCODE = '42501';
+    END IF;
+    RETURN NEW;
+END;
+$;
+
+CREATE TRIGGER trg_daily_sales_import_coverage_immutable
+BEFORE UPDATE OF coverage_start, coverage_end ON public.csv_imports
+FOR EACH ROW
+EXECUTE FUNCTION private.prevent_daily_sales_import_coverage_mutation();
+
+REVOKE ALL ON FUNCTION private.prevent_daily_sales_import_coverage_mutation()
+    FROM PUBLIC, anon, authenticated;
+
 -- Immutable per-import row snapshot; deliberately separate from the mutable
 -- branch/product/day analytical fact in daily_sales.
 CREATE TABLE public.daily_sales_import_observations (
