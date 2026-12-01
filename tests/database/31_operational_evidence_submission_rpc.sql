@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(20);
+SELECT plan(24);
 
 INSERT INTO auth.users (id, email)
 VALUES
@@ -135,6 +135,50 @@ SELECT is(
       WHERE content_sha256 = repeat('a', 64)),
     'approved',
     'Review event transitions the batch to approved'
+);
+
+SELECT set_config(
+    'request.jwt.claim.sub',
+    '96000000-0000-0000-0000-000000000002',
+    true
+);
+
+SELECT lives_ok(
+    $SELECT public.submit_operational_evidence_batch(
+        960001, 960001, 'branch_calendar', 'branch_manager_attestation',
+        'Corrected December operating calendar', 'calendar-correction.csv',
+        repeat('3', 64), 132, DATE '2026-12-01', DATE '2026-12-02',
+        '[
+          {"business_date":"2026-12-01","operating_status":"expected_reporting_day","source_reference":"corrected calendar","source_row_number":2},
+          {"business_date":"2026-12-02","operating_status":"expected_reporting_day","source_reference":"corrected calendar","source_row_number":3}
+        ]'::jsonb,
+        '[]'::jsonb,
+        (SELECT id FROM public.operational_evidence_batches
+          WHERE content_sha256 = repeat('a', 64))
+    )$,
+    'Manager can submit a corrected immutable version of approved evidence'
+);
+
+SELECT is(
+    (SELECT status FROM public.operational_evidence_batches
+      WHERE content_sha256 = repeat('a', 64)),
+    'superseded',
+    'The prior approved version becomes superseded, not overwritten'
+);
+
+SELECT is(
+    (SELECT count(*) FROM public.operational_evidence_review_events
+      WHERE batch_sha256 = repeat('a', 64)
+        AND event_type = 'superseded'),
+    1::bigint,
+    'Supersession is recorded in append-only review history'
+);
+
+SELECT is(
+    (SELECT status FROM public.operational_evidence_batches
+      WHERE content_sha256 = repeat('3', 64)),
+    'pending',
+    'A corrected version starts pending a new review'
 );
 
 SELECT set_config(
@@ -287,7 +331,7 @@ SELECT ok(
     NOT (
         SELECT prosecdef
         FROM pg_proc
-        WHERE oid = 'public.submit_operational_evidence_batch(bigint,bigint,text,text,text,text,text,bigint,date,date,jsonb,jsonb)'::regprocedure
+        WHERE oid = 'public.submit_operational_evidence_batch(bigint,bigint,text,text,text,text,text,bigint,date,date,jsonb,jsonb,bigint)'::regprocedure
     ),
     'Submission RPC executes as invoker so RLS remains active'
 );
