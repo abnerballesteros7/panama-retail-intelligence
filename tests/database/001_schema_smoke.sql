@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(21);
+SELECT plan(22);
 
 SELECT is(
   (SELECT count(*)::int FROM pg_tables WHERE schemaname = 'public'),
@@ -112,6 +112,13 @@ SELECT ok(
       )
   ),
   'Todas las funciones SECURITY DEFINER fijan un search_path explícito'
+);
+
+SELECT ok(
+  (SELECT NOT rolbypassrls FROM pg_roles WHERE rolname = 'anon')
+  AND (SELECT NOT rolbypassrls FROM pg_roles WHERE rolname = 'authenticated')
+  AND (SELECT rolbypassrls FROM pg_roles WHERE rolname = 'service_role'),
+  'Los roles anon/authenticated ejercitan RLS y service_role conserva BYPASSRLS'
 );
 
 SELECT ok(
