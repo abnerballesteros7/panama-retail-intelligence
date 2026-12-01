@@ -140,17 +140,17 @@ Se añadió `src/pri_intelligence/forecasting.py`, un motor experimental puro de
 - `moving_average_7`: repite el promedio de los últimos siete días.
 - `seasonal_naive_7`: repite el patrón de los últimos siete días.\n- `linear_trend_28`: ajusta una tendencia lineal por mínimos cuadrados sobre hasta los últimos 28 días y extrapola sin permitir unidades negativas.
 
-La selección se realiza comparando MAE mediante backtesting temporal rolling-origin con horizonte de evaluación de siete días. También calcula WAPE cuando el total real del período es mayor que cero; si el denominador es cero, devuelve `null`.
+La selección del modelo se realiza únicamente con folds rolling-origin anteriores al período final reservado. Los últimos siete días quedan fuera de la selección y se usan como holdout temporal independiente para comparar todos los candidatos una vez. El pronóstico futuro se genera después reajustando el modelo seleccionado con toda la historia disponible. Se reportan MAE y WAPE; si el total real del período es cero, WAPE devuelve `null`. La separación reduce el sesgo de evaluar el mismo período que se usó para elegir el ganador, aunque un único holdout de siete días sigue siendo una evaluación limitada.
 
 Controles del prototipo:
 - Exige una sola sucursal y un solo producto por serie.
-- Exige al menos 21 días consecutivos explícitos.
+- Exige al menos 42 días consecutivos explícitos: 14 días mínimos de entrenamiento, al menos tres folds de selección rolling-origin y siete días finales reservados para holdout.
 - Rechaza fechas duplicadas, días faltantes, IDs inválidos y unidades negativas/no finitas.
 - Solo acepta horizontes de 7 o 14 días.
 - No consulta base de datos, no llama a proveedores LLM, no escribe datos y no está integrado con PRI AI.
 - Las pruebas usan series sintéticas deterministas para tendencia creciente/decreciente, demanda intermitente, ceros confirmados, cambio de nivel y estacionalidad con tendencia; no constituyen evidencia de precisión comercial.
 
-Se añadieron pruebas en `tests/test_pri_intelligence_forecasting.py` y `tests/test_pri_intelligence_synthetic_experiments.py`. El CI del commit `526123567404e76d7187a1ed49cacaec491945c7` completó correctamente las suites Python, construcción de imágenes y seis suites pgTAP. Posteriormente se añadió el baseline `linear_trend_28` y se ampliaron los experimentos sintéticos; esos cambios nuevos requieren su propia ejecución CI antes de considerarse validados.
+Se añadieron pruebas en `tests/test_pri_intelligence_forecasting.py` y `tests/test_pri_intelligence_synthetic_experiments.py`. El CI del commit `29077d5efb914207df62ea17c3b1eb3d16e4a0da` completó correctamente las suites Python, construcción de imágenes y pruebas PostgreSQL/pgTAP. Después se endureció la evaluación para separar selección y holdout, se elevó la historia mínima a 42 días y se añadieron pruebas específicas de esa separación. La nueva revisión CI de esos cambios está en curso; no debe considerarse validada hasta que finalice correctamente.
 
 No se recomienda crear migraciones ni tablas de persistencia de pronósticos todavía. Primero deben conocerse frecuencia de cálculo, volumen, retención, claves tenant-safe y políticas RLS necesarias.
 
@@ -158,8 +158,8 @@ No se recomienda crear migraciones ni tablas de persistencia de pronósticos tod
 
 **Resultado 7.1 (revisión estática):** fuentes y estructura candidatas identificadas; riesgos de doble conteo y calidad documentados; no se puede declarar todavía que existan datos reales suficientes.
 
-**Prototipo 7.2:** motor baseline experimental con cuatro candidatos y pruebas sintéticas ampliadas. El commit previo pasó CI; el último cambio de tendencia está pendiente de CI.
+**Prototipo 7.2:** motor baseline experimental con cuatro candidatos, backtesting para selección y holdout final separado. El CI previo del motor pasó; la revisión de la nueva separación temporal está pendiente de su ejecución propia.
 
-**Siguiente paso:** validar en CI el baseline de tendencia recién añadido, revisar los resultados por escenario y evitar asumir que un modelo gana en todos los patrones. La validación con datos reales seguirá condicionada a un entorno Supabase aislado autorizado.
+**Siguiente paso:** completar CI de la separación selección/holdout, revisar resultados por escenario y evaluar modelos ML adicionales solo cuando exista evidencia suficiente. La validación con datos reales seguirá condicionada a un entorno Supabase aislado autorizado.
 
 La aceptación real de Supabase aislado pendiente de Stage 6 sigue siendo un requisito separado antes de producción comercial.
