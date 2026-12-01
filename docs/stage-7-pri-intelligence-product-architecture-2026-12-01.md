@@ -89,10 +89,10 @@ Recomendaciones de reposición solo cuando PRI tenga datos fiables de inventario
 **Criterio de salida:** fuente de verdad y conjunto de evaluación reproducible identificados; brechas de datos documentadas.
 
 ### 7.2 — Motor predictivo baseline
-- Implementar baselines sencillos y deterministas.
+- Implementar baselines sencillos y deterministas (último valor, promedio móvil, estacional semanal y tendencia lineal reciente).
 - Crear pruebas unitarias y fixtures sintéticos.
 - Ejecutar backtesting temporal.
-- Comparar métricas y establecer umbrales de aceptación antes de seleccionar un modelo más complejo.
+- Comparar MAE/WAPE por escenario y establecer umbrales de aceptación antes de seleccionar un modelo más complejo; no asumir que un baseline gana en todos los patrones.
 
 **Criterio de salida:** resultados reproducibles, mejores o al menos competitivos frente al baseline acordado, sin fuga temporal.
 
