@@ -17,7 +17,7 @@ from src.pri_intelligence.stockout_evidence import (
     classify_stockout_evidence,
 )
 
-SUBMISSION_CONTRACT_VERSION = "pri-evidence-submission-v1"
+SUBMISSION_CONTRACT_VERSION = "pri-availability-submission-v1"
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 
 
