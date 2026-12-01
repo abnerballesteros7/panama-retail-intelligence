@@ -878,7 +878,13 @@ def render_imports_page(supabase, principal: dict,
                             value=(date.today(), date.today()),
                             key=f"pri_daily_sales_coverage_{branch_id}",
                         )
-                        if provenance_supported and isinstance(coverage_range, (tuple, list)) and len(coverage_range) == 2:
+                        if (
+                            provenance_supported
+                            and isinstance(coverage_range, (tuple, list))
+                            and len(coverage_range) == 2
+                            and isinstance(coverage_range[0], date)
+                            and isinstance(coverage_range[1], date)
+                        ):
                             coverage_start, coverage_end = coverage_range
                             if coverage_end < coverage_start or (coverage_end - coverage_start).days > 365:
                                 coverage_valid = False
