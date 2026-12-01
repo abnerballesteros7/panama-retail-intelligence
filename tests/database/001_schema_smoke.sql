@@ -198,11 +198,11 @@ SELECT ok(
     JOIN pg_namespace n ON n.oid = d.defaclnamespace
     JOIN pg_roles owner_role ON owner_role.oid = d.defaclrole
     CROSS JOIN LATERAL aclexplode(d.defaclacl) acl
-    JOIN pg_roles grantee_role ON grantee_role.oid = acl.grantee
+    LEFT JOIN pg_roles grantee_role ON grantee_role.oid = acl.grantee
     WHERE d.defaclobjtype = 'S'
       AND n.nspname = 'public'
       AND owner_role.rolname IN ('postgres', 'supabase_admin')
-      AND grantee_role.rolname = 'anon'
+      AND (acl.grantee = 0 OR grantee_role.rolname = 'anon')
   ),
   'anon no tiene privilegios en secuencias public actuales ni futuras'
 );
