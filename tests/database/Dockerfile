@@ -11,6 +11,7 @@ COPY tests/database/schema.sql /docker-entrypoint-initdb.d/10-schema.sql
 COPY tests/database/20-permissions-seed.sql /docker-entrypoint-initdb.d/20-permissions-seed.sql
 COPY migrations/20261201000000_harden_public_function_default_privileges.sql /docker-entrypoint-initdb.d/30-function-default-privileges.sql
 COPY migrations/20261201010000_atomic_access_request_claim.sql /docker-entrypoint-initdb.d/40-atomic-access-request-claim.sql
+COPY migrations/20261201020000_safe_access_request_recovery.sql /docker-entrypoint-initdb.d/50-safe-access-request-recovery.sql
 
 COPY tests/database/001_schema_smoke.sql /tests/001_schema_smoke.sql
 COPY tests/database/002_multi_tenant_isolation.sql /tests/002_multi_tenant_isolation.sql
