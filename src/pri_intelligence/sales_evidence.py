@@ -212,10 +212,14 @@ def load_daily_sales_coverage_evidence(
             minimum_observations=42,
         )
         structural_ready = coverage.get("status") == "ready_for_baseline"
+        coverage["structural_coverage_complete"] = structural_ready
+        coverage["stockout_evidence_evaluated"] = False
+        coverage["forecast_eligible"] = False
         source_names = sorted({item["source"] for item in observations})
         return {
             "status": "sales_coverage_observed",
-            "sales_evidence_ready": True,
+            "sales_evidence_loaded": True,
+            "sales_evidence_ready": False,
             "forecast_eligible": False,
             "structural_coverage_complete": structural_ready,
             "forecast_block_reasons": [
@@ -240,7 +244,7 @@ def load_daily_sales_coverage_evidence(
                 ),
                 "missing_observation_days": coverage["counts"]["missing_observation"],
                 "not_assorted_days": coverage["counts"]["not_assorted"],
-                "possible_stockout_days": 0,
+                "possible_stockout_days": None,
             },
             "warnings": [
                 "Una fila explícita con quantity_sold=0 es un cero registrado; una fila ausente sigue siendo desconocida.",
