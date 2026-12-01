@@ -104,7 +104,16 @@ Recomendaciones de reposición solo cuando PRI tenga datos fiables de inventario
 
 **Criterio de salida:** las pruebas demuestran que ningún rol consulta datos fuera de su alcance y que las respuestas se basan en resultados calculados.
 
-### 7.4 — Experiencia de usuario y piloto controlado
+### 7.4 — PRI AI Usage & Billing
+- Definir cuotas mensuales compartidas por organización, con consumo visible por usuario y sucursal dentro de su alcance.
+- Registrar eventos de uso, llamadas a proveedores, tokens reportados, coste, créditos reservados/consumidos y estados de conciliación.
+- Aplicar reservas idempotentes y liquidación segura; no inventar consumo cuando el proveedor no lo reporte.
+- Mantener catálogo de precios versionado y separar coste interno del proveedor de la información visible al Owner.
+- No activar cobros, pagos ni límites comerciales hasta validar precios oficiales, impuestos, moneda y política comercial.
+
+**Criterio de salida:** diseño de medición y control de consumo revisado, tenant-safe y probado; no implica que exista facturación activa.
+
+### 7.5 — Experiencia de usuario y piloto controlado
 - Mostrar pronóstico, histórico, rango de incertidumbre si el método lo soporta, métricas y advertencias.
 - Ejecutar piloto con datos autorizados y positivos en entorno aislado.
 - Medir utilidad con usuarios y documentar límites.
@@ -134,9 +143,22 @@ Stage 7 será exitoso cuando PRI pueda generar pronósticos reproducibles por pr
 
 La aceptación de Stage 7 no sustituye la aceptación real de Supabase aislado pendiente antes de producción comercial.
 
-## 11. Próximo paso técnico
+## 11. Estado técnico al 1 de diciembre de 2026
 
-Comenzar por la fase 7.1: inspeccionar el esquema y la fuente de ventas real, las consultas existentes y la calidad/cobertura de datos en un entorno seguro. No crear tablas, migraciones ni modelos predictivos antes de completar ese diagnóstico.
+### Fase 7.1 — Auditoría de preparación de datos
+- **Completada como auditoría estática de código y esquema.**
+- Informe: [Auditoría de preparación de datos](stage-7-1-data-readiness-audit-2026-12-01.md).
+- Identificó daily_sales como candidato para series diarias por producto/sucursal, separándolo de la ruta POS (sales/sale_items) hasta reconciliar ambas fuentes.
+- No se consultaron datos vivos ni Supabase Principal. El censo real de cobertura y calidad sigue pendiente de un entorno aislado con datos autorizados.
+
+### Fase 7.2 — Prototipo baseline
+- Implementado módulo experimental puro Python con cuatro baselines: último valor, promedio móvil de 7 días, estacional semanal y tendencia lineal de hasta 28 días.
+- Añadidas pruebas sintéticas para crecimiento, demanda intermitente, demanda cero, cambio de nivel, estacionalidad con tendencia y descenso.
+- Validación CI aprobada para el commit 29077d5efb914207df62ea17c3b1eb3d16e4a0da, incluyendo pruebas Python, construcción Docker y PostgreSQL/pgTAP.
+- Los resultados son experimentos sintéticos reproducibles, no evidencia de precisión comercial ni validación con datos de supermercados.
+
+### Próximo paso
+Endurecer el protocolo de evaluación de 7.2: separar selección de modelo y evaluación final, documentar métricas por patrón y comprobar que no exista fuga temporal. Después se decidirá, con evidencia, si conviene probar modelos ML adicionales. No integrar aún con Supabase/PRI AI ni crear tablas predictivas.
 
 
 ## 12. Arquitectura de aprendizaje híbrido
