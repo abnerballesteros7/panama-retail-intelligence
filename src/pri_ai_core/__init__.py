@@ -7,6 +7,14 @@ from .capabilities import (
     CapabilitySpec,
     execute_capability,
 )
+from .contracts import (
+    AnalyticalModel,
+    AnalyticalPeriod,
+    AnalyticalResult,
+    AnalyticalResultError,
+    AnalyticalScope,
+    DataProvenance,
+)
 from .context import build_pri_ai_context, get_context_summary
 from .orchestrator import (
     OrchestrationError,
@@ -29,6 +37,11 @@ from .tools import (
 )
 
 __all__ = [
+    "AnalyticalModel",
+    "AnalyticalPeriod",
+    "AnalyticalResult",
+    "AnalyticalResultError",
+    "AnalyticalScope",
     "AuthorizationError",
     "CAPABILITY_REGISTRY",
     "CapabilityError",
@@ -36,6 +49,7 @@ __all__ = [
     "CapabilitySpec",
     "OrchestrationError",
     "ToolExecutionError",
+    "DataProvenance",
     "build_pri_ai_context",
     "execute_capability",
     "execute_tool",
