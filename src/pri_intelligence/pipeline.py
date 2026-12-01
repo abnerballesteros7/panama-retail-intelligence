@@ -101,3 +101,92 @@ def run_covered_product_forecast(
         "coverage": coverage,
         "forecast": forecast,
     }
+
+
+def run_calendar_assortment_forecast(
+    rows: list[dict[str, Any]],
+    *,
+    branch_id: int,
+    product_id: int,
+    calendar_assortment_contract: dict[str, Any],
+    stockout_dates: list[Any] | None = None,
+    horizon_days: int = 7,
+    minimum_observations: int = MINIMUM_HISTORY_DAYS,
+) -> dict[str, Any]:
+    """Run the existing coverage-gated forecast using a normalized evidence contract.
+
+    The contract must be complete and explicitly caller-supplied. Unknown
+    assortment dates or incomplete source assertions block forecasting before
+    daily sales coverage is evaluated. Tenant authorization and source trust
+    remain the responsibility of the caller.
+    """
+    if not isinstance(calendar_assortment_contract, dict):
+        raise ValueError("calendar_assortment_contract debe ser un contrato válido.")
+
+    if (
+        calendar_assortment_contract.get("status") != "complete"
+        or calendar_assortment_contract.get("forecast_eligible") is not True
+        or calendar_assortment_contract.get("evidence_classification")
+        != "caller_supplied_not_verified"
+    ):
+        return {
+            "status": "not_forecastable",
+            "reason": "incomplete_calendar_or_assortment_evidence",
+            "branch_id": branch_id,
+            "product_id": product_id,
+            "calendar_assortment": calendar_assortment_contract,
+            "coverage": None,
+            "forecast": None,
+        }
+
+    calendar = calendar_assortment_contract.get("calendar")
+    assortment = calendar_assortment_contract.get("assortment")
+    if not isinstance(calendar, dict) or not isinstance(assortment, dict):
+        raise ValueError("El contrato requiere calendar y assortment.")
+    operating_dates = calendar.get("operating_dates")
+    daily_assortment = assortment.get("daily")
+    if not isinstance(operating_dates, list) or not isinstance(daily_assortment, list):
+        raise ValueError("El contrato requiere operating_dates y assortment.daily.")
+
+    if len(operating_dates) != len(set(operating_dates)):
+        raise ValueError("El contrato contiene fechas operativas duplicadas.")
+    statuses: dict[str, str] = {}
+    for item in daily_assortment:
+        if not isinstance(item, dict) or not isinstance(item.get("date"), str):
+            raise ValueError("El contrato contiene un estado diario de surtido inválido.")
+        day = item["date"]
+        status = item.get("status")
+        if day in statuses:
+            raise ValueError("El contrato contiene fechas de surtido duplicadas.")
+        if status not in {"assorted", "not_assorted", "unknown_assortment"}:
+            raise ValueError("El contrato contiene un estado de surtido desconocido.")
+        statuses[day] = status
+
+    if set(statuses) != set(operating_dates):
+        raise ValueError("El calendario y el historial de surtido no cubren las mismas fechas.")
+    if any(status == "unknown_assortment" for status in statuses.values()):
+        return {
+            "status": "not_forecastable",
+            "reason": "unknown_assortment_history",
+            "branch_id": branch_id,
+            "product_id": product_id,
+            "calendar_assortment": calendar_assortment_contract,
+            "coverage": None,
+            "forecast": None,
+        }
+
+    assorted_dates = [
+        day for day in operating_dates if statuses[day] == "assorted"
+    ]
+    result = run_covered_product_forecast(
+        rows,
+        branch_id=branch_id,
+        product_id=product_id,
+        calendar_dates=operating_dates,
+        assortment_dates=assorted_dates,
+        stockout_dates=stockout_dates,
+        horizon_days=horizon_days,
+        minimum_observations=minimum_observations,
+    )
+    result["calendar_assortment"] = calendar_assortment_contract
+    return result
