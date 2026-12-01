@@ -253,6 +253,9 @@ def _approve_request(
     auth_users: list[Any],
     redirect_url: str,
 ) -> str:
+    if request.get("status") != "pending":
+        raise ValueError("La solicitud ya no está pendiente y no puede aprobarse.")
+
     request_id = int(request["id"])
     organization_id = int(request["organization_id"])
     branch_id = int(request["branch_id"])
@@ -369,6 +372,26 @@ def _approve_request(
         if new_user_id:
             _rollback_invited_user(admin, new_user_id)
         raise
+
+
+def _reject_request(admin, supabase, request_id: int, review_note: str = "") -> bool:
+    """Reject one pending request after verifying the active Super Admin session."""
+    reviewer_id = _reviewer_id(supabase)
+    updated = (
+        admin.table("user_access_requests")
+        .update({
+            "status": "rejected",
+            "reviewed_by": reviewer_id,
+            "reviewed_at": datetime.now(timezone.utc).isoformat(),
+            "review_note": str(review_note or "").strip() or "Solicitud rechazada.",
+        })
+        .eq("id", int(request_id))
+        .eq("status", "pending")
+        .select("id")
+        .execute()
+        .data or []
+    )
+    return bool(updated)
 
 
 def render_admin_access_requests(
@@ -488,20 +511,8 @@ def render_admin_access_requests(
                     )
             elif reject:
                 try:
-                    reviewer_id = _reviewer_id(supabase)
-                    updated = (
-                        admin.table("user_access_requests")
-                        .update({
-                            "status": "rejected",
-                            "reviewed_by": reviewer_id,
-                            "reviewed_at": datetime.now(timezone.utc).isoformat(),
-                            "review_note": review_note.strip() or "Solicitud rechazada.",
-                        })
-                        .eq("id", request_id)
-                        .eq("status", "pending")
-                        .select("id")
-                        .execute()
-                        .data or []
+                    updated = _reject_request(
+                        admin, supabase, request_id, review_note
                     )
                     if not updated:
                         st.warning("La solicitud ya fue procesada por otra sesión.")
