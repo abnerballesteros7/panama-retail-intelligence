@@ -130,8 +130,17 @@ SELECT ok(
   )
   AND has_function_privilege(
     'service_role', 'public.claim_user_access_request(bigint)', 'EXECUTE'
+  )
+  AND NOT has_function_privilege(
+    'anon', 'public.reopen_user_access_request_if_no_auth_user(bigint)', 'EXECUTE'
+  )
+  AND NOT has_function_privilege(
+    'authenticated', 'public.reopen_user_access_request_if_no_auth_user(bigint)', 'EXECUTE'
+  )
+  AND has_function_privilege(
+    'service_role', 'public.reopen_user_access_request_if_no_auth_user(bigint)', 'EXECUTE'
   ),
-  'Solo service_role puede ejecutar la reserva atómica de solicitudes'
+  'Solo service_role puede reservar y recuperar solicitudes de acceso'
 );
 
 SELECT ok(
