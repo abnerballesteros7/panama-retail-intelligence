@@ -241,6 +241,8 @@ BEGIN
            'physical_availability_audit',
            'other_documented_source'
        )
+       OR p_source_reference IS NULL
+       OR length(btrim(p_source_reference)) = 0
        OR p_content_sha256 IS NULL
        OR p_content_sha256 !~ '^[0-9a-f]{64}$'
        OR p_byte_size IS NULL
