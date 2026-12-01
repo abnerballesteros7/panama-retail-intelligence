@@ -199,14 +199,14 @@ SELECT throws_ok(
 -- =========================================================
 
 SELECT lives_ok(
-    $INSERT INTO public.inventory_movements (
+    $$INSERT INTO public.inventory_movements (
         supermarket_id, product_id, movement_type, quantity_delta,
         stock_before, stock_after, reason, created_by
     )
     VALUES (
         940001, 940101, 'entry', 5,
         999, 1004, 'Entrada de prueba', '94000000-0000-0000-0000-000000000005'
-    )$,
+    )$$,
     'Manager puede registrar una entrada de inventario'
 );
 
@@ -238,10 +238,10 @@ SELECT is(
 );
 
 SELECT lives_ok(
-    $INSERT INTO public.inventory_movements (
+    $$INSERT INTO public.inventory_movements (
         supermarket_id, product_id, movement_type, quantity_delta, reason
     )
-    VALUES (940001, 940101, 'exit', -2, 'Salida de prueba')$,
+    VALUES (940001, 940101, 'exit', -2, 'Salida de prueba')$$,
     'Manager puede registrar una salida de inventario'
 );
 
@@ -253,29 +253,29 @@ SELECT is(
 );
 
 SELECT throws_ok(
-    $INSERT INTO public.inventory_movements (
+    $$INSERT INTO public.inventory_movements (
         supermarket_id, product_id, movement_type, quantity_delta, reason
     )
-    VALUES (940001, 940101, 'exit', -10, 'Salida excede existencia')$,
+    VALUES (940001, 940101, 'exit', -10, 'Salida excede existencia')$$,
     'P0001',
     'Inventory movement would result in negative stock',
     'Se rechaza una salida que produciría inventario negativo'
 );
 
 SELECT throws_ok(
-    $INSERT INTO public.inventory_movements (
+    $$INSERT INTO public.inventory_movements (
         supermarket_id, product_id, movement_type, quantity_delta, reason
     )
-    VALUES (940001, 940102, 'entry', 1, 'Producto otra sucursal')$,
+    VALUES (940001, 940102, 'entry', 1, 'Producto otra sucursal')$$,
     '23503',
     NULL,
     'No se puede registrar un movimiento con producto de otra sucursal'
 );
 
 SELECT lives_ok(
-    $UPDATE public.inventory
+    $$UPDATE public.inventory
        SET stock_quantity = 4
-     WHERE supermarket_id = 940001 AND product_id = 940101$,
+     WHERE supermarket_id = 940001 AND product_id = 940101$$,
     'Un ajuste directo autorizado de inventario se registra automáticamente'
 );
 
