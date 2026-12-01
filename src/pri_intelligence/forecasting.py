@@ -17,8 +17,14 @@ from typing import Any
 MINIMUM_HISTORY_DAYS = 21
 BACKTEST_TRAINING_DAYS = 14
 BACKTEST_HORIZON_DAYS = 7
+TREND_WINDOW_DAYS = 28
 ALLOWED_FORECAST_HORIZONS = {7, 14}
-MODEL_ORDER = ("seasonal_naive_7", "moving_average_7", "naive_last")
+MODEL_ORDER = (
+    "seasonal_naive_7",
+    "moving_average_7",
+    "naive_last",
+    "linear_trend_28",
+)
 
 
 class ForecastInputError(ValueError):
@@ -106,6 +112,28 @@ def _normalize_series(rows: Any) -> tuple[int, int, list[tuple[date, float]]]:
     return next(iter(branch_ids)), next(iter(product_ids)), normalized
 
 
+def _linear_trend(training_values: list[float], horizon: int) -> list[float]:
+    """Fit a least-squares line to recent history and extrapolate nonnegative units."""
+    window = training_values[-TREND_WINDOW_DAYS:]
+    count = len(window)
+    mean_x = (count - 1) / 2
+    mean_y = fmean(window)
+    denominator = sum((index - mean_x) ** 2 for index in range(count))
+
+    if denominator == 0:
+        return [max(0.0, mean_y)] * horizon
+
+    slope = sum(
+        (index - mean_x) * (value - mean_y)
+        for index, value in enumerate(window)
+    ) / denominator
+
+    return [
+        max(0.0, mean_y + slope * ((count - 1 + offset) - mean_x))
+        for offset in range(1, horizon + 1)
+    ]
+
+
 def _predict(model: str, training_values: list[float], horizon: int) -> list[float]:
     if model == "naive_last":
         return [training_values[-1]] * horizon
@@ -115,6 +143,8 @@ def _predict(model: str, training_values: list[float], horizon: int) -> list[flo
     if model == "seasonal_naive_7":
         last_week = training_values[-7:]
         return [last_week[index % 7] for index in range(horizon)]
+    if model == "linear_trend_28":
+        return _linear_trend(training_values, horizon)
     raise ForecastInputError("Modelo baseline no reconocido.")
 
 
@@ -152,7 +182,9 @@ def _backtest(values: list[float]) -> dict[str, dict[str, Any]]:
             totals[model]["actual"],
             totals[model]["predicted"],
         )
-        results[model]["backtest_folds"] = len(totals[model]["actual"]) // BACKTEST_HORIZON_DAYS
+        results[model]["backtest_folds"] = (
+            len(totals[model]["actual"]) // BACKTEST_HORIZON_DAYS
+        )
     return results
 
 
