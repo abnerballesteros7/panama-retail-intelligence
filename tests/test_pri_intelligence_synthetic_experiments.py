@@ -26,7 +26,7 @@ class PriSyntheticDemandExperiments(unittest.TestCase):
     def test_linear_trend_baseline_handles_gradual_growth(self):
         values = [5 + index * 0.5 for index in range(56)]
         result = forecast_product_demand(synthetic_series(values))
-        metrics = result["backtest"]["models"]
+        metrics = result["backtest"]["selection_period"]["models"]
 
         self.assertLess(
             metrics["linear_trend_28"]["mae"],
@@ -43,7 +43,7 @@ class PriSyntheticDemandExperiments(unittest.TestCase):
     def test_intermittent_demand_is_measured_without_filling_missing_dates(self):
         values = [10 if index % 11 == 0 else 0 for index in range(56)]
         result = forecast_product_demand(synthetic_series(values))
-        metrics = result["backtest"]["models"]
+        metrics = result["backtest"]["selection_period"]["models"]
 
         self.assertLess(metrics["naive_last"]["mae"], metrics["moving_average_7"]["mae"])
         self.assertTrue(all(item["predicted_units"] >= 0 for item in result["forecast"]))
@@ -51,7 +51,7 @@ class PriSyntheticDemandExperiments(unittest.TestCase):
     def test_confirmed_zero_demand_has_zero_mae_and_undefined_wape(self):
         result = forecast_product_demand(synthetic_series([0] * 56))
 
-        for metrics in result["backtest"]["models"].values():
+        for metrics in result["backtest"]["selection_period"]["models"].values():
             self.assertEqual(metrics["mae"], 0.0)
             self.assertIsNone(metrics["wape"])
 
@@ -63,8 +63,8 @@ class PriSyntheticDemandExperiments(unittest.TestCase):
             [item["predicted_units"] for item in result["forecast"]],
             [10.0] * 7,
         )
-        self.assertEqual(result["backtest"]["method"], "rolling_origin")
-        self.assertGreater(result["backtest"]["models"]["naive_last"]["backtest_folds"], 0)
+        self.assertEqual(result["backtest"]["method"], "rolling_origin_with_final_holdout")
+        self.assertGreater(result["backtest"]["selection_period"]["models"]["naive_last"]["backtest_folds"], 0)
 
     def test_weekly_seasonality_with_trend_remains_evaluable(self):
         weekly_pattern = [2, 3, 4, 5, 6, 8, 7]
@@ -74,9 +74,9 @@ class PriSyntheticDemandExperiments(unittest.TestCase):
         ]
         result = forecast_product_demand(synthetic_series(values))
 
-        self.assertEqual(result["backtest"]["method"], "rolling_origin")
+        self.assertEqual(result["backtest"]["method"], "rolling_origin_with_final_holdout")
         self.assertEqual(
-            set(result["backtest"]["models"]),
+            set(result["backtest"]["selection_period"]["models"]),
             {
                 "seasonal_naive_7",
                 "moving_average_7",
@@ -87,7 +87,7 @@ class PriSyntheticDemandExperiments(unittest.TestCase):
         self.assertTrue(
             all(
                 metrics["observations"] > 0
-                for metrics in result["backtest"]["models"].values()
+                for metrics in result["backtest"]["selection_period"]["models"].values()
             )
         )
 
