@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(26);
+SELECT plan(28);
 
 SELECT is(
   (SELECT count(*)::int FROM pg_tables WHERE schemaname = 'public'),
@@ -205,6 +205,45 @@ SELECT ok(
       AND (acl.grantee = 0 OR grantee_role.rolname = 'anon')
   ),
   'anon no tiene privilegios en secuencias public actuales ni futuras'
+);
+
+SELECT ok(
+  NOT EXISTS (
+    SELECT 1
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public'
+      AND c.relkind IN ('r', 'p')
+      AND (
+        has_table_privilege('anon', c.oid, 'SELECT')
+        OR has_table_privilege('anon', c.oid, 'INSERT')
+        OR has_table_privilege('anon', c.oid, 'UPDATE')
+        OR has_table_privilege('anon', c.oid, 'DELETE')
+        OR has_table_privilege('anon', c.oid, 'TRUNCATE')
+        OR has_table_privilege('anon', c.oid, 'REFERENCES')
+        OR has_table_privilege('anon', c.oid, 'TRIGGER')
+      )
+  ),
+  'anon no tiene privilegios sobre ninguna tabla publica actual'
+);
+
+SELECT ok(
+  NOT EXISTS (
+    SELECT 1
+    FROM pg_default_acl d
+    LEFT JOIN pg_namespace n ON n.oid = d.defaclnamespace
+    JOIN pg_roles owner_role ON owner_role.oid = d.defaclrole
+    CROSS JOIN LATERAL aclexplode(d.defaclacl) acl
+    LEFT JOIN pg_roles grantee_role ON grantee_role.oid = acl.grantee
+    WHERE d.defaclobjtype = 'r'
+      AND owner_role.rolname IN ('postgres', 'supabase_admin')
+      AND (d.defaclnamespace = 0 OR n.nspname IN ('public', 'private'))
+      AND (
+        acl.grantee = 0
+        OR grantee_role.rolname IN ('anon', 'authenticated')
+      )
+  ),
+  'Las tablas futuras no heredan privilegios de PUBLIC, anon o authenticated'
 );
 
 SELECT ok(
