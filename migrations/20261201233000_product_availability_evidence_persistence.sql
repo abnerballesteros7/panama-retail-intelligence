@@ -419,6 +419,7 @@ BEGIN
     VALUES (
         p_organization_id,
         p_supermarket_id,
+        'product_availability',
         p_source_category,
         NULLIF(btrim(COALESCE(p_source_reference, '')), ''),
         NULLIF(btrim(COALESCE(p_original_filename, '')), ''),
