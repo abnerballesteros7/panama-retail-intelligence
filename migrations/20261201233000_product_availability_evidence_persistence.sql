@@ -181,9 +181,15 @@ WITH CHECK (
     )
 );
 
+REVOKE ALL ON TABLE public.branch_product_availability_evidence
+FROM PUBLIC, anon, authenticated, service_role;
+
 GRANT SELECT, INSERT
 ON public.branch_product_availability_evidence
 TO authenticated;
+
+REVOKE ALL ON SEQUENCE public.branch_product_availability_evidence_id_seq
+FROM PUBLIC, anon, authenticated, service_role;
 
 GRANT USAGE, SELECT
 ON SEQUENCE public.branch_product_availability_evidence_id_seq
