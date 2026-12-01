@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(17);
+SELECT plan(16);
 
 -- Two organizations with separate Owners, default roles and branches.
 INSERT INTO auth.users (id)
