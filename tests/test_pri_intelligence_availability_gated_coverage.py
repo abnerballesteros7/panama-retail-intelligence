@@ -150,7 +150,7 @@ class AvailabilityGatedCoverageTests(unittest.TestCase):
         self.assertFalse(result["forecast_eligible"])
 
     def test_missing_sales_observation_keeps_coverage_incomplete(self):
-        calendar = days()
+        calendar = days(43)
         rows = sales_rows(calendar[:-1])
         result = self.assess(calendar, availability_contract(calendar), rows=rows)
         self.assertEqual(result["coverage"]["status"], "incomplete_coverage")
