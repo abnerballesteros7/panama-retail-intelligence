@@ -8,7 +8,8 @@ CREATE ROLE supabase_admin NOLOGIN;
 CREATE SCHEMA auth;
 
 CREATE TABLE auth.users (
-    id uuid PRIMARY KEY
+    id uuid PRIMARY KEY,
+    email text UNIQUE
 );
 
 -- Simulación local de auth.uid()
@@ -25,6 +26,21 @@ $$;
 
 GRANT USAGE ON SCHEMA auth TO anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION auth.uid()
+TO anon, authenticated, service_role;
+
+-- Simulación local de auth.role() para probar RPCs restringidas a service_role.
+CREATE FUNCTION auth.role()
+RETURNS text
+LANGUAGE sql
+STABLE
+AS $
+    SELECT nullif(
+        current_setting('request.jwt.claim.role', true),
+        ''
+    );
+$;
+
+GRANT EXECUTE ON FUNCTION auth.role()
 TO anon, authenticated, service_role;
 GRANT SELECT ON auth.users TO authenticated, service_role;
 
