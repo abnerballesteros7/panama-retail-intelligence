@@ -14,9 +14,15 @@ from statistics import fmean
 from typing import Any
 
 
-MINIMUM_HISTORY_DAYS = 21
 BACKTEST_TRAINING_DAYS = 14
 BACKTEST_HORIZON_DAYS = 7
+FINAL_HOLDOUT_DAYS = 7
+MINIMUM_SELECTION_FOLDS = 3
+MINIMUM_HISTORY_DAYS = (
+    BACKTEST_TRAINING_DAYS
+    + BACKTEST_HORIZON_DAYS * MINIMUM_SELECTION_FOLDS
+    + FINAL_HOLDOUT_DAYS
+)
 TREND_WINDOW_DAYS = 28
 ALLOWED_FORECAST_HORIZONS = {7, 14}
 MODEL_ORDER = (
@@ -106,7 +112,8 @@ def _normalize_series(rows: Any) -> tuple[int, int, list[tuple[date, float]]]:
 
     if len(normalized) < MINIMUM_HISTORY_DAYS:
         raise ForecastInputError(
-            f"Se requieren al menos {MINIMUM_HISTORY_DAYS} días consecutivos."
+            f"Se requieren al menos {MINIMUM_HISTORY_DAYS} días consecutivos "
+            "para selección temporal y holdout independiente."
         )
 
     return next(iter(branch_ids)), next(iter(product_ids)), normalized
@@ -149,6 +156,8 @@ def _predict(model: str, training_values: list[float], horizon: int) -> list[flo
 
 
 def _error_metrics(actual: list[float], predicted: list[float]) -> dict[str, Any]:
+    if not actual or len(actual) != len(predicted):
+        raise ForecastInputError("No se pueden calcular métricas con períodos vacíos o desiguales.")
     absolute_errors = [abs(a - p) for a, p in zip(actual, predicted)]
     mae = fmean(absolute_errors)
     actual_total = sum(actual)
@@ -189,11 +198,12 @@ def _backtest(values: list[float]) -> dict[str, dict[str, Any]]:
 
 
 def forecast_product_demand(rows: list[dict[str, Any]], horizon_days: int = 7) -> dict[str, Any]:
-    """Forecast one product in one branch using transparent baseline models.
+    """Forecast one product/branch with temporal model selection and final holdout.
 
-    This prototype is not integrated with Supabase or PRI AI. It expects the
-    caller to provide a complete, authorized daily series. Only 7- or 14-day
-    horizons are accepted. Model choice is based on rolling temporal backtests.
+    The final seven observed days are held out from model selection. The winner
+    is selected only on earlier rolling-origin folds, then evaluated once on
+    the untouched final period. The selected model is refit on all supplied
+    history only for the future forecast.
     """
     if (
         isinstance(horizon_days, bool)
@@ -206,13 +216,25 @@ def forecast_product_demand(rows: list[dict[str, Any]], horizon_days: int = 7) -
     dates = [item[0] for item in normalized]
     values = [item[1] for item in normalized]
 
-    metrics = _backtest(values)
+    selection_values = values[:-FINAL_HOLDOUT_DAYS]
+    holdout_actual = values[-FINAL_HOLDOUT_DAYS:]
+    selection_metrics = _backtest(selection_values)
     selected_model = min(
         MODEL_ORDER,
-        key=lambda model: (metrics[model]["mae"], MODEL_ORDER.index(model)),
+        key=lambda model: (selection_metrics[model]["mae"], MODEL_ORDER.index(model)),
     )
+    holdout_predictions = {
+        model: _predict(model, selection_values, FINAL_HOLDOUT_DAYS)
+        for model in MODEL_ORDER
+    }
+    holdout_metrics = {
+        model: _error_metrics(holdout_actual, holdout_predictions[model])
+        for model in MODEL_ORDER
+    }
+
     predictions = _predict(selected_model, values, horizon_days)
     last_day = dates[-1]
+    holdout_start = dates[-FINAL_HOLDOUT_DAYS]
 
     return {
         "status": "experimental_baseline",
@@ -227,10 +249,20 @@ def forecast_product_demand(rows: list[dict[str, Any]], horizon_days: int = 7) -
         "horizon_days": horizon_days,
         "selected_model": selected_model,
         "backtest": {
-            "method": "rolling_origin",
+            "method": "rolling_origin_with_final_holdout",
             "training_minimum_days": BACKTEST_TRAINING_DAYS,
             "evaluation_horizon_days": BACKTEST_HORIZON_DAYS,
-            "models": metrics,
+            "selection_period": {
+                "end_date": (holdout_start - timedelta(days=1)).isoformat(),
+                "models": selection_metrics,
+            },
+            "final_holdout": {
+                "training_end_date": (holdout_start - timedelta(days=1)).isoformat(),
+                "evaluation_start_date": holdout_start.isoformat(),
+                "evaluation_end_date": dates[-1].isoformat(),
+                "selected_model": selected_model,
+                "models": holdout_metrics,
+            },
         },
         "forecast": [
             {
@@ -242,8 +274,9 @@ def forecast_product_demand(rows: list[dict[str, Any]], horizon_days: int = 7) -
         "limitations": [
             "Prototipo experimental; no integrado con Supabase ni PRI AI.",
             "La serie debe tener días consecutivos explícitos; los días faltantes no se convierten en cero.",
-            "El backtesting usa únicamente historia anterior al período evaluado.",
+            "El modelo se selecciona con backtesting anterior al holdout final independiente.",
             "No incorpora promociones, precios, feriados, devoluciones ni quiebres de stock.",
             "No es una recomendación automática de compra o reposición.",
+            "La evaluación sintética no demuestra precisión comercial.",
         ],
     }
