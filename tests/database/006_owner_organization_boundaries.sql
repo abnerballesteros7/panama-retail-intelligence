@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(22);
+SELECT plan(23);
 
 -- Two organizations with separate Owners, default roles and branches.
 INSERT INTO auth.users (id)
@@ -129,6 +129,17 @@ SELECT lives_ok(
          AND r.slug = 'custom-supervisor'
          AND p.permission_key = 'reports.read'$$,
     'Owner puede asignar permisos a un rol personalizado'
+);
+
+SELECT is(
+    (SELECT count(*) FROM public.role_permissions rp
+      JOIN public.roles r ON r.id = rp.role_id
+      JOIN public.permissions p ON p.id = rp.permission_id
+     WHERE r.organization_id = 960001
+       AND r.slug = 'custom-supervisor'
+       AND p.permission_key = 'reports.read'),
+    1::bigint,
+    'El permiso se vincula realmente al rol personalizado'
 );
 
 SELECT throws_ok(
