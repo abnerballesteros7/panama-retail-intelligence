@@ -183,6 +183,29 @@ def _evaluation_manifest(
     return manifest, fingerprint
 
 
+def _result_fingerprint(result: dict[str, Any]) -> dict[str, str]:
+    """Fingerprint the deterministic evaluation output, excluding this digest."""
+    canonical_payload = {
+        "schema": "pri_forecast_result_v1",
+        "dataset_fingerprint": result["dataset_fingerprint"]["value"],
+        "evaluation_fingerprint": result["evaluation_fingerprint"]["value"],
+        "history": result["history"],
+        "horizon_days": result["horizon_days"],
+        "selected_model": result["selected_model"],
+        "backtest": result["backtest"],
+        "forecast": result["forecast"],
+    }
+    canonical_bytes = json.dumps(
+        canonical_payload, ensure_ascii=True, sort_keys=True,
+        separators=(",", ":"), allow_nan=False,
+    ).encode("utf-8")
+    return {
+        "algorithm": "sha256",
+        "canonicalization": "pri_forecast_result_v1",
+        "value": sha256(canonical_bytes).hexdigest(),
+    }
+
+
 def _linear_trend(training_values: list[float], horizon: int) -> list[float]:
     """Fit a least-squares line to recent history and extrapolate nonnegative units."""
     window = training_values[-TREND_WINDOW_DAYS:]
@@ -305,7 +328,7 @@ def forecast_product_demand(rows: list[dict[str, Any]], horizon_days: int = 7) -
         dataset_fingerprint, horizon_days
     )
 
-    return {
+    result = {
         "status": "experimental_baseline",
         "data_classification": "caller_supplied_not_verified",
         "branch_id": branch_id,
@@ -353,3 +376,5 @@ def forecast_product_demand(rows: list[dict[str, Any]], horizon_days: int = 7) -
             "El SHA-256 identifica la serie normalizada; no autentica el POS/ERP ni demuestra veracidad o integridad de origen.",
         ],
     }
+    result["result_fingerprint"] = _result_fingerprint(result)
+    return result
