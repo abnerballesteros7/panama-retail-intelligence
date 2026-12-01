@@ -156,7 +156,8 @@ CREATE TABLE public.operational_evidence_batches (
     original_filename text
         CHECK (original_filename IS NULL OR
                (length(original_filename) BETWEEN 1 AND 255
-                AND original_filename !~ E'[/\\\\]')),
+                AND position('/' IN original_filename) = 0
+                AND position(chr(92) IN original_filename) = 0)),
     content_sha256 text NOT NULL
         CHECK (content_sha256 ~ '^[0-9a-f]{64}$'),
     byte_size bigint NOT NULL CHECK (byte_size > 0),
@@ -289,7 +290,7 @@ CREATE TABLE public.operational_evidence_review_events (
         ON DELETE RESTRICT,
     CONSTRAINT operational_evidence_review_events_reason_check
         CHECK (
-            event_type NOT IN ('rejected', 'revoked')
+            event_type NOT IN ('approved', 'rejected', 'revoked')
             OR length(btrim(COALESCE(reason, ''))) > 0
         )
 );
@@ -458,9 +459,8 @@ BEGIN
             USING ERRCODE = '23514';
     END IF;
 
-    IF NEW.event_type IN ('rejected', 'revoked')
-       AND length(btrim(COALESCE(NEW.reason, ''))) = 0 THEN
-        RAISE EXCEPTION 'A nonblank reason is required'
+    IF length(btrim(COALESCE(NEW.reason, ''))) = 0 THEN
+        RAISE EXCEPTION 'A nonblank review reason is required'
             USING ERRCODE = '23514';
     END IF;
 
