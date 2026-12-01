@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(30);
+SELECT plan(33);
 
 -- =========================================================
 -- FIXTURES: una organización con cuatro roles y otra sucursal
