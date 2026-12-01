@@ -63,6 +63,7 @@ def make_row(**overrides):
 
 def make_approval(**overrides):
     event = {
+        "batch_id": 1,
         "event_type": "approved",
         "actor_id": "owner-user",
         "occurred_at": "2026-12-02T11:00:00Z",
