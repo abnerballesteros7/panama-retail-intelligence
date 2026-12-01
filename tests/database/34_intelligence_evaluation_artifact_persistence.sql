@@ -183,9 +183,18 @@ SELECT throws_ok(
     ) VALUES (
         980002, 980001, 'pri_forecast_evaluation_artifact_v1',
         repeat('a',64), repeat('b',64), repeat('c',64), repeat('d',64),
-        'naive_last', 7, '{}'::jsonb, '{}'::jsonb, 'partial',
-        'caller_supplied_not_independently_verified'
-    )$$,
+        'naive_last', 7, '{}'::jsonb,
+        jsonb_build_object(
+            'schema','pri_forecast_evaluation_artifact_v1',
+            'dataset_fingerprint',repeat('a',64),
+            'evaluation_fingerprint',repeat('b',64),
+            'result_fingerprint',repeat('c',64),
+            'artifact_fingerprint',jsonb_build_object('value',repeat('d',64)),
+            'provenance_status','partial',
+            'identifier_trust','caller_supplied_not_independently_verified'
+        ),
+        'partial', 'caller_supplied_not_independently_verified'
+    )$,
     '23503', NULL,
     'Composite branch foreign key rejects cross-organization ownership'
 );
