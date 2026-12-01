@@ -135,10 +135,10 @@ No convertir automáticamente los casos 3 y 4 en cero.
 
 ## 8. Prototipo inicial de Stage 7.2
 
-Se añadió `src/pri_intelligence/forecasting.py`, un motor experimental puro de Python con tres baselines transparentes:
+Se añadió `src/pri_intelligence/forecasting.py`, un motor experimental puro de Python con cuatro baselines transparentes:
 - `naive_last`: repite la última observación.
 - `moving_average_7`: repite el promedio de los últimos siete días.
-- `seasonal_naive_7`: repite el patrón de los últimos siete días.
+- `seasonal_naive_7`: repite el patrón de los últimos siete días.\n- `linear_trend_28`: ajusta una tendencia lineal por mínimos cuadrados sobre hasta los últimos 28 días y extrapola sin permitir unidades negativas.
 
 La selección se realiza comparando MAE mediante backtesting temporal rolling-origin con horizonte de evaluación de siete días. También calcula WAPE cuando el total real del período es mayor que cero; si el denominador es cero, devuelve `null`.
 
@@ -148,9 +148,9 @@ Controles del prototipo:
 - Rechaza fechas duplicadas, días faltantes, IDs inválidos y unidades negativas/no finitas.
 - Solo acepta horizontes de 7 o 14 días.
 - No consulta base de datos, no llama a proveedores LLM, no escribe datos y no está integrado con PRI AI.
-- Las pruebas usan series sintéticas deterministas y no constituyen evidencia de precisión comercial.
+- Las pruebas usan series sintéticas deterministas para tendencia creciente/decreciente, demanda intermitente, ceros confirmados, cambio de nivel y estacionalidad con tendencia; no constituyen evidencia de precisión comercial.
 
-Se añadieron pruebas en `tests/test_pri_intelligence_forecasting.py`. La validación CI del commit más reciente está en ejecución al momento de esta actualización; no se declara todavía que el nuevo código haya pasado CI.
+Se añadieron pruebas en `tests/test_pri_intelligence_forecasting.py` y `tests/test_pri_intelligence_synthetic_experiments.py`. El CI del commit `526123567404e76d7187a1ed49cacaec491945c7` completó correctamente las suites Python, construcción de imágenes y seis suites pgTAP. Posteriormente se añadió el baseline `linear_trend_28` y se ampliaron los experimentos sintéticos; esos cambios nuevos requieren su propia ejecución CI antes de considerarse validados.
 
 No se recomienda crear migraciones ni tablas de persistencia de pronósticos todavía. Primero deben conocerse frecuencia de cálculo, volumen, retención, claves tenant-safe y políticas RLS necesarias.
 
@@ -158,8 +158,8 @@ No se recomienda crear migraciones ni tablas de persistencia de pronósticos tod
 
 **Resultado 7.1 (revisión estática):** fuentes y estructura candidatas identificadas; riesgos de doble conteo y calidad documentados; no se puede declarar todavía que existan datos reales suficientes.
 
-**Primer prototipo 7.2:** motor baseline experimental implementado y pruebas sintéticas añadidas; validación CI pendiente.
+**Prototipo 7.2:** motor baseline experimental con cuatro candidatos y pruebas sintéticas ampliadas. El commit previo pasó CI; el último cambio de tendencia está pendiente de CI.
 
-**Siguiente paso:** completar CI, revisar cualquier fallo y después ampliar la evaluación sintética con patrones de tendencia, ceros, demanda intermitente y series con cambios de nivel. La validación con datos reales seguirá condicionada a un entorno Supabase aislado autorizado.
+**Siguiente paso:** validar en CI el baseline de tendencia recién añadido, revisar los resultados por escenario y evitar asumir que un modelo gana en todos los patrones. La validación con datos reales seguirá condicionada a un entorno Supabase aislado autorizado.
 
 La aceptación real de Supabase aislado pendiente de Stage 6 sigue siendo un requisito separado antes de producción comercial.
