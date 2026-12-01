@@ -1,0 +1,282 @@
+"""Experimental, deterministic demand-forecasting baselines for PRI.
+
+This module is deliberately pure Python: it performs no database access,
+network calls, model-provider calls, or writes. The caller must supply one
+already-authorized product/branch series with an explicit, complete daily
+calendar. Missing dates are rejected rather than silently interpreted as
+zero sales.
+"""
+from __future__ import annotations
+
+from datetime import date, datetime, timedelta
+from math import isfinite
+from statistics import fmean
+from typing import Any
+
+
+BACKTEST_TRAINING_DAYS = 14
+BACKTEST_HORIZON_DAYS = 7
+FINAL_HOLDOUT_DAYS = 7
+MINIMUM_SELECTION_FOLDS = 3
+MINIMUM_HISTORY_DAYS = (
+    BACKTEST_TRAINING_DAYS
+    + BACKTEST_HORIZON_DAYS * MINIMUM_SELECTION_FOLDS
+    + FINAL_HOLDOUT_DAYS
+)
+TREND_WINDOW_DAYS = 28
+ALLOWED_FORECAST_HORIZONS = {7, 14}
+MODEL_ORDER = (
+    "seasonal_naive_7",
+    "moving_average_7",
+    "naive_last",
+    "linear_trend_28",
+)
+
+
+class ForecastInputError(ValueError):
+    """Raised when a daily product/branch series is invalid or incomplete."""
+
+
+def _positive_id(value: Any, field: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        raise ForecastInputError(f"{field} debe ser un entero positivo.")
+    return value
+
+
+def _parse_day(value: Any) -> date:
+    # datetime subclasses date, so reject it explicitly before accepting date.
+    if isinstance(value, datetime):
+        raise ForecastInputError("sale_date debe ser una fecha diaria sin hora.")
+    if isinstance(value, date):
+        return value
+    if not isinstance(value, str):
+        raise ForecastInputError("sale_date debe usar el formato YYYY-MM-DD.")
+    try:
+        parsed = date.fromisoformat(value)
+    except ValueError:
+        raise ForecastInputError("sale_date debe usar el formato YYYY-MM-DD.") from None
+    if parsed.isoformat() != value:
+        raise ForecastInputError("sale_date debe usar el formato YYYY-MM-DD.")
+    return parsed
+
+
+def _nonnegative_units(value: Any) -> float:
+    if isinstance(value, bool):
+        raise ForecastInputError("units_sold debe ser un número finito no negativo.")
+    try:
+        parsed = float(value)
+    except (TypeError, ValueError, OverflowError):
+        raise ForecastInputError("units_sold debe ser un número finito no negativo.") from None
+    if not isfinite(parsed) or parsed < 0:
+        raise ForecastInputError("units_sold debe ser un número finito no negativo.")
+    return parsed
+
+
+def _normalize_series(rows: Any) -> tuple[int, int, list[tuple[date, float]]]:
+    if not isinstance(rows, list) or not rows:
+        raise ForecastInputError("Debes proporcionar una lista diaria no vacía.")
+
+    normalized: list[tuple[date, float]] = []
+    branch_ids: set[int] = set()
+    product_ids: set[int] = set()
+    seen_dates: set[date] = set()
+
+    for index, row in enumerate(rows):
+        if not isinstance(row, dict):
+            raise ForecastInputError(f"La fila {index + 1} no es válida.")
+        missing = {"branch_id", "product_id", "sale_date", "units_sold"} - set(row)
+        if missing:
+            raise ForecastInputError(
+                f"La fila {index + 1} no contiene todos los campos requeridos."
+            )
+        branch_ids.add(_positive_id(row["branch_id"], "branch_id"))
+        product_ids.add(_positive_id(row["product_id"], "product_id"))
+        day = _parse_day(row["sale_date"])
+        units = _nonnegative_units(row["units_sold"])
+        if day in seen_dates:
+            raise ForecastInputError("La serie contiene fechas duplicadas.")
+        seen_dates.add(day)
+        normalized.append((day, units))
+
+    if len(branch_ids) != 1 or len(product_ids) != 1:
+        raise ForecastInputError(
+            "La serie debe corresponder a una sola sucursal y un solo producto."
+        )
+
+    normalized.sort(key=lambda item: item[0])
+    for previous, current in zip(normalized, normalized[1:]):
+        if current[0] - previous[0] != timedelta(days=1):
+            raise ForecastInputError(
+                "La serie tiene días faltantes; no se asumirán como cero ventas."
+            )
+
+    if len(normalized) < MINIMUM_HISTORY_DAYS:
+        raise ForecastInputError(
+            f"Se requieren al menos {MINIMUM_HISTORY_DAYS} días consecutivos "
+            "para selección temporal y holdout independiente."
+        )
+
+    return next(iter(branch_ids)), next(iter(product_ids)), normalized
+
+
+def _linear_trend(training_values: list[float], horizon: int) -> list[float]:
+    """Fit a least-squares line to recent history and extrapolate nonnegative units."""
+    window = training_values[-TREND_WINDOW_DAYS:]
+    count = len(window)
+    mean_x = (count - 1) / 2
+    mean_y = fmean(window)
+    denominator = sum((index - mean_x) ** 2 for index in range(count))
+
+    if denominator == 0:
+        return [max(0.0, mean_y)] * horizon
+
+    slope = sum(
+        (index - mean_x) * (value - mean_y)
+        for index, value in enumerate(window)
+    ) / denominator
+
+    return [
+        max(0.0, mean_y + slope * ((count - 1 + offset) - mean_x))
+        for offset in range(1, horizon + 1)
+    ]
+
+
+def _predict(model: str, training_values: list[float], horizon: int) -> list[float]:
+    if model == "naive_last":
+        return [training_values[-1]] * horizon
+    if model == "moving_average_7":
+        average = fmean(training_values[-7:])
+        return [average] * horizon
+    if model == "seasonal_naive_7":
+        last_week = training_values[-7:]
+        return [last_week[index % 7] for index in range(horizon)]
+    if model == "linear_trend_28":
+        return _linear_trend(training_values, horizon)
+    raise ForecastInputError("Modelo baseline no reconocido.")
+
+
+def _error_metrics(actual: list[float], predicted: list[float]) -> dict[str, Any]:
+    if not actual or len(actual) != len(predicted):
+        raise ForecastInputError("No se pueden calcular métricas con períodos vacíos o desiguales.")
+    absolute_errors = [abs(a - p) for a, p in zip(actual, predicted)]
+    mae = fmean(absolute_errors)
+    actual_total = sum(actual)
+    wape = (
+        sum(absolute_errors) / actual_total
+        if actual_total > 0
+        else None
+    )
+    return {
+        "mae": round(mae, 4),
+        "wape": round(wape, 6) if wape is not None else None,
+        "observations": len(actual),
+    }
+
+
+def _backtest(values: list[float]) -> dict[str, dict[str, Any]]:
+    totals = {model: {"actual": [], "predicted": []} for model in MODEL_ORDER}
+    last_origin = len(values) - BACKTEST_HORIZON_DAYS
+
+    for origin in range(BACKTEST_TRAINING_DAYS, last_origin + 1, BACKTEST_HORIZON_DAYS):
+        training = values[:origin]
+        actual = values[origin:origin + BACKTEST_HORIZON_DAYS]
+        for model in MODEL_ORDER:
+            predicted = _predict(model, training, BACKTEST_HORIZON_DAYS)
+            totals[model]["actual"].extend(actual)
+            totals[model]["predicted"].extend(predicted)
+
+    results = {}
+    for model in MODEL_ORDER:
+        results[model] = _error_metrics(
+            totals[model]["actual"],
+            totals[model]["predicted"],
+        )
+        results[model]["backtest_folds"] = (
+            len(totals[model]["actual"]) // BACKTEST_HORIZON_DAYS
+        )
+    return results
+
+
+def forecast_product_demand(rows: list[dict[str, Any]], horizon_days: int = 7) -> dict[str, Any]:
+    """Forecast one product/branch with temporal model selection and final holdout.
+
+    The final seven observed days are held out from model selection. The winner
+    is selected only on earlier rolling-origin folds, then evaluated once on
+    the untouched final period. The selected model is refit on all supplied
+    history only for the future forecast.
+    """
+    if (
+        isinstance(horizon_days, bool)
+        or not isinstance(horizon_days, int)
+        or horizon_days not in ALLOWED_FORECAST_HORIZONS
+    ):
+        raise ForecastInputError("horizon_days debe ser 7 o 14.")
+
+    branch_id, product_id, normalized = _normalize_series(rows)
+    dates = [item[0] for item in normalized]
+    values = [item[1] for item in normalized]
+
+    selection_values = values[:-FINAL_HOLDOUT_DAYS]
+    holdout_actual = values[-FINAL_HOLDOUT_DAYS:]
+    selection_metrics = _backtest(selection_values)
+    selected_model = min(
+        MODEL_ORDER,
+        key=lambda model: (selection_metrics[model]["mae"], MODEL_ORDER.index(model)),
+    )
+    holdout_predictions = {
+        model: _predict(model, selection_values, FINAL_HOLDOUT_DAYS)
+        for model in MODEL_ORDER
+    }
+    holdout_metrics = {
+        model: _error_metrics(holdout_actual, holdout_predictions[model])
+        for model in MODEL_ORDER
+    }
+
+    predictions = _predict(selected_model, values, horizon_days)
+    last_day = dates[-1]
+    holdout_start = dates[-FINAL_HOLDOUT_DAYS]
+
+    return {
+        "status": "experimental_baseline",
+        "data_classification": "caller_supplied_not_verified",
+        "branch_id": branch_id,
+        "product_id": product_id,
+        "history": {
+            "start_date": dates[0].isoformat(),
+            "end_date": last_day.isoformat(),
+            "days": len(values),
+        },
+        "horizon_days": horizon_days,
+        "selected_model": selected_model,
+        "backtest": {
+            "method": "rolling_origin_with_final_holdout",
+            "training_minimum_days": BACKTEST_TRAINING_DAYS,
+            "evaluation_horizon_days": BACKTEST_HORIZON_DAYS,
+            "selection_period": {
+                "end_date": (holdout_start - timedelta(days=1)).isoformat(),
+                "models": selection_metrics,
+            },
+            "final_holdout": {
+                "training_end_date": (holdout_start - timedelta(days=1)).isoformat(),
+                "evaluation_start_date": holdout_start.isoformat(),
+                "evaluation_end_date": dates[-1].isoformat(),
+                "selected_model": selected_model,
+                "models": holdout_metrics,
+            },
+        },
+        "forecast": [
+            {
+                "sale_date": (last_day + timedelta(days=offset + 1)).isoformat(),
+                "predicted_units": round(max(0.0, value), 3),
+            }
+            for offset, value in enumerate(predictions)
+        ],
+        "limitations": [
+            "Prototipo experimental; no integrado con Supabase ni PRI AI.",
+            "La serie debe tener días consecutivos explícitos; los días faltantes no se convierten en cero.",
+            "El modelo se selecciona con backtesting anterior al holdout final independiente.",
+            "No incorpora promociones, precios, feriados, devoluciones ni quiebres de stock.",
+            "No es una recomendación automática de compra o reposición.",
+            "La evaluación sintética no demuestra precisión comercial.",
+        ],
+    }

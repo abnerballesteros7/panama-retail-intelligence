@@ -74,9 +74,15 @@ jobs:
 
       - name: Wait for PostgreSQL initialization
         run: |
-          for attempt in $(seq 1 30); do
-            if docker exec pri-db-tests pg_isready -U postgres -d pri_security_rebuild; then
-              exit 0
+          # The official image briefly starts a temporary server while applying
+          # /docker-entrypoint-initdb.d scripts. pg_isready can succeed against
+          # that server immediately before it shuts down. Wait for the init
+          # completion marker and then for the final server to accept traffic.
+          for attempt in $(seq 1 60); do
+            if docker logs pri-db-tests 2>&1 | grep -Fq "PostgreSQL init process complete; ready for start up."; then
+              if docker exec pri-db-tests pg_isready -U postgres -d pri_security_rebuild; then
+                exit 0
+              fi
             fi
             sleep 2
           done
