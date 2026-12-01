@@ -34,6 +34,10 @@ class FakeQuery:
         self.operation, self.payload = "update", payload
         return self
 
+    def delete(self):
+        self.operation = "delete"
+        return self
+
     def eq(self, column, value):
         self.filters.append((column, value))
         return self
@@ -50,6 +54,16 @@ class FakeQuery:
             row for row in rows
             if all(row.get(column) == value for column, value in self.filters)
         ]
+        if (
+            self.operation == "insert"
+            and getattr(self.client, "fail_on_insert_table", None) == self.table
+        ):
+            raise RuntimeError(f"Injected insert failure for {self.table}")
+        if (
+            self.operation == "delete"
+            and getattr(self.client, "fail_on_delete_table", None) == self.table
+        ):
+            raise RuntimeError(f"Injected delete failure for {self.table}")
         if self.operation == "select":
             return SimpleNamespace(data=[dict(row) for row in matches])
         if self.operation == "insert":
@@ -61,11 +75,19 @@ class FakeQuery:
             return SimpleNamespace(
                 data=[{"id": row.get("id")} for row in matches]
             )
+        if self.operation == "delete":
+            self.client.rows[self.table] = [
+                row for row in rows if row not in matches
+            ]
+            return SimpleNamespace(data=[dict(row) for row in matches])
         raise AssertionError(f"Unsupported operation: {self.operation}")
 
 
 class FakeAdmin:
     def __init__(self):
+        self.fail_on_insert_table = None
+        self.fail_on_delete_table = None
+        self.deleted_auth_users = []
         self.rows = {
             "organizations": [{"id": 6, "is_active": True}],
             "Supermarkets": [
@@ -83,8 +105,11 @@ class FakeAdmin:
         self.invitation_options = None
         self.auth = SimpleNamespace(admin=SimpleNamespace(
             invite_user_by_email=self.invite_user_by_email,
-            delete_user=lambda _user_id: None,
+            delete_user=self.delete_user,
         ))
+
+    def delete_user(self, user_id):
+        self.deleted_auth_users.append(user_id)
 
     def table(self, name):
         return FakeQuery(self, name)
@@ -197,6 +222,35 @@ class UserAccessRequestValidationTests(unittest.TestCase):
                 FakeAdmin(), FakeSupabase(role="owner"), request(), [],
                 "https://pri.example.com"
             )
+
+    def test_approval_compensates_when_branch_access_insert_fails(self):
+        admin = FakeAdmin()
+        admin.fail_on_insert_table = "user_supermarket_access"
+
+        with self.assertRaisesRegex(RuntimeError, "Injected insert failure"):
+            _approve_request(
+                admin, FakeSupabase(), request(), [], "https://pri.example.com"
+            )
+
+        self.assertEqual(admin.invited_email, "staff@example.com")
+        self.assertEqual(admin.rows["profiles"], [])
+        self.assertEqual(admin.rows["organization_members"], [])
+        self.assertEqual(admin.rows["user_supermarket_access"], [])
+        self.assertEqual(admin.deleted_auth_users, ["new-auth-user-uuid"])
+
+    def test_approval_surfaces_incomplete_compensation(self):
+        admin = FakeAdmin()
+        admin.fail_on_insert_table = "user_supermarket_access"
+        admin.fail_on_delete_table = "profiles"
+
+        with self.assertRaisesRegex(RuntimeError, "reversión quedó incompleta") as ctx:
+            _approve_request(
+                admin, FakeSupabase(), request(), [], "https://pri.example.com"
+            )
+
+        self.assertIn("profiles", str(ctx.exception))
+        self.assertEqual(len(admin.rows["profiles"]), 1)
+        self.assertEqual(admin.deleted_auth_users, ["new-auth-user-uuid"])
 
     def test_approval_refuses_non_pending_request_before_inviting(self):
         admin = FakeAdmin()
