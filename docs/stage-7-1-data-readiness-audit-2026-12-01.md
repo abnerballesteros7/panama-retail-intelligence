@@ -138,7 +138,8 @@ No convertir automáticamente los casos 3 y 4 en cero.
 Se añadió `src/pri_intelligence/forecasting.py`, un motor experimental puro de Python con cuatro baselines transparentes:
 - `naive_last`: repite la última observación.
 - `moving_average_7`: repite el promedio de los últimos siete días.
-- `seasonal_naive_7`: repite el patrón de los últimos siete días.\n- `linear_trend_28`: ajusta una tendencia lineal por mínimos cuadrados sobre hasta los últimos 28 días y extrapola sin permitir unidades negativas.
+- `seasonal_naive_7`: repite el patrón de los últimos siete días.
+- `linear_trend_28`: ajusta una tendencia lineal por mínimos cuadrados sobre hasta los últimos 28 días y extrapola sin permitir unidades negativas.
 
 La selección del modelo se realiza únicamente con folds rolling-origin anteriores al período final reservado. Los últimos siete días quedan fuera de la selección y se usan como holdout temporal independiente para comparar todos los candidatos una vez. El pronóstico futuro se genera después reajustando el modelo seleccionado con toda la historia disponible. Se reportan MAE y WAPE; si el total real del período es cero, WAPE devuelve `null`. La separación reduce el sesgo de evaluar el mismo período que se usó para elegir el ganador, aunque un único holdout de siete días sigue siendo una evaluación limitada.
 
