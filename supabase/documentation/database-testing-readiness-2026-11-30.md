@@ -63,7 +63,7 @@ No se ejecuta DDL ni DML contra Supabase de producción para iniciar la suite. E
 
 ## 4. Suites pgTAP incorporadas
 
-| Archivo | Cobertura | Resultado CI #178 |
+| Archivo | Cobertura | Resultado CI #187 |
 |---|---|---:|
 | `001_schema_smoke.sql` | Inventario, RLS, políticas, triggers, restricciones, helpers, `search_path` seguro, roles de prueba y privilegios predeterminados de funciones | 23/23 PASS |
 | `002_multi_tenant_isolation.sql` | Aislamiento entre dos organizaciones y sus Owners | 12/12 PASS |
@@ -130,7 +130,23 @@ La ejecución se realizó en el contexto de validación del PR #45. El PR perman
 - El flujo de invitaciones sigue siendo una operación distribuida entre Supabase Auth y PostgreSQL: el correo puede haberse enviado antes de un fallo posterior. PRI ahora informa si la compensación falla, pero no puede retirar un correo ya enviado ni garantizar exclusión mutua entre revisiones concurrentes.
 - El resultado no reemplaza una revisión independiente de políticas, secretos, autenticación ni pruebas de aceptación con usuarios reales.
 
-## 7. Próximos pasos
+## 7. Checklist de cierre de la Etapa 6
+
+- [x] Reconstrucción de PostgreSQL 17.12 en CI aislado.
+- [x] Diagnóstico de 19 tablas, 61 políticas RLS y 19 triggers.
+- [x] Cuatro suites pgTAP: 102/102 comprobaciones.
+- [x] Suite Python: 189 pruebas y 28 subpruebas aprobadas.
+- [x] Construcción Docker de producción y de PostgreSQL/pgTAP.
+- [x] Migración de privilegios predeterminados ejecutada y validada en CI aislado.
+- [x] Pruebas de compensación de invitaciones y reporte de reversión incompleta.
+- [x] Documentación de auditoría y descripción del PR actualizadas.
+- [ ] Reserva transaccional y recuperación para evitar aprobaciones concurrentes de una solicitud.
+- [ ] Aceptación funcional con cuentas de prueba en staging aislado.
+- [ ] Procedimiento reproducible de regeneración y revisión del snapshot.
+- [ ] Revisión final de seguridad y aceptación de la Etapa 6.
+- [ ] Fusión del PR #45, únicamente con autorización expresa.
+
+## 8. Próximos pasos
 
 1. Diseñar una reserva transaccional/estado `processing` para impedir aprobaciones concurrentes de una misma solicitud, con migración y pruebas específicas; definir también recuperación de invitaciones ya enviadas.
 2. Ejecutar aceptación funcional con cuentas de prueba en un entorno de staging aislado, sin usar datos ni credenciales de producción.
@@ -138,7 +154,7 @@ La ejecución se realizó en el contexto de validación del PR #45. El PR perman
 4. Completar revisión final de seguridad y documentación de la Etapa 6.
 5. Mantener el PR #45 abierto y en borrador hasta completar esa revisión; cualquier fusión requiere autorización expresa.
 
-## 8. Referencias
+## 9. Referencias
 
 - [GitHub Actions — ejecución #187](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46574994138)
 - [Pull request #45](https://github.com/abnerballesteros7/panama-retail-intelligence/pull/45)
