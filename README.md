@@ -341,6 +341,42 @@ python -m pytest -q
 
 Las pruebas automatizadas cubren contratos y comportamientos de la aplicación, incluidos componentes de PRI AI y validación de configuración Docker. Las pruebas locales no certifican conectividad de producción, políticas RLS remotas ni el flujo real de correo de Supabase.
 
+## 🧠 PRI Intelligence + PRI AI — Etapa 7
+
+La Etapa 7 construye la capa de inteligencia analítica y conversacional de PRI. Separa el motor que calcula y valida resultados del componente de IA que interpreta solicitudes y presenta respuestas.
+
+### Componentes
+
+- **PRI Intelligence:** contratos analíticos, análisis consolidado de ventas por sucursal y motor experimental de pronósticos.
+- **PRI AI Core:** orquestación de conversaciones, registro controlado de capacidades, validación de argumentos y comprobaciones de identidad, permisos y alcance.
+- **Cobertura de datos:** distingue ventas observadas, ceros confirmados, observaciones faltantes, productos fuera de surtido y posibles quiebres de inventario. Una fila ausente nunca se interpreta automáticamente como venta cero.
+- **Calendario y surtido histórico:** contratos explícitos para días de operación y períodos en que un producto estuvo disponible en una sucursal. No se infieren a partir del estado actual del producto, del primer registro de venta ni de calendarios genéricos.
+- **PRI Decision Support:** capa de recomendaciones explicables prevista en la arquitectura; todavía no debe considerarse una función comercial terminada.
+
+### Estado de pronósticos
+
+El motor actual es experimental y utiliza modelos base (último valor, promedio móvil, estacional ingenuo y tendencia lineal), con validación temporal, métricas MAE/WAPE y restricciones de cobertura e historial. La integración con calendario y surtido bloquea pronósticos cuando la evidencia está incompleta o es desconocida.
+
+**Limitaciones conocidas:** no hay evidencia suficiente para afirmar precisión comercial; no se han incorporado de forma completa promociones, precios, devoluciones, quiebres históricos ni conciliación entre ventas diarias y transacciones POS. Los resultados dependen de evidencia autorizada, completa y trazable.
+
+### Evidencia operativa y seguridad
+
+El diseño de fuentes confiables define procedencia, versiones, correcciones auditables, fechas efectivas, revisión de integridad y autorización por tenant. La persistencia de esa evidencia y su integración con fuentes operativas reales siguen pendientes de implementación y validación en un entorno aislado.
+
+PRI AI no recibe autoridad de los identificadores proporcionados por el modelo: la organización y las sucursales autorizadas deben derivarse del principal autenticado en el backend. Las capacidades deben validar permisos al ejecutarse. La IA no debe ejecutar SQL arbitrario ni código arbitrario.
+
+Documentación técnica relacionada:
+
+- [Arquitectura cognitiva de PRI AI Core](docs/stage-7-pri-ai-core-cognitive-architecture-2026-12-01.md)
+- [Arquitectura de aprendizaje híbrido](docs/stage-7-hybrid-learning-architecture-2026-12-01.md)
+- [Auditoría de preparación de datos](docs/stage-7-1-data-readiness-audit-2026-12-01.md)
+- [Semántica de cobertura diaria](docs/stage-7-3-data-coverage-semantics-2026-12-01.md)
+- [Pipeline de pronóstico condicionado por cobertura](docs/stage-7-4-coverage-gated-forecast-pipeline-2026-12-01.md)
+- [Análisis consolidado multi-sucursal](docs/stage-7-6-consolidated-multi-branch-sales-analysis-2026-12-01.md)
+- [Contratos de calendario y surtido](docs/stage-7-7-calendar-assortment-evidence-contracts-2026-12-01.md)
+- [Integración de pronósticos con calendario y surtido](docs/stage-7-7-calendar-assortment-forecast-integration-2026-12-01.md)
+- [Diseño de fuentes de evidencia operativa confiables](docs/stage-7-7-trusted-operational-evidence-design-2026-12-01.md)
+
 ## 🗺️ Estado del proyecto
 
 **Estado general: desarrollo activo; no está declarado listo para producción.**
