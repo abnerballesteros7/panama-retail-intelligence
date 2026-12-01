@@ -9,6 +9,7 @@ RUN apt-get update \
 COPY tests/database/00-test-roles.sql /docker-entrypoint-initdb.d/00-test-roles.sql
 COPY tests/database/schema.sql /docker-entrypoint-initdb.d/10-schema.sql
 COPY tests/database/20-permissions-seed.sql /docker-entrypoint-initdb.d/20-permissions-seed.sql
+COPY tests/database/25_operational_evidence_backfill_fixture.sql /docker-entrypoint-initdb.d/25-operational-evidence-backfill-fixture.sql
 COPY migrations/20261201000000_harden_public_function_default_privileges.sql /docker-entrypoint-initdb.d/30-function-default-privileges.sql
 COPY migrations/20261201010000_atomic_access_request_claim.sql /docker-entrypoint-initdb.d/40-atomic-access-request-claim.sql
 COPY migrations/20261201020000_safe_access_request_recovery.sql /docker-entrypoint-initdb.d/50-safe-access-request-recovery.sql
