@@ -535,18 +535,72 @@ def _load_products(supabase, branch_id: int) -> dict[str, int]:
 
 
 def _history(supabase, branch_id: int) -> list[dict]:
-    response = (
+    query = (
         supabase.table("csv_imports")
         .select("id, file_name, import_type, status, rows_processed, rows_failed, error_details, coverage_start, coverage_end, created_at")
         .eq("supermarket_id", branch_id)
         .order("created_at", desc=True)
         .limit(100)
-        .execute()
     )
+    try:
+        response = query.execute()
+    except Exception as error:
+        message = str(error).lower()
+        missing_coverage_schema = (
+            ("coverage_start" in message or "coverage_end" in message)
+            and (
+                "does not exist" in message
+                or "42703" in message
+                or "schema cache" in message
+            )
+        )
+        if not missing_coverage_schema:
+            raise
+        response = (
+            supabase.table("csv_imports")
+            .select("id, file_name, import_type, status, rows_processed, rows_failed, error_details, created_at")
+            .eq("supermarket_id", branch_id)
+            .order("created_at", desc=True)
+            .limit(100)
+            .execute()
+        )
     data = response.data or []
     if not isinstance(data, list):
         raise ValueError("Respuesta de historial no válida.")
+    for item in data:
+        item.setdefault("coverage_start", None)
+        item.setdefault("coverage_end", None)
     return data
+
+
+def _supports_daily_sales_provenance(supabase) -> bool:
+    """Fail closed until the provenance migration is installed."""
+    try:
+        (
+            supabase.table("daily_sales_import_observations")
+            .select("id")
+            .limit(1)
+            .execute()
+        )
+        (
+            supabase.table("csv_imports")
+            .select("coverage_start, coverage_end")
+            .limit(1)
+            .execute()
+        )
+        return True
+    except Exception as error:
+        message = str(error).lower()
+        missing_schema = any(token in message for token in (
+            "daily_sales_import_observations",
+            "coverage_start",
+            "coverage_end",
+        )) and any(token in message for token in (
+            "does not exist", "42p01", "42703", "schema cache", "not found",
+        ))
+        if missing_schema:
+            return False
+        raise RuntimeError("No se pudo verificar la trazabilidad de ventas diarias.") from error
 
 
 def _supports_file_hash(supabase) -> bool:
@@ -808,12 +862,23 @@ def render_imports_page(supabase, principal: dict,
                     coverage_end = None
                     coverage_valid = True
                     if selected_type == "daily_sales":
+                        try:
+                            provenance_supported = _supports_daily_sales_provenance(supabase)
+                        except RuntimeError:
+                            provenance_supported = False
+                        if not provenance_supported:
+                            coverage_valid = False
+                            st.warning(
+                                "La importación de ventas diarias está temporalmente bloqueada "
+                                "hasta aplicar la migración de trazabilidad de PRI. "
+                                "No se guardarán ventas sin su evidencia de procedencia."
+                            )
                         coverage_range = st.date_input(
                             "Período completo que cubre el archivo (incluye días sin ventas)",
                             value=(date.today(), date.today()),
                             key=f"pri_daily_sales_coverage_{branch_id}",
                         )
-                        if isinstance(coverage_range, (tuple, list)) and len(coverage_range) == 2:
+                        if provenance_supported and isinstance(coverage_range, (tuple, list)) and len(coverage_range) == 2:
                             coverage_start, coverage_end = coverage_range
                             if coverage_end < coverage_start or (coverage_end - coverage_start).days > 365:
                                 coverage_valid = False
@@ -829,7 +894,7 @@ def render_imports_page(supabase, principal: dict,
                                         "Hay ventas fuera del período declarado. Filas CSV: "
                                         + ", ".join(str(number) for number in outside_rows[:10])
                                     )
-                        else:
+                        elif provenance_supported:
                             coverage_valid = False
                             st.info("Selecciona la fecha inicial y final del período.")
                     st.caption(
