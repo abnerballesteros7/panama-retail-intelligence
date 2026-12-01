@@ -137,3 +137,8 @@ La aceptación de Stage 7 no sustituye la aceptación real de Supabase aislado p
 ## 11. Próximo paso técnico
 
 Comenzar por la fase 7.1: inspeccionar el esquema y la fuente de ventas real, las consultas existentes y la calidad/cobertura de datos en un entorno seguro. No crear tablas, migraciones ni modelos predictivos antes de completar ese diagnóstico.
+
+
+## 12. Arquitectura de aprendizaje híbrido
+
+La decisión de producto adoptada para PRI Intelligence es aprendizaje híbrido: un modelo general solo con datos autorizados expresamente para contribución global, combinado cuando exista evidencia suficiente con modelos o calibraciones especializados y aislados por organización. Por defecto, cada organización queda excluida del entrenamiento global. No se entrena automáticamente con conversaciones ni ventas nuevas. El ciclo de aprendizaje requiere preparación versionada, backtesting temporal, evaluación, aprobación, despliegue y rollback. La arquitectura detallada, gobierno de consentimiento, privacidad, aislamiento multi-tenant y fases se encuentra en [Stage 7 — Arquitectura de aprendizaje híbrido](stage-7-hybrid-learning-architecture-2026-12-01.md).
