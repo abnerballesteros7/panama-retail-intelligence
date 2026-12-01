@@ -76,7 +76,8 @@ Se verificaron las funciones de autorización `private.*`, auditoría, validaci�
 - `20261201000000_harden_public_function_default_privileges.sql`: retira EXECUTE predeterminado para `PUBLIC`, `anon` y `authenticated` en funciones futuras creadas por `postgres`/ `supabase_admin`, en los esquemas de aplicación `public` y `private`. Conserva grants explícitos existentes.
 - La misma migración retira EXECUTE directo de `anon` y `authenticated` en `set_pri_ai_settings_updated_at()` y `sync_organization_member_role()`, que son helpers invocados por triggers.
 - `20261201030000_revoke_anon_sequence_privileges.sql`: revoca privilegios actuales de secuencias públicas para `PUBLIC` y `anon`, y evita que se concedan por defecto a esos roles en secuencias futuras.
-- pgTAP comprueba los permisos de las dos funciones auxiliares, los RPC de invitaciones, los privilegios predeterminados de funciones y el acceso actual/futuro de `anon` a secuencias.
+- `20261201040000_harden_public_table_default_privileges.sql`: revoca privilegios predeterminados sobre tablas futuras para `PUBLIC`, `anon` y `authenticated`, globalmente y en `public`/`private`, para objetos creados por `postgres`/`supabase_admin`. No modifica los grants de tablas existentes.
+- pgTAP comprueba los permisos de las dos funciones auxiliares, los RPC de invitaciones, los privilegios predeterminados de funciones/tablas, el acceso actual de `anon` a tablas y su acceso actual/futuro a secuencias.
 
 Las políticas RLS revisadas aplican controles de organización/sucursal y permisos. Las operaciones globales sobre perfiles, membresías, asignaciones de sucursal y configuración de plataforma están reservadas al Super Admin; los Owners no crean ni administran cuentas de usuario. Los Owners pueden gestionar únicamente su organización, sucursales y roles personalizados conforme a sus permisos.
 
@@ -152,7 +153,7 @@ La regeneración queda condicionada a disponer de un proyecto Supabase de stagin
 - [x] Reconstrucción PostgreSQL 17.12 en CI aislado.
 - [x] Diagnóstico de 19 tablas, 61 políticas RLS y 19 triggers.
 - [x] Seis suites pgTAP: 159/159 en CI #280.
-- [x] Python: 192 pruebas y 28 subpruebas en CI #240.
+- [x] Python: 192 pruebas y 28 subpruebas en CI #280.
 - [x] Construcción de las imágenes Docker de producción y pruebas.
 - [x] Migraciones de privilegios predeterminados de funciones y tablas, validadas en CI.
 - [x] Revocación de acceso de `PUBLIC`/`anon` a secuencias y eliminación de privilegios predeterminados de tablas para `PUBLIC`, `anon` y `authenticated`, validadas en CI.
