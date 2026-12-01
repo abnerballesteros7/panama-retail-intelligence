@@ -251,8 +251,40 @@ def _run_gemini(
                 "Gemini no devolvió una respuesta de texto. Inténtalo nuevamente."
             )
 
+        # The tool budget is exhausted. Give the model one bounded synthesis
+        # turn with the already collected results and no tools available. This
+        # avoids discarding useful work while preventing another tool cycle.
+        final_request = ProviderRequest(
+            system_instruction=(
+                request["messages"][0]["content"]
+                + "\\n\\nCIERRE OBLIGATORIO: ya se alcanzó el límite de consultas. "
+                "No solicites ni intentes ejecutar más herramientas. Redacta ahora "
+                "la mejor respuesta posible usando exclusivamente los resultados "
+                "y errores que aparecen en el historial. Si falta información, "
+                "decláralo con claridad; no inventes cifras ni conclusiones."
+            ),
+            messages=tuple(messages),
+            tools=(),
+            temperature=0.2,
+            max_output_tokens=850,
+            provider_state=provider_state,
+        )
+        try:
+            final_response = provider.generate(final_request)
+        except ProviderError as exc:
+            raise GeminiServiceError(str(exc), exc.status_code) from exc
+
+        if final_response.tool_calls:
+            raise OrchestrationError(
+                "PRI AI alcanzó el límite seguro de consultas y no pudo cerrar "
+                "la respuesta sin solicitar más herramientas. Divide la solicitud "
+                "en consultas más pequeñas."
+            )
+        if isinstance(final_response.text, str) and final_response.text.strip():
+            return final_response.text.strip()
         raise OrchestrationError(
-            "La solicitud necesitó demasiados pasos. Divide la pregunta en consultas más pequeñas."
+            "PRI AI no pudo sintetizar los resultados obtenidos. Inténtalo "
+            "nuevamente con una consulta más específica."
         )
     finally:
         provider.close()
