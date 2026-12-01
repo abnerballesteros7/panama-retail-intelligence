@@ -33,12 +33,12 @@ CREATE FUNCTION auth.role()
 RETURNS text
 LANGUAGE sql
 STABLE
-AS $
+AS $$
     SELECT nullif(
         current_setting('request.jwt.claim.role', true),
         ''
     );
-$;
+$$;
 
 GRANT EXECUTE ON FUNCTION auth.role()
 TO anon, authenticated, service_role;
