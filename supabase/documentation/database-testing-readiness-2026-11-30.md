@@ -79,7 +79,7 @@ Las 89 comprobaciones cubren estructura, aislamiento multiempresa, permisos por 
 La siguiente expansión de cobertura debe priorizar, según el contrato de cada tabla:
 
 - UPDATE y DELETE autorizados y denegados en otras tablas operativas que lo requieran.
-- Integridad tenant adicional para inventario, precios, importaciones y movimientos.
+- Integridad tenant adicional para precios e importaciones, además de casos límite de inventario y movimientos.
 - Casos límite adicionales de `user_access_requests`, incluyendo revisión/aprobación por Super Admin y vinculación de cuentas.
 - Restricciones de escritura y lectura de `audit_logs`, `inventory_movements`, `profiles`, `organization_members` y `user_supermarket_access`.
 
