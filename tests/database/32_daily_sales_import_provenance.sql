@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(13);
+SELECT plan(14);
 
 INSERT INTO auth.users (id, email)
 VALUES
@@ -164,6 +164,13 @@ SELECT set_config(
     'request.jwt.claim.sub',
     '97000000-0000-0000-0000-000000000002',
     true
+);
+
+SELECT is(
+    (SELECT count(*) FROM public.daily_sales_import_observations
+      WHERE import_id = 970001),
+    0::bigint,
+    'Another tenant cannot read the first tenant import observations'
 );
 
 SELECT throws_ok(
