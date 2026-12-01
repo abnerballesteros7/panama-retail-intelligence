@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(17);
+SELECT plan(18);
 
 INSERT INTO auth.users (id, email)
 VALUES
@@ -211,6 +211,24 @@ SELECT throws_ok(
     '23514',
     NULL,
     'Invalid batch digests are rejected'
+);
+
+SELECT throws_ok(
+    $SELECT public.submit_product_availability_evidence_batch(
+        970001, 970001, 'pos_availability_export',
+        '   ', 'bad.csv', repeat('9', 64), 100,
+        DATE '2026-12-01', DATE '2026-12-01',
+        '[{
+          "product_id":970101,
+          "observation_kind":"point",
+          "availability_status":"possible_stockout",
+          "observed_at":"2026-12-01T10:00:00-05:00",
+          "source_reference":"row 1"
+        }]'::jsonb
+    )$,
+    '23514',
+    NULL,
+    'A blank batch source reference is rejected'
 );
 
 SELECT set_config(
