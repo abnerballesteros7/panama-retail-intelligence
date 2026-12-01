@@ -257,7 +257,7 @@ def _run_gemini(
         final_request = ProviderRequest(
             system_instruction=(
                 request["messages"][0]["content"]
-                + "\\n\\nCIERRE OBLIGATORIO: ya se alcanzó el límite de consultas. "
+                + "\n\nCIERRE OBLIGATORIO: ya se alcanzó el límite de consultas. "
                 "No solicites ni intentes ejecutar más herramientas. Redacta ahora "
                 "la mejor respuesta posible usando exclusivamente los resultados "
                 "y errores que aparecen en el historial. Si falta información, "
