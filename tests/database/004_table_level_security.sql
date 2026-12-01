@@ -652,8 +652,8 @@ SELECT is(
       WHERE table_name = 'user_access_requests'
         AND action = 'UPDATE'
         AND user_id = auth.uid()),
-    1::bigint,
-    'La aprobación genera un evento de auditoría atribuido al Super Admin'
+    2::bigint,
+    'La reserva y la aprobación generan eventos de auditoría atribuidos al Super Admin'
 );
 
 WITH changed AS (
