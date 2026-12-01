@@ -33,14 +33,14 @@ CREATE FUNCTION auth.jwt()
 RETURNS jsonb
 LANGUAGE sql
 STABLE
-AS $
+AS $$
     SELECT jsonb_build_object(
         'role', nullif(
             current_setting('request.jwt.claim.role', true),
             ''
         )
     );
-$;
+$$;
 
 GRANT EXECUTE ON FUNCTION auth.jwt()
 TO anon, authenticated, service_role;
