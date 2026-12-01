@@ -9,6 +9,8 @@ zero sales.
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta
+from hashlib import sha256
+import json
 from math import isfinite
 from statistics import fmean
 from typing import Any
@@ -117,6 +119,29 @@ def _normalize_series(rows: Any) -> tuple[int, int, list[tuple[date, float]]]:
         )
 
     return next(iter(branch_ids)), next(iter(product_ids)), normalized
+
+
+def _dataset_fingerprint(
+    branch_id: int,
+    product_id: int,
+    normalized: list[tuple[date, float]],
+) -> dict[str, str]:
+    """Return a stable digest for the normalized series, not source authentication."""
+    canonical_payload = {
+        "schema": "pri_forecast_daily_series_v1",
+        "branch_id": branch_id,
+        "product_id": product_id,
+        "records": [[day.isoformat(), units.hex()] for day, units in normalized],
+    }
+    canonical_bytes = json.dumps(
+        canonical_payload, ensure_ascii=True, sort_keys=True,
+        separators=(",", ":"), allow_nan=False,
+    ).encode("utf-8")
+    return {
+        "algorithm": "sha256",
+        "canonicalization": "pri_forecast_daily_series_v1",
+        "value": sha256(canonical_bytes).hexdigest(),
+    }
 
 
 def _linear_trend(training_values: list[float], horizon: int) -> list[float]:
@@ -236,6 +261,7 @@ def forecast_product_demand(rows: list[dict[str, Any]], horizon_days: int = 7) -
     predictions = _predict(selected_model, values, horizon_days)
     last_day = dates[-1]
     holdout_start = dates[-FINAL_HOLDOUT_DAYS]
+    dataset_fingerprint = _dataset_fingerprint(branch_id, product_id, normalized)
 
     return {
         "status": "experimental_baseline",
@@ -248,6 +274,7 @@ def forecast_product_demand(rows: list[dict[str, Any]], horizon_days: int = 7) -
             "days": len(values),
         },
         "horizon_days": horizon_days,
+        "dataset_fingerprint": dataset_fingerprint,
         "selected_model": selected_model,
         "backtest": {
             "method": "rolling_origin_with_final_holdout",
@@ -279,5 +306,6 @@ def forecast_product_demand(rows: list[dict[str, Any]], horizon_days: int = 7) -
             "No incorpora promociones, precios, feriados, devoluciones ni quiebres de stock.",
             "No es una recomendación automática de compra o reposición.",
             "La evaluación sintética no demuestra precisión comercial.",
+            "El SHA-256 identifica la serie normalizada; no autentica el POS/ERP ni demuestra veracidad o integridad de origen.",
         ],
     }
