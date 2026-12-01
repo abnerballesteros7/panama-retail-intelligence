@@ -26,6 +26,8 @@ class EvidenceCSVError(ValueError):
 
 
 def _period_date(value: Any, field: str) -> date:
+    if isinstance(value, datetime):
+        raise EvidenceCSVError(f"{field} debe ser una fecha sin hora.")
     if isinstance(value, date):
         return value
     if not isinstance(value, str):
@@ -274,8 +276,14 @@ def validate_assortment_evidence_csv(
             )
 
     counts = {
-        "assorted": sum(row["status"] == "assorted" for row in normalized),
-        "not_assorted": sum(row["status"] == "not_assorted" for row in normalized),
+        "assorted_days": sum(
+            (date.fromisoformat(row["effective_to"]) - date.fromisoformat(row["effective_from"])).days + 1
+            for row in normalized if row["status"] == "assorted"
+        ),
+        "not_assorted_days": sum(
+            (date.fromisoformat(row["effective_to"]) - date.fromisoformat(row["effective_from"])).days + 1
+            for row in normalized if row["status"] == "not_assorted"
+        ),
     }
     return {
         "status": "validated",
