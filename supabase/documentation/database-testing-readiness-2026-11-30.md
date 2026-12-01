@@ -2,19 +2,19 @@
 
 **Rama:** `stage6/database-testing-readiness-audit`  
 **Pull request:** [#45](https://github.com/abnerballesteros7/panama-retail-intelligence/pull/45)  
-**Evidencia principal:** [GitHub Actions #240](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46580548501)  
-**Commit validado:** `455c4f17a904e8d18f3ebbff082507565270b59c`  
+**Evidencia principal:** [GitHub Actions #280](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46583139486)  
+**Commit validado:** `5e31f049c341b48f35184c8dd1757aa095068dfc`  
 **Entorno:** PostgreSQL 17.12 + pgTAP aislado en Docker/GitHub Actions.  
 **Producción Supabase:** sin cambios; ninguna migración de esta etapa se ha aplicado allí.
 
 ## 1. Resultado ejecutivo
 
-CI #240 terminó con `success` y validó el commit indicado:
+CI #280 terminó con `success` y validó el commit indicado:
 
 - 19 tablas públicas.
 - 61 políticas RLS.
 - 19 triggers no internos.
-- **110/110 comprobaciones pgTAP PASS**.
+- **159/159 comprobaciones pgTAP PASS**.
 - **192 pruebas Python y 28 subpruebas PASS**.
 - Construcción de la imagen Docker de producción: PASS.
 - Construcción, inicio, inicialización y diagnóstico de PostgreSQL 17/pgTAP: PASS.
@@ -24,11 +24,13 @@ Desglose pgTAP:
 
 | Suite | Cobertura | Resultado |
 |---|---|---:|
-| `001_schema_smoke.sql` | Inventario, RLS, funciones, search_path, privilegios y secuencias | 26/26 |
+| `001_schema_smoke.sql` | Inventario, RLS, funciones, search_path, ACL actuales y privilegios predeterminados | 28/28 |
 | `002_multi_tenant_isolation.sql` | Aislamiento entre organizaciones y Owners | 12/12 |
 | `003_role_permissions.sql` | Matriz Owner, Manager, Analyst y Employee | 14/14 |
-| `004_table_level_security.sql` | Seguridad por tabla, integridad tenant, auditoría y flujo de solicitudes | 58/58 |
-| **Total** | | **110/110** |
+| `004_table_level_security.sql` | Seguridad operativa por tabla, inventario, precios, importaciones, auditoría y solicitudes | 58/58 |
+| `005_sales_import_integrity.sql` | Importación POS, idempotencia, líneas, totales, descuentos, permisos y ventas diarias | 24/24 |
+| `006_owner_organization_boundaries.sql` | Límites Owner/Super Admin, sucursales y roles personalizados | 23/23 |
+| **Total** | | **159/159** |
 
 Esta evidencia valida los casos automatizados cubiertos. No equivale a probar todas las combinaciones CRUD de las 19 tablas ni sustituye la aceptación funcional con cuentas reales en staging.
 
@@ -116,7 +118,7 @@ El snapshot base está en `tests/database/schema.sql`. El Dockerfile `tests/data
 1. `00-test-roles.sql`: roles mínimos, esquema `auth`, tabla simulada `auth.users`, `auth.uid()` y `auth.jwt()`.
 2. `schema.sql`: estructura, funciones, triggers, políticas, constraints y ACL del snapshot.
 3. `20-permissions-seed.sql`: catálogo de 20 permisos.
-4. Las cuatro migraciones versionadas de esta etapa: privilegios de funciones, reserva atómica, recuperación conservadora y revocación de secuencias.
+4. Las cinco migraciones versionadas de esta etapa: privilegios predeterminados de funciones, reserva atómica, recuperación conservadora, revocación de secuencias y endurecimiento de privilegios predeterminados de tablas.
 
 ### Procedimiento de regeneración que debe usarse
 
@@ -126,34 +128,34 @@ La regeneración queda condicionada a disponer de un proyecto Supabase de stagin
 2. Mantener la cadena de conexión de staging en una variable local/segura (`PRI_STAGING_DB_URL`); no escribirla en comandos guardados, logs ni archivos versionados.
 3. Usar Supabase CLI `db dump` con `--db-url`, salida a `tests/database/schema.sql` y alcance explícito de esquemas `public,private`. Consultar primero `supabase db dump --help` para confirmar los flags de la versión instalada. No usar `supabase link` hacia producción.
 4. Revisar el diff del snapshot: solo DDL/ACL, sin datos de clientes, usuarios Auth, contraseñas, tokens ni secretos.
-5. Reconstruir la imagen Docker de pruebas y ejecutar las cuatro suites pgTAP; aceptar el snapshot solo con CI verde y revisión del diff.
+5. Reconstruir la imagen Docker de pruebas y ejecutar las seis suites pgTAP; aceptar el snapshot solo con CI verde y revisión del diff.
 6. Registrar fecha, origen (staging), versión PostgreSQL/CLI, commit y resultado CI.
 
 **Estado del procedimiento:** documentado como protocolo seguro, pero todavía no ejecutado de extremo a extremo porque no hay evidencia de un proyecto de staging aislado disponible. No se ejecutó `db reset` contra una base remota. La documentación de Supabase advierte que `db reset --db-url` elimina objetos de usuario en la base objetivo; no debe usarse en este flujo.
 
 ## 7. Evidencia CI
 
-### CI #240 — validación del commit actual
+### CI #280 — validación ampliada del commit actual
 
-- Run: [#240 — PRI Security and Database Tests](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46580548501)
-- Run ID: `46580548501`.
-- Commit: `455c4f17a904e8d18f3ebbff082507565270b59c`.
-- Resultado global: `success`.
+- Run: [#280 — PRI Security and Database Tests](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46583139486)
+- Run ID: `46583139486`.
+- Commit: `5e31f049c341b48f35184c8dd1757aa095068dfc`.
+- Evento: `push`; resultado global: `success`.
 - Python: 192 pruebas y 28 subpruebas.
-- pgTAP: 26 + 12 + 14 + 58 = 110 comprobaciones aprobadas.
+- pgTAP: 28 + 12 + 14 + 58 + 24 + 23 = 159 comprobaciones aprobadas.
 - Docker de producción: PASS.
-- PostgreSQL/pgTAP: build, inicio, inicialización, diagnóstico y pruebas PASS.
+- PostgreSQL 17.12/pgTAP: build, inicio, inicialización, diagnóstico y seis suites PASS.
 - Limpieza del contenedor: PASS.
 
 ## 8. Checklist de cierre de Stage 6
 
 - [x] Reconstrucción PostgreSQL 17.12 en CI aislado.
 - [x] Diagnóstico de 19 tablas, 61 políticas RLS y 19 triggers.
-- [x] Cuatro suites pgTAP: 110/110 en CI #240.
+- [x] Seis suites pgTAP: 159/159 en CI #280.
 - [x] Python: 192 pruebas y 28 subpruebas en CI #240.
 - [x] Construcción de las imágenes Docker de producción y pruebas.
-- [x] Migración de privilegios predeterminados de funciones, validada en CI.
-- [x] Revocación de acceso de `PUBLIC`/`anon` a secuencias, validada en CI.
+- [x] Migraciones de privilegios predeterminados de funciones y tablas, validadas en CI.
+- [x] Revocación de acceso de `PUBLIC`/`anon` a secuencias y eliminación de privilegios predeterminados de tablas para `PUBLIC`, `anon` y `authenticated`, validadas en CI.
 - [x] Reserva atómica y recuperación conservadora de solicitudes, validadas en CI aislado.
 - [x] Revisión estática inicial de 22 funciones y 61 políticas RLS.
 - [x] Revisión estática de autenticación, cliente privilegiado y manejo de secretos.
@@ -173,12 +175,12 @@ La regeneración queda condicionada a disponer de un proyecto Supabase de stagin
 - No se aplicó ninguna migración de Stage 6 a Supabase de producción.
 - No se usó producción para pruebas ni para regenerar el snapshot.
 - La simulación local de Auth no sustituye una prueba de staging.
-- 110/110 no significa CRUD exhaustivo en todas las tablas ni certificación de seguridad.
+- 159/159 no significa CRUD exhaustivo en todas las tablas ni certificación de seguridad.
 - PR #45 permanece abierto y en borrador; no está fusionado.
 
 ## 10. Referencias
 
-- [GitHub Actions — CI #240](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46580548501)
+- [GitHub Actions — CI #280](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46583139486)
 - [Pull request #45](https://github.com/abnerballesteros7/panama-retail-intelligence/pull/45)
 - [Supabase CLI — db dump](https://supabase.com/docs/reference/cli/supabase-db-dump)
 - [Supabase — Database migrations](https://supabase.com/docs/guides/local-development/database-migrations)
@@ -186,4 +188,4 @@ La regeneración queda condicionada a disponer de un proyecto Supabase de stagin
 
 ---
 
-**Conclusión:** la validación automatizada del commit actual está verde con 110/110 comprobaciones pgTAP y 192 pruebas Python más 28 subpruebas. Stage 6 todavía no se cierra: faltan staging funcional real, ejecución del procedimiento de snapshot desde staging, reconfirmación de Auth y aceptación final. PR #45 continúa abierto y en borrador.
+**Conclusión:** la validación automatizada del commit `5e31f049c341b48f35184c8dd1757aa095068dfc` está verde con 159/159 comprobaciones pgTAP y 192 pruebas Python más 28 subpruebas. Stage 6 todavía no se cierra: faltan staging funcional real, ejecución del procedimiento de snapshot desde staging, reconfirmación de Auth y aceptación final. PR #45 continúa abierto y en borrador.
