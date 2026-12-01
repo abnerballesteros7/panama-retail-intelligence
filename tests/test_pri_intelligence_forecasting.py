@@ -1,6 +1,6 @@
 """Offline tests for the experimental PRI demand-forecasting baselines."""
 import unittest
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from src.pri_intelligence.forecasting import (
     ForecastInputError,
@@ -50,6 +50,12 @@ class PriDemandForecastTests(unittest.TestCase):
         rows = weekly_fixture()
         del rows[10]
         with self.assertRaisesRegex(ForecastInputError, "días faltantes"):
+            forecast_product_demand(rows)
+
+    def test_rejects_datetime_values_for_daily_sale_date(self):
+        rows = weekly_fixture()
+        rows[0]["sale_date"] = datetime(2026, 1, 1, 12, 30)
+        with self.assertRaisesRegex(ForecastInputError, "fecha diaria sin hora"):
             forecast_product_demand(rows)
 
     def test_rejects_duplicate_dates(self):
