@@ -267,8 +267,8 @@ SELECT throws_ok(
         supermarket_id, product_id, movement_type, quantity_delta, reason
     )
     VALUES (940001, 940102, 'entry', 1, 'Producto otra sucursal')$$,
-    '23503',
-    NULL,
+    'P0001',
+    'El producto no pertenece a este supermercado',
     'No se puede registrar un movimiento con producto de otra sucursal'
 );
 
