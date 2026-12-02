@@ -56,6 +56,12 @@ Resultado observado:
 
 Una salida adicional de 2 unidades cuando solo quedaba 1 fue rechazada por el trigger con el error `Inventory movement would result in negative stock` (SQLSTATE `P0001`).
 
+### 4. Solicitudes de acceso y límite de autoridad Owner
+
+- El Owner de organización 6 pudo crear una solicitud temporal para un colaborador con rol Employee y sucursal 11. La fila quedó en estado `pending`, vinculada a `auth.uid()`, y fue revertida.
+- El mismo Owner intentó insertar directamente una membresía en `organization_members`; RLS la rechazó con SQLSTATE `42501`.
+- No se creó ninguna cuenta Auth ni perfil. La creación de cuenta, perfil, membresía y acceso a sucursal permanece reservada al flujo de aprobación del Super Admin.
+
 ### 4. Limpieza y ausencia de cambios persistentes
 
 Después de las pruebas se consultaron los registros con prefijo `PRI-E2E-` y el archivo `pri-e2e-`:
