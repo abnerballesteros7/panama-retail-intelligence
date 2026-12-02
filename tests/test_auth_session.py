@@ -25,6 +25,7 @@ class FakeQuery:
         self.single_result = False
         self.start = 0
         self.end = None
+        self.ranges = []
 
     def select(self, _columns):
         return self
@@ -43,6 +44,7 @@ class FakeQuery:
     def range(self, start, end):
         self.start = start
         self.end = end
+        self.ranges.append((start, end))
         return self
 
     def single(self):
@@ -87,10 +89,13 @@ class FakeSupabase:
         self.tables = tables
         self.auth = FakeAuth(user_id=user_id, raises=auth_raises)
         self.queried_tables = []
+        self.queries = {}
 
     def table(self, name):
         self.queried_tables.append(name)
-        return FakeQuery(self.tables.get(name, []))
+        query = FakeQuery(self.tables.get(name, []))
+        self.queries.setdefault(name, []).append(query)
+        return query
 
 
 def session_state(role="super_admin", active=True):
@@ -212,10 +217,13 @@ class PriAuthSessionTests(unittest.TestCase):
             self.assertTrue(validate_session(supabase))
 
         self.assertEqual(
-            len([name for name in supabase.queried_tables if name == "organization_members"]),
-            1,
+            supabase.queries["organization_members"][0].ranges,
+            [(0, 999), (1000, 1999)],
         )
-        self.assertIn("organizations", supabase.queried_tables)
+        self.assertEqual(
+            supabase.queries["organizations"][0].ranges,
+            [(0, 999), (1000, 1999)],
+        )
         self.assertIn("user_supermarket_access", supabase.queried_tables)
 
     def test_member_session_fetches_all_assigned_branches(self):
@@ -243,7 +251,14 @@ class PriAuthSessionTests(unittest.TestCase):
         with patch("src.auth.st.session_state", state):
             self.assertTrue(validate_session(supabase))
 
-        self.assertIn("Supermarkets", supabase.queried_tables)
+        self.assertEqual(
+            supabase.queries["user_supermarket_access"][0].ranges,
+            [(0, 999), (1000, 1999)],
+        )
+        self.assertEqual(
+            supabase.queries["Supermarkets"][0].ranges,
+            [(0, 999), (1000, 1999)],
+        )
 
     def test_changed_authenticated_user_is_rejected_and_signed_out(self):
         state = session_state()
