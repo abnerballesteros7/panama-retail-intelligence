@@ -1,7 +1,15 @@
 """Behavior tests for bounded Super Admin catalogue reads."""
 import unittest
 
-from src.super_admin import consultar_tabla, obtener_organizaciones, obtener_supermercados
+from src.super_admin import (
+    consultar_tabla,
+    obtener_organizaciones,
+    obtener_supermercados,
+    obtener_membresias_usuario_admin,
+    obtener_roles_organizacion_admin,
+    obtener_sucursales_activas_admin,
+    obtener_accesos_usuario_admin,
+)
 
 
 class FakeResponse:
@@ -77,6 +85,59 @@ class SuperAdminBoundedReadTests(unittest.TestCase):
 
         self.assertEqual([row["id"] for row in result], list(range(2050)))
         self.assertEqual(len(supabase.queries["Supermarkets"][0].ranges), 3)
+
+    def test_admin_account_details_fetch_every_page(self):
+        row_count = 1205
+        supabase = FakeSupabase({
+            "organization_members": [
+                {
+                    "id": index,
+                    "user_id": "user-1",
+                    "organization_id": 7,
+                    "role": "manager",
+                    "role_id": 70,
+                    "is_active": True,
+                }
+                for index in range(1, row_count + 1)
+            ],
+            "roles": [
+                {"id": index, "name": f"Role {index}", "slug": "employee"}
+                for index in range(1, row_count + 1)
+            ],
+            "Supermarkets": [
+                {"id": index, "name": f"Branch {index}", "is_active": True, "organization_id": 7}
+                for index in range(1, row_count + 1)
+            ],
+            "user_supermarket_access": [
+                {"supermarket_id": index, "user_id": "user-1", "is_active": True}
+                for index in range(1, row_count + 1)
+            ],
+        })
+
+        self.assertEqual(
+            len(obtener_membresias_usuario_admin(supabase, "user-1")),
+            row_count,
+        )
+        self.assertEqual(
+            len(obtener_roles_organizacion_admin(supabase, 7)),
+            row_count,
+        )
+        self.assertEqual(
+            len(obtener_sucursales_activas_admin(supabase, 7)),
+            row_count,
+        )
+        self.assertEqual(
+            len(obtener_accesos_usuario_admin(supabase, "user-1")),
+            row_count,
+        )
+        for table in (
+            "organization_members", "roles", "Supermarkets",
+            "user_supermarket_access",
+        ):
+            self.assertEqual(
+                supabase.queries[table][0].ranges,
+                [(0, 999), (1000, 1999)],
+            )
 
     def test_profile_metrics_use_minimal_columns_and_fetch_all_pages(self):
         rows = [
