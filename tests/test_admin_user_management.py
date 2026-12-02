@@ -111,3 +111,120 @@ class AccountDeletionBlockersTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class RecordingQuery:
+    def __init__(self, admin, table):
+        self.admin = admin
+        self.table_name = table
+        self.operation = None
+        self.payload = None
+        self.filters = []
+
+    def update(self, payload):
+        self.operation = "update"
+        self.payload = payload
+        return self
+
+    def delete(self):
+        self.operation = "delete"
+        return self
+
+    def eq(self, column, value):
+        self.filters.append(("eq", column, value))
+        return self
+
+    def in_(self, column, values):
+        self.filters.append(("in", column, values))
+        return self
+
+    def execute(self):
+        record = {
+            "table": self.table_name,
+            "operation": self.operation,
+            "payload": self.payload,
+            "filters": self.filters,
+        }
+        self.admin.calls.append(record)
+        if self.admin.failure_table == self.table_name and self.admin.failure_operation == self.operation:
+            raise RuntimeError("simulated database failure")
+        return FakeResponse([])
+
+
+class RecordingAdmin:
+    def __init__(self, failure_table=None, failure_operation=None):
+        self.calls = []
+        self.failure_table = failure_table
+        self.failure_operation = failure_operation
+
+    def table(self, name):
+        return RecordingQuery(self, name)
+
+
+class UserEditRollbackTests(unittest.TestCase):
+    def setUp(self):
+        self.membership = {"id": 8, "role_id": 3, "role": "analyst"}
+        self.profile = {
+            "full_name": "Original Name",
+            "role": "analyst",
+            "supermarket_id": 11,
+        }
+        self.branch_accesses = [
+            {"supermarket_id": 11, "is_active": True, "created_at": "2026-01-01"},
+            {"supermarket_id": 12, "is_active": False, "created_at": "2026-01-02"},
+        ]
+
+    def test_restores_existing_rows_in_place_and_deletes_only_new_rows(self):
+        from src.admin_user_management import restore_user_edit_state
+
+        admin = RecordingAdmin()
+        failures = restore_user_edit_state(
+            admin, "user-1", self.membership, self.profile,
+            self.branch_accesses, [13],
+        )
+
+        self.assertEqual(failures, [])
+        self.assertEqual(len(admin.calls), 5)
+        access_updates = [
+            call for call in admin.calls
+            if call["table"] == "user_supermarket_access"
+            and call["operation"] == "update"
+        ]
+        self.assertEqual(len(access_updates), 2)
+        self.assertEqual(
+            [call["payload"]["is_active"] for call in access_updates],
+            [True, False],
+        )
+        access_deletes = [
+            call for call in admin.calls
+            if call["table"] == "user_supermarket_access"
+            and call["operation"] == "delete"
+        ]
+        self.assertEqual(len(access_deletes), 1)
+        self.assertIn(("in", "supermarket_id", [13]), access_deletes[0]["filters"])
+        self.assertFalse(any(
+            call["table"] == "user_supermarket_access"
+            and call["operation"] == "delete"
+            and ("in", "supermarket_id", [11, 12]) in call["filters"]
+            for call in admin.calls
+        ))
+
+    def test_continues_restoration_and_reports_failures(self):
+        from src.admin_user_management import restore_user_edit_state
+
+        admin = RecordingAdmin(
+            failure_table="organization_members",
+            failure_operation="update",
+        )
+        failures = restore_user_edit_state(
+            admin, "user-1", self.membership, self.profile,
+            self.branch_accesses, [13],
+        )
+
+        self.assertEqual(len(failures), 1)
+        self.assertIn("membresía", failures[0])
+        self.assertTrue(any(
+            call["table"] == "profiles" and call["operation"] == "update"
+            for call in admin.calls
+        ))
+        self.assertEqual(len(admin.calls), 5)
+
