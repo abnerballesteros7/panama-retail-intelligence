@@ -132,6 +132,17 @@ SELECT ok(
     'Private implementation is SECURITY DEFINER, locked to an empty search_path and executable only by authenticated service roles'
 );
 
+SELECT ok(
+    (SELECT p.prosecdef
+            AND array_position(p.proconfig, 'search_path=""') IS NOT NULL
+            AND pg_get_userbyid(p.proowner) = 'postgres'
+            AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
+            AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
+       FROM pg_proc p
+      WHERE p.oid = 'private.pri_import_daily_sales_observation(bigint,bigint,bigint,date,numeric,numeric,integer)'::regprocedure),
+    'Private implementation is SECURITY DEFINER, locked to an empty search_path and executable only by authenticated service roles'
+);
+
 SELECT lives_ok(
     $$SELECT public.pri_import_daily_sales_observation(
         970001, 970001, 970101, DATE '2026-12-01', 0, 0, 2
