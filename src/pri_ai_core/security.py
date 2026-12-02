@@ -224,6 +224,30 @@ def get_current_principal(supabase) -> dict:
             .in_("organization_id", active_org_ids)
             .execute()
         )
+        # Owners have organization-wide branch scope. Operational roles must
+        # be restricted to branches explicitly assigned to this Auth user.
+        owner_org_ids = {
+            organization_id
+            for organization_id, role in role_by_org.items()
+            if role.get("slug") == "owner"
+        }
+        assigned_access = _rows(
+            supabase.table("user_supermarket_access")
+            .select("supermarket_id")
+            .eq("user_id", user_id)
+            .eq("is_active", True)
+            .execute()
+        )
+        assigned_branch_ids = {
+            row.get("supermarket_id")
+            for row in assigned_access
+            if row.get("supermarket_id") is not None
+        }
+        branches = [
+            branch for branch in branches
+            if branch.get("organization_id") in owner_org_ids
+            or branch.get("id") in assigned_branch_ids
+        ]
         role_permissions = _rows(
             supabase.table("role_permissions")
             .select("role_id, permission_id")
