@@ -320,7 +320,7 @@ La aplicación publicada actualmente utiliza Streamlit Community Cloud:
 
 **Aplicación:** https://panama-retail-intelligence.streamlit.app/
 
-Docker se está preparando como formato portable de despliegue. La infraestructura de nube futura todavía no está desplegada ni debe considerarse operativa. La selección de proveedor, registro de imágenes, redes, dominios, monitoreo, copias de seguridad y recuperación se abordará después de completar las validaciones técnicas y de seguridad.
+Docker se está preparando como formato portable de despliegue. La infraestructura de nube futura todavía no está desplegada ni debe considerarse operativa. La selección de proveedor, registro de imágenes, redes, dominios y monitoreo se abordará después de completar las validaciones técnicas y de seguridad. El procedimiento de respaldo y recuperación está documentado en [runbook de backup y restore](docs/operations/backup-restore-runbook.md); todavía no se ha ejecutado una exportación ni una restauración de ensayo.
 
 ## 🔐 Consideraciones de seguridad
 
