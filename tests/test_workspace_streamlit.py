@@ -8,8 +8,17 @@ from streamlit.testing.v1 import AppTest
 from src import workspace
 
 
-BRANCH = {"id": 11, "name": "Sucursal de prueba", "organization_id": 6, "is_active": True}
-ORGANIZATION = {"id": 6, "name": "Supermercado de prueba", "is_active": True}
+BRANCH = {
+    "id": 11,
+    "name": "Sucursal de prueba",
+    "organization_id": 6,
+    "is_active": True,
+}
+ORGANIZATION = {
+    "id": 6,
+    "name": "Supermercado de prueba",
+    "is_active": True,
+}
 
 ROLE_CASES = [
     (
@@ -18,8 +27,10 @@ ROLE_CASES = [
             "sales.read", "inventory.read", "products.read",
             "imports.read", "prices.read", "reports.read",
         ],
-        ["Inicio", "Ventas", "Inventario", "Productos", "Importaciones",
-         "Precios", "Reportes", "Organización", "Personal", "PRI AI"],
+        [
+            "Inicio", "Ventas", "Inventario", "Productos", "Importaciones",
+            "Precios", "Reportes", "Organización", "Personal", "PRI AI",
+        ],
         "Panel de propietario",
         {"6": ["organization.manage", "branches.manage"]},
     ),
@@ -29,8 +40,10 @@ ROLE_CASES = [
             "sales.read", "inventory.read", "products.read",
             "imports.read", "prices.read", "reports.read",
         ],
-        ["Inicio", "Ventas", "Inventario", "Productos", "Importaciones",
-         "Precios", "Reportes", "PRI AI"],
+        [
+            "Inicio", "Ventas", "Inventario", "Productos", "Importaciones",
+            "Precios", "Reportes", "PRI AI",
+        ],
         "Panel de administración operativa",
         {},
     ),
@@ -40,8 +53,10 @@ ROLE_CASES = [
             "sales.read", "inventory.read", "products.read",
             "imports.read", "prices.read", "reports.read",
         ],
-        ["Inicio", "Ventas", "Inventario", "Productos", "Importaciones",
-         "Precios", "Reportes", "PRI AI"],
+        [
+            "Inicio", "Ventas", "Inventario", "Productos", "Importaciones",
+            "Precios", "Reportes", "PRI AI",
+        ],
         "Panel de análisis empresarial",
         {},
     ),
@@ -78,7 +93,9 @@ def test_workspace_role_renders_authorized_navigation(
         "permissions_by_branch": {"11": branch_permissions},
         "permissions_by_organization": org_permissions,
     }
-    monkeypatch.setattr(workspace, "get_supabase_client", Mock(return_value=object()))
+    monkeypatch.setattr(
+        workspace, "get_supabase_client", Mock(return_value=object())
+    )
     monkeypatch.setattr(
         workspace, "get_current_principal", Mock(return_value=principal)
     )
@@ -95,17 +112,17 @@ def test_workspace_role_renders_authorized_navigation(
 
     app = AppTest.from_file(
         str(Path(__file__).parent / "fixtures" / "workspace_role_app.py")
-    ).run()
+    )
+    app.session_state["pri_test_role"] = role
+    app.run()
 
     assert not app.exception
     rendered_markdown = "\\n".join(item.value for item in app.markdown)
     assert expected_title in rendered_markdown
-    assert list(app.sidebar.radio[0].options) == expected_pages
+    navigation = list(app.sidebar.radio[0].options)
+    assert navigation == expected_pages
     assert len(app.error) == 0
 
-    if role == "employee":
-        assert "Personal" not in app.sidebar.radio[0].options
-        assert "Organización" not in app.sidebar.radio[0].options
-    if role in {"manager", "analyst"}:
-        assert "Personal" not in app.sidebar.radio[0].options
-        assert "Organización" not in app.sidebar.radio[0].options
+    if role in {"manager", "analyst", "employee"}:
+        assert "Personal" not in navigation
+        assert "Organización" not in navigation
