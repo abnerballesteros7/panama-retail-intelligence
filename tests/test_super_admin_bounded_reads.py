@@ -80,7 +80,14 @@ class SuperAdminBoundedReadTests(unittest.TestCase):
 
     def test_profile_metrics_use_minimal_columns_and_fetch_all_pages(self):
         rows = [
-            {"id": index, "role": "employee", "is_active": True, "private_note": "x"}
+            {
+                "id": index,
+                "full_name": f"Employee {index}",
+                "role": "employee",
+                "is_active": True,
+                "supermarket_id": 11,
+                "private_note": "x",
+            }
             for index in range(1005)
         ]
         supabase = FakeSupabase({"profiles": rows})
@@ -88,6 +95,8 @@ class SuperAdminBoundedReadTests(unittest.TestCase):
         result = consultar_tabla(supabase, "profiles")
 
         self.assertEqual(len(result), 1005)
+        self.assertEqual(result[0]["full_name"], "Employee 0")
+        self.assertEqual(result[0]["supermarket_id"], 11)
         self.assertNotIn("private_note", result[0])
         self.assertEqual(
             supabase.queries["profiles"][0].ranges,
