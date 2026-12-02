@@ -269,7 +269,9 @@ class PriAIOrchestrationIntegrationTests(unittest.TestCase):
         self.assertEqual(result["usage"]["prompt_tokens"], 100)
         self.assertEqual(result["usage"]["output_tokens"], 25)
         self.assertEqual(result["usage"]["total_tokens"], 125)
-        self.assertTrue(result["usage"]["billing_ready"])
+        self.assertTrue(result["usage"]["usage_complete"])
+        self.assertFalse(result["usage"]["usage_complete"])
+        self.assertFalse(result["usage"]["billing_ready"])
 
     def test_completed_turn_without_usage_metadata_is_not_billing_ready(self):
         with patch(
