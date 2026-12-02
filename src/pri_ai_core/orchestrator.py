@@ -322,6 +322,7 @@ def run_cognitive_turn(
     model: str = "gemini-3.8-flash",
     fallback_model: str | None = None,
     provider_name: str | None = None,
+    provider_data_processing_tier: str | None = None,
 ) -> dict:
     """Prepare a secure turn and run it through the configured provider."""
     turn_started = time.perf_counter()
@@ -352,6 +353,25 @@ def run_cognitive_turn(
             "reply": (
                 "PRI AI verificó tu sesión, pero no encuentra la GEMINI_API_KEY "
                 "en los Secrets de Streamlit."
+            ),
+            "request": request,
+        }
+
+    data_processing_tier = (
+        str(provider_data_processing_tier or "unverified").strip().lower()
+    )
+    if data_processing_tier != "standard_paid":
+        return {
+            "status": "provider_data_policy_blocked",
+            "reply": (
+                "PRI AI está pausado para proteger los datos comerciales. "
+                "No se enviará contexto de organizaciones a Gemini hasta que "
+                "el administrador confirme que el proyecto utiliza el nivel "
+                "pagado y sus condiciones de tratamiento de datos. El nivel "
+                "gratuito de Gemini puede utilizar el contenido para mejorar "
+                "los productos de Google. La configuración standard_paid es una "
+                "declaración administrativa y PRI no puede verificarla "
+                "automáticamente."
             ),
             "request": request,
         }

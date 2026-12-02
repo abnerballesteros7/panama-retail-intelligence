@@ -139,6 +139,49 @@ class PriAIOrchestrationIntegrationTests(unittest.TestCase):
         self.assertEqual(result["request"]["identity"]["user_id"], USER_ID)
         self.assertIn("GEMINI_API_KEY", result["reply"])
 
+    def test_unverified_data_processing_tier_blocks_provider_call(self):
+        with patch(
+            "src.pri_ai_core.orchestrator._run_gemini"
+        ) as run_model:
+            result = orchestrator.orchestrate_turn(
+                self.supabase,
+                "Resume mis ventas.",
+                api_key="test-api-key",
+            )
+
+        self.assertEqual(result["status"], "provider_data_policy_blocked")
+        self.assertIn("nivel pagado", result["reply"])
+        self.assertIn("mejorar", result["reply"])
+        run_model.assert_not_called()
+
+    def test_free_data_processing_tier_blocks_provider_call(self):
+        with patch(
+            "src.pri_ai_core.orchestrator._run_gemini"
+        ) as run_model:
+            result = orchestrator.orchestrate_turn(
+                self.supabase,
+                "Resume mis ventas.",
+                api_key="test-api-key",
+                provider_data_processing_tier="free",
+            )
+
+        self.assertEqual(result["status"], "provider_data_policy_blocked")
+        run_model.assert_not_called()
+
+    def test_generic_paid_value_is_not_accepted_as_standard_paid_tier(self):
+        with patch(
+            "src.pri_ai_core.orchestrator._run_gemini"
+        ) as run_model:
+            result = orchestrator.orchestrate_turn(
+                self.supabase,
+                "Resume mis ventas.",
+                api_key="test-api-key",
+                provider_data_processing_tier="paid",
+            )
+
+        self.assertEqual(result["status"], "provider_data_policy_blocked")
+        run_model.assert_not_called()
+
     def test_configured_provider_receives_prepared_request_and_returns_completed_turn(self):
         with patch(
             "src.pri_ai_core.orchestrator._run_gemini",
@@ -148,6 +191,7 @@ class PriAIOrchestrationIntegrationTests(unittest.TestCase):
                 self.supabase,
                 "Resume mis ventas.",
                 api_key="test-api-key",
+                provider_data_processing_tier="standard_paid",
                 model="test-model",
             )
 
@@ -174,6 +218,7 @@ class PriAIOrchestrationIntegrationTests(unittest.TestCase):
                     self.supabase,
                     "Hola.",
                     api_key="test-api-key",
+                    provider_data_processing_tier="standard_paid",
                     provider_name="openai",
                 )
         self.assertIn("no está instalado", str(raised.exception))
@@ -192,6 +237,7 @@ class PriAIOrchestrationIntegrationTests(unittest.TestCase):
                 self.supabase,
                 "Resume mis ventas.",
                 api_key="test-api-key",
+                provider_data_processing_tier="standard_paid",
                 model="primary-model",
                 fallback_model="fallback-model",
             )
@@ -216,6 +262,7 @@ class PriAIOrchestrationIntegrationTests(unittest.TestCase):
                     self.supabase,
                     "Resume mis ventas.",
                     api_key="test-api-key",
+                    provider_data_processing_tier="standard_paid",
                     model="primary-model",
                     fallback_model="fallback-model",
                 )
@@ -234,6 +281,7 @@ class PriAIOrchestrationIntegrationTests(unittest.TestCase):
                     self.supabase,
                     "Resume mis ventas.",
                     api_key="test-api-key",
+                    provider_data_processing_tier="standard_paid",
                     model="primary-model",
                     fallback_model="fallback-model",
                 )
@@ -265,6 +313,7 @@ class PriAIOrchestrationIntegrationTests(unittest.TestCase):
             result = orchestrator.orchestrate_turn(
                 self.supabase, "Resume mis ventas.",
                 api_key="test-api-key",
+                provider_data_processing_tier="standard_paid",
                 model="primary-model",
                 fallback_model="fallback-model",
             )
@@ -295,7 +344,8 @@ class PriAIOrchestrationIntegrationTests(unittest.TestCase):
         ):
             result = orchestrator.orchestrate_turn(
                 self.supabase, "Resume mis ventas.",
-                api_key="test-api-key", model="test-model",
+                api_key="test-api-key",
+                provider_data_processing_tier="standard_paid", model="test-model",
             )
 
         self.assertEqual(result["usage"]["status"], "complete")
@@ -313,7 +363,8 @@ class PriAIOrchestrationIntegrationTests(unittest.TestCase):
         ):
             result = orchestrator.orchestrate_turn(
                 self.supabase, "Resume mis ventas.",
-                api_key="test-api-key", model="test-model",
+                api_key="test-api-key",
+                provider_data_processing_tier="standard_paid", model="test-model",
             )
         self.assertEqual(result["usage"]["status"], "unavailable")
         self.assertFalse(result["usage"]["usage_complete"])
