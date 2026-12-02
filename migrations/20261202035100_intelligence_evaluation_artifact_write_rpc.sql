@@ -133,11 +133,6 @@ BEGIN
     IF p_artifact IS NULL
        OR jsonb_typeof(p_artifact) IS DISTINCT FROM 'object'
        OR octet_length(p_artifact::text) > 16384
-       OR (p_artifact - ARRAY[
-           'schema', 'dataset_fingerprint', 'evaluation_fingerprint',
-           'result_fingerprint', 'execution_provenance', 'provenance_status',
-           'missing_provenance_fields', 'identifier_trust', 'artifact_fingerprint'
-       ]::text[]) <> '{}'::jsonb
        OR p_artifact->>'schema' IS DISTINCT FROM 'pri_forecast_evaluation_artifact_v1'
        OR p_artifact->>'identifier_trust'
             IS DISTINCT FROM 'caller_supplied_not_independently_verified'
@@ -162,6 +157,15 @@ BEGIN
        OR jsonb_typeof(p_artifact->'missing_provenance_fields')
             IS DISTINCT FROM 'array' THEN
         RAISE EXCEPTION 'Invalid evaluation artifact envelope'
+            USING ERRCODE = '22023';
+    END IF;
+
+    IF (p_artifact - ARRAY[
+            'schema', 'dataset_fingerprint', 'evaluation_fingerprint',
+            'result_fingerprint', 'execution_provenance', 'provenance_status',
+            'missing_provenance_fields', 'identifier_trust', 'artifact_fingerprint'
+        ]::text[]) <> '{}'::jsonb THEN
+        RAISE EXCEPTION 'Unexpected evaluation artifact envelope fields'
             USING ERRCODE = '22023';
     END IF;
 
@@ -240,9 +244,6 @@ BEGIN
        OR NOT (p_metrics ?& ARRAY[
            'mae', 'wape', 'bias_units_per_day', 'bias_pct', 'observations'
        ])
-       OR (p_metrics - ARRAY[
-           'mae', 'wape', 'bias_units_per_day', 'bias_pct', 'observations'
-       ]::text[]) <> '{}'::jsonb
        OR COALESCE(p_metrics->>'mae', '') !~ '^(0|[1-9][0-9]*)(\.[0-9]+)?$'
        OR COALESCE(p_metrics->>'bias_units_per_day', '')
             !~ '^-?(0|[1-9][0-9]*)(\.[0-9]+)?$'
@@ -258,6 +259,13 @@ BEGIN
                 !~ '^-?(0|[1-9][0-9]*)(\.[0-9]+)?$'
        ) THEN
         RAISE EXCEPTION 'Invalid selected-model evaluation metrics'
+            USING ERRCODE = '22023';
+    END IF;
+
+    IF (p_metrics - ARRAY[
+            'mae', 'wape', 'bias_units_per_day', 'bias_pct', 'observations'
+        ]::text[]) <> '{}'::jsonb THEN
+        RAISE EXCEPTION 'Unexpected evaluation metric fields'
             USING ERRCODE = '22023';
     END IF;
 
