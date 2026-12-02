@@ -23,6 +23,9 @@ MAX_FILE_BYTES = 10 * 1024 * 1024
 MAX_ROWS = 10_000
 BATCH_SIZE = 100
 
+IMPORT_HISTORY_LIMIT = 100
+
+
 IMPORT_TYPES = {
     "products": {
         "label": "Catálogo de productos",
@@ -584,13 +587,23 @@ def _load_products(supabase, branch_id: int) -> dict[str, int]:
     return result
 
 
+def import_history_notice(row_count: int) -> str | None:
+    """Disclose when the import history view reaches its recent-row cap."""
+    if row_count >= IMPORT_HISTORY_LIMIT:
+        return (
+            f"Se muestran las {IMPORT_HISTORY_LIMIT} importaciones más recientes. "
+            "Los registros anteriores permanecen guardados."
+        )
+    return None
+
+
 def _history(supabase, branch_id: int) -> list[dict]:
     query = (
         supabase.table("csv_imports")
         .select("id, file_name, import_type, status, rows_processed, rows_failed, error_details, coverage_start, coverage_end, created_at")
         .eq("supermarket_id", branch_id)
         .order("created_at", desc=True)
-        .limit(100)
+        .limit(IMPORT_HISTORY_LIMIT)
     )
     try:
         response = query.execute()
@@ -611,7 +624,7 @@ def _history(supabase, branch_id: int) -> list[dict]:
             .select("id, file_name, import_type, status, rows_processed, rows_failed, error_details, created_at")
             .eq("supermarket_id", branch_id)
             .order("created_at", desc=True)
-            .limit(100)
+            .limit(IMPORT_HISTORY_LIMIT)
             .execute()
         )
     data = response.data or []
@@ -1065,6 +1078,10 @@ def render_imports_page(supabase, principal: dict,
     if not history:
         st.info("Todavía no hay importaciones registradas para esta sucursal.")
         return
+
+    notice = import_history_notice(len(history))
+    if notice:
+        st.caption(notice)
 
     rows = [{
         "Archivo": item.get("file_name"),
