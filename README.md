@@ -345,6 +345,8 @@ Las pruebas automatizadas cubren contratos y comportamientos de la aplicación, 
 
 La Etapa 7 construye la capa de inteligencia analítica y conversacional de PRI. Separa el motor que calcula y valida resultados del componente de IA que interpreta solicitudes y presenta respuestas.
 
+**Estado oficial: EN PROGRESO — la Etapa 7 no está cerrada.** El cierre de PRI AI v1 corresponde a la Etapa 4 y el cierre funcional SaaS corresponde a la Etapa 5; ninguno de esos cierres certifica la finalización de PRI Intelligence ni de toda la Etapa 7.
+
 ### Componentes
 
 - **PRI Intelligence:** contratos analíticos, análisis consolidado de ventas por sucursal y motor experimental de pronósticos.
@@ -388,6 +390,8 @@ Documentación técnica relacionada:
 - [Contratos de calendario y surtido](docs/stage-7-7-calendar-assortment-evidence-contracts-2026-12-01.md)
 - [Integración de pronósticos con calendario y surtido](docs/stage-7-7-calendar-assortment-forecast-integration-2026-12-01.md)
 - [Diseño de fuentes de evidencia operativa confiables](docs/stage-7-7-trusted-operational-evidence-design-2026-12-01.md)
+- [Persistencia de artefactos de evaluación](docs/stage-7-25-evaluation-artifact-persistence-2026-12-02.md)
+- [Revisión de seguridad del RPC de importación diaria](docs/stage-7-daily-sales-import-rpc-security-review-2026-12-02.md)
 
 ## 🗺️ Estado del proyecto
 
@@ -403,7 +407,7 @@ Documentación técnica relacionada:
 
 ### Trabajo pendiente antes de producción
 
-- Reconciliar los archivos de migración de privilegios por defecto del repositorio con el SQL que pudo aplicarse en Supabase y resolver la limitación de permisos sobre objetos propiedad de `supabase_admin`.
+- Resolver con un mecanismo compatible con Supabase los privilegios por defecto heredados por objetos nuevos creados bajo `supabase_admin`. La sesión de migración disponible no es miembro de ese rol; los defaults de `postgres` sí están endurecidos. Evitar crear objetos de aplicación bajo `supabase_admin` y verificar propietario/grants en cada migración hasta resolverlo.
 - Completar la auditoría integral de lectura y escritura RLS para todas las tablas y roles, incluyendo pruebas de aislamiento multiempresa más amplias.
 - Integrar la persistencia de artefactos de evaluación con el flujo de evaluación y la interfaz, y probar inserción, lectura autorizada e inmutabilidad con datos de prueba.
 - Completar los flujos de escritura/importación y las acciones de gestión de organización/sucursales; el workspace actual es una primera versión de consulta.
