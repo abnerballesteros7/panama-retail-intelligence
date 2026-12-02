@@ -376,7 +376,7 @@ La migración `intelligence_evaluation_artifact_persistence` fue aplicada en Sup
 - Un trigger de inmutabilidad impide modificar o eliminar artefactos existentes, incluso mediante `service_role`.
 - Stage 7.26 prepara una RPC pública `SECURITY INVOKER` que delega en una función privada `SECURITY DEFINER` para escribir con el usuario autenticado. La base de datos deriva `organization_id` desde la sucursal y `created_by` desde `auth.uid()`; no acepta esos valores del cliente.
 - La escritura requiere `intelligence.evaluations.write` y acceso activo a la sucursal. El permiso se asigna a Owner, Manager y Analyst; Employee queda excluido. Super Admin no utiliza el escritor de datos de clientes.
-- La RPC valida producto-sucursal, modelo, horizonte, huellas, procedencia y métricas; una huella repetida en la misma sucursal es idempotente y un contenido distinto con la misma huella se rechaza.
+- La RPC valida producto-sucursal, modelo, horizonte, huellas, procedencia y métricas. El artefacto conserva una FK explícita al producto y a su sucursal; una huella repetida en la misma sucursal es idempotente y un contenido distinto con la misma huella se rechaza.
 - La implementación Python usa el cliente Supabase autenticado y nunca crea un cliente `service_role`.
 - La migración de Stage 7.26 y su integración con el flujo de evaluación siguen sujetas a CI, revisión, fusión y aplicación alojada. No se declara todavía una escritura productiva ni integración con el dashboard.
 
