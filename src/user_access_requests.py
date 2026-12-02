@@ -451,6 +451,12 @@ def render_admin_access_requests(
     show_error: Callable[[Exception, str], None],
 ) -> None:
     """Super Admin-only approval inbox. Uses the service-role client."""
+    try:
+        _reviewer_id(supabase)
+    except Exception as error:
+        show_error(error, "Acceso denegado al buzón de solicitudes")
+        return
+
     st.subheader("Solicitudes de acceso de organizaciones")
     st.caption(
         "Revisa las solicitudes enviadas por Owners. Solo al aprobar se crea "
