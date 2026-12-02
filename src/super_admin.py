@@ -2120,6 +2120,10 @@ def mostrar_usuarios(supabase):
                                         ]
                                         ids_sucursales_org = list(sucursal_por_id.keys())
 
+                                        from src.admin_user_management import (
+                                            active_owner_transition_blockers,
+                                        )
+
                                         if not nuevo_nombre:
                                             st.error("El nombre completo es obligatorio.")
                                         elif not nuevo_rol:
@@ -2128,6 +2132,17 @@ def mostrar_usuarios(supabase):
                                             st.error(
                                                 "Manager, Analyst y Employee deben tener "
                                                 "al menos una sucursal asignada."
+                                            )
+                                        elif active_owner_transition_blockers(
+                                            admin,
+                                            uid,
+                                            target_role=rol_editado,
+                                            target_is_active=bool(perfil.get("is_active")),
+                                        ):
+                                            st.error(
+                                                "No se puede quitar el rol Owner: esta cuenta "
+                                                "es el último Owner activo de la organización. "
+                                                "Asigna primero otro Owner."
                                             )
                                         else:
                                             perfil_anterior = dict(perfil)
@@ -2228,15 +2243,32 @@ def mostrar_usuarios(supabase):
                         if estado_actual:
                             if st.button("Desactivar cuenta", key=f"pri_desactivar_{uid}"):
                                 try:
-                                    # El estado global del perfil bloquea el
-                                    # acceso en auth.py y en las funciones RLS.
-                                    # No modificar membresías ni sucursales: así
-                                    # se conserva su estado previo para reactivar.
-                                    admin.table("profiles").update(
-                                        {"is_active": False}
-                                    ).eq("id", uid).execute()
-                                    st.success("Cuenta desactivada.")
-                                    st.rerun()
+                                    from src.admin_user_management import (
+                                        active_owner_transition_blockers,
+                                    )
+
+                                    blockers = active_owner_transition_blockers(
+                                        admin,
+                                        uid,
+                                        target_role=str(perfil.get("role") or "").lower(),
+                                        target_is_active=False,
+                                    )
+                                    if blockers:
+                                        st.error(
+                                            "No se puede desactivar esta cuenta: "
+                                            + "; ".join(blockers)
+                                            + "."
+                                        )
+                                    else:
+                                        # El estado global del perfil bloquea el
+                                        # acceso en auth.py y en las funciones RLS.
+                                        # No modificar membresías ni sucursales: así
+                                        # se conserva su estado previo para reactivar.
+                                        admin.table("profiles").update(
+                                            {"is_active": False}
+                                        ).eq("id", uid).execute()
+                                        st.success("Cuenta desactivada.")
+                                        st.rerun()
                                 except Exception as error:
                                     mostrar_error(error, "No se pudo desactivar la cuenta")
                         else:
