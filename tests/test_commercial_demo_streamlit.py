@@ -57,7 +57,7 @@ def test_commercial_demo_fails_closed_when_synthetic_data_is_invalid(monkeypatch
 
     monkeypatch.setattr(commercial_demo, "load_demo_sales", fail_to_load)
 
-    app = AppTest.from_function(commercial_demo.show_commercial_demo).run()
+    app = AppTest.from_file(\n        str(Path(__file__).parent / "fixtures" / "commercial_demo_app.py")\n    ).run()
 
     assert not app.exception
     assert any("dataset de prueba inválido" in item.value for item in app.error)
