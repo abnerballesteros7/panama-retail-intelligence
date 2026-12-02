@@ -84,6 +84,7 @@ DECLARE
     v_organization_id bigint;
     v_artifact_id bigint;
     v_existing_payload jsonb;
+    v_existing_product_id bigint;
     v_existing_metrics jsonb;
     v_existing_model text;
     v_existing_horizon integer;
@@ -336,12 +337,14 @@ BEGIN
         SELECT
             a.id,
             a.artifact_payload,
+            a.product_id,
             a.metrics,
             a.selected_model,
             a.horizon_days
         INTO
             v_artifact_id,
             v_existing_payload,
+            v_existing_product_id,
             v_existing_metrics,
             v_existing_model,
             v_existing_horizon
@@ -351,6 +354,7 @@ BEGIN
               p_artifact->'artifact_fingerprint'->>'value';
 
         IF v_existing_payload IS DISTINCT FROM p_artifact
+           OR v_existing_product_id IS DISTINCT FROM p_product_id
            OR v_existing_metrics IS DISTINCT FROM p_metrics
            OR v_existing_model IS DISTINCT FROM p_selected_model
            OR v_existing_horizon IS DISTINCT FROM p_horizon_days THEN
