@@ -242,6 +242,40 @@ class PriAIOrchestrationIntegrationTests(unittest.TestCase):
         self.assertEqual(raised.exception.status_code, 401)
 
 
+    def test_fallback_after_unknown_primary_attempt_keeps_usage_partial(self):
+        def fake_run(
+            supabase, request, api_key, model, *,
+            provider_name="gemini", usage_tracker=None,
+        ):
+            if model == "primary-model":
+                usage_tracker["unknown_attempts"] += 1
+                raise orchestrator.GeminiServiceError("Servicio temporal.", 503)
+            usage_tracker["events"].append(
+                ProviderUsage(
+                    provider=provider_name, model=model,
+                    prompt_tokens=80, output_tokens=20, total_tokens=100,
+                )
+            )
+            return "Respuesta desde el fallback."
+
+        with patch(
+            "src.pri_ai_core.orchestrator._run_gemini",
+            side_effect=fake_run,
+        ):
+            result = orchestrator.orchestrate_turn(
+                self.supabase, "Resume mis ventas.",
+                api_key="test-api-key",
+                model="primary-model",
+                fallback_model="fallback-model",
+            )
+
+        self.assertEqual(result["model_used"], "fallback-model")
+        self.assertEqual(result["usage"]["status"], "partial")
+        self.assertEqual(result["usage"]["unknown_attempts"], 1)
+        self.assertEqual(result["usage"]["total_tokens"], 100)
+        self.assertFalse(result["usage"]["usage_complete"])
+        self.assertFalse(result["usage"]["billing_ready"])
+
     def test_completed_turn_includes_provider_usage_summary(self):
         def fake_run(
             supabase, request, api_key, model, *,
