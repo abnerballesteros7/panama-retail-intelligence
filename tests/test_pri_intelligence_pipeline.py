@@ -1,8 +1,13 @@
 """Tests for the coverage-gated PRI Intelligence forecast pipeline."""
 import unittest
 from datetime import date, timedelta
+from types import SimpleNamespace
+from unittest.mock import Mock
 
-from src.pri_intelligence.pipeline import run_covered_product_forecast
+from src.pri_intelligence.pipeline import (
+    run_and_persist_calendar_assortment_forecast,
+    run_covered_product_forecast,
+)
 
 
 def calendar(days=42):
@@ -152,6 +157,96 @@ class CoveredForecastPipelineTests(unittest.TestCase):
                 calendar_dates=days, assortment_dates=days,
                 minimum_observations=10,
             )
+
+
+
+class PersistedForecastPipelineTests(unittest.TestCase):
+    def setUp(self):
+        self.days = calendar(45)
+        self.active_days = self.days[-42:]
+        self.rows = observations(self.active_days)
+        self.contract = {
+            "status": "complete",
+            "forecast_eligible": True,
+            "evidence_classification": "caller_supplied_not_verified",
+            "calendar": {"operating_dates": self.days},
+            "assortment": {
+                "daily": [
+                    {
+                        "date": day,
+                        "status": "assorted" if day in self.active_days else "not_assorted",
+                    }
+                    for day in self.days
+                ]
+            },
+        }
+        self.supabase = Mock()
+        self.supabase.rpc.return_value.execute.return_value = SimpleNamespace(
+            data=456
+        )
+
+    def test_eligible_forecast_is_persisted_through_authenticated_rpc(self):
+        result = run_and_persist_calendar_assortment_forecast(
+            self.supabase,
+            self.rows,
+            branch_id=12,
+            product_id=99,
+            calendar_assortment_contract=self.contract,
+        )
+
+        self.assertEqual(result["status"], "experimental_forecast")
+        self.assertEqual(result["evaluation_artifact"]["status"], "persisted")
+        self.assertEqual(result["evaluation_artifact"]["id"], 456)
+        self.supabase.rpc.assert_called_once()
+        name, params = self.supabase.rpc.call_args.args
+        self.assertEqual(name, "persist_intelligence_evaluation_artifact")
+        self.assertEqual(params["p_supermarket_id"], 12)
+        self.assertEqual(params["p_product_id"], 99)
+
+    def test_ineligible_forecast_never_attempts_database_write(self):
+        result = run_and_persist_calendar_assortment_forecast(
+            self.supabase,
+            self.rows,
+            branch_id=12,
+            product_id=99,
+            calendar_assortment_contract={
+                "status": "incomplete",
+                "forecast_eligible": False,
+            },
+        )
+
+        self.assertEqual(result["status"], "not_forecastable")
+        self.assertEqual(result["evaluation_artifact"]["status"], "skipped")
+        self.assertEqual(
+            result["evaluation_artifact"]["reason"],
+            "forecast_not_eligible",
+        )
+        self.supabase.rpc.assert_not_called()
+
+    def test_explicit_provenance_is_forwarded_without_inference(self):
+        run_and_persist_calendar_assortment_forecast(
+            self.supabase,
+            self.rows,
+            branch_id=12,
+            product_id=99,
+            calendar_assortment_contract=self.contract,
+            source_revision="a" * 40,
+            runtime_python="3.14.10",
+        )
+
+        params = self.supabase.rpc.call_args.args[1]
+        self.assertEqual(
+            params["p_artifact"]["execution_provenance"]["source_revision"],
+            "a" * 40,
+        )
+        self.assertEqual(
+            params["p_artifact"]["execution_provenance"]["runtime_python"],
+            "3.14.10",
+        )
+        self.assertEqual(
+            params["p_artifact"]["execution_provenance"]["dependency_lock_sha256"],
+            "unknown",
+        )
 
 
 if __name__ == "__main__":

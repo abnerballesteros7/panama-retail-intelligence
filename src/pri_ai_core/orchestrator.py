@@ -44,6 +44,8 @@ REGLAS OBLIGATORIAS:
 - Si una herramienta informa que no tienes acceso, respeta esa respuesta.
 - Si no hay datos suficientes, pregunta lo necesario; no supongas IDs o fechas.
 - Explica con claridad el alcance y período de cualquier resumen de ventas.
+- Las evaluaciones de pronósticos son experimentales; no las presentes como predicciones comerciales aprobadas ni como recomendaciones automáticas.
+- Un estado de procedencia `complete` solo indica que se proporcionaron identificadores con formato válido; no demuestra autenticidad POS/ERP, integridad de origen ni precisión del modelo.
 """
 
 

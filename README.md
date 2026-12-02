@@ -378,7 +378,8 @@ La migración `intelligence_evaluation_artifact_persistence` fue aplicada en Sup
 - La escritura requiere `intelligence.evaluations.write` y acceso activo a la sucursal. El permiso se asigna a Owner, Manager y Analyst; Employee queda excluido. Super Admin no utiliza el escritor de datos de clientes.
 - La RPC valida producto-sucursal, modelo, horizonte, huellas, procedencia y métricas. El artefacto conserva una FK explícita al producto y a su sucursal; una huella repetida en la misma sucursal es idempotente y un contenido distinto con la misma huella se rechaza.
 - La implementación Python usa el cliente Supabase autenticado y nunca crea un cliente `service_role`.
-- Stage 7.26: la migración `20261202035100_intelligence_evaluation_artifact_write_rpc` está aplicada y sincronizada en Supabase. PR [#104](https://github.com/abnerballesteros7/panama-retail-intelligence/pull/104) fusionado; CI #536, #537 y #538 verdes. Las pruebas alojadas transaccionales verificaron escritura Owner/Manager/Analyst, denegación Employee y Super Admin, aislamiento entre sucursales, idempotencia y rollback. La tabla permanece vacía: no se generaron artefactos de producción. El adaptador Python está implementado, pero todavía no está conectado al pipeline, PRI AI Core ni dashboard.
+- Stage 7.26: la migración `20261202035100_intelligence_evaluation_artifact_write_rpc` está aplicada y sincronizada en Supabase. PR [#104](https://github.com/abnerballesteros7/panama-retail-intelligence/pull/104) fusionado; CI #536, #537 y #538 verdes. Las pruebas alojadas transaccionales verificaron escritura Owner/Manager/Analyst, denegación Employee y Super Admin, aislamiento entre sucursales, idempotencia y rollback. La tabla permanece vacía: no se generaron artefactos de producción. El adaptador Python autenticado quedó conectado al nuevo punto de entrada del pipeline en Stage 7.27; la ejecución desde la interfaz y la incorporación de evaluaciones reales siguen pendientes.
+- Stage 7.27 (implementación en revisión): el pipeline de calendario/surtido puede persistir una evaluación elegible mediante el cliente Supabase autenticado; si la cobertura no permite pronosticar, no realiza ninguna escritura. PRI AI Core registra y expone a Gemini una capacidad de solo lectura para consultar artefactos de una sucursal, validando `intelligence.evaluations.read` y RLS. No se habilitan escrituras desde Gemini ni se usa `service_role`.
 
 La migración de Stage 7.25 está registrada en el historial de Supabase como `intelligence_evaluation_artifact_persistence`. El despliegue de la tabla no activa pronósticos comerciales ni certifica su precisión.
 
@@ -392,6 +393,7 @@ Documentación técnica relacionada:
 - [Análisis consolidado multi-sucursal](docs/stage-7-6-consolidated-multi-branch-sales-analysis-2026-12-01.md)
 - [Contratos de calendario y surtido](docs/stage-7-7-calendar-assortment-evidence-contracts-2026-12-01.md)
 - [Integración de pronósticos con calendario y surtido](docs/stage-7-7-calendar-assortment-forecast-integration-2026-12-01.md)
+- [Stage 7.27 — pipeline y PRI AI Core](docs/stage-7-27-evaluation-pipeline-ai-core-2026-12-02.md)
 - [Diseño de fuentes de evidencia operativa confiables](docs/stage-7-7-trusted-operational-evidence-design-2026-12-01.md)
 
 ## 🗺️ Estado del proyecto
@@ -411,7 +413,7 @@ Documentación técnica relacionada:
 
 - Reconciliar los archivos de migración de privilegios por defecto del repositorio con el SQL que pudo aplicarse en Supabase y resolver la limitación de permisos sobre objetos propiedad de `supabase_admin`.
 - Completar la auditoría integral de lectura y escritura RLS para todas las tablas y roles, incluyendo pruebas de aislamiento multiempresa más amplias.
-- Integrar el adaptador seguro de persistencia con el pipeline de evaluación y registrar la capacidad correspondiente en PRI AI Core; después conectar la visualización autorizada al dashboard.
+- Conectar la visualización autorizada de artefactos al dashboard y ejecutar el flujo con datos de prueba autenticados. La integración de pipeline y la capacidad de consulta de PRI AI Core están implementadas en Stage 7.27; falta aceptación de interfaz y uso real.
 - Completar la aceptación visual y funcional de extremo a extremo de los flujos operativos en Streamlit: productos, movimientos y mínimos de inventario, precios, importaciones, configuración de organización/sucursales y solicitudes de acceso. La capa PostgreSQL/RLS ya tiene pruebas transaccionales alojadas con Owners; falta recorrer la interfaz y validar los flujos con cuentas Manager, Analyst y Employee y datos sintéticos representativos. No hay una rama staging de Supabase porque el plan actual no la ofrece sin costo adicional.
 - Validar PRI AI con permisos y datos de prueba representativos y completar sus pruebas de seguridad.
 - No habilitar pronósticos comerciales hasta disponer de datos POS/ERP auténticos, cobertura histórica verificable, evaluación temporal reproducible y validación operativa.
