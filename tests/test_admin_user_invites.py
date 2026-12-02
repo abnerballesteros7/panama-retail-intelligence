@@ -74,6 +74,7 @@ class FakeAdmin:
             "Supermarkets": [
                 {"id": 11, "organization_id": 6, "is_active": True},
                 {"id": 12, "organization_id": 6, "is_active": False},
+                {"id": 14, "organization_id": 6, "is_active": True},
                 {"id": 13, "organization_id": 7, "is_active": True},
             ],
             "profiles": [],
@@ -150,10 +151,19 @@ class DirectAdminInvitationTests(unittest.TestCase):
         self.assertIsNone(admin.rows["profiles"][0]["supermarket_id"])
         self.assertEqual(admin.rows["user_supermarket_access"], [])
 
+    def test_duplicate_branch_selection_is_rejected(self):
+        admin = FakeAdmin()
+        with self.assertRaisesRegex(ValueError, "sucursales duplicadas"):
+            invite(admin=admin, branch_ids=[11, 11])
+        self.assertEqual(admin.invitation_count, 0)
+
     def test_invitation_assigns_every_selected_branch(self):
         admin = FakeAdmin()
-        invite(admin=admin, branch_ids=[11, 11 + 0])  # duplicate IDs are rejected
-        self.assertEqual(admin.invitation_count, 0)
+        invite(admin=admin, branch_ids=[11, 14])
+        self.assertEqual(
+            [row["supermarket_id"] for row in admin.rows["user_supermarket_access"]],
+            [11, 14],
+        )
 
     def test_non_super_admin_cannot_use_direct_invitation_service(self):
         with self.assertRaises(PermissionError):
