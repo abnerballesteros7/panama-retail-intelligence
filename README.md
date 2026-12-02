@@ -407,7 +407,7 @@ Documentación técnica relacionada:
 - Reconciliar los archivos de migración de privilegios por defecto del repositorio con el SQL que pudo aplicarse en Supabase y resolver la limitación de permisos sobre objetos propiedad de `supabase_admin`.
 - Completar la auditoría integral de lectura y escritura RLS para todas las tablas y roles, incluyendo pruebas de aislamiento multiempresa más amplias.
 - Integrar la persistencia de artefactos de evaluación con el flujo de evaluación y la interfaz, y probar inserción, lectura autorizada e inmutabilidad con datos de prueba.
-- Completar los flujos de escritura/importación y las acciones de gestión de organización/sucursales; el workspace actual es una primera versión de consulta.
+- Completar la aceptación funcional en staging de los flujos operativos ya conectados al workspace: productos, movimientos y mínimos de inventario, precios, importaciones, configuración de organización/sucursales y solicitudes de acceso. Los módulos y sus controles por permiso están implementados; falta validarlos de extremo a extremo con cuentas y datos representativos, y corregir los defectos que aparezcan.
 - Validar PRI AI con permisos y datos de prueba representativos y completar sus pruebas de seguridad.
 - No habilitar pronósticos comerciales hasta disponer de datos POS/ERP auténticos, cobertura histórica verificable, evaluación temporal reproducible y validación operativa.
 - Resolver la configuración de correo de producción: el SMTP actual permanece en modo sandbox hasta verificar un dominio remitente.
