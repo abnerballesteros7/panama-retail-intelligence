@@ -181,6 +181,8 @@ La elegibilidad es una conjunción de gates independientes, no una puntuación p
 
 En la etapa actual, los nuevos campos de autenticidad deben permanecer falsos/no verificados. La implementación futura debe preservar explícitamente `forecast_eligible = false` hasta que también exista evaluación de modelo aprobada y aceptación del entorno aislado.
 
+El pipeline experimental de Stage 7.27 conserva una ruta de evaluación en memoria para contratos `caller_supplied_not_verified`. Su persistencia ahora requiere el opt-in explícito `allow_experimental_persistence=True`; por defecto no escribe artefactos. Este opt-in no cambia el estado de autenticidad ni habilita pronósticos operativos.
+
 ## 9. Seguridad, aislamiento y auditoría
 
 - Todas las identidades, claves públicas, configuraciones, artefactos y resultados deben estar vinculados a `organization_id` mediante claves foráneas y RLS.

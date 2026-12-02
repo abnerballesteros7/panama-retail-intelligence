@@ -217,6 +217,7 @@ def run_and_persist_calendar_assortment_forecast(
     stockout_dates: list[Any] | None = None,
     horizon_days: int = 7,
     minimum_observations: int = MINIMUM_HISTORY_DAYS,
+    allow_experimental_persistence: bool = False,
     source_revision: str | None = None,
     dependency_lock_sha256: str | None = None,
     runtime_python: str | None = None,
@@ -226,8 +227,13 @@ def run_and_persist_calendar_assortment_forecast(
 
     The supplied Supabase client must belong to the authenticated user. The
     database independently derives actor/organization and checks branch access.
-    Ineligible coverage never triggers an RPC or a database write.
+    Ineligible coverage never triggers an RPC or a database write. Every
+    experimental forecast requires an explicit persistence opt-in because
+    persistence is never operational approval.
     """
+    if not isinstance(allow_experimental_persistence, bool):
+        raise ValueError("allow_experimental_persistence debe ser booleano.")
+
     result = run_calendar_assortment_forecast(
         rows,
         branch_id=branch_id,
@@ -243,6 +249,15 @@ def run_and_persist_calendar_assortment_forecast(
             "evaluation_artifact": {
                 "status": "skipped",
                 "reason": "forecast_not_eligible",
+            },
+        }
+
+    if not allow_experimental_persistence:
+        return {
+            **result,
+            "evaluation_artifact": {
+                "status": "skipped",
+                "reason": "experimental_persistence_requires_opt_in",
             },
         }
 

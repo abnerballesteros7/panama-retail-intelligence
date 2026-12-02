@@ -12,6 +12,7 @@ Se incorpora `run_and_persist_calendar_assortment_forecast(...)` como punto de e
 - Reenvía identificadores de procedencia solo cuando el caller los proporciona. Los campos desconocidos permanecen como `unknown`.
 - Devuelve el ID del artefacto persistido y la huella del resultado.
 - Si el calendario, surtido o cobertura no habilitan el pronóstico, devuelve `evaluation_artifact.status = skipped` y no llama a Supabase.
+- Toda persistencia de artefactos experimentales exige `allow_experimental_persistence=True`; por defecto se omite la escritura para cualquier clasificación de evidencia. Este opt-in solo permite una evaluación experimental, no una aprobación operativa.
 - Si la escritura falla, la excepción de persistencia se propaga; no se informa falsamente que el artefacto fue guardado.
 
 Este punto de entrada no descarga ni inventa datos. El caller sigue siendo responsable de obtener y autorizar la serie diaria y de aportar evidencia operativa válida.
