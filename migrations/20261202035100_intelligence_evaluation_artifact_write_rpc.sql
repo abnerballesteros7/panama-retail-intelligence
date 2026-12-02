@@ -77,6 +77,7 @@ DECLARE
     v_runtime_python text;
     v_container_image_digest text;
     v_provenance_status text;
+    v_expected_missing jsonb;
 BEGIN
     -- Super Admin is intentionally excluded from customer analytical data,
     -- matching the existing evaluation-artifact read policy.
@@ -169,7 +170,11 @@ BEGIN
             USING ERRCODE = '22023';
     END IF;
 
-    IF (p_artifact->'execution_provenance' - ARRAY[
+    IF NOT (p_artifact->'execution_provenance' ?& ARRAY[
+            'source_revision', 'dependency_lock_sha256',
+            'runtime_python', 'container_image_digest'
+        ])
+       OR (p_artifact->'execution_provenance' - ARRAY[
             'source_revision', 'dependency_lock_sha256',
             'runtime_python', 'container_image_digest'
         ]::text[]) <> '{}'::jsonb
@@ -216,24 +221,22 @@ BEGIN
             USING ERRCODE = '22023';
     END IF;
 
-    IF (v_provenance_status = 'complete'
-        AND (
-            v_source_revision = 'unknown'
-            OR v_dependency_lock_sha256 = 'unknown'
-            OR v_runtime_python = 'unknown'
-            OR v_container_image_digest = 'unknown'
-            OR jsonb_array_length(p_artifact->'missing_provenance_fields') <> 0
-        ))
+    SELECT COALESCE(jsonb_agg(item.field_name ORDER BY item.ordinal), '[]'::jsonb)
+      INTO v_expected_missing
+      FROM (
+          VALUES
+              (1, 'source_revision'::text, v_source_revision),
+              (2, 'dependency_lock_sha256'::text, v_dependency_lock_sha256),
+              (3, 'runtime_python'::text, v_runtime_python),
+              (4, 'container_image_digest'::text, v_container_image_digest)
+      ) AS item(ordinal, field_name, field_value)
+     WHERE item.field_value = 'unknown';
+
+    IF p_artifact->'missing_provenance_fields' IS DISTINCT FROM v_expected_missing
+       OR (v_provenance_status = 'complete'
+           AND jsonb_array_length(v_expected_missing) <> 0)
        OR (v_provenance_status = 'partial'
-        AND (
-            jsonb_array_length(p_artifact->'missing_provenance_fields') = 0
-            OR (
-                v_source_revision <> 'unknown'
-                AND v_dependency_lock_sha256 <> 'unknown'
-                AND v_runtime_python <> 'unknown'
-                AND v_container_image_digest <> 'unknown'
-            )
-        )) THEN
+           AND jsonb_array_length(v_expected_missing) = 0) THEN
         RAISE EXCEPTION 'Evaluation provenance status does not match its identifiers'
             USING ERRCODE = '22023';
     END IF;
