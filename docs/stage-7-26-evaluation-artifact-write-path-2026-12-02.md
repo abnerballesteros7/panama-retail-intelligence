@@ -1,6 +1,6 @@
 # Stage 7.26 — Safe evaluation-artifact write path
 
-**Status:** implementation prepared on branch `stage7-26-evaluation-artifact-write-path`; pending CI, review, merge and hosted migration application.
+**Status:** complete and hosted-verified on 2026-12-02. PR #104 merged (`d45909b434d959b1b68b128892bd224be4074e7d`); CI runs #536, #537 and #538 passed. Hosted migration recorded as `20261202035100_intelligence_evaluation_artifact_write_rpc`.
 
 ## Objective
 
@@ -46,12 +46,12 @@ A unique index on `(supermarket_id, artifact_fingerprint)` prevents duplicate ar
 
 - Python unit tests cover valid RPC arguments, explicit provenance, branch/product mismatch, unsupported status/model/horizon, malformed metrics, forged tenant/actor arguments, RPC errors and invalid responses.
 - pgTAP covers permission assignment, public/private function ACLs, invoker/definer posture, Owner/Manager/Analyst writes, Employee denial, cross-tenant denial, Super Admin exclusion, product/branch consistency, derived tenant/actor values, malformed artifacts, idempotency, fingerprint conflicts, read isolation and append-only behavior.
-- The PostgreSQL test image and GitHub Actions workflow include the new migration and pgTAP file.
+- The PostgreSQL test image and GitHub Actions workflow include the new migration and pgTAP file. CI runs #536 and #537 passed.
 
 ## Explicit limitations
 
-- This migration has not yet been applied to hosted Supabase.
-- No evaluation artifact has been written to the hosted table.
+- The hosted migration is applied and verified.
+- No production evaluation artifact has been written; the hosted table remains empty.
 - The persistence adapter is not yet called by the forecast pipeline, dashboard or PRI AI Core.
 - Caller-supplied execution identifiers are format-checked but not independently authenticated.
 - The artifact fingerprint is an integrity identifier, not a digital signature or build attestation.
@@ -59,4 +59,4 @@ A unique index on `(supermarket_id, artifact_fingerprint)` prevents duplicate ar
 
 ## Acceptance gate
 
-Do not mark Stage 7.26 complete until the Python suite, PostgreSQL image build and pgTAP suite pass in CI; the migration is reviewed and merged; the hosted migration is applied and its function grants/ownership are verified; and hosted transaction tests confirm tenant and role boundaries with rollback.
+Acceptance completed: Python tests, PostgreSQL 17 image build and pgTAP suite passed in CI; PR #104 merged; hosted migration, RPC grants, RLS, product FK and append-only trigger verified; hosted transaction tests confirmed Owner/Manager/Analyst writes, Employee and Super Admin denial, cross-tenant denial, idempotency and rollback. The next milestone is pipeline/PRI AI Core integration, not further work on this write-path migration.
