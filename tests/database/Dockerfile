@@ -31,3 +31,5 @@ COPY tests/database/30_operational_evidence_persistence.sql /tests/30_operationa
 COPY tests/database/31_operational_evidence_submission_rpc.sql /tests/31_operational_evidence_submission_rpc.sql
 COPY tests/database/32_daily_sales_import_provenance.sql /tests/32_daily_sales_import_provenance.sql
 COPY tests/database/33_product_availability_evidence_persistence.sql /tests/33_product_availability_evidence_persistence.sql
+COPY migrations/20261202020000_intelligence_evaluation_artifact_persistence.sql /docker-entrypoint-initdb.d/zzz-intelligence-evaluation-artifact-persistence.sql
+COPY tests/database/34_intelligence_evaluation_artifact_persistence.sql /tests/34_intelligence_evaluation_artifact_persistence.sql

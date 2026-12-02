@@ -43,6 +43,7 @@ migrations/*
 !migrations/20261201230000_atomic_operational_evidence_submission.sql
 !migrations/20261201233000_product_availability_evidence_persistence.sql
 !migrations/20261201235900_daily_sales_import_provenance.sql
+!migrations/20261202020000_intelligence_evaluation_artifact_persistence.sql
 
 # Local logs and generated reports
 *.log
