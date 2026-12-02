@@ -76,6 +76,8 @@ def evaluation_table_rows(
     branch_id: int,
 ) -> list[dict[str, Any]]:
     """Flatten a capability response and reject any row outside the requested branch."""
+    if not isinstance(evaluations, list):
+        return []
     result = []
     for item in evaluations:
         if not isinstance(item, dict) or item.get("supermarket_id") != branch_id:
@@ -178,6 +180,9 @@ def render_forecast_evaluations_page(
         return
 
     evaluations = result.get("evaluations", [])
+    if not isinstance(evaluations, list):
+        st.error("La respuesta de evaluaciones no tiene un formato válido.")
+        return
     if result.get("status") != "found" or not evaluations:
         st.info(
             "Todavía no hay evaluaciones persistidas para esta sucursal. "
