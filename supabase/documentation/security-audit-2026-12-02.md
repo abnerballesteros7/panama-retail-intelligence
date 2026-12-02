@@ -62,7 +62,9 @@ El asesor reporta 35 índices sin uso observado en la inspección posterior. Las
 
 La PR #89 se fusionó. El workspace evita cargar los datasets de KPIs en páginas que no los utilizan; los datos del dashboard se cargan en Inicio. Se eliminó una lectura de historial de precios no utilizada.
 
-`fetch_all_pages()` tiene un límite de seguridad de 50,000 filas y genera un error explícito si la consulta supera el límite; no presenta un resultado parcial como total. Esto evita crecimiento ilimitado, pero no sustituye la siguiente fase de escalabilidad: agregaciones de KPIs en PostgreSQL, paginación visible en tablas grandes y límites/ventanas para historiales extensos. No truncar datos que alimenten indicadores.
+`fetch_all_pages()` tiene un límite de seguridad de 50,000 filas y genera un error explícito si la consulta supera el límite; no presenta un resultado parcial como total. Durante esta revisión se extendió su uso a los catálogos globales del Super Admin, la construcción del contexto PRI AI, la resolución de permisos, la revalidación de sesión y el buzón administrativo de solicitudes. Las consultas tienen orden determinista y las proyecciones de perfil/buzón se redujeron a los campos necesarios. Las pruebas de regresión recorren 1,005–2,100 registros por página para verificar que no haya truncamiento silencioso.
+
+Esto evita resultados incompletos por el límite por defecto de PostgREST, pero no sustituye la siguiente fase de escalabilidad: agregaciones de KPIs en PostgreSQL, paginación visible en tablas grandes y límites/ventanas para historiales extensos. No truncar datos que alimenten indicadores.
 
 ## 4. Evidencia de evaluación PRI AI
 
@@ -94,6 +96,13 @@ La CI ejecuta Python, construye el contenedor de aplicación y reconstruye Postg
 - PR #128: endurecimiento de persistencia experimental con denegación por defecto.
 - PR #140: defensa en profundidad del Centro de Control Super Admin, del buzón de solicitudes y de las aprobaciones antes de cualquier lectura/escritura privilegiada; elimina el cliente `service_role` cacheado al cerrar o invalidar sesión.
 - PR #142: aplica la verificación de sesión y rol Super Admin activo directamente en `get_supabase_admin_client()`, antes de devolver o construir el cliente `service_role`; elimina cualquier cliente cacheado si la sesión o el rol dejan de estar autorizados.
+- PR #144: paginación determinista y límite de seguridad para catálogos globales del Centro de Control; proyección de perfiles limitada a campos de métricas.
+- PR #145: paginación de organizaciones, sucursales, membresías, asignaciones y permisos al construir el principal verificado de PRI AI.
+- PR #146: paginación del catálogo de roles y de sus asignaciones/permisos en la herramienta de consulta de PRI AI.
+- PR #147: conserva nombre y sucursal principal en la proyección reducida del directorio de cuentas Super Admin.
+- PR #148: paginación de membresías, organizaciones activas y sucursales durante login/revalidación de sesión.
+- PR #149: paginación de membresías, roles, sucursales y asignaciones en las operaciones administrativas de cuentas.
+- PR #150: paginación del buzón de solicitudes y de membresías Owner para proteger las reglas del último Owner; la bandeja solicita solo los campos que necesita.
 - Se aplicaron a Supabase las migraciones de índices y refactor RPC. La migración de índices se verificó con 0 FK sin cobertura; el RPC se probó con una transacción revertida.
 - No se eliminaron cuentas Auth ni se alteraron datos operativos de clientes.
 
