@@ -6,6 +6,7 @@ import streamlit as st
 
 from src.supabase_client import get_supabase_client
 from src.auth import validate_session
+from src.db_pagination import fetch_all_pages
 
 
 def _has_verified_super_admin_session(supabase) -> bool:
@@ -53,9 +54,10 @@ def mostrar_error(error, contexto=""):
     st.error(f"{contexto}: {error}" if contexto else str(error))
 
 
-def consultar_tabla(supabase, tabla, columnas="*"):
-    respuesta = supabase.table(tabla).select(columnas).execute()
-    return respuesta.data or []
+def consultar_tabla(supabase, tabla, columnas="id, role, is_active"):
+    """Read a bounded, deterministic table snapshot for platform metrics."""
+    consulta = supabase.table(tabla).select(columnas).order("id")
+    return fetch_all_pages(consulta, page_size=1000)
 
 
 def obtener_organizaciones(supabase, solo_activas=False):
@@ -68,18 +70,16 @@ def obtener_organizaciones(supabase, solo_activas=False):
     if solo_activas:
         consulta = consulta.eq("is_active", True)
 
-    respuesta = consulta.execute()
-    return respuesta.data or []
+    return fetch_all_pages(consulta, page_size=1000)
 
 
 def obtener_supermercados(supabase):
-    respuesta = (
+    consulta = (
         supabase.table("Supermarkets")
         .select("*")
         .order("id")
-        .execute()
     )
-    return respuesta.data or []
+    return fetch_all_pages(consulta, page_size=1000)
 
 
 def verificar_dependencias(supabase, tabla, columna, valor):
