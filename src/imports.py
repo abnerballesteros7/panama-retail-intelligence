@@ -5,9 +5,10 @@ Every database operation uses the authenticated Supabase client and RLS.
 """
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 from zoneinfo import ZoneInfo
 from hashlib import sha256
+import re
 from decimal import Decimal, InvalidOperation
 from io import BytesIO
 from typing import Any
@@ -189,12 +190,26 @@ def validate_import_row(import_type: str, row: dict[str, Any]) -> dict[str, Any]
         if not external_id or len(external_id) > 160:
             raise ValueError("external_id es obligatorio y debe tener máximo 160 caracteres.")
         try:
-            sold_at_value = pd.to_datetime(str(row["sold_at"]).strip(), errors="raise").to_pydatetime()
+            raw_sold_at = str(row["sold_at"]).strip()
+            # Require an unambiguous ISO 8601 calendar timestamp. Naive timestamps
+            # are interpreted as Panama local time; explicit offsets are preserved.
+            if not re.fullmatch(
+                r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}"
+                r"(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})?",
+                raw_sold_at,
+            ):
+                raise ValueError("Timestamp fuera del formato ISO 8601.")
+            sold_at_value = datetime.fromisoformat(
+                raw_sold_at[:-1] + "+00:00" if raw_sold_at.endswith("Z") else raw_sold_at
+            )
             if sold_at_value.tzinfo is None:
                 sold_at_value = sold_at_value.replace(tzinfo=ZoneInfo("America/Panama"))
             sold_at = sold_at_value.isoformat()
         except Exception:
-            raise ValueError("sold_at debe ser una fecha y hora válida.") from None
+            raise ValueError(
+                "sold_at debe usar fecha y hora ISO 8601 (YYYY-MM-DDTHH:MM:SS), "
+                "con zona horaria opcional."
+            ) from None
         quantity = _decimal(row["quantity"], "quantity", allow_zero=False)
         unit_price = _decimal(row["unit_price"], "unit_price")
         discount = _decimal(row.get("discount") or "0", "discount")
