@@ -220,6 +220,40 @@ class DirectAdminInvitationTests(unittest.TestCase):
             invite(admin=admin, auth_users=[existing])
         self.assertEqual(admin.invitation_count, 0)
 
+    def test_boolean_identifiers_are_rejected_before_inviting(self):
+        admin = FakeAdmin()
+        with self.assertRaisesRegex(ValueError, "entero positivo"):
+            invite(admin=admin, organization_id=True)
+        with self.assertRaisesRegex(ValueError, "entero positivo"):
+            invite(admin=admin, role_id=False)
+        with self.assertRaisesRegex(ValueError, "entero positivo"):
+            invite(admin=admin, branch_ids=[True])
+        self.assertEqual(admin.invitation_count, 0)
+
+    def test_fractional_and_non_numeric_identifiers_are_rejected(self):
+        admin = FakeAdmin()
+        with self.assertRaisesRegex(ValueError, "entero positivo"):
+            invite(admin=admin, organization_id=6.5)
+        with self.assertRaisesRegex(ValueError, "entero positivo"):
+            invite(admin=admin, branch_ids=["11x"])
+        self.assertEqual(admin.invitation_count, 0)
+
+    def test_zero_and_negative_identifiers_are_rejected(self):
+        admin = FakeAdmin()
+        with self.assertRaisesRegex(ValueError, "entero positivo"):
+            invite(admin=admin, organization_id=0)
+        with self.assertRaisesRegex(ValueError, "entero positivo"):
+            invite(admin=admin, role_id=-22)
+        with self.assertRaisesRegex(ValueError, "entero positivo"):
+            invite(admin=admin, branch_ids=[-11])
+        self.assertEqual(admin.invitation_count, 0)
+
+    def test_branch_ids_must_be_a_list_or_tuple(self):
+        admin = FakeAdmin()
+        with self.assertRaisesRegex(ValueError, "lista de identificadores"):
+            invite(admin=admin, branch_ids="11")
+        self.assertEqual(admin.invitation_count, 0)
+
     def test_invalid_email_and_name_are_rejected(self):
         with self.assertRaises(ValueError):
             invite(email="invalid")
