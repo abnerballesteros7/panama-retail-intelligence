@@ -396,6 +396,7 @@ Documentación técnica relacionada:
 - [Integración de pronósticos con calendario y surtido](docs/stage-7-7-calendar-assortment-forecast-integration-2026-12-01.md)
 - [Stage 7.27 — pipeline y PRI AI Core](docs/stage-7-27-evaluation-pipeline-ai-core-2026-12-02.md)
 - [Stage 7.28 — historial de evaluaciones en el workspace](docs/stage-7-28-forecast-evaluations-dashboard-2026-12-02.md)
+- [Guía de incorporación de datos de supermercados](docs/data-onboarding-guide-2026-12-02.md)
 - [Diseño de fuentes de evidencia operativa confiables](docs/stage-7-7-trusted-operational-evidence-design-2026-12-01.md)
 
 ## 🗺️ Estado del proyecto
