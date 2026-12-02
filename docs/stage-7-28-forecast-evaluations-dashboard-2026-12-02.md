@@ -1,6 +1,6 @@
 # Stage 7.28 — historial de evaluaciones en el workspace
 
-**Estado:** integración de interfaz implementada; validación CI y revisión final pendientes.
+**Estado:** integración de interfaz fusionada mediante PR #107 el 2026-12-02 (commit `14279ff4081e747f3602c930db47190b042a9a99`). CI #547 completó correctamente: 469 pruebas Python + 46 subpruebas, construcción de imagen de producción, construcción PostgreSQL 17 y pgTAP aprobados. La aceptación visual/manual con usuarios reales sigue pendiente.
 
 ## Objetivo
 
@@ -62,11 +62,15 @@ Por tanto, la vista se desplegará con un estado vacío honesto: no existen eval
 - La autenticidad de un archivo CSV no equivale a autenticidad del sistema POS/ERP que lo generó.
 - No se habilitarán compras, reposición ni decisiones comerciales automáticas hasta superar evaluación temporal, backtesting independiente y aceptación operativa.
 
-## Criterios de cierre
+## Resultado y criterios de cierre
 
-1. CI Python, PostgreSQL y pgTAP verde.
+Los criterios de integración de código quedaron satisfechos con PR #107 y CI #547:
+
+1. CI Python, PostgreSQL y pgTAP verde (469 pruebas Python + 46 subpruebas).
 2. Navegación limitada al permiso exacto.
 3. Consulta delegada al Capability Registry y RLS.
 4. Sin rutas de escritura desde el dashboard.
 5. Estado vacío correcto cuando no hay artefactos.
 6. README y documentación distinguen UI implementada, datos alojados disponibles y validación comercial real.
+
+**No se declara terminada la aceptación operativa:** falta recorrer la pantalla en Streamlit con sesiones reales Owner, Manager y Analyst, confirmar el despliegue de Streamlit Cloud y cargar evidencia POS/ERP real. La consulta alojada continúa mostrando cero datos y la vista vacía es el comportamiento correcto.
