@@ -210,14 +210,20 @@ def validate_import_row(import_type: str, row: dict[str, Any]) -> dict[str, Any]
         }
 
     if import_type == "daily_sales":
+        raw_sale_date = str(row["sale_date"]).strip()
         try:
-            sale_date = pd.to_datetime(str(row["sale_date"]).strip(), errors="raise").date()
+            if (
+                len(raw_sale_date) != 10
+                or raw_sale_date[4] != "-"
+                or raw_sale_date[7] != "-"
+            ):
+                raise ValueError("Fecha fuera del formato ISO.")
+            sale_date = date.fromisoformat(raw_sale_date)
         except Exception:
-            raise ValueError("sale_date debe ser una fecha válida (YYYY-MM-DD).") from None
+            raise ValueError("sale_date debe usar el formato exacto YYYY-MM-DD.") from None
         return {
             "sku": sku,
-            "sale_date": sale_date.isoformat(),            "quantity_sold": str(_decimal(row["quantity_sold"], "quantity_sold")),
-            "total_amount": str(_decimal(row["total_amount"], "total_amount")),
+            "sale_date": sale_date.isoformat(),            "quantity_sold": str(_decimal(row["quantity_sold"], "quantity_sold")),            "total_amount": str(_decimal(row["total_amount"], "total_amount")),
         }
 
     if import_type == "inventory":
@@ -426,8 +432,7 @@ def _write_records(
     table_by_type = {
         "products": "products",
         "daily_sales": "daily_sales",
-        "inventory": "inventory",
-        "prices": "price_history",
+        "inventory": "inventory",        "prices": "price_history",
     }
     if import_type == "individual_sales":        return _write_individual_sales(supabase, branch_id, records, product_by_sku)
     table = table_by_type[import_type]
@@ -696,8 +701,7 @@ def _execute_import(
         outside = [
             row["row_number"] for row in valid
             if not coverage_start <= date.fromisoformat(row["values"]["sale_date"]) <= coverage_end
-        ]
-        if outside:
+        ]        if outside:
             raise ValueError(
                 "Hay filas fuera del período declarado (filas CSV: "
                 + ", ".join(str(number) for number in outside[:10]) + ")."
@@ -896,8 +900,7 @@ def render_imports_page(supabase, principal: dict,
                             and isinstance(coverage_range[1], date)
                         ):
                             coverage_start, coverage_end = coverage_range
-                            if coverage_end < coverage_start or (coverage_end - coverage_start).days > 365:
-                                coverage_valid = False
+                            if coverage_end < coverage_start or (coverage_end - coverage_start).days > 365:                                coverage_valid = False
                                 st.error("El período debe ser válido y no superar 366 días.")
                             else:
                                 outside_rows = [
