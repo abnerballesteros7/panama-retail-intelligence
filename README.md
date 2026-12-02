@@ -223,11 +223,13 @@ GEMINI_API_KEY = "TU_GEMINI_API_KEY"
 GEMINI_MODEL = "gemini-3.8-flash"
 GEMINI_FALLBACK_MODEL = "gemini-3.5-flash-lite"
 PRI_AI_PROVIDER = "gemini"
+# Mantener "unverified" hasta confirmar el nivel pagado del proyecto Gemini.
+PRI_AI_DATA_PROCESSING_TIER = "unverified"
 ```
 
 SUPABASE_SERVICE_ROLE_KEY es una credencial altamente privilegiada. Debe permanecer exclusivamente en el entorno servidor. Nunca debe enviarse al navegador, incluirse en el repositorio ni compartirse en mensajes.
 
-Las variables de Gemini son necesarias para utilizar PRI AI; la aplicación puede iniciar sin ellas, pero la función de IA no estará disponible. Configura las URL de invitación y recuperación permitidas en **Supabase → Authentication → URL Configuration**, y registra el dominio utilizado en Cloudflare Turnstile.
+Las variables de Gemini son necesarias para utilizar PRI AI; la aplicación puede iniciar sin ellas, pero la función de IA no estará disponible. Además, PRI AI bloquea por defecto el envío de contexto comercial a Gemini: `PRI_AI_DATA_PROCESSING_TIER` debe permanecer en `unverified` hasta que el administrador confirme en Google AI Studio que el proyecto usa el nivel pagado y las condiciones adecuadas para datos de clientes. La confirmación es una declaración administrativa; PRI no puede verificar automáticamente el nivel de facturación. El nivel gratuito puede usar el contenido para mejorar productos de Google. Consulta [Stage 7.30 — política de datos de PRI AI](docs/stage-7-30-pri-ai-customer-data-policy-gate-2026-12-02.md). Configura las URL de invitación y recuperación permitidas en **Supabase → Authentication → URL Configuration**, y registra el dominio utilizado en Cloudflare Turnstile.
 
 ### 6. Ejecutar Streamlit
 
@@ -263,6 +265,7 @@ GEMINI_API_KEY=TU_GEMINI_API_KEY
 GEMINI_MODEL=gemini-3.8-flash
 GEMINI_FALLBACK_MODEL=gemini-3.5-flash-lite
 PRI_AI_PROVIDER=gemini
+PRI_AI_DATA_PROCESSING_TIER=unverified
 ```
 
 El punto de entrada Docker exige las tres variables de Supabase: SUPABASE_URL, SUPABASE_KEY y SUPABASE_SERVICE_ROLE_KEY. Las variables de Turnstile y Gemini son opcionales para el arranque, pero sus funciones no estarán disponibles si faltan las claves correspondientes.
@@ -329,6 +332,7 @@ Docker se está preparando como formato portable de despliegue. La infraestructu
 - Revisar los registros de auditoría y los procedimientos de recuperación antes de operaciones sensibles.
 - Usar datos de prueba mientras se completan las validaciones.
 - No considerar una prueba unitaria como sustituto de una prueba real de autorización y aislamiento multiempresa.
+- No enviar datos de clientes a Gemini Free Tier. PRI AI exige la confirmación administrativa del nivel pagado antes de transmitir contexto comercial.
 
 ## 🧪 Pruebas automatizadas
 
@@ -396,6 +400,8 @@ Documentación técnica relacionada:
 - [Integración de pronósticos con calendario y surtido](docs/stage-7-7-calendar-assortment-forecast-integration-2026-12-01.md)
 - [Stage 7.27 — pipeline y PRI AI Core](docs/stage-7-27-evaluation-pipeline-ai-core-2026-12-02.md)
 - [Stage 7.28 — historial de evaluaciones en el workspace](docs/stage-7-28-forecast-evaluations-dashboard-2026-12-02.md)
+- [Stage 7.29 — medición de uso de PRI AI](docs/stage-7-29-pri-ai-usage-metering-2026-12-02.md)
+- [Stage 7.30 — política de datos de PRI AI](docs/stage-7-30-pri-ai-customer-data-policy-gate-2026-12-02.md)
 - [Guía de incorporación de datos de supermercados](docs/data-onboarding-guide-2026-12-02.md)
 - [Diseño de fuentes de evidencia operativa confiables](docs/stage-7-7-trusted-operational-evidence-design-2026-12-01.md)
 
