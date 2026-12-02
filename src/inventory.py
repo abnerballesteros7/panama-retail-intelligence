@@ -24,7 +24,7 @@ MOVEMENT_LABELS = {
 
 def movement_history_notice(row_count: int) -> str | None:
     """Disclose when the UI is showing only the newest movement rows."""
-    if row_count >= MOVEMENT_HISTORY_LIMIT:
+    if row_count > MOVEMENT_HISTORY_LIMIT:
         return (
             f"Se muestran los {MOVEMENT_HISTORY_LIMIT} movimientos más recientes. "
             "Los movimientos anteriores permanecen guardados."
@@ -119,7 +119,7 @@ def _load_branch_inventory(supabase, branch_id: int) -> tuple[list[dict], list[d
         .eq("supermarket_id", branch_id)
         .order("created_at", desc=True)
         .order("id", desc=True)
-        .limit(MOVEMENT_HISTORY_LIMIT)
+        .limit(MOVEMENT_HISTORY_LIMIT + 1)
         .execute()
     )
     movements = movement_response.data or []
@@ -311,7 +311,7 @@ def render_inventory_page(
         if notice:
             st.caption(notice)
         history = []
-        for item in movements:
+        for item in movements[:MOVEMENT_HISTORY_LIMIT]:
             product = product_by_id.get(int(item["product_id"]), {})
             history.append({
                 "Fecha": item.get("created_at"),
