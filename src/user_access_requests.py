@@ -10,6 +10,8 @@ import re
 from datetime import datetime, timezone
 from typing import Any, Callable
 
+from src.db_pagination import fetch_all_pages
+
 import streamlit as st
 
 from src.db_pagination import fetch_all_pages
@@ -443,6 +445,18 @@ def _reject_request(admin, supabase, request_id: int, review_note: str = "") -> 
     return bool(updated)
 
 
+def load_pending_access_requests(admin) -> list[dict[str, Any]]:
+    """Load every pending/processing request for the Super Admin inbox."""
+    return fetch_all_pages(
+        admin.table("user_access_requests")
+        .select("*")
+        .in_("status", ["pending", "processing"])
+        .order("created_at")
+        .order("id"),
+        page_size=1000,
+    )
+
+
 def render_admin_access_requests(
     admin,
     supabase,
@@ -463,14 +477,7 @@ def render_admin_access_requests(
         "la cuenta de Auth, el perfil, la membresía y el acceso a la sucursal."
     )
     try:
-        requests = (
-            admin.table("user_access_requests")
-            .select("*")
-            .in_("status", ["pending", "processing"])
-            .order("created_at")
-            .execute()
-            .data or []
-        )
+        requests = load_pending_access_requests(admin)
     except Exception as error:
         show_error(error, "No se pudieron cargar las solicitudes de acceso")
         return
