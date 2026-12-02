@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from src.workspace import (
     _load_home_data,
+    _permissions_for_organizations,
     _role_for_scope,
     aggregate_sales,
     build_workspace_navigation,
@@ -70,6 +71,59 @@ class WorkspaceRolePresentationTests(unittest.TestCase):
             }],
         }
         self.assertEqual(_role_for_scope(principal), "workspace")
+
+
+class WorkspaceOrganizationPermissionScopeTests(unittest.TestCase):
+    def test_only_selected_organizations_contribute_navigation_permissions(self):
+        principal = {
+            "permissions_by_organization": {
+                "6": ["organization.manage", "branches.manage"],
+                "7": ["organization.manage"],
+                "8": ["branches.manage"],
+            }
+        }
+
+        selected = _permissions_for_organizations(principal, [7])
+
+        self.assertEqual(selected, {"7": ["organization.manage"]})
+        pages = build_workspace_navigation(
+            "analyst",
+            {"12": ["sales.read"]},
+            selected,
+        )
+        self.assertIn("Organización", pages)
+        self.assertIn("Personal", pages)
+
+    def test_permissions_from_an_unselected_organization_do_not_leak(self):
+        principal = {
+            "permissions_by_organization": {
+                "6": ["organization.manage"],
+                "7": ["branches.manage"],
+            }
+        }
+
+        selected = _permissions_for_organizations(principal, [7])
+
+        self.assertEqual(selected, {"7": ["branches.manage"]})
+        pages = build_workspace_navigation(
+            "manager",
+            {"12": ["sales.read"]},
+            selected,
+        )
+        self.assertNotIn("Organización", pages)
+        self.assertNotIn("Personal", pages)
+
+    def test_empty_or_malformed_organization_permissions_fail_closed(self):
+        principal = {
+            "permissions_by_organization": {
+                "6": ["organization.manage"],
+                "7": "organization.manage",
+                "8": None,
+            }
+        }
+
+        self.assertEqual(_permissions_for_organizations(principal, []), {})
+        self.assertEqual(_permissions_for_organizations(principal, [7, 8]), {})
 
 
 class WorkspaceNavigationTests(unittest.TestCase):

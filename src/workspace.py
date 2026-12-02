@@ -169,6 +169,18 @@ def _role_for_scope(
     return next(iter(role_slugs)) if len(role_slugs) == 1 else "workspace"
 
 
+def _permissions_for_organizations(
+    principal: dict, organization_ids: list[int]
+) -> dict[str, list[str]]:
+    """Return organization permissions only for the currently selected scope."""
+    mapping = principal.get("permissions_by_organization", {})
+    return {
+        str(organization_id): list(mapping.get(str(organization_id), []))
+        for organization_id in organization_ids
+        if isinstance(mapping.get(str(organization_id), []), (list, tuple, set))
+    }
+
+
 def _permissions_for_branches(principal: dict, branch_ids: list[int]) -> set[str]:
     result: set[str] = set()
     mapping = principal.get("permissions_by_branch", {})
@@ -466,12 +478,17 @@ def show_workspace(role: str) -> None:
     )
     branch_ids = [int(item["id"]) for item in selected_branches]
     permissions = _permissions_for_branches(principal, branch_ids)
+    selected_organization_ids = sorted({
+        int(item["organization_id"])
+        for item in selected_branches
+        if item.get("organization_id") is not None
+    })
     pages = build_workspace_navigation(
         role,
         {str(branch_id): sorted(_permissions_for_branches(
             principal, [branch_id]
         )) for branch_id in branch_ids},
-        principal.get("permissions_by_organization", {}),
+        _permissions_for_organizations(principal, selected_organization_ids),
     )
 
     page = st.sidebar.radio(
