@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(20);
+SELECT plan(24);
 
 -- Fixtures: one organization, two branches, and one user per system role.
 INSERT INTO auth.users (id)
@@ -151,6 +151,30 @@ SELECT is(
     private.has_permission(930001, 'sales.create'),
     false,
     'Analyst cannot create sales'
+);
+
+SELECT is(
+    private.has_permission(930001, 'products.create'),
+    false,
+    'Analyst cannot create products'
+);
+
+SELECT is(
+    private.has_permission(930001, 'inventory.update'),
+    false,
+    'Analyst cannot update inventory'
+);
+
+SELECT is(
+    private.has_permission(930001, 'prices.create'),
+    false,
+    'Analyst cannot create price records'
+);
+
+SELECT is(
+    private.has_permission(930001, 'imports.create'),
+    false,
+    'Analyst cannot create CSV imports'
 );
 
 SELECT is(private.has_permission(930001, 'operational_evidence.submit'), false, 'Analyst cannot submit evidence');
