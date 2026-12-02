@@ -147,6 +147,39 @@ class WorkspaceHomeDataLoadingTests(unittest.TestCase):
         )
         query_rows.assert_not_called()
 
+    def test_home_with_sales_only_permission_fetches_only_sales(self):
+        with patch("src.workspace._query_rows", return_value=[]) as query_rows:
+            data = _load_home_data(
+                object(),
+                [11, 12],
+                {"sales.read"},
+                date(2026, 12, 1),
+                date(2026, 12, 2),
+                page="Inicio",
+            )
+
+        query_rows.assert_called_once()
+        call = query_rows.call_args
+        self.assertEqual(call.args[1], "daily_sales")
+        self.assertEqual(call.args[3], [11, 12])
+        self.assertEqual(call.kwargs["start_date"], date(2026, 12, 1))
+        self.assertEqual(call.kwargs["end_date"], date(2026, 12, 2))
+        self.assertEqual(data["sales_rows"], [])
+
+    def test_home_without_read_permissions_performs_no_queries(self):
+        with patch("src.workspace._query_rows") as query_rows:
+            data = _load_home_data(
+                object(),
+                [11],
+                set(),
+                date(2026, 12, 1),
+                date(2026, 12, 2),
+                page="Inicio",
+            )
+
+        query_rows.assert_not_called()
+        self.assertTrue(all(not rows for rows in data.values()))
+
     def test_home_fetches_only_data_used_by_home_kpis(self):
         with patch("src.workspace._query_rows", return_value=[]) as query_rows:
             data = _load_home_data(
