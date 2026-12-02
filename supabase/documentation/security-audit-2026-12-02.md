@@ -56,9 +56,11 @@ Se observaron dos cuentas en `auth.users` sin fila correspondiente en `public.pr
 
 El asesor informa 17 claves foráneas sin índice y 19 índices sin uso observado.
 
+Además, `fetch_all_pages()` pagina hasta agotar los resultados, pero no impone un máximo total. Los módulos de productos, inventario, precios e informes pueden cargar el historial completo de una sucursal. La pantalla Inicio también procesa las filas recuperadas en memoria. Esto funciona con los volúmenes actuales, pero el costo de red, tiempo y memoria crece con el tamaño de cada tenant.
+
 Las tablas comerciales y de evidencia consultadas tienen muy pocos o ningún registro operativo. En ese estado, los contadores de uso no representan carga real.
 
-**Decisión:** no crear ni eliminar índices en bloque. Priorizar índices cuando exista una consulta de producto concreta, datos representativos y evidencia de `EXPLAIN (ANALYZE, BUFFERS)`. La auditoría identificó además consultas repetidas en el workspace; la optimización propuesta carga los datasets de KPIs únicamente en la página Inicio y elimina una lectura de precios que no se utilizaba allí.
+**Decisión:** no crear ni eliminar índices en bloque. Priorizar índices cuando exista una consulta de producto concreta, datos representativos y evidencia de `EXPLAIN (ANALYZE, BUFFERS)`. La PR abierta #89 elimina lecturas repetidas del workspace, pero no resuelve todavía la carga completa de datasets. La siguiente optimización debe añadir agregaciones del lado de PostgreSQL para KPIs, paginación visible en tablas grandes y límites/ventanas de retención para historiales extensos; no truncar silenciosamente datos usados en métricas.
 
 ## 4. Evidencia de evaluación PRI AI
 
