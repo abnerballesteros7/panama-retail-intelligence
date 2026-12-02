@@ -1,11 +1,15 @@
 # PRI — Auditoría de preparación y validación de base de datos (01-DIC-2026)
 
 **Rama:** `stage6/database-testing-readiness-audit`  
-**Pull request:** [#45](https://github.com/abnerballesteros7/panama-retail-intelligence/pull/45)  
+**Pull request:** [#45](https://github.com/abnerballesteros7/panama-retail-intelligence/pull/45) — fusionada el 01-DIC-2026 (commit `b2f4334b78ba60cd3f5f78bf5f605bd514e9b290`).  
 **Evidencia principal:** [GitHub Actions #286 (reintento, intento 2)](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46583903052)  
 **Commit validado:** `d117b19f19f300f6f83fa61232065f9feeb3d73a`  
 **Entorno:** PostgreSQL 17.12 + pgTAP aislado en Docker/GitHub Actions.  
 **Producción Supabase:** sin cambios; ninguna migración de esta etapa se ha aplicado allí.
+
+## Estado de cierre
+
+**Etapa 6 — alcance automatizable: CERRADO.** El PR #45 fue fusionado el 01-DIC-2026 después de validar el commit y la suite completa en CI. La aceptación en un proyecto Supabase staging real no formó parte del cierre automatizable y permanece como requisito de aceptación previo a producción comercial. No se aplicaron las migraciones de esta etapa a Supabase de producción.
 
 ## 1. Resultado ejecutivo
 
@@ -147,12 +151,12 @@ La regeneración queda condicionada a disponer de un proyecto Supabase de stagin
 - PostgreSQL 17.12/pgTAP: build, inicio, inicialización, diagnóstico y seis suites PASS.
 - Limpieza del contenedor: PASS.
 
-## 8. Checklist de cierre de Stage 6
+## 8. Alcance cerrado y seguimiento post-cierre
 
 - [x] Reconstrucción PostgreSQL 17.12 en CI aislado.
 - [x] Diagnóstico de 19 tablas, 61 políticas RLS y 19 triggers.
-- [x] Seis suites pgTAP: 159/159 en CI #284.
-- [x] Python: 192 pruebas y 28 subpruebas en CI #284.
+- [x] Seis suites pgTAP: 159/159 en CI #286/#287.
+- [x] Python: 192 pruebas y 28 subpruebas en CI #286/#287.
 - [x] Construcción de las imágenes Docker de producción y pruebas.
 - [x] Migraciones de privilegios predeterminados de funciones y tablas, validadas en CI.
 - [x] Revocación de acceso de `PUBLIC`/`anon` a secuencias y eliminación de privilegios predeterminados de tablas para `PUBLIC`, `anon` y `authenticated`, validadas en CI.
@@ -166,8 +170,9 @@ La regeneración queda condicionada a disponer de un proyecto Supabase de stagin
 - [ ] Probar invitaciones por correo, activación y recuperación con Supabase Auth real.
 - [ ] Reconfirmar Leaked Password Protection y configuración de Auth en staging.
 - [ ] Revisar ACL efectivos/owners y drift en el proyecto de staging.
-- [ ] Aceptación documental final de Stage 6.
-- [ ] Fusión de PR #45, solo con autorización expresa.
+- [x] Cierre del alcance automatizable documentado y PR #45 fusionado.
+
+Los siguientes puntos son **seguimiento post-cierre** para aceptación previa a producción, no bloquean el cierre del alcance automatizable de Stage 6:
 
 ## 9. Límites y estado operativo
 
@@ -176,7 +181,7 @@ La regeneración queda condicionada a disponer de un proyecto Supabase de stagin
 - No se usó producción para pruebas ni para regenerar el snapshot.
 - La simulación local de Auth no sustituye una prueba de staging.
 - 159/159 no significa CRUD exhaustivo en todas las tablas ni certificación de seguridad.
-- PR #45 permanece abierto y en borrador; no está fusionado.
+- PR #45 fue fusionado el 01-DIC-2026. El cierre corresponde exclusivamente al alcance automatizable validado en CI; no certifica aceptación de Supabase staging ni preparación para producción.
 
 ## 10. Referencias
 
@@ -188,4 +193,4 @@ La regeneración queda condicionada a disponer de un proyecto Supabase de stagin
 
 ---
 
-**Conclusión:** el alcance automatizable de Stage 6 queda completado y validado en CI aislado: 159/159 comprobaciones pgTAP y 192 pruebas Python más 28 subpruebas, con CI de push y pull request exitosos para el mismo commit. La aceptación de Supabase real queda expresamente diferida porque no se creó staging: antes de producción comercial aún deben realizarse las pruebas funcionales de Auth/roles, comprobar ACL efectivos y protección de contraseñas filtradas, y regenerar/verificar el snapshot desde un entorno aislado. Ninguna migración de esta etapa se aplicó a producción. PR #45 continúa abierto y en borrador, pendiente de autorización específica para salir de draft y fusionarse.
+**Conclusión:** el alcance automatizable de Stage 6 queda completado y validado en CI aislado: 159/159 comprobaciones pgTAP y 192 pruebas Python más 28 subpruebas, con CI de push y pull request exitosos para el mismo commit. La aceptación de Supabase real queda expresamente diferida porque no se creó staging: antes de producción comercial aún deben realizarse las pruebas funcionales de Auth/roles, comprobar ACL efectivos y protección de contraseñas filtradas, y regenerar/verificar el snapshot desde un entorno aislado. Ninguna migración de esta etapa se aplicó a Supabase de producción. PR #45 fue fusionado el 01-DIC-2026; la aceptación real en staging sigue pendiente y debe completarse antes de producción comercial.
