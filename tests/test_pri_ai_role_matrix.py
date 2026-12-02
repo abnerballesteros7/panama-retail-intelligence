@@ -101,6 +101,7 @@ class FakeSupabase:
             }],
             "role_permissions": [],
             "permissions": [],
+            "user_supermarket_access": [],
         }
         if organization_role is not None:
             assigned = list(permissions or [])
@@ -116,6 +117,12 @@ class FakeSupabase:
                 "name": organization_role.title(),
                 "slug": organization_role,
             }]
+            if organization_role != "owner":
+                self.tables["user_supermarket_access"] = [{
+                    "user_id": USER_ID,
+                    "supermarket_id": 11,
+                    "is_active": True,
+                }]
             self.tables["role_permissions"] = [
                 {"role_id": role_id, "permission_id": index}
                 for index, _key in enumerate(assigned, start=1)
@@ -213,6 +220,52 @@ class PriAIRoleMatrixTests(unittest.TestCase):
                 with self.assertRaises(AuthorizationError):
                     require_super_admin(principal)
 
+    def test_operational_roles_do_not_receive_unassigned_branches(self):
+        supabase = FakeSupabase(
+            organization_role="manager",
+            role_id=61,
+            permissions=["sales.read"],
+        )
+        supabase.tables["Supermarkets"].append({
+            "id": 12,
+            "name": "Unassigned Branch",
+            "organization_id": 6,
+            "is_active": True,
+        })
+
+        principal = get_current_principal(supabase)
+
+        self.assertEqual(
+            [branch["id"] for branch in principal["branches"]],
+            [11],
+        )
+        self.assertTrue(has_permission(
+            principal, "sales.read", branch_id=11
+        ))
+        self.assertFalse(has_permission(
+            principal, "sales.read", branch_id=12
+        ))
+
+    def test_owner_receives_all_active_branches_in_its_organization(self):
+        supabase = FakeSupabase(
+            organization_role="owner",
+            role_id=60,
+            permissions=["sales.read"],
+        )
+        supabase.tables["Supermarkets"].append({
+            "id": 12,
+            "name": "Branch B",
+            "organization_id": 6,
+            "is_active": True,
+        })
+
+        principal = get_current_principal(supabase)
+
+        self.assertEqual(
+            [branch["id"] for branch in principal["branches"]],
+            [11, 12],
+        )
+
     def test_context_preserves_each_roles_effective_permission_set(self):
         for role_slug, role_id, assigned in ORG_ROLE_CASES:
             with self.subTest(role=role_slug):
@@ -305,6 +358,11 @@ class PriAIRoleMatrixTests(unittest.TestCase):
             "organization_id": 7,
             "role_id": 61,
             "user_id": USER_ID,
+            "is_active": True,
+        })
+        supabase.tables["user_supermarket_access"].append({
+            "user_id": USER_ID,
+            "supermarket_id": 12,
             "is_active": True,
         })
         supabase.tables["roles"].append({
