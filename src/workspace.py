@@ -16,7 +16,7 @@ from src.pri_ai_core.security import (
     AuthorizationError,
     get_current_principal,
 )
-from src.db_pagination import fetch_all_pages
+from src.db_pagination import PaginationLimitExceeded, fetch_all_pages
 from src.supabase_client import get_supabase_client
 
 
@@ -471,6 +471,12 @@ def show_workspace(role: str) -> None:
             end_date,
             page=page,
         )
+    except PaginationLimitExceeded as error:
+        st.warning(
+            "El volumen de datos supera el límite seguro de esta consulta. "
+            "No se mostrarán indicadores parciales. " + str(error)
+        )
+        return
     except Exception:
         st.error(
             "No se pudieron consultar algunos indicadores. "
