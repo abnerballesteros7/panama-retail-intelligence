@@ -1,6 +1,7 @@
 """Streamlit-level smoke tests for the isolated commercial demo."""
 from datetime import datetime
 from pathlib import Path
+from unittest.mock import Mock
 
 import pandas as pd
 from streamlit.testing.v1 import AppTest
@@ -31,6 +32,10 @@ def _demo_rows() -> pd.DataFrame:
 
 def test_commercial_demo_renders_dashboard_from_synthetic_data(monkeypatch):
     monkeypatch.setattr(commercial_demo, "load_demo_sales", _demo_rows)
+    line_chart = Mock(wraps=commercial_demo.st.line_chart)
+    bar_chart = Mock(wraps=commercial_demo.st.bar_chart)
+    monkeypatch.setattr(commercial_demo.st, "line_chart", line_chart)
+    monkeypatch.setattr(commercial_demo.st, "bar_chart", bar_chart)
 
     app = AppTest.from_file(
         str(Path(__file__).parent / "fixtures" / "commercial_demo_app.py")
@@ -43,8 +48,8 @@ def test_commercial_demo_renders_dashboard_from_synthetic_data(monkeypatch):
     assert "No representan a Super Carnes" in markdown
     assert len(app.date_input) == 1
     assert len(app.download_button) == 1
-    assert len(app.line_chart) == 1
-    assert len(app.bar_chart) == 2
+    assert line_chart.call_count == 1
+    assert bar_chart.call_count == 2
 
 
 def test_commercial_demo_fails_closed_when_synthetic_data_is_invalid(monkeypatch):
