@@ -469,7 +469,49 @@ def show_workspace(role: str) -> None:
     else:
         selected_branches = [branch_by_label[selected_label]]
     branch_ids = [int(item["id"]) for item in selected_branches]
-    perm    try:
+    permissions = _permissions_for_branches(principal, branch_ids)
+    pages = build_workspace_navigation(
+        role,
+        {str(branch_id): sorted(_permissions_for_branches(
+            principal, [branch_id]
+        )) for branch_id in branch_ids},
+        principal.get("permissions_by_organization", {}),
+    )
+
+    page = st.sidebar.radio(
+        "Navegación",
+        pages,
+        key=f"pri_workspace_navigation_{role}",
+        label_visibility="collapsed",
+    )
+
+    _render_header(role, organization_names)
+    selected_names = [str(item.get("name") or f"Sucursal {item['id']}") for item in selected_branches]
+    st.caption("Alcance: " + " · ".join(selected_names))
+
+    if page == "PRI AI":
+        from src.pri_ai import mostrar_pri_ai
+        mostrar_pri_ai()
+        return
+
+    start_date = date.today() - timedelta(days=29)
+    end_date = date.today()
+    if "sales.read" in permissions and page == "Inicio":
+        selected_range = st.date_input(
+            "Período de análisis",
+            value=(start_date, end_date),
+            key=f"pri_workspace_dates_{role}",
+            format="DD/MM/YYYY",
+        )
+        if isinstance(selected_range, (tuple, list)) and len(selected_range) == 2:
+            start_date, end_date = selected_range
+        elif isinstance(selected_range, (tuple, list)) and len(selected_range) == 1:
+            start_date = end_date = selected_range[0]
+        if start_date > end_date:
+            st.warning("La fecha inicial no puede ser posterior a la fecha final.")
+            return
+
+    try:
         home_data = _load_home_data(
             supabase,
             branch_ids,
@@ -489,43 +531,6 @@ def show_workspace(role: str) -> None:
     product_rows = home_data["product_rows"]
     inventory_rows = home_data["inventory_rows"]
     import_rows = home_data["import_rows"]
-
-y_rows(
-                supabase, "daily_sales",
-                "sale_date, quantity_sold, total_amount, supermarket_id",
-                branch_ids, start_date=start_date, end_date=end_date,
-                order_column="sale_date",
-            )
-        if "products.read" in permissions:
-            product_rows = _query_rows(
-                supabase, "products",
-                "name, sku, brand, category, is_active, supermarket_id",
-                branch_ids, order_column="name",
-            )
-        if "inventory.read" in permissions:
-            inventory_rows = _query_rows(
-                supabase, "inventory",
-                "product_id, stock_quantity, minimum_stock, updated_at, supermarket_id",
-                branch_ids, order_column="updated_at",
-            )
-        if "imports.read" in permissions:
-            import_rows = _query_rows(
-                supabase, "csv_imports",
-                "file_name, import_type, status, rows_processed, rows_failed, created_at, supermarket_id",
-                branch_ids, order_column="created_at",
-            )
-        if "prices.read" in permissions:
-            price_rows = _query_rows(
-                supabase, "price_history",
-                "product_id, price, recorded_at, source, supermarket_id",
-                branch_ids, order_column="recorded_at",
-            )
-    except Exception:
-        st.error(
-            "No se pudieron consultar algunos indicadores. "
-            "La sesión no obtuvo datos fuera de sus permisos."
-        )
-        return
 
     if page == "Inicio":
         _render_kpis(
