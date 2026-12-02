@@ -205,6 +205,26 @@ class UserEditRollbackTests(unittest.TestCase):
             for call in admin.calls
         ))
 
+    def test_restores_after_early_failure_when_no_new_branch_rows_exist(self):
+        from src.admin_user_management import restore_user_edit_state
+
+        admin = RecordingAdmin()
+        failures = restore_user_edit_state(
+            admin, "user-1", self.membership, self.profile,
+            self.branch_accesses, [],
+        )
+
+        self.assertEqual(failures, [])
+        self.assertFalse(any(
+            call["table"] == "user_supermarket_access"
+            and call["operation"] == "delete"
+            for call in admin.calls
+        ))
+        self.assertTrue(any(
+            call["table"] == "profiles" and call["operation"] == "update"
+            for call in admin.calls
+        ))
+
     def test_continues_restoration_and_reports_failures(self):
         from src.admin_user_management import restore_user_edit_state
 
