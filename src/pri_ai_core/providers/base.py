@@ -22,6 +22,7 @@ class ProviderToolCall:
 @dataclass(frozen=True)
 class ProviderUsage:
     """Normalized token counters reported by a provider for one model request."""
+
     provider: str
     model: str
     prompt_tokens: int | None = None
@@ -36,20 +37,31 @@ class ProviderUsage:
 
 
 def _reported_counter(metadata: Any, key: str) -> int | None:
-    value = metadata.get(key) if isinstance(metadata, Mapping) else getattr(metadata, key, None)
+    value = (
+        metadata.get(key)
+        if isinstance(metadata, Mapping)
+        else getattr(metadata, key, None)
+    )
     if isinstance(value, bool) or not isinstance(value, int) or value < 0:
         return None
     return value
 
 
-def normalize_usage_metadata(metadata: Any, *, provider: str, model: str) -> ProviderUsage | None:
+def normalize_usage_metadata(
+    metadata: Any,
+    *,
+    provider: str,
+    model: str,
+) -> ProviderUsage | None:
     """Normalize SDK usage fields; missing or invalid counters remain unknown."""
     if metadata is None:
         return None
     counters = {
         "prompt_tokens": _reported_counter(metadata, "prompt_token_count"),
         "output_tokens": _reported_counter(metadata, "candidates_token_count"),
-        "cached_input_tokens": _reported_counter(metadata, "cached_content_token_count"),
+        "cached_input_tokens": _reported_counter(
+            metadata, "cached_content_token_count"
+        ),
         "reasoning_tokens": _reported_counter(metadata, "thoughts_token_count"),
         "tool_input_tokens": _reported_counter(metadata, "tool_use_prompt_token_count"),
         "total_tokens": _reported_counter(metadata, "total_token_count"),
@@ -66,7 +78,9 @@ def summarize_usage(
     unknown_attempts: int = 0,
 ) -> dict[str, Any]:
     """Aggregate every provider round without treating missing usage as zero."""
-    if not isinstance(events, list) or any(not isinstance(item, ProviderUsage) for item in events):
+    if not isinstance(events, list) or any(
+        not isinstance(item, ProviderUsage) for item in events
+    ):
         raise TypeError("events solo puede contener ProviderUsage.")
     for count in (unknown_responses, unknown_attempts):
         if isinstance(count, bool) or not isinstance(count, int) or count < 0:
@@ -111,7 +125,9 @@ def summarize_usage(
         **totals,
         "field_coverage": coverage,
         "events": [event.to_dict() for event in events],
-        "billing_ready": status == "complete",
+        "usage_complete": status == "complete",
+        # Charging remains disabled until a priced, persisted ledger exists.
+        "billing_ready": False,
     }
 
 
