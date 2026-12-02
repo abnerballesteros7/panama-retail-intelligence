@@ -7,6 +7,9 @@ from .base import (
     ProviderRequest,
     ProviderResponse,
     ProviderToolCall,
+    ProviderUsage,
+    normalize_usage_metadata,
+    summarize_usage,
 )
 from .registry import (
     available_providers,
@@ -22,6 +25,9 @@ __all__ = [
     "ProviderRequest",
     "ProviderResponse",
     "ProviderToolCall",
+    "ProviderUsage",
+    "normalize_usage_metadata",
+    "summarize_usage",
     "available_providers",
     "create_provider",
     "normalize_provider_name",
