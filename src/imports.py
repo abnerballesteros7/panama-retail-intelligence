@@ -216,8 +216,7 @@ def validate_import_row(import_type: str, row: dict[str, Any]) -> dict[str, Any]
             raise ValueError("sale_date debe ser una fecha válida (YYYY-MM-DD).") from None
         return {
             "sku": sku,
-            "sale_date": sale_date.isoformat(),
-            "quantity_sold": str(_decimal(row["quantity_sold"], "quantity_sold")),
+            "sale_date": sale_date.isoformat(),            "quantity_sold": str(_decimal(row["quantity_sold"], "quantity_sold")),
             "total_amount": str(_decimal(row["total_amount"], "total_amount")),
         }
 
@@ -316,6 +315,7 @@ def _write_individual_sales(supabase, branch_id: int, records: list[dict],
             errors.append({
                 "row": ticket_rows[0]["row_number"],
                 "error": f"El ticket {external_id} contiene distintas fechas u horas de venta; no se importó.",
+                "rows_failed": len(ticket_rows),
             })
             continue
 
@@ -337,6 +337,7 @@ def _write_individual_sales(supabase, branch_id: int, records: list[dict],
             errors.append({
                 "row": ticket_rows[0]["row_number"],
                 "error": f"Ticket {external_id} no importado; SKU no encontrado en esta sucursal: {', '.join(sorted(set(missing_skus)))}.",
+                "rows_failed": len(ticket_rows),
             })
             continue
 
@@ -357,6 +358,7 @@ def _write_individual_sales(supabase, branch_id: int, records: list[dict],
                 errors.append({
                     "row": ticket_rows[0]["row_number"],
                     "error": f"Ticket {external_id} ya existe en esta sucursal; se omitió para evitar duplicados.",
+                    "rows_failed": len(ticket_rows),
                 })
                 continue
             processed += len(ticket_rows)
@@ -364,6 +366,7 @@ def _write_individual_sales(supabase, branch_id: int, records: list[dict],
             errors.append({
                 "row": ticket_rows[0]["row_number"],
                 "error": f"No se pudo guardar el ticket {external_id}; el ticket completo fue revertido.",
+                "rows_failed": len(ticket_rows),
             })
     return processed, errors
 
@@ -426,8 +429,7 @@ def _write_records(
         "inventory": "inventory",
         "prices": "price_history",
     }
-    if import_type == "individual_sales":
-        return _write_individual_sales(supabase, branch_id, records, product_by_sku)
+    if import_type == "individual_sales":        return _write_individual_sales(supabase, branch_id, records, product_by_sku)
     table = table_by_type[import_type]
     processed = 0
     errors: list[dict] = []
@@ -659,6 +661,15 @@ def _duplicate_import_result(existing: dict) -> dict:
     }
 
 
+def _failed_row_count(errors: list[dict]) -> int:
+    """Count rejected CSV rows, including every line of a rejected ticket."""
+    return sum(
+        max(1, int(item.get("rows_failed") or 1))
+        for item in errors
+        if isinstance(item, dict)
+    )
+
+
 def _execute_import(
     supabase, principal: dict, branch_id: int,
     file_name: str, import_type: str, valid: list[dict],
@@ -696,7 +707,6 @@ def _execute_import(
         existing = _find_import_by_hash(supabase, branch_id, import_type, file_hash)
         if existing:
             return _duplicate_import_result(existing)
-
     log_payload = {
         "supermarket_id": branch_id,
         "uploaded_by": principal.get("user_id"),
@@ -747,7 +757,7 @@ def _execute_import(
             import_id=int(import_id),
         )
         all_errors = (validation_errors + write_errors)[:100]
-        failed = len(validation_errors) + len(write_errors)
+        failed = _failed_row_count(validation_errors + write_errors)
         status = "completed" if processed > 0 or failed == 0 else "failed"
         (
             supabase.table("csv_imports")
@@ -896,8 +906,7 @@ def render_imports_page(supabase, principal: dict,
                                 ]
                                 if outside_rows:
                                     coverage_valid = False
-                                    st.error(
-                                        "Hay ventas fuera del período declarado. Filas CSV: "
+                                    st.error(                                        "Hay ventas fuera del período declarado. Filas CSV: "
                                         + ", ".join(str(number) for number in outside_rows[:10])
                                     )
                         elif provenance_supported:
