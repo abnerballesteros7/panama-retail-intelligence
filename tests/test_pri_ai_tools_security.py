@@ -52,6 +52,53 @@ class FakeQuery:
         return FakeResponse(self.rows)
 
 
+class FakePagedQuery:
+    def __init__(self, rows):
+        self.rows = list(rows)
+        self.filters = []
+        self.start = 0
+        self.end = None
+
+    def select(self, _columns):
+        return self
+
+    def eq(self, column, value):
+        self.filters.append(("eq", column, value))
+        return self
+
+    def in_(self, column, values):
+        self.filters.append(("in", column, set(values)))
+        return self
+
+    def order(self, _column):
+        return self
+
+    def range(self, start, end):
+        self.start, self.end = start, end
+        return self
+
+    def execute(self):
+        rows = list(self.rows)
+        for kind, column, value in self.filters:
+            if kind == "eq":
+                rows = [row for row in rows if row.get(column) == value]
+            else:
+                rows = [row for row in rows if row.get(column) in value]
+        if self.end is not None:
+            rows = rows[self.start:self.end + 1]
+        return FakeResponse(rows)
+
+
+class FakeRolePermissionSupabase:
+    def __init__(self, tables):
+        self.tables_data = tables
+        self.queried_tables = []
+
+    def table(self, name):
+        self.queried_tables.append(name)
+        return FakePagedQuery(self.tables_data.get(name, []))
+
+
 class FakeSupabase:
     def __init__(self, rows=None):
         self.rows = rows or []
@@ -124,6 +171,42 @@ class PriAIToolsSecurityTests(unittest.TestCase):
                 principal(),
             )
         self.assertEqual(supabase.tables, [])
+
+    def test_role_permissions_fetches_more_than_one_thousand_assignments(self):
+        permission_count = 1205
+        supabase = FakeRolePermissionSupabase({
+            "roles": [{
+                "id": 60,
+                "organization_id": 6,
+                "name": "Owner",
+                "slug": "owner",
+            }],
+            "role_permissions": [
+                {"role_id": 60, "permission_id": index}
+                for index in range(1, permission_count + 1)
+            ],
+            "permissions": [
+                {"id": index, "permission_key": f"module.{index}.read"}
+                for index in range(1, permission_count + 1)
+            ],
+        })
+
+        result = self.run_tool(
+            supabase,
+            "get_role_permissions",
+            {"role_slug": "owner"},
+            principal(),
+        )
+
+        role = result["result"]["roles"][0]
+        self.assertEqual(role["permission_count"], permission_count)
+        self.assertEqual(len(role["permissions"]), permission_count)
+        self.assertEqual(role["permissions"][0], "module.1.read")
+        self.assertEqual(role["permissions"][-1], "module.999.read")
+        self.assertEqual(
+            supabase.queried_tables,
+            ["roles", "role_permissions", "permissions"],
+        )
 
     def test_sales_query_requires_exact_branch_permission(self):
         with self.assertRaises(tools.AuthorizationError):
