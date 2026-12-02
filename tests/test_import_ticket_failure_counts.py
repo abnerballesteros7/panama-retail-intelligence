@@ -3,7 +3,11 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from src.imports import _failed_row_count, _write_individual_sales
+from src.imports import (
+    _failed_row_count,
+    _write_individual_sales,
+    validate_import_row,
+)
 
 
 class IndividualTicketFailureCountTests(unittest.TestCase):
@@ -66,6 +70,25 @@ class IndividualTicketFailureCountTests(unittest.TestCase):
         self.assertEqual(processed, 0)
         self.assertEqual(errors[0]["rows_failed"], 2)
         self.assertEqual(_failed_row_count(errors), 2)
+
+    def test_daily_sales_requires_unambiguous_iso_business_date(self):
+        valid = validate_import_row("daily_sales", {
+            "sku": "A-1",
+            "sale_date": "2026-12-01",
+            "quantity_sold": "1",
+            "total_amount": "2.00",
+        })
+        self.assertEqual(valid["sale_date"], "2026-12-01")
+
+        for ambiguous in ("01/12/2026", "12/01/2026", "2026/12/01", "2026-1-2"):
+            with self.subTest(value=ambiguous):
+                with self.assertRaisesRegex(ValueError, "YYYY-MM-DD"):
+                    validate_import_row("daily_sales", {
+                        "sku": "A-1",
+                        "sale_date": ambiguous,
+                        "quantity_sold": "1",
+                        "total_amount": "2.00",
+                    })
 
     def test_legacy_row_errors_still_count_as_one_each(self):
         self.assertEqual(
