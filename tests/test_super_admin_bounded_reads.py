@@ -101,7 +101,12 @@ class SuperAdminBoundedReadTests(unittest.TestCase):
                 for index in range(1, row_count + 1)
             ],
             "roles": [
-                {"id": index, "name": f"Role {index}", "slug": "employee"}
+                {
+                    "id": index,
+                    "organization_id": 7,
+                    "name": f"Role {index}",
+                    "slug": "employee",
+                }
                 for index in range(1, row_count + 1)
             ],
             "Supermarkets": [
