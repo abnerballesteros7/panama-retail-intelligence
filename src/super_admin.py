@@ -1977,48 +1977,37 @@ def mostrar_usuarios(supabase):
 
                         except Exception as error:
                             if nuevo_uid:
-                                # Revertir primero las relaciones y el perfil,
-                                # y finalmente eliminar la cuenta de Supabase Auth.
-                                limpiezas = (
-                                    (
-                                        "user_supermarket_access",
-                                        "user_id"
-                                    ),
-                                    (
-                                        "organization_members",
-                                        "user_id"
-                                    ),
-                                    (
-                                        "profiles",
-                                        "id"
-                                    )
+                                from src.user_access_requests import _rollback_invited_user
+
+                                rollback_failures = _rollback_invited_user(
+                                    admin, nuevo_uid
                                 )
-                                for tabla, columna in limpiezas:
-                                    try:
-                                        admin.table(tabla).delete().eq(
-                                            columna, nuevo_uid
-                                        ).execute()
-                                    except Exception as error_limpieza:
-                                        print(
-                                            f"PRI: no se pudo limpiar "
-                                            f"{tabla} para {nuevo_uid}: "
-                                            f"{error_limpieza}"
-                                        )
-
-                                try:
-                                    admin.auth.admin.delete_user(nuevo_uid)
-                                except Exception as error_auth:
-                                    print(
-                                        f"PRI: no se pudo eliminar la cuenta "
-                                        f"Auth {nuevo_uid}: {error_auth}"
+                                if rollback_failures:
+                                    mostrar_error(
+                                        error,
+                                        "La invitación falló y la reversión quedó "
+                                        "incompleta. Requiere revisión manual de: "
+                                        + ", ".join(rollback_failures)
+                                        + ". No reenvíes la invitación hasta verificar "
+                                        "Supabase Auth, el perfil y los accesos."
                                     )
-
-                            mostrar_error(
-                                error,
-                                "No se pudo completar la invitación. "
-                                "El sistema intentó revertir los registros creados. "
-                                "Antes de reenviar, verifica el estado de la cuenta."
-                            )
+                                else:
+                                    mostrar_error(
+                                        error,
+                                        "No se pudo completar la invitación. "
+                                        "La cuenta y sus relaciones se revirtieron. "
+                                        "Puedes revisar el error antes de intentar "
+                                        "una nueva invitación."
+                                    )
+                            else:
+                                mostrar_error(
+                                    error,
+                                    "No se pudo confirmar el resultado de la invitación. "
+                                    "El proveedor pudo haber enviado el correo aunque "
+                                    "no se recibiera el ID de Auth. Verifica primero "
+                                    "Supabase Auth y no reenvíes hasta confirmar que "
+                                    "no existe una cuenta para ese correo."
+                                )
 
         with tab_solicitudes:
             from src.user_access_requests import render_admin_access_requests
