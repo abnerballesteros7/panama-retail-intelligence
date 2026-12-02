@@ -31,21 +31,9 @@ Thumbs.db
 
 # Documentation and deployment-only assets
 README.md
-migrations/
-!migrations/
-migrations/*
-!migrations/20261201000000_harden_public_function_default_privileges.sql
-!migrations/20261201010000_atomic_access_request_claim.sql
-!migrations/20261201020000_safe_access_request_recovery.sql
-!migrations/20261201030000_revoke_anon_sequence_privileges.sql
-!migrations/20261201040000_harden_public_table_default_privileges.sql
-!migrations/20261201213000_operational_evidence_persistence.sql
-!migrations/20261201230000_atomic_operational_evidence_submission.sql
-!migrations/20261201233000_product_availability_evidence_persistence.sql
-!migrations/20261201235900_daily_sales_import_provenance.sql
-!migrations/20261202020000_intelligence_evaluation_artifact_persistence.sql
-!migrations/20261202030000_revoke_authenticated_identity_sequence_privileges.sql
 
+# Keep migration sources available to the PostgreSQL test image.
+# The Dockerfile copies only the migrations required by the test database.
 # Local logs and generated reports
 *.log
 reports/
