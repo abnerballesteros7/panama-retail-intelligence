@@ -354,6 +354,53 @@ def _render_organization(principal: dict) -> None:
     )
 
 
+def _load_home_data(
+    supabase,
+    branch_ids: list[int],
+    permissions: set[str],
+    start_date: date,
+    end_date: date,
+    *,
+    page: str,
+) -> dict[str, list[dict]]:
+    """Load dashboard KPIs only on Inicio, avoiding duplicate page queries."""
+    data = {
+        "sales_rows": [],
+        "product_rows": [],
+        "inventory_rows": [],
+        "import_rows": [],
+    }
+    if page != "Inicio":
+        return data
+
+    if "sales.read" in permissions:
+        data["sales_rows"] = _query_rows(
+            supabase, "daily_sales",
+            "sale_date, quantity_sold, total_amount, supermarket_id",
+            branch_ids, start_date=start_date, end_date=end_date,
+            order_column="sale_date",
+        )
+    if "products.read" in permissions:
+        data["product_rows"] = _query_rows(
+            supabase, "products",
+            "name, sku, brand, category, is_active, supermarket_id",
+            branch_ids, order_column="name",
+        )
+    if "inventory.read" in permissions:
+        data["inventory_rows"] = _query_rows(
+            supabase, "inventory",
+            "product_id, stock_quantity, minimum_stock, updated_at, supermarket_id",
+            branch_ids, order_column="updated_at",
+        )
+    if "imports.read" in permissions:
+        data["import_rows"] = _query_rows(
+            supabase, "csv_imports",
+            "file_name, import_type, status, rows_processed, rows_failed, created_at, supermarket_id",
+            branch_ids, order_column="created_at",
+        )
+    return data
+
+
 def show_workspace(role: str) -> None:
     """Render the authenticated, permission-aware customer workspace."""
     role = str(role or "").strip().lower()
@@ -422,57 +469,28 @@ def show_workspace(role: str) -> None:
     else:
         selected_branches = [branch_by_label[selected_label]]
     branch_ids = [int(item["id"]) for item in selected_branches]
-    permissions = _permissions_for_branches(principal, branch_ids)
-    pages = build_workspace_navigation(
-        role,
-        {str(branch_id): sorted(_permissions_for_branches(
-            principal, [branch_id]
-        )) for branch_id in branch_ids},
-        principal.get("permissions_by_organization", {}),
-    )
-
-    page = st.sidebar.radio(
-        "Navegación",
-        pages,
-        key=f"pri_workspace_navigation_{role}",
-        label_visibility="collapsed",
-    )
-
-    _render_header(role, organization_names)
-    selected_names = [str(item.get("name") or f"Sucursal {item['id']}") for item in selected_branches]
-    st.caption("Alcance: " + " · ".join(selected_names))
-
-    if page == "PRI AI":
-        from src.pri_ai import mostrar_pri_ai
-        mostrar_pri_ai()
+    perm    try:
+        home_data = _load_home_data(
+            supabase,
+            branch_ids,
+            permissions,
+            start_date,
+            end_date,
+            page=page,
+        )
+    except Exception:
+        st.error(
+            "No se pudieron consultar algunos indicadores. "
+            "La sesión no obtuvo datos fuera de sus permisos."
+        )
         return
 
-    start_date = date.today() - timedelta(days=29)
-    end_date = date.today()
-    if "sales.read" in permissions and page == "Inicio":
-        selected_range = st.date_input(
-            "Período de análisis",
-            value=(start_date, end_date),
-            key=f"pri_workspace_dates_{role}",
-            format="DD/MM/YYYY",
-        )
-        if isinstance(selected_range, (tuple, list)) and len(selected_range) == 2:
-            start_date, end_date = selected_range
-        elif isinstance(selected_range, (tuple, list)) and len(selected_range) == 1:
-            start_date = end_date = selected_range[0]
-        if start_date > end_date:
-            st.warning("La fecha inicial no puede ser posterior a la fecha final.")
-            return
+    sales_rows = home_data["sales_rows"]
+    product_rows = home_data["product_rows"]
+    inventory_rows = home_data["inventory_rows"]
+    import_rows = home_data["import_rows"]
 
-    sales_rows: list[dict] = []
-    product_rows: list[dict] = []
-    inventory_rows: list[dict] = []
-    import_rows: list[dict] = []
-    price_rows: list[dict] = []
-
-    try:
-        if "sales.read" in permissions and page == "Inicio":
-            sales_rows = _query_rows(
+y_rows(
                 supabase, "daily_sales",
                 "sale_date, quantity_sold, total_amount, supermarket_id",
                 branch_ids, start_date=start_date, end_date=end_date,
