@@ -11,11 +11,11 @@ Capturar los contadores reales de tokens reportados por el proveedor en cada lla
 
 - Se añade el contrato neutral `ProviderUsage` con proveedor, modelo, tokens de entrada, salida, caché, razonamiento, entrada de herramientas y total.
 - El adaptador Gemini normaliza `usage_metadata` del SDK `google-genai` y lo adjunta tanto a respuestas de texto como a respuestas que solicitan herramientas.
-- Los campos ausentes, negativos, booleanos o mal tipados permanecen desconocidos; nunca se convierten en cero.
+- Los campos ausentes, negativos, booleanos o mal tipados permanecen desconocidos; nunca se convierten en cero. Los contadores opcionales conservan su propia cobertura.
 - El orquestador acumula cada respuesta del proveedor durante el ciclo de herramientas y durante el fallback de modelo.
 - Si una llamada falla después de entrar al adaptador, se registra un intento de uso desconocido. Si una respuesta exitosa no trae métricas, se registra como respuesta sin uso reportado.
 - La respuesta completada de PRI AI incluye un resumen agregado, desglose por llamada, cobertura de campos y estado `complete`, `partial`, `unknown` o `unavailable`.
-- `billing_ready` solo es verdadero cuando todas las llamadas observadas tienen los contadores obligatorios (entrada, salida y total) y no existen intentos/respuestas sin uso reportado.
+- `usage_complete` solo es verdadero cuando todas las llamadas observadas tienen los contadores obligatorios (entrada, salida y total) y no existen intentos/respuestas sin uso reportado. `billing_ready` permanece siempre falso: todavía no hay tarifas, ledger persistente ni mecanismo de cobro.
 
 ## Límites
 
