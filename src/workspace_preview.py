@@ -91,7 +91,12 @@ def preview_permissions(role: str) -> set[str]:
 
 
 def preview_navigation(role: str) -> list[str]:
-    """Build the same permission-driven page list used by the live workspace."""
+    """Build the core illustrative pages for the selected preview role.
+
+    This intentionally simplified demo does not mirror every live workspace
+    module; the authenticated workspace derives its complete navigation from
+    Security Engine permissions.
+    """
     permissions = preview_permissions(role)
     pages = ["Inicio"]
     pages.extend(
@@ -222,8 +227,9 @@ def show_workspace_preview() -> None:
     )
     st.title("Vista previa del Workspace")
     st.caption(
-        "Explora cómo cambia el espacio de trabajo según el rol asignado "
-        "a cada usuario de una organización."
+        "Explora una demostración de los módulos principales según el rol "
+        "asignado. La navegación completa del Workspace real depende de los "
+        "permisos efectivos de cada cuenta."
     )
 
     left, right = st.columns([1, 2], gap="small")
