@@ -7,6 +7,7 @@ import pandas as pd
 
 from src.imports import (
     _execute_import,
+    _import_status,
     _load_products,
     _write_records,
     _write_individual_sales,
@@ -18,6 +19,14 @@ from src.imports import (
     validate_dataframe,
     validate_import_row,
 )
+
+
+class ImportStatusTests(unittest.TestCase):
+    def test_import_status_distinguishes_complete_partial_and_failed(self):
+        self.assertEqual(_import_status(5, 0), "completed")
+        self.assertEqual(_import_status(5, 2), "partial")
+        self.assertEqual(_import_status(0, 2), "failed")
+        self.assertEqual(_import_status(0, 0), "completed")
 
 
 class ProductSkuResolutionTests(unittest.TestCase):
