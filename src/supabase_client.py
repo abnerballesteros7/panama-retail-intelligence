@@ -24,9 +24,11 @@ def get_supabase_admin_client():
     from src.auth import validate_session
 
     supabase = get_supabase_client()
+    session_valid = validate_session(supabase)
+    # validate_session refreshes the cached profile from Supabase; read it only after.
     profile = st.session_state.get("profile") or {}
     if (
-        not validate_session(supabase)
+        not session_valid
         or str(profile.get("role") or "").strip().lower() != "super_admin"
         or profile.get("is_active") is not True
     ):
