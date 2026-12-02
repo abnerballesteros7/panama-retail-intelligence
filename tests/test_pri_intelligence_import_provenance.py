@@ -204,9 +204,11 @@ class DailySalesImportProvenanceTests(unittest.TestCase):
         self.assertIn("import_contains_rejected_rows", result["reason_codes"])
 
     def test_non_completed_import_is_unavailable(self):
-        result = self._load(base_data(status="processing"))
-        self.assertEqual(result["status"], "unavailable")
-        self.assertFalse(result["forecast_eligible"])
+        for import_status in ("processing", "partial", "failed"):
+            with self.subTest(import_status=import_status):
+                result = self._load(base_data(status=import_status))
+                self.assertEqual(result["status"], "unavailable")
+                self.assertFalse(result["forecast_eligible"])
 
     def test_observation_count_must_match_import_counter(self):
         result = self._load(base_data(rows_processed=2))
