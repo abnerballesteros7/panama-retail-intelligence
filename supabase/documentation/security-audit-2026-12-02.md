@@ -66,9 +66,13 @@ La PR #89 se fusionó. El workspace evita cargar los datasets de KPIs en página
 
 ## 4. Evidencia de evaluación PRI AI
 
-`public.intelligence_evaluation_artifacts` existe con RLS y permisos de lectura restringidos; la escritura queda reservada a `service_role`. No se debe exponer esa clave a Streamlit ni al navegador.
+`public.intelligence_evaluation_artifacts` existe con RLS, lectura por la capacidad autenticada `read_forecast_evaluation_artifacts` y escritura mediante el RPC público `persist_intelligence_evaluation_artifact` (`SECURITY INVOKER`). El wrapper delega en `private.persist_intelligence_evaluation_artifact` (`SECURITY DEFINER`, propietario `postgres`, `search_path` vacío). Los usuarios autenticados no tienen INSERT/UPDATE/DELETE directo sobre la tabla.
 
-La tabla no contiene todavía artefactos operativos integrados al pipeline. La persistencia del esquema no significa que exista evaluación comercial ni que los pronósticos estén habilitados para decisiones de compra.
+El escritor privado exige `auth.uid()`, excluye Super Admin del contexto de datos de clientes, vuelve a comprobar acceso a sucursal y `intelligence.evaluations.write`, deriva organización y actor desde la base de datos, verifica que el producto pertenezca a la sucursal y valida el contrato, las métricas y la procedencia. La huella única por sucursal hace idempotentes los reintentos; un contenido distinto con la misma huella se rechaza. El trigger append-only también impide modificaciones mediante `service_role`.
+
+La asignación de escritura corresponde a Owner, Manager y Analyst; Employee no la recibe. El adaptador `src/pri_intelligence/persistence.py` usa exclusivamente el cliente Supabase autenticado y no crea ni acepta un cliente `service_role`. El pipeline `run_and_persist_calendar_assortment_forecast` ya integra el adaptador, pero exige `allow_experimental_persistence=True`; el valor predeterminado es denegar la escritura. La capacidad de PRI AI Core sigue siendo de solo lectura: Gemini no recibe herramienta de escritura.
+
+**Límites actuales:** no hay artefactos operativos de un supermercado en la tabla alojada; la ruta integrada no está conectada a una pantalla de Streamlit ni a un job programado. Las evaluaciones siguen siendo experimentales, los identificadores de ejecución declarados por el caller no son una atestación independiente y una huella no autentica el POS/ERP. No habilitar pronósticos para decisiones de compra o reposición.
 
 ## 5. Datos disponibles para aceptación
 
@@ -85,6 +89,10 @@ La CI ejecuta Python, construye el contenedor de aplicación y reconstruye Postg
 - PR #93: migración de índices de las 17 claves foráneas y prueba de regresión.
 - PR #94: ampliación de pruebas de seguridad del RPC y corrección de documentación de evaluación.
 - PR #96: traslado de la implementación privilegiada del RPC a `private`, wrapper público `SECURITY INVOKER`, actualización del Dockerfile de pruebas y pgTAP.
+- PR #104: escritor autenticado de artefactos de evaluación, RPC público `SECURITY INVOKER`, implementación privada con comprobación de tenant/permisos, idempotencia y pgTAP.
+- PR #106: integración del adaptador de persistencia en el pipeline condicionado por evidencia y capacidad de lectura de artefactos para PRI AI Core; la persistencia experimental requiere opt-in explícito.
+- PR #128: endurecimiento de persistencia experimental con denegación por defecto.
+- PR #140: defensa en profundidad del Centro de Control Super Admin, del buzón de solicitudes y de las aprobaciones antes de cualquier lectura/escritura privilegiada; elimina el cliente `service_role` cacheado al cerrar o invalidar sesión.
 - Se aplicaron a Supabase las migraciones de índices y refactor RPC. La migración de índices se verificó con 0 FK sin cobertura; el RPC se probó con una transacción revertida.
 - No se eliminaron cuentas Auth ni se alteraron datos operativos de clientes.
 
@@ -96,9 +104,9 @@ La CI ejecuta Python, construye el contenedor de aplicación y reconstruye Postg
 4. Completar pruebas CRUD/RLS por tabla, rol y operación con identidades aisladas.
 5. Completar aceptación funcional E2E del workspace y flujos de escritura/importación con datos sintéticos representativos y luego datos autorizados de un piloto.
 6. Implementar agregaciones SQL y paginación visible para historiales grandes sin truncamiento silencioso.
-7. Integrar el escritor seguro de artefactos de evaluación con el pipeline y la interfaz; probar aislamiento e inmutabilidad.
+7. Completar la activación del escritor de artefactos desde una UI o job autorizado; probar el flujo con sesiones independientes y datos sintéticos representativos, manteniendo el opt-in experimental desactivado por defecto.
 8. No habilitar pronósticos comerciales hasta demostrar autenticidad POS/ERP, cobertura histórica y evaluación temporal reproducible.
 9. Configurar correo de producción, monitoreo, copias de seguridad, restauración, retención y respuesta a incidentes.
 10. Completar preparación y validación de infraestructura de producción.
 
-**Conclusión:** se cerraron los hallazgos corregibles de índices de FK y exposición del RPC público SECURITY DEFINER, y se mejoró la carga del workspace. La auditoría global y la aceptación comercial siguen abiertas; PRI no debe declararse todavía listo para producción.
+**Conclusión:** se cerraron los hallazgos corregibles de índices de FK y exposición del RPC público SECURITY DEFINER, se reforzó el límite del cliente `service_role` y se integró una ruta experimental autenticada de persistencia de evaluaciones. Permanecen pendientes los controles del proveedor, la reconciliación de cuentas Auth, la matriz CRUD/RLS completa, la aceptación E2E con sesiones independientes, la activación real del flujo de evaluación y el piloto POS/ERP. La auditoría global y la aceptación comercial siguen abiertas; PRI no debe declararse todavía listo para producción.
