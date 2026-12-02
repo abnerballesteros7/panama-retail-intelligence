@@ -25,6 +25,7 @@ ROLE_TITLES = {
     "manager": "Panel de administración operativa",
     "analyst": "Panel de análisis empresarial",
     "employee": "Panel de operaciones",
+    "workspace": "Espacio de trabajo de organización",
 }
 
 ROLE_DESCRIPTIONS = {
@@ -32,6 +33,7 @@ ROLE_DESCRIPTIONS = {
     "manager": "Supervisa la operación diaria de las sucursales que tienes asignadas.",
     "analyst": "Explora el rendimiento comercial y los indicadores disponibles.",
     "employee": "Consulta la información operativa disponible para tu sucursal.",
+    "workspace": "Consulta la información y las herramientas autorizadas para tus organizaciones.",
 }
 
 PAGE_PERMISSIONS = {
@@ -131,6 +133,40 @@ def _query_rows(supabase, table: str, columns: str, branch_ids: list[int],
     if order_column:
         query = query.order(order_column, desc=True)
     return fetch_all_pages(query, page_size=1000)
+
+
+def _role_for_scope(
+    principal: dict,
+    selected_branches: list[dict] | None = None,
+) -> str:
+    """Resolve the organization role for the currently visible workspace scope.
+
+    The profile role is a platform identity (usually employee for tenant
+    accounts). Organization roles must come from verified active memberships.
+    When the selected scope spans organizations with different roles, use a
+    neutral workspace label instead of displaying a misleading single role.
+    """
+    if selected_branches is None:
+        organization_ids = {
+            item.get("id")
+            for item in principal.get("organizations", [])
+            if isinstance(item, dict)
+        }
+    else:
+        organization_ids = {
+            item.get("organization_id")
+            for item in selected_branches
+            if isinstance(item, dict)
+        }
+
+    role_slugs = {
+        item.get("role_slug")
+        for item in principal.get("organization_roles", [])
+        if isinstance(item, dict)
+        and item.get("organization_id") in organization_ids
+        and item.get("role_slug") in {"owner", "manager", "analyst", "employee"}
+    }
+    return next(iter(role_slugs)) if len(role_slugs) == 1 else "workspace"
 
 
 def _permissions_for_branches(principal: dict, branch_ids: list[int]) -> set[str]:
@@ -392,10 +428,13 @@ def show_workspace(role: str) -> None:
     }
 
     st.sidebar.caption("PRI WORKSPACE")
-    st.sidebar.caption(f"Rol: {role.title()}")
 
     if not branches:
-        _render_header(role, organization_names)
+        workspace_role = _role_for_scope(principal)
+        st.sidebar.caption(
+            f"Rol en la organización: {ROLE_TITLES[workspace_role].replace('Panel de ', '')}"
+        )
+        _render_header(workspace_role, organization_names)
         st.info(
             "Tu cuenta está activa, pero todavía no tiene sucursales activas "
             "visibles para la operación. Contacta al Super Admin."
@@ -421,6 +460,10 @@ def show_workspace(role: str) -> None:
         selected_branches = branches
     else:
         selected_branches = [branch_by_label[selected_label]]
+    workspace_role = _role_for_scope(principal, selected_branches)
+    st.sidebar.caption(
+        f"Rol en la organización: {ROLE_TITLES[workspace_role].replace('Panel de ', '')}"
+    )
     branch_ids = [int(item["id"]) for item in selected_branches]
     permissions = _permissions_for_branches(principal, branch_ids)
     pages = build_workspace_navigation(
@@ -438,7 +481,7 @@ def show_workspace(role: str) -> None:
         label_visibility="collapsed",
     )
 
-    _render_header(role, organization_names)
+    _render_header(workspace_role, organization_names)
     selected_names = [str(item.get("name") or f"Sucursal {item['id']}") for item in selected_branches]
     st.caption("Alcance: " + " · ".join(selected_names))
 
