@@ -718,6 +718,17 @@ def _failed_row_count(errors: list[dict]) -> int:
     )
 
 
+def _import_status(processed: int, failed: int) -> str:
+    """Classify a finished import without treating mixed results as full success."""
+    if processed > 0 and failed > 0:
+        return "partial"
+    if processed > 0:
+        return "completed"
+    if failed > 0:
+        return "failed"
+    return "completed"
+
+
 def _execute_import(
     supabase, principal: dict, branch_id: int,
     file_name: str, import_type: str, valid: list[dict],
@@ -808,7 +819,7 @@ def _execute_import(
         )
         all_errors = (validation_errors + write_errors)[:100]
         failed = _failed_row_count(validation_errors + write_errors)
-        status = "completed" if processed > 0 or failed == 0 else "failed"
+        status = _import_status(processed, failed)
         (
             supabase.table("csv_imports")
             .update({
@@ -834,13 +845,16 @@ def _execute_import(
                          "Revisa la conexión, los permisos y vuelve a intentarlo.",
             }]
         )[:100]
+        recovery_failed = max(0, len(valid) - processed + len(validation_errors))
+        if processed == 0 and recovery_failed == 0:
+            recovery_failed = 1
         try:
             (
                 supabase.table("csv_imports")
                 .update({
-                    "status": "failed",
+                    "status": _import_status(processed, recovery_failed),
                     "rows_processed": processed,
-                    "rows_failed": max(1, len(valid) - processed + len(validation_errors)),
+                    "rows_failed": recovery_failed,
                     "error_details": failure_details,
                 })
                 .eq("id", int(import_id))
@@ -1007,7 +1021,12 @@ def render_imports_page(supabase, principal: dict,
                                 )
                             elif result["status"] == "completed":
                                 st.success(
-                                    f"Importación #{result['import_id']}: "
+                                    f"Importación #{result['import_id']} completada: "
+                                    f"{result['processed']:,} filas guardadas sin errores."
+                                )
+                            elif result["status"] == "partial":
+                                st.warning(
+                                    f"Importación #{result['import_id']} parcial: "
                                     f"{result['processed']:,} filas guardadas y "
                                     f"{result['failed']:,} con errores."
                                 )
@@ -1052,7 +1071,7 @@ def render_imports_page(supabase, principal: dict,
         "Tipo": IMPORT_TYPES.get(item.get("import_type"), {}).get(
             "label", item.get("import_type")
         ),
-        "Estado": item.get("status"),
+        "Estado": {"pending": "Pendiente", "processing": "Procesando", "completed": "Completada", "partial": "Parcial", "failed": "Fallida"}.get(item.get("status"), item.get("status")),
         "Filas guardadas": item.get("rows_processed", 0),
         "Filas con error": item.get("rows_failed", 0),
         "Período declarado": (

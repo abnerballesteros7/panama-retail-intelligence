@@ -24,6 +24,7 @@ COPY migrations/20261202004606_revoke_authenticated_identity_sequence_privileges
 COPY migrations/20261202014311_index_all_public_foreign_keys.sql /docker-entrypoint-initdb.d/zzzzz-index-all-public-foreign-keys.sql
 COPY migrations/20261202015210_private_daily_sales_import_rpc.sql /docker-entrypoint-initdb.d/zzzzzz-private-daily-sales-import-rpc.sql
 COPY migrations/20261202035100_intelligence_evaluation_artifact_write_rpc.sql /docker-entrypoint-initdb.d/zzzzzzz-intelligence-evaluation-artifact-write-rpc.sql
+COPY migrations/20261202042320_csv_import_partial_status.sql /docker-entrypoint-initdb.d/zzzzzzzz-csv-import-partial-status.sql
 
 COPY tests/database/001_schema_smoke.sql /tests/001_schema_smoke.sql
 COPY tests/database/002_multi_tenant_isolation.sql /tests/002_multi_tenant_isolation.sql
@@ -41,3 +42,4 @@ COPY tests/database/35_authenticated_identity_sequence_privileges.sql /tests/35_
 COPY tests/database/36_inventory_movement_ledger.sql /tests/36_inventory_movement_ledger.sql
 COPY tests/database/36_public_foreign_key_indexes.sql /tests/37_public_foreign_key_indexes.sql
 COPY tests/database/38_intelligence_evaluation_artifact_write_rpc.sql /tests/38_intelligence_evaluation_artifact_write_rpc.sql
+COPY tests/database/39_csv_import_partial_status.sql /tests/39_csv_import_partial_status.sql

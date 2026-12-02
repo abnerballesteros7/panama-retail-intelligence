@@ -1049,7 +1049,7 @@ CREATE TABLE public.csv_imports (
     file_hash text,
     CONSTRAINT csv_imports_file_hash_sha256_check CHECK (((file_hash IS NULL) OR (file_hash ~ '^[0-9a-f]{64}$'::text))),
     CONSTRAINT csv_imports_import_type_check CHECK ((import_type = ANY (ARRAY['products'::text, 'individual_sales'::text, 'daily_sales'::text, 'inventory'::text, 'prices'::text]))),
-    CONSTRAINT csv_imports_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'processing'::text, 'completed'::text, 'failed'::text])))
+    CONSTRAINT csv_imports_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'processing'::text, 'completed'::text, 'partial'::text, 'failed'::text])))
 );
 ALTER TABLE ONLY public.csv_imports ALTER COLUMN id SET (pg_attver=1124392608);
 ALTER TABLE ONLY public.csv_imports ALTER COLUMN supermarket_id SET (pg_attver=1124392608);
