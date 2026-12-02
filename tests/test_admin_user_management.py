@@ -109,9 +109,6 @@ class AccountDeletionBlockersTests(unittest.TestCase):
         self.assertEqual(len(blockers), 3)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 class RecordingQuery:
     def __init__(self, admin, table):
         self.admin = admin
@@ -228,3 +225,6 @@ class UserEditRollbackTests(unittest.TestCase):
         ))
         self.assertEqual(len(admin.calls), 5)
 
+
+if __name__ == "__main__":
+    unittest.main()
