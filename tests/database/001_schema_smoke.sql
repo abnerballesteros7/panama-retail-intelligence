@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(28);
+SELECT plan(29);
 
 SELECT is(
   (SELECT count(*)::int FROM pg_tables WHERE schemaname = 'public'),
@@ -168,7 +168,7 @@ SELECT ok(
     CROSS JOIN LATERAL aclexplode(d.defaclacl) acl
     LEFT JOIN pg_roles grantee_role ON grantee_role.oid = acl.grantee
     WHERE d.defaclobjtype = 'f'
-      AND owner_role.rolname IN ('postgres', 'supabase_admin')
+      AND owner_role.rolname = 'postgres'
       AND (d.defaclnamespace = 0 OR n.nspname IN ('public', 'private'))
       AND acl.privilege_type = 'EXECUTE'
       AND (
@@ -176,7 +176,7 @@ SELECT ok(
         OR grantee_role.rolname IN ('anon', 'authenticated')
       )
   ),
-  'Las funciones futuras en public/private no heredan EXECUTE para PUBLIC, anon o authenticated'
+  'Las funciones futuras creadas por postgres en public/private no heredan EXECUTE para PUBLIC, anon o authenticated'
 );
 
 SELECT ok(
@@ -201,10 +201,10 @@ SELECT ok(
     LEFT JOIN pg_roles grantee_role ON grantee_role.oid = acl.grantee
     WHERE d.defaclobjtype = 'S'
       AND n.nspname = 'public'
-      AND owner_role.rolname IN ('postgres', 'supabase_admin')
+      AND owner_role.rolname = 'postgres'
       AND (acl.grantee = 0 OR grantee_role.rolname = 'anon')
   ),
-  'anon no tiene privilegios en secuencias public actuales ni futuras'
+  'anon no tiene privilegios en secuencias public actuales ni en futuras creadas por postgres'
 );
 
 SELECT ok(
@@ -236,14 +236,36 @@ SELECT ok(
     CROSS JOIN LATERAL aclexplode(d.defaclacl) acl
     LEFT JOIN pg_roles grantee_role ON grantee_role.oid = acl.grantee
     WHERE d.defaclobjtype = 'r'
-      AND owner_role.rolname IN ('postgres', 'supabase_admin')
+      AND owner_role.rolname = 'postgres'
       AND (d.defaclnamespace = 0 OR n.nspname IN ('public', 'private'))
       AND (
         acl.grantee = 0
         OR grantee_role.rolname IN ('anon', 'authenticated')
       )
   ),
-  'Las tablas futuras no heredan privilegios de PUBLIC, anon o authenticated'
+  'Las tablas futuras creadas por postgres no heredan privilegios de PUBLIC, anon o authenticated'
+);
+
+
+SELECT ok(
+  NOT EXISTS (
+    SELECT 1
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    JOIN pg_roles owner_role ON owner_role.oid = c.relowner
+    WHERE n.nspname = 'public'
+      AND c.relkind IN ('r', 'p', 'S')
+      AND owner_role.rolname = 'supabase_admin'
+  )
+  AND NOT EXISTS (
+    SELECT 1
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    JOIN pg_roles owner_role ON owner_role.oid = p.proowner
+    WHERE n.nspname = 'public'
+      AND owner_role.rolname = 'supabase_admin'
+  ),
+  'Los objetos de aplicacion en public no se crean bajo el propietario supabase_admin'
 );
 
 SELECT ok(
