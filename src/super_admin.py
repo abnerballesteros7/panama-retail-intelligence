@@ -54,7 +54,11 @@ def mostrar_error(error, contexto=""):
     st.error(f"{contexto}: {error}" if contexto else str(error))
 
 
-def consultar_tabla(supabase, tabla, columnas="id, role, is_active"):
+def consultar_tabla(
+    supabase,
+    tabla,
+    columnas="id, full_name, role, is_active, supermarket_id",
+):
     """Read a bounded, deterministic table snapshot for platform metrics."""
     consulta = supabase.table(tabla).select(columnas).order("id")
     return fetch_all_pages(consulta, page_size=1000)
