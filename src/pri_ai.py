@@ -247,7 +247,7 @@ def _render_chat(context, supabase):
     quota_wait = _gemini_quota_wait_seconds()
     status_label = (
         "CONFIGURACIÓN PENDIENTE" if not api_key
-        else "DATOS PROTEGIDOS" if data_processing_tier != "paid"
+        else "DATOS PROTEGIDOS" if data_processing_tier != "standard_paid"
         else "CUOTA EN ESPERA" if quota_wait > 0
         else "GEMINI CONECTADO"
     )
@@ -281,14 +281,14 @@ def _render_chat(context, supabase):
         )
         return
 
-    if data_processing_tier != "paid":
+    if data_processing_tier != "standard_paid":
         st.warning(
             "PRI AI está pausado para proteger los datos comerciales. "
             "Antes de enviar información de una organización a Gemini, el "
             "administrador debe confirmar que el proyecto utiliza el nivel "
             "pagado y sus condiciones de tratamiento de datos. El nivel "
             "gratuito puede utilizar el contenido para mejorar productos de Google. "
-            "Configura PRI_AI_DATA_PROCESSING_TIER = \"paid\" únicamente "
+            "Configura PRI_AI_DATA_PROCESSING_TIER = \"standard_paid\" únicamente "
             "después de verificarlo en Google AI Studio."
         )
         return
