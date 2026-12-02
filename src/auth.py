@@ -1,6 +1,7 @@
 import streamlit as st
 
 from src.supabase_client import get_supabase_client
+from src.db_pagination import fetch_all_pages
 
 
 VALID_PLATFORM_ROLES = {
@@ -87,14 +88,14 @@ def _load_authorized_profile(supabase, user_id):
         raise PermissionError("La cuenta tiene un rol de plataforma no válido.")
 
     if role != "super_admin":
-        memberships_response = (
+        memberships = fetch_all_pages(
             supabase.table("organization_members")
             .select("organization_id, role")
             .eq("user_id", str(user_id))
             .eq("is_active", True)
-            .execute()
+            .order("organization_id"),
+            page_size=1000,
         )
-        memberships = memberships_response.data or []
         organization_ids = sorted({
             row.get("organization_id")
             for row in memberships
@@ -119,15 +120,15 @@ def _load_authorized_profile(supabase, user_id):
                 "El rol del perfil no coincide con el rol de sus membresías."
             )
 
-        organizations_response = (
+        organizations = fetch_all_pages(
             supabase.table("organizations")
             .select("id, is_active")
             .in_("id", organization_ids)
-            .execute()
+            .order("id"),
+            page_size=1000,
         )
         active_organization_ids = {
-            row.get("id")
-            for row in (organizations_response.data or [])
+            row.get("id") for row in organizations
             if row.get("is_active") is True
         }
 
@@ -142,16 +143,17 @@ def _load_authorized_profile(supabase, user_id):
         # Los roles operativos deben conservar al menos una sucursal activa
         # asignada dentro de una de sus organizaciones activas.
         if role != "owner":
-            access_response = (
+            access_rows = fetch_all_pages(
                 supabase.table("user_supermarket_access")
                 .select("supermarket_id")
                 .eq("user_id", str(user_id))
                 .eq("is_active", True)
-                .execute()
+                .order("supermarket_id"),
+                page_size=1000,
             )
             supermarket_ids = sorted({
                 row.get("supermarket_id")
-                for row in (access_response.data or [])
+                for row in access_rows
                 if row.get("supermarket_id") is not None
             })
             if not supermarket_ids:
@@ -159,15 +161,16 @@ def _load_authorized_profile(supabase, user_id):
                     "La cuenta no tiene una sucursal activa asignada en PRI."
                 )
 
-            branches_response = (
+            branches = fetch_all_pages(
                 supabase.table("Supermarkets")
                 .select("id, organization_id, is_active")
                 .in_("id", supermarket_ids)
-                .execute()
+                .order("id"),
+                page_size=1000,
             )
             valid_branch_ids = {
                 row.get("id")
-                for row in (branches_response.data or [])
+                for row in branches
                 if row.get("is_active") is True
                 and row.get("organization_id") in active_organization_ids
             }

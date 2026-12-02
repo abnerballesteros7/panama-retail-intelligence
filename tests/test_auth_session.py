@@ -23,6 +23,9 @@ class FakeQuery:
         self.rows = rows
         self.filters = []
         self.single_result = False
+        self.start = 0
+        self.end = None
+        self.ranges = []
 
     def select(self, _columns):
         return self
@@ -33,6 +36,15 @@ class FakeQuery:
 
     def in_(self, column, values):
         self.filters.append(("in", column, list(values)))
+        return self
+
+    def order(self, _column):
+        return self
+
+    def range(self, start, end):
+        self.start = start
+        self.end = end
+        self.ranges.append((start, end))
         return self
 
     def single(self):
@@ -48,6 +60,8 @@ class FakeQuery:
                 rows = [row for row in rows if row.get(column) in value]
         if self.single_result:
             return FakeResponse(rows[0] if len(rows) == 1 else None)
+        if self.end is not None:
+            rows = rows[self.start:self.end + 1]
         return FakeResponse(rows)
 
 
@@ -75,10 +89,13 @@ class FakeSupabase:
         self.tables = tables
         self.auth = FakeAuth(user_id=user_id, raises=auth_raises)
         self.queried_tables = []
+        self.queries = {}
 
     def table(self, name):
         self.queried_tables.append(name)
-        return FakeQuery(self.tables.get(name, []))
+        query = FakeQuery(self.tables.get(name, []))
+        self.queries.setdefault(name, []).append(query)
+        return query
 
 
 def session_state(role="super_admin", active=True):
@@ -176,6 +193,72 @@ class PriAuthSessionTests(unittest.TestCase):
 
         self.assertIn("organization_members", supabase.queried_tables)
         self.assertIn("organizations", supabase.queried_tables)
+
+    def test_member_session_fetches_all_memberships_and_organizations(self):
+        tables = tables_for(role="employee")
+        organization_count = 1205
+        tables["organization_members"] = [
+            {
+                "user_id": USER_ID,
+                "organization_id": index,
+                "role": "employee",
+                "is_active": True,
+            }
+            for index in range(1, organization_count + 1)
+        ]
+        tables["organizations"] = [
+            {"id": index, "is_active": True}
+            for index in range(1, organization_count + 1)
+        ]
+        supabase = FakeSupabase(tables)
+        state = session_state(role="employee")
+
+        with patch("src.auth.st.session_state", state):
+            self.assertTrue(validate_session(supabase))
+
+        self.assertEqual(
+            supabase.queries["organization_members"][0].ranges,
+            [(0, 999), (1000, 1999)],
+        )
+        self.assertEqual(
+            supabase.queries["organizations"][0].ranges,
+            [(0, 999), (1000, 1999)],
+        )
+        self.assertIn("user_supermarket_access", supabase.queried_tables)
+
+    def test_member_session_fetches_all_assigned_branches(self):
+        tables = tables_for(role="employee")
+        branch_count = 1205
+        tables["user_supermarket_access"] = [
+            {
+                "user_id": USER_ID,
+                "supermarket_id": index,
+                "is_active": True,
+            }
+            for index in range(1, branch_count + 1)
+        ]
+        tables["Supermarkets"] = [
+            {
+                "id": index,
+                "organization_id": 6,
+                "is_active": True,
+            }
+            for index in range(1, branch_count + 1)
+        ]
+        supabase = FakeSupabase(tables)
+        state = session_state(role="employee")
+
+        with patch("src.auth.st.session_state", state):
+            self.assertTrue(validate_session(supabase))
+
+        self.assertEqual(
+            supabase.queries["user_supermarket_access"][0].ranges,
+            [(0, 999), (1000, 1999)],
+        )
+        self.assertEqual(
+            supabase.queries["Supermarkets"][0].ranges,
+            [(0, 999), (1000, 1999)],
+        )
 
     def test_changed_authenticated_user_is_rejected_and_signed_out(self):
         state = session_state()
