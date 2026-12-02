@@ -10,8 +10,6 @@ import re
 from datetime import datetime, timezone
 from typing import Any, Callable
 
-from src.db_pagination import fetch_all_pages
-
 import streamlit as st
 
 from src.db_pagination import fetch_all_pages
