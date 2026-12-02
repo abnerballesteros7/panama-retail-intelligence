@@ -227,9 +227,9 @@ def run_and_persist_calendar_assortment_forecast(
 
     The supplied Supabase client must belong to the authenticated user. The
     database independently derives actor/organization and checks branch access.
-    Ineligible coverage never triggers an RPC or a database write. A legacy
-    experimental forecast requires an explicit opt-in because persistence
-    is never operational approval.
+    Ineligible coverage never triggers an RPC or a database write. Every
+    experimental forecast requires an explicit persistence opt-in because
+    persistence is never operational approval.
     """
     if not isinstance(allow_experimental_persistence, bool):
         raise ValueError("allow_experimental_persistence debe ser booleano.")
