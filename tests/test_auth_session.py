@@ -285,6 +285,22 @@ class PriAuthSessionTests(unittest.TestCase):
         self.assertEqual(supabase.queried_tables, [])
         self.assertFalse(supabase.auth.signed_out)
 
+    def test_session_clear_removes_cached_service_role_client(self):
+        from src.auth import _clear_auth_state
+
+        state = {
+            **session_state(),
+            "supabase_admin_client": object(),
+            "supabase_client": object(),
+        }
+        with patch("src.auth.st.session_state", state):
+            _clear_auth_state()
+
+        self.assertNotIn("supabase_admin_client", state)
+        self.assertNotIn("profile", state)
+        self.assertNotIn("user", state)
+        self.assertIn("supabase_client", state)
+
 
 if __name__ == "__main__":
     unittest.main()

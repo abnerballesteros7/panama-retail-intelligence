@@ -5,6 +5,27 @@ import unicodedata
 import streamlit as st
 
 from src.supabase_client import get_supabase_client
+from src.auth import validate_session
+
+
+def _has_verified_super_admin_session(supabase) -> bool:
+    """Require a live Supabase identity and an active Super Admin profile."""
+    if not validate_session(supabase):
+        return False
+    profile = st.session_state.get("profile") or {}
+    return (
+        str(profile.get("role") or "").strip().lower() == "super_admin"
+        and profile.get("is_active") is True
+    )
+
+
+def _require_super_admin_session(supabase=None):
+    """Stop before rendering privileged UI or constructing a service-role client."""
+    supabase = supabase or get_supabase_client()
+    if not _has_verified_super_admin_session(supabase):
+        st.error("Acceso denegado. Se requiere una sesión Super Admin activa y verificada.")
+        st.stop()
+    return supabase
 
 
 # ==========================================================
@@ -1747,6 +1768,7 @@ def obtener_usuarios_auth(admin):
 
 
 def mostrar_usuarios(supabase):
+    _require_super_admin_session(supabase)
     from src.supabase_client import get_supabase_admin_client
 
     mostrar_encabezado(
@@ -2562,8 +2584,8 @@ def mostrar_diagnostico_pri(supabase):
 
 def show_super_admin():
 
+    supabase = _require_super_admin_session()
     aplicar_diseno_pri()
-    supabase = get_supabase_client()
 
     profile = st.session_state.get("profile") or {}
     nombre_admin = html.escape(str(profile.get("full_name") or "Administrador PRI"))

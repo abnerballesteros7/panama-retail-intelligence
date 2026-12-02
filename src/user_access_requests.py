@@ -257,6 +257,7 @@ def _approve_request(
     auth_users: list[Any],
     redirect_url: str,
 ) -> str:
+    reviewer_id = _reviewer_id(supabase)
     if request.get("status") != "pending":
         raise ValueError("La solicitud ya no está pendiente y no puede aprobarse.")
 
@@ -321,7 +322,6 @@ def _approve_request(
         raise ValueError("El rol solicitado no es válido para esta organización.")
 
     role = role_rows[0]
-    reviewer_id = _reviewer_id(supabase)
     claim = admin.rpc(
         "claim_user_access_request",
         {"p_request_id": request_id},
@@ -451,6 +451,12 @@ def render_admin_access_requests(
     show_error: Callable[[Exception, str], None],
 ) -> None:
     """Super Admin-only approval inbox. Uses the service-role client."""
+    try:
+        _reviewer_id(supabase)
+    except Exception as error:
+        show_error(error, "Acceso denegado al buzón de solicitudes")
+        return
+
     st.subheader("Solicitudes de acceso de organizaciones")
     st.caption(
         "Revisa las solicitudes enviadas por Owners. Solo al aprobar se crea "

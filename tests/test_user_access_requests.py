@@ -9,6 +9,7 @@ from src.user_access_requests import (
     _approve_request,
     _auth_user_id,
     _reject_request,
+    render_admin_access_requests,
     valid_email,
 )
 
@@ -125,6 +126,7 @@ class FakeAdmin:
     def __init__(self):
         self.fail_on_insert_table = None
         self.fail_on_delete_table = None
+        self.table_calls = []
         self.deleted_auth_users = []
         self.rows = {
             "organizations": [{"id": 6, "is_active": True}],
@@ -155,6 +157,7 @@ class FakeAdmin:
         return FakeRpc(self, function_name, params)
 
     def table(self, name):
+        self.table_calls.append(name)
         return FakeQuery(self, name)
 
     def invite_user_by_email(self, email, options=None):
@@ -260,12 +263,15 @@ class UserAccessRequestValidationTests(unittest.TestCase):
         self.assertEqual(reviewed["reviewed_by"], "reviewer-uuid")
         self.assertEqual(reviewed["processed_auth_user_id"], user_id)
 
-    def test_approval_is_rejected_for_non_super_admin(self):
+    def test_approval_is_rejected_for_non_super_admin_before_privileged_reads(self):
+        admin = FakeAdmin()
         with self.assertRaises(PermissionError):
             _approve_request(
-                FakeAdmin(), FakeSupabase(role="owner"), request(), [],
+                admin, FakeSupabase(role="owner"), request(), [],
                 "https://pri.example.com"
             )
+        self.assertEqual(admin.table_calls, [])
+        self.assertEqual(admin.invitation_count, 0)
 
     def test_second_approval_cannot_claim_or_invite_same_request(self):
         admin, supabase = FakeAdmin(), FakeSupabase()
@@ -383,6 +389,22 @@ class UserAccessRequestValidationTests(unittest.TestCase):
     def test_rejection_requires_active_super_admin(self):
         with self.assertRaises(PermissionError):
             _reject_request(FakeAdmin(), FakeSupabase(role="manager"), 31)
+
+    def test_admin_access_inbox_refuses_non_super_admin_before_service_role_reads(self):
+        admin = FakeAdmin()
+        errors = []
+
+        render_admin_access_requests(
+            admin=admin,
+            supabase=FakeSupabase(role="manager"),
+            auth_users=[],
+            redirect_url="https://pri.example.com",
+            show_error=lambda error, context: errors.append((error, context)),
+        )
+
+        self.assertEqual(admin.table_calls, [])
+        self.assertEqual(len(errors), 1)
+        self.assertIsInstance(errors[0][0], PermissionError)
 
     def test_auth_invitation_user_id_supports_dict_and_object_responses(self):
         self.assertEqual(_auth_user_id({"user": {"id": "abc"}}), "abc")

@@ -83,6 +83,7 @@ class FakeAdmin:
         }
         self.fail_on_insert_table = None
         self.fail_on_delete_table = None
+        self.table_calls = []
         self.deleted_auth_users = []
         self.invited_email = None
         self.invitation_count = 0
@@ -92,6 +93,7 @@ class FakeAdmin:
         ))
 
     def table(self, name):
+        self.table_calls.append(name)
         return FakeQuery(self, name)
 
     def invite_user_by_email(self, email, options=None):
@@ -165,9 +167,12 @@ class DirectAdminInvitationTests(unittest.TestCase):
             [11, 14],
         )
 
-    def test_non_super_admin_cannot_use_direct_invitation_service(self):
+    def test_non_super_admin_cannot_use_direct_invitation_service_or_read_privileged_data(self):
+        admin = FakeAdmin()
         with self.assertRaises(PermissionError):
-            invite(supabase=FakeSupabase(role="owner"))
+            invite(admin=admin, supabase=FakeSupabase(role="owner"))
+        self.assertEqual(admin.table_calls, [])
+        self.assertEqual(admin.invitation_count, 0)
 
     def test_inactive_super_admin_cannot_use_direct_invitation_service(self):
         with self.assertRaises(PermissionError):
