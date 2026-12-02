@@ -395,3 +395,56 @@ class ImportIdempotencyTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SyntheticImportExampleContractTests(unittest.TestCase):
+    """Keep the published training CSVs executable against the real validators."""
+
+    EXAMPLES = __import__("pathlib").Path(__file__).parent.parent / "docs" / "import-templates" / "examples"
+
+    def _load_validated_example(self, filename, import_type):
+        raw = (self.EXAMPLES / filename).read_bytes()
+        frame = parse_csv_bytes(raw)
+        valid, errors = validate_dataframe(import_type, frame)
+        self.assertEqual(errors, [], f"{filename} contiene errores: {errors}")
+        self.assertEqual(len(valid), len(frame), f"{filename}: filas descartadas")
+        return [record["values"] for record in valid]
+
+    def test_all_published_csv_examples_pass_the_import_validators(self):
+        expected = {
+            "products.csv": ("products", 2),
+            "inventory.csv": ("inventory", 2),
+            "daily_sales.csv": ("daily_sales", 4),
+            "individual_sales.csv": ("individual_sales", 3),
+            "prices.csv": ("prices", 2),
+        }
+        for filename, (import_type, expected_rows) in expected.items():
+            with self.subTest(filename=filename):
+                valid = self._load_validated_example(filename, import_type)
+                self.assertEqual(len(valid), expected_rows)
+
+    def test_synthetic_examples_share_the_same_product_skus(self):
+        products = self._load_validated_example("products.csv", "products")
+        expected_skus = {str(row["sku"]).casefold() for row in products}
+        for filename in ("inventory.csv", "daily_sales.csv", "individual_sales.csv", "prices.csv"):
+            with self.subTest(filename=filename):
+                import_type = filename.removesuffix(".csv")
+                rows = self._load_validated_example(filename, import_type)
+                observed = {str(row["sku"]).casefold() for row in rows}
+                self.assertLessEqual(observed, expected_skus)
+
+    def test_daily_sales_example_declares_two_consecutive_dates_and_explicit_zero(self):
+        rows = self._load_validated_example("daily_sales.csv", "daily_sales")
+        dates = {str(row["sale_date"]) for row in rows}
+        self.assertEqual(dates, {"2026-11-30", "2026-12-01"})
+        zero_rows = [
+            row for row in rows
+            if float(row["quantity_sold"]) == 0 and float(row["total_amount"]) == 0
+        ]
+        self.assertEqual(len(zero_rows), 1)
+
+    def test_individual_sales_example_keeps_ticket_lines_groupable(self):
+        rows = self._load_validated_example("individual_sales.csv", "individual_sales")
+        ticket = [row for row in rows if row["external_id"] == "TICKET-DEMO-1001"]
+        self.assertEqual(len(ticket), 2)
+        self.assertEqual(len({row["sold_at"] for row in ticket}), 1)
