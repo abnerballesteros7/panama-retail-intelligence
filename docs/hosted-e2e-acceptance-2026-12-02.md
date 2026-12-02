@@ -56,13 +56,40 @@ Resultado observado:
 
 Una salida adicional de 2 unidades cuando solo quedaba 1 fue rechazada por el trigger con el error `Inventory movement would result in negative stock` (SQLSTATE `P0001`).
 
-### 4. Solicitudes de acceso y límite de autoridad Owner
+### 4. Matriz RBAC alojada — Manager, Analyst y Employee
+
+Se ejecutaron pruebas adicionales en PostgreSQL alojado para los tres roles operativos de la organización 6 y la sucursal 11. Para no crear cuentas ni dejar datos, se utilizó el UUID de un Owner de prueba existente: dentro de cada transacción se cambió temporalmente `profiles.role` y `organization_members.role/role_id`, se asignó el acceso temporal a la sucursal 11 y se estableció el claim JWT del mismo usuario. Cada transacción terminó con `ROLLBACK`; la cuenta quedó restaurada como Owner.
+
+**Lectura visible por rol** (cada fila de datos de prueba existió únicamente dentro de su transacción):
+
+| Recurso | Manager | Analyst | Employee |
+|---|---:|---:|---:|
+| Productos | 1 | 1 | 1 |
+| Inventario | 1 | 1 | 1 |
+| Historial de precios | 1 | 1 | 0 |
+| Ventas diarias | 1 | 1 | 1 |
+| Ventas POS | 1 | 1 | 1 |
+| Líneas de venta | 1 | 1 | 1 |
+| Importaciones | 1 | 1 | 0 |
+
+**Escrituras y límites de permisos:**
+
+- Manager: INSERT de producto permitido; UPDATE de inventario y precios permitido (1 fila cada uno); UPDATE de organización no autorizado (0 filas).
+- Analyst: INSERT de producto rechazado por RLS con SQLSTATE `42501`; UPDATE de inventario y precios no produjo filas (0).
+- Employee: INSERT de producto rechazado por RLS con SQLSTATE `42501`; UPDATE de inventario y precios no produjo filas (0).
+- Los tres roles vieron 1 fila de su sucursal autorizada y 0 filas de la sucursal del otro tenant.
+
+El repositorio también contiene pruebas unitarias de navegación por permisos en `tests/test_workspace.py`: Manager no recibe administración de organización ni usuarios; Analyst recibe páginas de lectura; Employee no recibe Importaciones, Precios ni Reportes; y la navegación no mezcla permisos entre sucursales.
+
+**Importante:** esto es una matriz RLS/RBAC transaccional, no tres sesiones de login reales. No se crearon usuarios Auth, no se enviaron invitaciones y no se probaron las pantallas con credenciales independientes.
+
+### 5. Solicitudes de acceso y límite de autoridad Owner
 
 - El Owner de organización 6 pudo crear una solicitud temporal para un colaborador con rol Employee y sucursal 11. La fila quedó en estado `pending`, vinculada a `auth.uid()`, y fue revertida.
 - El mismo Owner intentó insertar directamente una membresía en `organization_members`; RLS la rechazó con SQLSTATE `42501`.
 - No se creó ninguna cuenta Auth ni perfil. La creación de cuenta, perfil, membresía y acceso a sucursal permanece reservada al flujo de aprobación del Super Admin.
 
-### 5. Limpieza y ausencia de cambios persistentes
+### 6. Limpieza y ausencia de cambios persistentes
 
 Después de las pruebas se consultaron los registros con prefijo `PRI-E2E-` y el archivo `pri-e2e-`:
 
@@ -86,8 +113,8 @@ Esta validación cubre PostgreSQL alojado, políticas RLS, triggers, constraints
 Continúan pendientes:
 
 - Recorrer la interfaz Streamlit y los formularios reales con navegador.
-- Probar cuentas Manager, Analyst y Employee. Actualmente el proyecto conectado tiene dos perfiles Owner y un Super Admin; no hay perfiles operativos de esos tres roles disponibles para una prueba real.
-- Validar el flujo real de invitación y correo de esos roles.
+- Crear/invitar cuentas Auth independientes para Manager, Analyst y Employee y completar login real con cada una. La matriz RLS/RBAC de esos roles ya se probó transaccionalmente, pero no se crearon cuentas ni se simularon sesiones de navegador.
+- Validar el flujo real de invitación y correo de esos roles desde el Centro de Control del Super Admin.
 - Probar cargas CSV completas desde la interfaz y verificar resultados/errores de usuario.
 - Validar los módulos con datos representativos y volumen de supermercado.
 - Confirmar el despliegue actual de Streamlit Community Cloud desde la propia aplicación.
