@@ -18,8 +18,10 @@ class FakeQuery:
         self.end = None
         self.limit_count = None
         self.ranges = []
+        self.selected_columns = None
 
-    def select(self, _columns):
+    def select(self, columns):
+        self.selected_columns = columns
         return self
 
     def eq(self, column, value):
@@ -94,6 +96,10 @@ class AdminBoundedReadTests(unittest.TestCase):
         self.assertEqual(
             admin.queries["user_access_requests"][0].ranges,
             [(0, 999), (1000, 1999)],
+        )
+        self.assertEqual(
+            admin.queries["user_access_requests"][0].selected_columns,
+            "id, status, email, organization_id, branch_id, requested_role_id, full_name, created_at",
         )
 
     def test_last_owner_guard_reads_all_owner_memberships(self):
