@@ -14,6 +14,8 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from src.db_pagination import fetch_all_pages
+
 from .capabilities import execute_capability
 from .security import (
     AuthorizationError,
@@ -232,14 +234,14 @@ def _get_role_permissions(supabase, principal: dict, arguments: dict) -> dict:
         return {"role_slug": role_slug, "roles": [], "count": 0}
 
     try:
-        role_rows = (
+        roles = fetch_all_pages(
             supabase.table("roles")
             .select("id, organization_id, name, slug")
             .in_("organization_id", organization_ids)
             .eq("slug", role_slug)
-            .execute()
+            .order("id"),
+            page_size=1000,
         )
-        roles = getattr(role_rows, "data", None)
         if not isinstance(roles, list):
             raise ToolExecutionError(
                 "Supabase devolvió una lista de roles no válida."
@@ -257,13 +259,14 @@ def _get_role_permissions(supabase, principal: dict, arguments: dict) -> dict:
             return {"role_slug": role_slug, "roles": [], "count": 0}
 
         role_ids = [role["id"] for role in roles]
-        role_permission_rows = (
+        assignments = fetch_all_pages(
             supabase.table("role_permissions")
             .select("role_id, permission_id")
             .in_("role_id", role_ids)
-            .execute()
+            .order("role_id")
+            .order("permission_id"),
+            page_size=1000,
         )
-        assignments = getattr(role_permission_rows, "data", None)
         if not isinstance(assignments, list):
             raise ToolExecutionError(
                 "Supabase devolvió asignaciones de permisos no válidas."
@@ -276,13 +279,13 @@ def _get_role_permissions(supabase, principal: dict, arguments: dict) -> dict:
         })
         permission_by_id = {}
         if permission_ids:
-            permission_rows = (
+            permission_data = fetch_all_pages(
                 supabase.table("permissions")
                 .select("id, permission_key")
                 .in_("id", permission_ids)
-                .execute()
+                .order("id"),
+                page_size=1000,
             )
-            permission_data = getattr(permission_rows, "data", None)
             if not isinstance(permission_data, list):
                 raise ToolExecutionError(
                     "Supabase devolvió un catálogo de permisos no válido."
