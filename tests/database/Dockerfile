@@ -19,6 +19,8 @@ COPY migrations/20261201213000_operational_evidence_persistence.sql /docker-entr
 COPY migrations/20261201230000_atomic_operational_evidence_submission.sql /docker-entrypoint-initdb.d/90-atomic-operational-evidence-submission.sql
 COPY migrations/20261201233000_product_availability_evidence_persistence.sql /docker-entrypoint-initdb.d/95-product-availability-evidence-persistence.sql
 COPY migrations/20261201235900_daily_sales_import_provenance.sql /docker-entrypoint-initdb.d/zz-daily-sales-import-provenance.sql
+COPY migrations/20261202020000_intelligence_evaluation_artifact_persistence.sql /docker-entrypoint-initdb.d/zzz-intelligence-evaluation-artifact-persistence.sql
+COPY migrations/20261202030000_revoke_authenticated_identity_sequence_privileges.sql /docker-entrypoint-initdb.d/zzzz-revoke-authenticated-identity-sequence-privileges.sql
 
 COPY tests/database/001_schema_smoke.sql /tests/001_schema_smoke.sql
 COPY tests/database/002_multi_tenant_isolation.sql /tests/002_multi_tenant_isolation.sql
@@ -31,5 +33,5 @@ COPY tests/database/30_operational_evidence_persistence.sql /tests/30_operationa
 COPY tests/database/31_operational_evidence_submission_rpc.sql /tests/31_operational_evidence_submission_rpc.sql
 COPY tests/database/32_daily_sales_import_provenance.sql /tests/32_daily_sales_import_provenance.sql
 COPY tests/database/33_product_availability_evidence_persistence.sql /tests/33_product_availability_evidence_persistence.sql
-COPY migrations/20261202020000_intelligence_evaluation_artifact_persistence.sql /docker-entrypoint-initdb.d/zzz-intelligence-evaluation-artifact-persistence.sql
 COPY tests/database/34_intelligence_evaluation_artifact_persistence.sql /tests/34_intelligence_evaluation_artifact_persistence.sql
+COPY tests/database/35_authenticated_identity_sequence_privileges.sql /tests/35_authenticated_identity_sequence_privileges.sql
