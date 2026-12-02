@@ -100,7 +100,7 @@ Esta importación actualiza la fotografía de existencia. **No reconstruye inven
 | Campo | Requerido | Descripción |
 |---|---|---|
 | `external_id` | Sí | Identificador estable del ticket/factura |
-| `sold_at` | Sí | Fecha y hora de venta; preferir ISO 8601 con zona horaria |
+| `sold_at` | Sí | Fecha y hora ISO 8601 (`YYYY-MM-DDTHH:MM:SS`); zona horaria opcional (si falta, PRI asume `America/Panama`) |
 | `sku` | Sí | SKU existente en la sucursal |
 | `quantity` | Sí | Cantidad mayor que cero |
 | `unit_price` | Sí | Precio unitario no negativo |
