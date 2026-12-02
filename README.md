@@ -378,7 +378,7 @@ La migración `intelligence_evaluation_artifact_persistence` fue aplicada en Sup
 - La escritura requiere `intelligence.evaluations.write` y acceso activo a la sucursal. El permiso se asigna a Owner, Manager y Analyst; Employee queda excluido. Super Admin no utiliza el escritor de datos de clientes.
 - La RPC valida producto-sucursal, modelo, horizonte, huellas, procedencia y métricas. El artefacto conserva una FK explícita al producto y a su sucursal; una huella repetida en la misma sucursal es idempotente y un contenido distinto con la misma huella se rechaza.
 - La implementación Python usa el cliente Supabase autenticado y nunca crea un cliente `service_role`.
-- La migración de Stage 7.26 y su integración con el flujo de evaluación siguen sujetas a CI, revisión, fusión y aplicación alojada. No se declara todavía una escritura productiva ni integración con el dashboard.
+- Stage 7.26: la migración `20261202024636_intelligence_evaluation_artifact_write_rpc` está aplicada en Supabase. PR [#104](https://github.com/abnerballesteros7/panama-retail-intelligence/pull/104) fusionado; ejecuciones CI #536 y #537 verdes. Las pruebas alojadas transaccionales verificaron escritura Owner/Manager/Analyst, denegación Employee y Super Admin, aislamiento entre sucursales, idempotencia y rollback. La tabla permanece vacía: no se generaron artefactos de producción. El adaptador Python está implementado, pero todavía no está conectado al pipeline, PRI AI Core ni dashboard.
 
 La migración de Stage 7.25 está registrada en el historial de Supabase como `intelligence_evaluation_artifact_persistence`. El despliegue de la tabla no activa pronósticos comerciales ni certifica su precisión.
 
@@ -411,7 +411,7 @@ Documentación técnica relacionada:
 
 - Reconciliar los archivos de migración de privilegios por defecto del repositorio con el SQL que pudo aplicarse en Supabase y resolver la limitación de permisos sobre objetos propiedad de `supabase_admin`.
 - Completar la auditoría integral de lectura y escritura RLS para todas las tablas y roles, incluyendo pruebas de aislamiento multiempresa más amplias.
-- Integrar el escritor seguro de artefactos de evaluación con el flujo de evaluación, PRI AI Core y la interfaz; probar la ruta alojada después de aplicar la migración Stage 7.26.
+- Integrar el adaptador seguro de persistencia con el pipeline de evaluación y registrar la capacidad correspondiente en PRI AI Core; después conectar la visualización autorizada al dashboard.
 - Completar la aceptación visual y funcional de extremo a extremo de los flujos operativos en Streamlit: productos, movimientos y mínimos de inventario, precios, importaciones, configuración de organización/sucursales y solicitudes de acceso. La capa PostgreSQL/RLS ya tiene pruebas transaccionales alojadas con Owners; falta recorrer la interfaz y validar los flujos con cuentas Manager, Analyst y Employee y datos sintéticos representativos. No hay una rama staging de Supabase porque el plan actual no la ofrece sin costo adicional.
 - Validar PRI AI con permisos y datos de prueba representativos y completar sus pruebas de seguridad.
 - No habilitar pronósticos comerciales hasta disponer de datos POS/ERP auténticos, cobertura histórica verificable, evaluación temporal reproducible y validación operativa.
