@@ -81,7 +81,14 @@ class IndividualTicketFailureCountTests(unittest.TestCase):
         })
         self.assertEqual(valid["sale_date"], "2026-12-01")
 
-        for ambiguous in ("01/12/2026", "12/01/2026", "2026/12/01", "2026-1-2"):
+        for ambiguous in (
+            "01/12/2026",
+            "12/01/2026",
+            "2026/12/01",
+            "2026-1-2",
+            "2026-W49-1",
+            "2026-12-01x",
+        ):
             with self.subTest(value=ambiguous):
                 with self.assertRaisesRegex(ValueError, "YYYY-MM-DD"):
                     validate_import_row("daily_sales", {
