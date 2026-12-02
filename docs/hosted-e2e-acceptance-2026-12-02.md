@@ -62,7 +62,7 @@ Una salida adicional de 2 unidades cuando solo quedaba 1 fue rechazada por el tr
 - El mismo Owner intentó insertar directamente una membresía en `organization_members`; RLS la rechazó con SQLSTATE `42501`.
 - No se creó ninguna cuenta Auth ni perfil. La creación de cuenta, perfil, membresía y acceso a sucursal permanece reservada al flujo de aprobación del Super Admin.
 
-### 4. Limpieza y ausencia de cambios persistentes
+### 5. Limpieza y ausencia de cambios persistentes
 
 Después de las pruebas se consultaron los registros con prefijo `PRI-E2E-` y el archivo `pri-e2e-`:
 
