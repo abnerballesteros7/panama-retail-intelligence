@@ -19,6 +19,7 @@ La meta del piloto es demostrar que una organización puede operar sus sucursale
 | PRI AI — medición | Implementada en memoria | Tokens por llamada/ronda/modelo; no hay ledger ni costo monetario |
 | PRI AI — privacidad | Gate fail-closed | No envía contexto comercial hasta confirmar Standard Paid Tier |
 | PostgreSQL/RLS | Validado en pruebas alojadas y CI | No sustituye login real ni recorrido visual |
+| Paginación de seguridad | Implementada en auth, PRI AI y Centro de Control | No sustituye paginación visual ni pruebas de volumen con datos de supermercado |
 | Interfaz Streamlit | Pendiente de aceptación E2E | Falta recorrerla con sesiones reales de cliente |
 | POS/ERP | Pendiente | No hay proveedor piloto ni export auténtico validado |
 | Correo de invitación | Pendiente para producción | Resend continúa en modo de prueba; requiere dominio verificado o SMTP |
