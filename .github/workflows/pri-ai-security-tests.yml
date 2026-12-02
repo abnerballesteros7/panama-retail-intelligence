@@ -8,6 +8,7 @@ on:
       - 'stage6/**'
     paths:
       - "src/pri_ai_core/**"
+      - "src/**"
       - "src/workspace.py"
       - "src/imports.py"
       - "src/prices.py"
