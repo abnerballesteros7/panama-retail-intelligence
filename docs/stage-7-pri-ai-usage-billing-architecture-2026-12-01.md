@@ -1,7 +1,21 @@
 # Stage 7 — PRI AI Usage & Billing: arquitectura de consumo y costos
 
 **Fecha:** 1 de diciembre de 2026  
-**Estado:** diseño técnico inicial para revisión dentro de Stage 7. No implementa cobros, no crea tablas ni modifica Supabase.
+**Estado:** arquitectura base; medición de uso en memoria implementada en Stage 7.29 y protección de datos de proveedor incorporada en Stage 7.30. No implementa cobros, no crea tablas ni modifica Supabase.
+
+**Implementaciones relacionadas:**
+- [Stage 7.29 — medición de uso de PRI AI](stage-7-29-pri-ai-usage-metering-2026-12-02.md)
+- [Stage 7.30 — política de datos de PRI AI](stage-7-30-pri-ai-customer-data-policy-gate-2026-12-02.md)
+
+## Estado técnico actual
+
+- `ProviderUsage` normaliza los contadores reportados por Gemini por llamada/modelo.
+- El adaptador conserva métricas de respuestas de texto y de solicitudes de herramientas.
+- El orquestador suma rondas, síntesis final y fallback; los intentos sin métricas quedan marcados como desconocidos.
+- `usage_complete` describe la integridad de los contadores obligatorios. `billing_ready` permanece siempre falso.
+- No existe catálogo de precios ejecutable, estimador monetario, ledger, cuotas, reservas, persistencia ni facturación.
+- El envío de contexto comercial a Gemini está bloqueado por defecto. Solo se permite con la declaración administrativa `PRI_AI_DATA_PROCESSING_TIER=standard_paid`; PRI no puede verificar automáticamente el nivel real de la cuenta.
+
 
 ## 1. Objetivo
 
@@ -117,12 +131,14 @@ Los demás roles verán solo el resumen que permita su permiso; no podrán admin
 
 ## 10. Entrega por etapas
 
-1. **Diseño y contratos:** definir tipos normalizados de usage, tarifas, créditos, períodos y estados.
-2. **Medición offline:** pruebas unitarias con respuestas simuladas de proveedores; validar sumatoria de múltiples rondas, fallback, errores y ausencia de métricas.
-3. **Integración controlada:** adaptar proveedores para devolver usage metadata y añadir instrumentación sin activar cobros.
-4. **Persistencia y cuota:** diseñar esquema, funciones transaccionales, idempotencia, RLS y pruebas cross-tenant en base de pruebas aislada.
-5. **Paneles:** vistas Super Admin y Owner.
-6. **Piloto y facturación:** validar tarifas, límites, excedentes, conciliación con facturas del proveedor y condiciones comerciales antes de cobrar clientes.
+1. **Contratos de medición:** implementado parcialmente con `ProviderUsage`; faltan contratos de tarifas, créditos y períodos.
+2. **Medición offline:** implementada con pruebas simuladas de múltiples rondas, tool calls, síntesis final, fallback y ausencia de métricas.
+3. **Integración controlada:** adaptador Gemini y orquestador devuelven métricas por interacción; no hay persistencia ni llamadas reales en CI.
+4. **Protección de datos:** gate fail-closed documentado en Stage 7.30; requiere confirmación manual del Standard Paid Tier antes de enviar contexto comercial.
+5. **Catálogo de precios y Cost Engine:** pendiente; necesita tarifas oficiales versionadas y validación de todos los contadores facturables.
+6. **Persistencia y cuota:** pendiente; esquema, funciones transaccionales, idempotencia, RLS y pruebas cross-tenant en base de pruebas aislada.
+7. **Paneles:** vistas Super Admin y Owner pendientes.
+8. **Piloto y facturación:** validar tarifas, límites, excedentes, conciliación con facturas del proveedor y condiciones comerciales antes de cobrar clientes.
 
 ## 11. Criterios de aceptación antes de cobrar
 
