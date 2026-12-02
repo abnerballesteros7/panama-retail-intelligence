@@ -1,8 +1,15 @@
 """Offline tests for the role-aware PRI operational workspace."""
 import unittest
 import warnings
+from datetime import date
 
-from src.workspace import aggregate_sales, build_workspace_navigation
+from unittest.mock import patch
+
+from src.workspace import (
+    _load_home_data,
+    aggregate_sales,
+    build_workspace_navigation,
+)
 
 
 class WorkspaceNavigationTests(unittest.TestCase):
@@ -112,6 +119,58 @@ class WorkspaceNavigationTests(unittest.TestCase):
         self.assertNotIn("Inventario", branch_a_pages)
         self.assertIn("Inventario", branch_b_pages)
         self.assertNotIn("Ventas", branch_b_pages)
+
+
+class WorkspaceHomeDataLoadingTests(unittest.TestCase):
+    def test_non_home_pages_do_not_fetch_dashboard_data(self):
+        with patch("src.workspace._query_rows") as query_rows:
+            data = _load_home_data(
+                object(),
+                [11],
+                {
+                    "sales.read", "products.read", "inventory.read",
+                    "imports.read", "prices.read",
+                },
+                date(2026, 12, 1),
+                date(2026, 12, 2),
+                page="Productos",
+            )
+
+        self.assertEqual(
+            data,
+            {
+                "sales_rows": [],
+                "product_rows": [],
+                "inventory_rows": [],
+                "import_rows": [],
+            },
+        )
+        query_rows.assert_not_called()
+
+    def test_home_fetches_only_data_used_by_home_kpis(self):
+        with patch("src.workspace._query_rows", return_value=[]) as query_rows:
+            data = _load_home_data(
+                object(),
+                [11],
+                {
+                    "sales.read", "products.read", "inventory.read",
+                    "imports.read", "prices.read",
+                },
+                date(2026, 12, 1),
+                date(2026, 12, 2),
+                page="Inicio",
+            )
+
+        queried_tables = [call.args[1] for call in query_rows.call_args_list]
+        self.assertEqual(
+            queried_tables,
+            ["daily_sales", "products", "inventory", "csv_imports"],
+        )
+        self.assertNotIn("price_history", queried_tables)
+        self.assertEqual(data["sales_rows"], [])
+        self.assertEqual(data["product_rows"], [])
+        self.assertEqual(data["inventory_rows"], [])
+        self.assertEqual(data["import_rows"], [])
 
 
 class WorkspaceSalesAggregationTests(unittest.TestCase):
