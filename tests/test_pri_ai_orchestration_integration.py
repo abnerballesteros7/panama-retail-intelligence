@@ -204,7 +204,7 @@ class PriAIOrchestrationIntegrationTests(unittest.TestCase):
                     self.supabase,
                     "Hola.",
                     api_key="test-api-key",
-                provider_data_processing_tier="paid",
+                    provider_data_processing_tier="paid",
                     provider_name="openai",
                 )
         self.assertIn("no está instalado", str(raised.exception))
@@ -248,7 +248,7 @@ class PriAIOrchestrationIntegrationTests(unittest.TestCase):
                     self.supabase,
                     "Resume mis ventas.",
                     api_key="test-api-key",
-                provider_data_processing_tier="paid",
+                    provider_data_processing_tier="paid",
                     model="primary-model",
                     fallback_model="fallback-model",
                 )
@@ -267,7 +267,7 @@ class PriAIOrchestrationIntegrationTests(unittest.TestCase):
                     self.supabase,
                     "Resume mis ventas.",
                     api_key="test-api-key",
-                provider_data_processing_tier="paid",
+                    provider_data_processing_tier="paid",
                     model="primary-model",
                     fallback_model="fallback-model",
                 )
