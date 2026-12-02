@@ -93,6 +93,7 @@ La CI ejecuta Python, construye el contenedor de aplicación y reconstruye Postg
 - PR #106: integración del adaptador de persistencia en el pipeline condicionado por evidencia y capacidad de lectura de artefactos para PRI AI Core; la persistencia experimental requiere opt-in explícito.
 - PR #128: endurecimiento de persistencia experimental con denegación por defecto.
 - PR #140: defensa en profundidad del Centro de Control Super Admin, del buzón de solicitudes y de las aprobaciones antes de cualquier lectura/escritura privilegiada; elimina el cliente `service_role` cacheado al cerrar o invalidar sesión.
+- PR #142: aplica la verificación de sesión y rol Super Admin activo directamente en `get_supabase_admin_client()`, antes de devolver o construir el cliente `service_role`; elimina cualquier cliente cacheado si la sesión o el rol dejan de estar autorizados.
 - Se aplicaron a Supabase las migraciones de índices y refactor RPC. La migración de índices se verificó con 0 FK sin cobertura; el RPC se probó con una transacción revertida.
 - No se eliminaron cuentas Auth ni se alteraron datos operativos de clientes.
 
