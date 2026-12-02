@@ -1917,97 +1917,27 @@ def mostrar_usuarios(supabase):
                     elif rol.get("slug") != "owner" and not sucursales:
                         st.error("Asigna al menos una sucursal a este usuario.")
                     else:
-                        nuevo_uid = None
                         try:
-                            existente = next(
-                                (u for u in auth_users if (getattr(u, "email", "") or "").lower() == correo),
-                                None
+                            from src.admin_user_invites import invite_organization_user
+
+                            invite_organization_user(
+                                admin=admin,
+                                supabase=supabase,
+                                organization_id=organizacion_id,
+                                role_id=rol["id"],
+                                branch_ids=[s["id"] for s in sucursales],
+                                full_name=nombre,
+                                email=correo,
+                                redirect_url=obtener_url_pri(),
+                                auth_users=auth_users,
                             )
-                            if existente:
-                                st.error("Ya existe una cuenta de autenticación con ese correo.")
-                            else:
-                                invitacion = admin.auth.admin.invite_user_by_email(
-                                    correo,
-                                    options={
-                                        "data": {"full_name": nombre},
-                                        "redirect_to": obtener_url_pri()
-                                    }
-                                )
-                                nuevo_usuario = getattr(invitacion, "user", None)
-                                if nuevo_usuario is None and isinstance(invitacion, dict):
-                                    nuevo_usuario = invitacion.get("user")
-                                nuevo_uid = str(getattr(nuevo_usuario, "id", "") or (nuevo_usuario or {}).get("id", ""))
-                                if not nuevo_uid:
-                                    raise Exception("Supabase no devolvió el identificador del usuario invitado.")
-
-                                perfil = {
-                                    "id": nuevo_uid,
-                                    "full_name": nombre,
-                                    "role": rol["slug"],
-                                    "is_active": True,
-                                    "supermarket_id": (
-                                        sucursales[0]["id"] if sucursales else None
-                                    )
-                                }
-                                admin.table("profiles").insert(perfil).execute()
-
-                                admin.table("organization_members").insert({
-                                    "organization_id": organizacion["id"],
-                                    "user_id": nuevo_uid,
-                                    "role": rol["slug"],
-                                    "role_id": rol["id"],
-                                    "is_active": True
-                                }).execute()
-
-                                if sucursales:
-                                    admin.table("user_supermarket_access").insert([
-                                        {
-                                            "user_id": nuevo_uid,
-                                            "supermarket_id": s["id"],
-                                            "is_active": True
-                                        }
-                                        for s in sucursales
-                                    ]).execute()
-
-                                st.success(
-                                    f"Invitación enviada a {correo}. "
-                                    "El usuario podrá establecer su contraseña desde el correo."
-                                )
-                                st.rerun()
-
+                            st.success(
+                                f"Invitación enviada a {correo}. "
+                                "El usuario podrá establecer su contraseña desde el correo."
+                            )
+                            st.rerun()
                         except Exception as error:
-                            if nuevo_uid:
-                                from src.user_access_requests import _rollback_invited_user
-
-                                rollback_failures = _rollback_invited_user(
-                                    admin, nuevo_uid
-                                )
-                                if rollback_failures:
-                                    mostrar_error(
-                                        error,
-                                        "La invitación falló y la reversión quedó "
-                                        "incompleta. Requiere revisión manual de: "
-                                        + ", ".join(rollback_failures)
-                                        + ". No reenvíes la invitación hasta verificar "
-                                        "Supabase Auth, el perfil y los accesos."
-                                    )
-                                else:
-                                    mostrar_error(
-                                        error,
-                                        "No se pudo completar la invitación. "
-                                        "La cuenta y sus relaciones se revirtieron. "
-                                        "Puedes revisar el error antes de intentar "
-                                        "una nueva invitación."
-                                    )
-                            else:
-                                mostrar_error(
-                                    error,
-                                    "No se pudo confirmar el resultado de la invitación. "
-                                    "El proveedor pudo haber enviado el correo aunque "
-                                    "no se recibiera el ID de Auth. Verifica primero "
-                                    "Supabase Auth y no reenvíes hasta confirmar que "
-                                    "no existe una cuenta para ese correo."
-                                )
+                            mostrar_error(error, "No se pudo completar la invitación")
 
         with tab_solicitudes:
             from src.user_access_requests import render_admin_access_requests
