@@ -14,6 +14,7 @@ on:
       - "src/products.py"
       - "src/inventory.py"
       - "src/pri_ai.py"
+      - "src/pri_intelligence/**"
       - "src/supabase_client.py"
       - "dashboard.py"
       - "tests/**"
@@ -168,6 +169,10 @@ jobs:
           docker exec pri-db-tests \
             pg_prove -U postgres -d pri_security_rebuild \
             /tests/37_public_foreign_key_indexes.sql
+
+          docker exec pri-db-tests \
+            pg_prove -U postgres -d pri_security_rebuild \
+            /tests/38_intelligence_evaluation_artifact_write_rpc.sql
 
       - name: Remove database test container
         if: always()

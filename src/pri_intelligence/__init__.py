@@ -12,15 +12,21 @@ from .evidence_csv import (
     validate_calendar_evidence_csv,
 )
 from .pipeline import run_calendar_assortment_forecast, run_covered_product_forecast
+from .persistence import (
+    EvaluationArtifactPersistenceError,
+    persist_evaluation_artifact,
+)
 
 __all__ = [
     "CoverageInputError",
     "ForecastInputError",
     "EvidenceCSVError",
     "EvaluationArtifactError",
+    "EvaluationArtifactPersistenceError",
     "assortment_csv_template",
     "calendar_csv_template",
     "build_evaluation_artifact",
+    "persist_evaluation_artifact",
     "build_forecast_analytical_result",
     "classify_daily_coverage",
     "forecast_product_demand",

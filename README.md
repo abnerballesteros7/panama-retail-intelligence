@@ -372,12 +372,15 @@ PRI AI no recibe autoridad de los identificadores proporcionados por el modelo: 
 La migración `intelligence_evaluation_artifact_persistence` fue aplicada en Supabase después de fusionar el PR [#84](https://github.com/abnerballesteros7/panama-retail-intelligence/pull/84). Crea `public.intelligence_evaluation_artifacts` para conservar artefactos de evaluación de pronósticos con alcance por sucursal y organización.
 
 - RLS habilitado y política de lectura para usuarios autenticados con permiso `intelligence.evaluations.read`.
-- Los usuarios autenticados tienen acceso de solo lectura; `service_role` dispone de los privilegios de servicio previstos.
-- Un trigger de inmutabilidad impide modificar o eliminar artefactos existentes.
-- Se verificó la existencia de la tabla, la política, el permiso y el trigger después de aplicar la migración.
-- La tabla está desplegada, pero todavía no se declara integrada con el dashboard ni se han insertado datos de evaluación de producción.
+- Los usuarios autenticados tienen acceso de lectura según `intelligence.evaluations.read`; no tienen INSERT, UPDATE ni DELETE directo sobre la tabla.
+- Un trigger de inmutabilidad impide modificar o eliminar artefactos existentes, incluso mediante `service_role`.
+- Stage 7.26 prepara una RPC pública `SECURITY INVOKER` que delega en una función privada `SECURITY DEFINER` para escribir con el usuario autenticado. La base de datos deriva `organization_id` desde la sucursal y `created_by` desde `auth.uid()`; no acepta esos valores del cliente.
+- La escritura requiere `intelligence.evaluations.write` y acceso activo a la sucursal. El permiso se asigna a Owner, Manager y Analyst; Employee queda excluido. Super Admin no utiliza el escritor de datos de clientes.
+- La RPC valida producto-sucursal, modelo, horizonte, huellas, procedencia y métricas. El artefacto conserva una FK explícita al producto y a su sucursal; una huella repetida en la misma sucursal es idempotente y un contenido distinto con la misma huella se rechaza.
+- La implementación Python usa el cliente Supabase autenticado y nunca crea un cliente `service_role`.
+- La migración de Stage 7.26 y su integración con el flujo de evaluación siguen sujetas a CI, revisión, fusión y aplicación alojada. No se declara todavía una escritura productiva ni integración con el dashboard.
 
-La migración está registrada en el historial de Supabase como `intelligence_evaluation_artifact_persistence`. El despliegue de esta tabla no activa pronósticos comerciales ni certifica su precisión.
+La migración de Stage 7.25 está registrada en el historial de Supabase como `intelligence_evaluation_artifact_persistence`. El despliegue de la tabla no activa pronósticos comerciales ni certifica su precisión.
 
 Documentación técnica relacionada:
 
@@ -408,7 +411,7 @@ Documentación técnica relacionada:
 
 - Reconciliar los archivos de migración de privilegios por defecto del repositorio con el SQL que pudo aplicarse en Supabase y resolver la limitación de permisos sobre objetos propiedad de `supabase_admin`.
 - Completar la auditoría integral de lectura y escritura RLS para todas las tablas y roles, incluyendo pruebas de aislamiento multiempresa más amplias.
-- Integrar la persistencia de artefactos de evaluación con el flujo de evaluación y la interfaz, y probar inserción, lectura autorizada e inmutabilidad con datos de prueba.
+- Integrar el escritor seguro de artefactos de evaluación con el flujo de evaluación, PRI AI Core y la interfaz; probar la ruta alojada después de aplicar la migración Stage 7.26.
 - Completar la aceptación visual y funcional de extremo a extremo de los flujos operativos en Streamlit: productos, movimientos y mínimos de inventario, precios, importaciones, configuración de organización/sucursales y solicitudes de acceso. La capa PostgreSQL/RLS ya tiene pruebas transaccionales alojadas con Owners; falta recorrer la interfaz y validar los flujos con cuentas Manager, Analyst y Employee y datos sintéticos representativos. No hay una rama staging de Supabase porque el plan actual no la ofrece sin costo adicional.
 - Validar PRI AI con permisos y datos de prueba representativos y completar sus pruebas de seguridad.
 - No habilitar pronósticos comerciales hasta disponer de datos POS/ERP auténticos, cobertura histórica verificable, evaluación temporal reproducible y validación operativa.
