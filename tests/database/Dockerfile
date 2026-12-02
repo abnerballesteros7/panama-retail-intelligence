@@ -22,7 +22,7 @@ COPY migrations/20261202001213_daily_sales_import_provenance.sql /docker-entrypo
 COPY migrations/20261202001231_intelligence_evaluation_artifact_persistence.sql /docker-entrypoint-initdb.d/zzz-intelligence-evaluation-artifact-persistence.sql
 COPY migrations/20261202004606_revoke_authenticated_identity_sequence_privileges.sql /docker-entrypoint-initdb.d/zzzz-revoke-authenticated-identity-sequence-privileges.sql
 COPY migrations/20261202014311_index_all_public_foreign_keys.sql /docker-entrypoint-initdb.d/zzzzz-index-all-public-foreign-keys.sql
-COPY migrations/20261202060000_private_daily_sales_import_rpc.sql /docker-entrypoint-initdb.d/zzzzzz-private-daily-sales-import-rpc.sql
+COPY migrations/20261202015210_private_daily_sales_import_rpc.sql /docker-entrypoint-initdb.d/zzzzzz-private-daily-sales-import-rpc.sql
 
 COPY tests/database/001_schema_smoke.sql /tests/001_schema_smoke.sql
 COPY tests/database/002_multi_tenant_isolation.sql /tests/002_multi_tenant_isolation.sql
