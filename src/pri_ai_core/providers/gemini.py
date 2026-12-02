@@ -3,7 +3,10 @@ from __future__ import annotations
 
 import logging
 
-from .base import ProviderError, ProviderRequest, ProviderResponse, ProviderToolCall
+from .base import (
+    ProviderError, ProviderRequest, ProviderResponse, ProviderToolCall,
+    normalize_usage_metadata,
+)
 
 
 def _status_code(exc):
@@ -142,11 +145,16 @@ class GeminiProvider:
                 ),
             )
 
+            usage = normalize_usage_metadata(
+                getattr(response, "usage_metadata", None),
+                provider=self.provider_name,
+                model=self.model,
+            )
             raw_calls = list(response.function_calls or [])
             if not raw_calls:
                 reply = response.text
                 if isinstance(reply, str) and reply.strip():
-                    return ProviderResponse(text=reply.strip())
+                    return ProviderResponse(text=reply.strip(), usage=usage)
                 raise ProviderError(
                     "Gemini no devolvió una respuesta de texto. Inténtalo nuevamente."
                 )
@@ -176,6 +184,7 @@ class GeminiProvider:
             return ProviderResponse(
                 tool_calls=tuple(calls),
                 provider_state=tuple(state + [candidate_content]),
+                usage=usage,
             )
         except ProviderError:
             raise
