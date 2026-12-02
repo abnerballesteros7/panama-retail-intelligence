@@ -355,6 +355,9 @@ SELECT throws_ok(
     'Employee cannot persist evaluation artifacts'
 );
 
+SELECT set_config('request.jwt.claim.sub',
+    '98000000-0000-0000-0000-000000000011', true);
+
 SELECT is(
     (SELECT count(*) FROM public.intelligence_evaluation_artifacts
      WHERE supermarket_id = 980011),
