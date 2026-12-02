@@ -402,6 +402,8 @@ Documentación técnica relacionada:
 - [Stage 7.28 — historial de evaluaciones en el workspace](docs/stage-7-28-forecast-evaluations-dashboard-2026-12-02.md)
 - [Stage 7.29 — medición de uso de PRI AI](docs/stage-7-29-pri-ai-usage-metering-2026-12-02.md)
 - [Stage 7.30 — política de datos de PRI AI](docs/stage-7-30-pri-ai-customer-data-policy-gate-2026-12-02.md)
+- [Paquete de preparación para piloto comercial](docs/pilot-readiness-2026-12-02.md)
+- [Stage 7.31 — opt-in de persistencia experimental](docs/stage-7-31-unverified-forecast-persistence-guard-2026-12-02.md)
 - [Guía de incorporación de datos de supermercados](docs/data-onboarding-guide-2026-12-02.md)
 - [Diseño de fuentes de evidencia operativa confiables](docs/stage-7-7-trusted-operational-evidence-design-2026-12-01.md)
 
