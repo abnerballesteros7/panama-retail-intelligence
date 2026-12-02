@@ -62,23 +62,17 @@ class TenantAdministrationPageAuthorizationTests(unittest.TestCase):
             organization.render_organization_page(self.supabase, principal)
         self.supabase.table.assert_not_called()
 
-    def test_branch_management_is_not_available_without_branch_manage(self):
+    def test_access_requests_stop_without_branch_manage(self):
         principal = {
             **self.principal,
             "permissions_by_organization": {"6": ["organization.manage"]},
         }
-        with patch.object(organization.st, "info"), patch.object(
-            organization.st, "subheader"
-        ), patch.object(organization.st, "caption"), patch.object(
-            organization.st, "container"
-        ), patch.object(organization.st, "markdown"), patch.object(
-            organization.st, "form"
-        ):
-            # The page may read/update organization metadata, but branch
-            # management scope must remain empty without branches.manage.
-            self.assertEqual(
-                organization._authorized_branches(principal, 6), []
+        with patch.object(user_access_requests.st, "warning"):
+            user_access_requests.render_owner_access_requests(
+                self.supabase, principal
             )
+        self.supabase.table.assert_not_called()
+        self.supabase.rpc.assert_not_called()
 
 
 if __name__ == "__main__":
