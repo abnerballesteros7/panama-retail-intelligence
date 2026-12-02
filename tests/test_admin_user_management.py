@@ -226,9 +226,6 @@ class UserEditRollbackTests(unittest.TestCase):
         self.assertEqual(len(admin.calls), 5)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 class ActiveOwnerTransitionBlockerTests(unittest.TestCase):
     def _responses(self, other_owners=None):
         return {
@@ -281,3 +278,6 @@ class ActiveOwnerTransitionBlockerTests(unittest.TestCase):
         )
         self.assertEqual(blockers, [])
 
+
+if __name__ == "__main__":
+    unittest.main()
