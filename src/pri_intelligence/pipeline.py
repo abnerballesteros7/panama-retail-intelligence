@@ -116,19 +116,32 @@ def run_calendar_assortment_forecast(
 ) -> dict[str, Any]:
     """Run the existing coverage-gated forecast using a normalized evidence contract.
 
-    The contract must be complete and explicitly caller-supplied. Unknown
-    assortment dates or incomplete source assertions block forecasting before
-    daily sales coverage is evaluated. Tenant authorization and source trust
-    remain the responsibility of the caller.
+    Accept either the legacy caller-supplied contract or the authenticated
+    database-approved operational evidence contract. For database-approved
+    evidence, operational_evidence_ready must be true and forecast_eligible
+    must remain false until this function evaluates daily sales coverage.
+    Unknown assortment dates and incomplete evidence fail closed. This
+    experimental forecast does not authenticate the sales source or establish
+    commercial readiness. Tenant authorization remains the caller's duty.
     """
     if not isinstance(calendar_assortment_contract, dict):
         raise ValueError("calendar_assortment_contract debe ser un contrato válido.")
 
+    classification = calendar_assortment_contract.get("evidence_classification")
+    legacy_contract = (
+        classification == "caller_supplied_not_verified"
+        and calendar_assortment_contract.get("forecast_eligible") is True
+    )
+    approved_contract = (
+        classification == "database_approved_immutable"
+        and calendar_assortment_contract.get("operational_evidence_ready") is True
+        and calendar_assortment_contract.get("forecast_eligible") is False
+        and calendar_assortment_contract.get("forecast_block_reason")
+        == "sales_coverage_not_evaluated"
+    )
     if (
         calendar_assortment_contract.get("status") != "complete"
-        or calendar_assortment_contract.get("forecast_eligible") is not True
-        or calendar_assortment_contract.get("evidence_classification")
-        != "caller_supplied_not_verified"
+        or not (legacy_contract or approved_contract)
     ):
         return {
             "status": "not_forecastable",
