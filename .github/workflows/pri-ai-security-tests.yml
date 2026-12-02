@@ -157,6 +157,10 @@ jobs:
             pg_prove -U postgres -d pri_security_rebuild \
             /tests/34_intelligence_evaluation_artifact_persistence.sql
 
+          docker exec pri-db-tests \
+            pg_prove -U postgres -d pri_security_rebuild \
+            /tests/35_authenticated_identity_sequence_privileges.sql
+
       - name: Remove database test container
         if: always()
         run: docker rm -f pri-db-tests || true
