@@ -184,7 +184,7 @@ Los siguientes puntos son **seguimiento post-cierre** para aceptación previa a 
 - PR #45 fue fusionado el 01-DIC-2026. El cierre corresponde exclusivamente al alcance automatizable validado en CI; no certifica aceptación de Supabase staging ni preparación para producción.
 
 
-## 11. Reconciliación del historial de migraciones remoto (02-DIC-2026)
+## 10. Reconciliación del historial de migraciones remoto (02-DIC-2026)
 
 Se comparó el historial real de `supabase_migrations.schema_migrations` del proyecto conectado con los 19 archivos versionados en `migrations/`. Se encontraron 12 archivos cuyo prefijo de versión no coincidía con la versión registrada remotamente.
 
@@ -196,7 +196,7 @@ Se comparó el historial real de `supabase_migrations.schema_migrations` del pro
 
 **Riesgo residual confirmado:** los privilegios predeterminados de objetos propiedad de `supabase_admin` en `public` siguen concediendo privilegios amplios a `anon`, `authenticated` y `service_role` según el tipo de objeto. El rol de migración conectado es `postgres`, no es miembro de `supabase_admin` y no puede cambiar esos valores predeterminados. No se deben crear objetos de aplicación bajo `supabase_admin`; las migraciones de aplicación deben ejecutarse con el propietario previsto y verificar owner/ACL de cada objeto. La corrección de esos defaults requiere un mecanismo soportado por Supabase o intervención del proveedor; no se intentará forzarla desde producción.
 
-## 10. Referencias
+## 11. Referencias
 
 - [GitHub Actions — CI #286, intento 2](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/46583903052)
 - [Pull request #45](https://github.com/abnerballesteros7/panama-retail-intelligence/pull/45)
