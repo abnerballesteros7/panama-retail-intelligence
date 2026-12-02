@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(25);
+SELECT plan(26);
 
 INSERT INTO auth.users (id, email)
 VALUES
@@ -283,6 +283,14 @@ SELECT is(
      WHERE supermarket_id = 980011),
     980011::bigint,
     'The database derives organization_id from the branch'
+);
+
+SELECT is(
+    (SELECT product_id FROM public.intelligence_evaluation_artifacts
+     WHERE supermarket_id = 980011
+       AND artifact_fingerprint = repeat('4', 64)),
+    980011::bigint,
+    'The artifact keeps an explicit product reference within its branch'
 );
 
 SELECT throws_ok(
