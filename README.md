@@ -6,7 +6,7 @@
 
 **PRI** es una plataforma SaaS multiempresa en desarrollo para centralizar, analizar y convertir datos comerciales en información útil para la toma de decisiones.
 
-[![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/Python-3.14.10-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Streamlit](https://img.shields.io/badge/Streamlit-1.67.0-FF4B4B?logo=streamlit&logoColor=white)](https://streamlit.io/)
 [![Supabase](https://img.shields.io/badge/Supabase-Backend-3FCF8E?logo=supabase&logoColor=white)](https://supabase.com/)
 [![Docker](https://img.shields.io/badge/Docker-Portable-2496ED?logo=docker&logoColor=white)](https://www.docker.com/)
@@ -393,7 +393,7 @@ Documentación técnica relacionada:
 
 ## 🗺️ Estado del proyecto
 
-**Estado general: desarrollo activo; no está declarado listo para producción.**
+**Estado general: desarrollo activo; no está declarado listo para producción.** La CI y el runtime de contenedor están alineados con Python 3.14.10; el entorno local Python 3.13 sigue siendo válido para desarrollo.
 
 ### Etapas completadas y verificadas
 
