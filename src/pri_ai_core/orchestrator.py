@@ -169,6 +169,16 @@ def prepare_assistant_request(
     }
 
 
+def _record_provider_usage(response: Any, usage_tracker: dict[str, Any] | None) -> None:
+    """Record one provider response without assuming missing counters are zero."""
+    if usage_tracker is None:
+        return
+    if isinstance(getattr(response, "usage", None), ProviderUsage):
+        usage_tracker.setdefault("events", []).append(response.usage)
+    else:
+        usage_tracker["unknown_responses"] = usage_tracker.get("unknown_responses", 0) + 1
+
+
 def _run_gemini(
     supabase,
     request: dict,
@@ -209,11 +219,7 @@ def _run_gemini(
                     usage_tracker["unknown_attempts"] = usage_tracker.get("unknown_attempts", 0) + 1
                 raise GeminiServiceError(str(exc), exc.status_code) from exc
 
-            if usage_tracker is not None:
-                if isinstance(response.usage, ProviderUsage):
-                    usage_tracker.setdefault("events", []).append(response.usage)
-                else:
-                    usage_tracker["unknown_responses"] = usage_tracker.get("unknown_responses", 0) + 1
+            _record_provider_usage(response, usage_tracker)
 
             if response.tool_calls:
                 messages.append({
@@ -286,7 +292,11 @@ def _run_gemini(
         try:
             final_response = provider.generate(final_request)
         except ProviderError as exc:
+            if usage_tracker is not None:
+                usage_tracker["unknown_attempts"] = usage_tracker.get("unknown_attempts", 0) + 1
             raise GeminiServiceError(str(exc), exc.status_code) from exc
+
+        _record_provider_usage(final_response, usage_tracker)
 
         if final_response.tool_calls:
             raise OrchestrationError(
