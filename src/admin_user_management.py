@@ -2,6 +2,21 @@
 
 from __future__ import annotations
 
+from src.db_pagination import fetch_all_pages
+
+
+def _active_owner_memberships(admin, user_id: str) -> list[dict]:
+    """Fetch every active Owner membership before applying last-owner guards."""
+    return fetch_all_pages(
+        admin.table("organization_members")
+        .select("organization_id")
+        .eq("user_id", user_id)
+        .eq("role", "owner")
+        .eq("is_active", True)
+        .order("organization_id"),
+        page_size=1000,
+    )
+
 
 def account_deletion_blockers(admin, user_id: str) -> list[str]:
     """Return business-data and ownership constraints that block hard deletion.
@@ -38,16 +53,7 @@ def account_deletion_blockers(admin, user_id: str) -> list[str]:
             "tiene movimientos de inventario asociados; desactívala para conservar el historial"
         )
 
-    owner_memberships = (
-        admin.table("organization_members")
-        .select("organization_id")
-        .eq("user_id", user_id)
-        .eq("role", "owner")
-        .eq("is_active", True)
-        .execute()
-        .data
-        or []
-    )
+    owner_memberships = _active_owner_memberships(admin, user_id)
     for membership in owner_memberships:
         organization_id = membership.get("organization_id")
         if organization_id is None:
@@ -148,16 +154,7 @@ def active_owner_transition_blockers(
     if target_role == "owner" and target_is_active:
         return []
 
-    memberships = (
-        admin.table("organization_members")
-        .select("organization_id")
-        .eq("user_id", user_id)
-        .eq("role", "owner")
-        .eq("is_active", True)
-        .execute()
-        .data
-        or []
-    )
+    memberships = _active_owner_memberships(admin, user_id)
     blockers: list[str] = []
     for membership in memberships:
         organization_id = membership.get("organization_id")

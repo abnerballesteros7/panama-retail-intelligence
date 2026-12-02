@@ -15,6 +15,8 @@ class FakeQuery:
         self.admin = admin
         self.table_name = table
         self.filters = {}
+        self.start = 0
+        self.end = None
 
     def select(self, _columns):
         return self
@@ -30,9 +32,19 @@ class FakeQuery:
     def limit(self, _count):
         return self
 
+    def order(self, _column, **_kwargs):
+        return self
+
+    def range(self, start, end):
+        self.start, self.end = start, end
+        return self
+
     def execute(self):
         key = (self.table_name, tuple(sorted(self.filters.items())))
-        return FakeResponse(self.admin.responses.get(key, []))
+        rows = self.admin.responses.get(key, [])
+        if self.end is not None:
+            rows = rows[self.start:self.end + 1]
+        return FakeResponse(rows)
 
 
 class FakeAdmin:
