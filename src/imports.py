@@ -589,7 +589,7 @@ def _load_products(supabase, branch_id: int) -> dict[str, int]:
 
 def import_history_notice(row_count: int) -> str | None:
     """Disclose when the import history view reaches its recent-row cap."""
-    if row_count >= IMPORT_HISTORY_LIMIT:
+    if row_count > IMPORT_HISTORY_LIMIT:
         return (
             f"Se muestran las {IMPORT_HISTORY_LIMIT} importaciones más recientes. "
             "Los registros anteriores permanecen guardados."
@@ -603,7 +603,7 @@ def _history(supabase, branch_id: int) -> list[dict]:
         .select("id, file_name, import_type, status, rows_processed, rows_failed, error_details, coverage_start, coverage_end, created_at")
         .eq("supermarket_id", branch_id)
         .order("created_at", desc=True)
-        .limit(IMPORT_HISTORY_LIMIT)
+        .limit(IMPORT_HISTORY_LIMIT + 1)
     )
     try:
         response = query.execute()
@@ -624,7 +624,7 @@ def _history(supabase, branch_id: int) -> list[dict]:
             .select("id, file_name, import_type, status, rows_processed, rows_failed, error_details, created_at")
             .eq("supermarket_id", branch_id)
             .order("created_at", desc=True)
-            .limit(IMPORT_HISTORY_LIMIT)
+            .limit(IMPORT_HISTORY_LIMIT + 1)
             .execute()
         )
     data = response.data or []
@@ -1082,6 +1082,7 @@ def render_imports_page(supabase, principal: dict,
     notice = import_history_notice(len(history))
     if notice:
         st.caption(notice)
+    history = history[:IMPORT_HISTORY_LIMIT]
 
     rows = [{
         "Archivo": item.get("file_name"),
