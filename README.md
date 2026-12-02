@@ -44,7 +44,7 @@ PRI se construye como un servicio **multiempresa (multi-tenant)**: distintas org
 - Consulta y asignación de roles organizacionales.
 - Administración de capacidades centrales de PRI.
 
-> La gestión de cuentas de usuario corresponde exclusivamente al Super Admin. Los propietarios de organizaciones no crean, invitan ni administran cuentas de usuario desde PRI.
+> La creación de cuentas Auth y la aprobación final de acceso permanecen reservadas al Super Admin. Los Owners autorizados pueden enviar solicitudes de acceso para colaboradores de su propia organización; no pueden crear cuentas Auth ni asignar membresías directamente.
 
 ### Acceso y autenticación
 
@@ -55,7 +55,7 @@ PRI se construye como un servicio **multiempresa (multi-tenant)**: distintas org
 - Recuperación de contraseña mediante correo y código.
 - Validación del perfil, estado activo y membresía antes de permitir el acceso.
 
-**Flujo de alta:** el Super Admin registra al usuario desde el Centro de Control. Supabase envía una invitación por correo y la persona establece su contraseña mediante el enlace recibido. La URL de retorno debe estar autorizada en la configuración de Supabase Auth.
+**Flujo de alta:** un Owner autorizado puede solicitar acceso para un colaborador de su organización, con rol y sucursal propuestos. El Super Admin revisa y aprueba la solicitud; la creación de la cuenta Auth, el perfil, la membresía y la invitación se ejecutan desde el flujo administrativo. Supabase envía el correo y la persona establece su contraseña mediante el enlace recibido. La URL de retorno debe estar autorizada en Supabase Auth.
 
 ### Organizaciones, sucursales y permisos
 
@@ -418,7 +418,7 @@ Documentación técnica relacionada:
 - **Corrección de permisos de organizaciones y sucursales:** PR [#15](https://github.com/abnerballesteros7/panama-retail-intelligence/pull/15) fusionada. La migración de RLS está aplicada en Supabase y se validó el aislamiento de dos Owners mediante transacciones con `ROLLBACK`.
 - **Etapa 6 — preparación y seguridad automatizada de base de datos:** PR [#45](https://github.com/abnerballesteros7/panama-retail-intelligence/pull/45) fusionada el 1-DIC-2026. El alcance automatizable cerró con 192 pruebas Python + 28 subpruebas, 159/159 aserciones pgTAP y CI Docker/PostgreSQL exitoso. Después se aplicaron y reconciliaron las migraciones del repositorio con el proyecto Supabase conectado (22/22 versiones). La validación alojada del RPC de importación diaria y otras operaciones se realizó mediante transacciones con `ROLLBACK`; no se creó una rama staging de pago. La aceptación funcional completa de la interfaz y de todos los roles sigue pendiente.
 - **PRI AI:** cuenta con implementación de orquestación, proveedor Gemini, controles de herramientas y selección central del modelo; continúa su validación de seguridad y operación.
-- **Workspace operativo:** la navegación por rol conecta módulos de ventas, productos, inventario, precios, importaciones CSV, reportes, evidencia operativa y configuración de organización/sucursales. El 2-DIC-2026 se validaron en Supabase, como Owner autenticado y dentro de transacciones revertidas, operaciones CRUD de productos, ventas POS, líneas de venta, ventas diarias y precios; creación/actualización de importaciones; movimientos de inventario con ledger atómico y rechazo de stock negativo; y aislamiento de dos Owners entre organizaciones. La evidencia detallada está en [aceptación transaccional alojada](docs/hosted-e2e-acceptance-2026-12-02.md). Esto valida la capa PostgreSQL/RLS, no la interfaz Streamlit completa. Siguen pendientes las pruebas visuales y de flujo con cuentas Manager, Analyst y Employee, así como datos operativos representativos.
+- **Workspace operativo:** la navegación por rol conecta módulos de ventas, productos, inventario, precios, importaciones CSV, reportes, evidencia operativa y configuración de organización/sucursales. El 2-DIC-2026 se validaron en Supabase, como Owner autenticado y dentro de transacciones revertidas, operaciones CRUD de productos, ventas POS, líneas de venta, ventas diarias y precios; creación/actualización de importaciones; movimientos de inventario con ledger atómico y rechazo de stock negativo; y aislamiento de dos Owners entre organizaciones. La evidencia detallada está en [aceptación transaccional alojada](docs/hosted-e2e-acceptance-2026-12-02.md). Esto valida la capa PostgreSQL/RLS, no la interfaz Streamlit completa. Se añadieron pruebas Streamlit AppTest para la navegación visible de Owner, Manager, Analyst y Employee, usando principales simulados y datos sintéticos (PR #155, fusionada con CI verde). Estas pruebas verifican la interfaz renderizada bajo permisos simulados; no sustituyen sesiones Auth independientes ni recorridos E2E en navegador. Siguen pendientes la aceptación con credenciales reales independientes, el flujo real de invitaciones/correo y datos operativos representativos.
 
 ### Trabajo pendiente antes de producción
 
