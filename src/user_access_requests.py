@@ -447,7 +447,10 @@ def load_pending_access_requests(admin) -> list[dict[str, Any]]:
     """Load every pending/processing request for the Super Admin inbox."""
     return fetch_all_pages(
         admin.table("user_access_requests")
-        .select("*")
+        .select(
+            "id, status, email, organization_id, branch_id, "
+            "requested_role_id, full_name, created_at"
+        )
         .in_("status", ["pending", "processing"])
         .order("created_at")
         .order("id"),
