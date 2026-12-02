@@ -216,8 +216,13 @@ def validate_import_row(import_type: str, row: dict[str, Any]) -> dict[str, Any]
                 len(raw_sale_date) != 10
                 or raw_sale_date[4] != "-"
                 or raw_sale_date[7] != "-"
+                or not (
+                    all("0" <= char <= "9" for char in raw_sale_date[:4])
+                    and all("0" <= char <= "9" for char in raw_sale_date[5:7])
+                    and all("0" <= char <= "9" for char in raw_sale_date[8:10])
+                )
             ):
-                raise ValueError("Fecha fuera del formato ISO.")
+                raise ValueError("Fecha fuera del formato de calendario YYYY-MM-DD.")
             sale_date = date.fromisoformat(raw_sale_date)
         except Exception:
             raise ValueError("sale_date debe usar el formato exacto YYYY-MM-DD.") from None
