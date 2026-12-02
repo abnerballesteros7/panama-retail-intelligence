@@ -184,7 +184,6 @@ Los siguientes puntos son **seguimiento post-cierre** para aceptación previa a 
 - PR #45 fue fusionado el 01-DIC-2026. El cierre corresponde exclusivamente al alcance automatizable validado en CI; no certifica aceptación de Supabase staging ni preparación para producción.
 
 
-
 ## 11. Reconciliación del historial de migraciones remoto (02-DIC-2026)
 
 Se comparó el historial real de `supabase_migrations.schema_migrations` del proyecto conectado con los 19 archivos versionados en `migrations/`. Se encontraron 12 archivos cuyo prefijo de versión no coincidía con la versión registrada remotamente.
