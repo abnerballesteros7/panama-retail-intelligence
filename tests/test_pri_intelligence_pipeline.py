@@ -292,6 +292,36 @@ class PersistedForecastPipelineTests(unittest.TestCase):
         self.assertEqual(params["p_supermarket_id"], 12)
         self.assertEqual(params["p_product_id"], 99)
 
+    def test_database_approved_evidence_persists_without_legacy_opt_in(self):
+        approved_contract = {
+            "status": "complete",
+            "forecast_eligible": False,
+            "operational_evidence_ready": True,
+            "evidence_classification": "database_approved_immutable",
+            "forecast_block_reason": "sales_coverage_not_evaluated",
+            "calendar": {"operating_dates": self.days},
+            "assortment": {
+                "daily": [
+                    {
+                        "date": day,
+                        "status": "assorted" if day in self.active_days else "not_assorted",
+                    }
+                    for day in self.days
+                ]
+            },
+        }
+        result = run_and_persist_calendar_assortment_forecast(
+            self.supabase,
+            self.rows,
+            branch_id=12,
+            product_id=99,
+            calendar_assortment_contract=approved_contract,
+        )
+
+        self.assertEqual(result["status"], "experimental_forecast")
+        self.assertEqual(result["evaluation_artifact"]["status"], "persisted")
+        self.supabase.rpc.assert_called_once()
+
     def test_unverified_persistence_opt_in_must_be_a_boolean(self):
         with self.assertRaises(ValueError):
             run_and_persist_calendar_assortment_forecast(
