@@ -83,7 +83,7 @@ class ForecastEvaluationCapabilityTests(unittest.TestCase):
         result = execute_capability(
             self.supabase,
             "read_forecast_evaluation_artifacts",
-            {"branch_id": 11, "product_id": 101, "limit": 5},
+            {"branch_id": 11, "limit": 5},
         )
 
         get_principal.assert_called_once_with(self.supabase)
