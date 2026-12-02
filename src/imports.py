@@ -845,16 +845,16 @@ def _execute_import(
                          "Revisa la conexión, los permisos y vuelve a intentarlo.",
             }]
         )[:100]
+        recovery_failed = max(0, len(valid) - processed + len(validation_errors))
+        if processed == 0 and recovery_failed == 0:
+            recovery_failed = 1
         try:
             (
                 supabase.table("csv_imports")
                 .update({
-                    "status": _import_status(
-                        processed,
-                        max(1, len(valid) - processed + len(validation_errors)),
-                    ),
+                    "status": _import_status(processed, recovery_failed),
                     "rows_processed": processed,
-                    "rows_failed": max(1, len(valid) - processed + len(validation_errors)),
+                    "rows_failed": recovery_failed,
                     "error_details": failure_details,
                 })
                 .eq("id", int(import_id))
