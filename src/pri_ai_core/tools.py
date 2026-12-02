@@ -14,6 +14,7 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from .capabilities import execute_capability
 from .security import (
     AuthorizationError,
     get_current_principal,
@@ -786,6 +787,36 @@ _TOOL_REGISTRY: dict[str, dict[str, Any]] = {
         "business_data_read": True,
         "consolidated_sales_read": True,
     },
+    "get_forecast_evaluation_artifacts": {
+        "description": (
+            "Consulta evaluaciones experimentales de pronósticos guardadas en una "
+            "sucursal autorizada. Requiere intelligence.evaluations.read. Solo lectura; "
+            "no autentica el origen POS/ERP ni certifica precisión comercial."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "branch_id": {
+                    "type": "integer",
+                    "description": "ID positivo de una sucursal autorizada.",
+                },
+                "product_id": {
+                    "type": "integer",
+                    "description": "ID opcional para filtrar un producto de esa sucursal.",
+                },
+                "limit": {
+                    "type": "integer",
+                    "description": "Máximo de evaluaciones a devolver (1 a 50; predeterminado 10).",
+                },
+            },
+            "required": ["branch_id"],
+            "additionalProperties": False,
+        },
+        "handler": None,
+        "permission": None,
+        "super_admin_only": False,
+        "evaluation_artifacts_read": True,
+    },
     "get_sales_summary": {
         "description": "Consulta un resumen de ventas de una sucursal autorizada entre dos fechas. Solo lectura; requiere sales.read.",
         "parameters": {
@@ -834,6 +865,16 @@ def get_tool_definitions(principal: dict) -> list[dict]:
             branch_permissions = principal.get("permissions_by_branch", {})
             if not any(
                 "sales.read" in permissions
+                for permissions in branch_permissions.values()
+                if isinstance(permissions, (list, tuple, set))
+            ):
+                continue
+        if spec.get("evaluation_artifacts_read"):
+            if principal.get("is_super_admin") is True:
+                continue
+            branch_permissions = principal.get("permissions_by_branch", {})
+            if not any(
+                "intelligence.evaluations.read" in permissions
                 for permissions in branch_permissions.values()
                 if isinstance(permissions, (list, tuple, set))
             ):
@@ -900,6 +941,12 @@ def execute_tool(
             result = _get_role_permissions(
                 supabase, principal, safe_arguments
             )
+        elif tool_name == "get_forecast_evaluation_artifacts":
+            result = execute_capability(
+                supabase,
+                "read_forecast_evaluation_artifacts",
+                safe_arguments,
+            )
         else:
             result = spec["handler"](principal, safe_arguments)
     except (AuthorizationError, ToolExecutionError):
@@ -927,7 +974,7 @@ def get_tools_engine_status() -> dict:
         "mode": "scope_metadata_and_read_only_business_data",
         "registered_tools": sorted(_TOOL_REGISTRY),
         "registered_tool_count": len(_TOOL_REGISTRY),
-        "database_read_tools": 3,
+        "database_read_tools": 4,
         "database_write_tools": 0,
         "arbitrary_sql_enabled": False,
         "model_tool_calling_enabled": True,
