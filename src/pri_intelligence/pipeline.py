@@ -249,7 +249,7 @@ def run_and_persist_calendar_assortment_forecast(
         "evaluation_artifact": {
             "status": "persisted",
             "id": artifact_id,
-            "artifact_fingerprint": forecast_result[
+            "result_fingerprint": forecast_result[
                 "result_fingerprint"
             ]["value"],
         },
