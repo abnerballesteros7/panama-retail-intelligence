@@ -30,11 +30,7 @@ def _demo_rows() -> pd.DataFrame:
 
 
 def test_commercial_demo_renders_dashboard_from_synthetic_data(monkeypatch):
-    monkeypatch.setattr(
-        commercial_demo,
-        "load_demo_sales",
-        _demo_rows,
-    )
+    monkeypatch.setattr(commercial_demo, "load_demo_sales", _demo_rows)
 
     app = AppTest.from_file(
         str(Path(__file__).parent / "fixtures" / "commercial_demo_app.py")
@@ -57,7 +53,9 @@ def test_commercial_demo_fails_closed_when_synthetic_data_is_invalid(monkeypatch
 
     monkeypatch.setattr(commercial_demo, "load_demo_sales", fail_to_load)
 
-    app = AppTest.from_file(\n        str(Path(__file__).parent / "fixtures" / "commercial_demo_app.py")\n    ).run()
+    app = AppTest.from_file(
+        str(Path(__file__).parent / "fixtures" / "commercial_demo_app.py")
+    ).run()
 
     assert not app.exception
     assert any("dataset de prueba inválido" in item.value for item in app.error)
