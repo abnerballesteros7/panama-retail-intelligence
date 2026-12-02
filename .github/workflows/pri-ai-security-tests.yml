@@ -169,8 +169,8 @@ jobs:
             pg_prove -U postgres -d pri_security_rebuild \
             /tests/37_public_foreign_key_indexes.sql
 
-          docker exec pri-db-tests \\
-            pg_prove -U postgres -d pri_security_rebuild \\
+          docker exec pri-db-tests \
+            pg_prove -U postgres -d pri_security_rebuild \
             /tests/38_intelligence_evaluation_artifact_write_rpc.sql
 
       - name: Remove database test container
