@@ -263,12 +263,15 @@ class UserAccessRequestValidationTests(unittest.TestCase):
         self.assertEqual(reviewed["reviewed_by"], "reviewer-uuid")
         self.assertEqual(reviewed["processed_auth_user_id"], user_id)
 
-    def test_approval_is_rejected_for_non_super_admin(self):
+    def test_approval_is_rejected_for_non_super_admin_before_privileged_reads(self):
+        admin = FakeAdmin()
         with self.assertRaises(PermissionError):
             _approve_request(
-                FakeAdmin(), FakeSupabase(role="owner"), request(), [],
+                admin, FakeSupabase(role="owner"), request(), [],
                 "https://pri.example.com"
             )
+        self.assertEqual(admin.table_calls, [])
+        self.assertEqual(admin.invitation_count, 0)
 
     def test_second_approval_cannot_claim_or_invite_same_request(self):
         admin, supabase = FakeAdmin(), FakeSupabase()
