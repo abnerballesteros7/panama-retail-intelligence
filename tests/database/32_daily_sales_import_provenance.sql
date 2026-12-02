@@ -113,7 +113,7 @@ SELECT ok(
     NOT EXISTS (
         SELECT 1
           FROM pg_proc p,
-               LATERAL aclexplode(p.proacl) acl
+               LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) acl
          WHERE p.oid = 'public.pri_import_daily_sales_observation(bigint,bigint,bigint,date,numeric,numeric,integer)'::regprocedure
            AND acl.grantee = 0
            AND acl.privilege_type = 'EXECUTE'
@@ -122,7 +122,7 @@ SELECT ok(
 );
 
 SELECT lives_ok(
-    $$SELECT public.pri_import_daily_sales_observation(
+    $$$SELECT public.pri_import_daily_sales_observation(
         970001, 970001, 970101, DATE '2026-12-01', 0, 0, 2
     )$$,
     'Authorized owner can import a zero-sales observation with provenance'
@@ -147,7 +147,7 @@ SELECT is(
 );
 
 SELECT throws_ok(
-    $$SELECT public.pri_import_daily_sales_observation(
+    $$$SELECT public.pri_import_daily_sales_observation(
         970001, 970001, 970101, DATE '2026-12-01', 1, 1, 3
     )$$,
     '23505',
@@ -156,7 +156,7 @@ SELECT throws_ok(
 );
 
 SELECT throws_ok(
-    $$SELECT public.pri_import_daily_sales_observation(
+    $$$SELECT public.pri_import_daily_sales_observation(
         970001, 970001, 970201, DATE '2026-12-01', 1, 1, 3
     )$$,
     '23503',
@@ -165,7 +165,7 @@ SELECT throws_ok(
 );
 
 SELECT throws_ok(
-    $$SELECT public.pri_import_daily_sales_observation(
+    $$$SELECT public.pri_import_daily_sales_observation(
         970001, 970001, 970101, DATE '2026-12-03', 1, 1, 3
     )$$,
     '42501',
@@ -174,7 +174,7 @@ SELECT throws_ok(
 );
 
 SELECT throws_ok(
-    $$SELECT public.pri_import_daily_sales_observation(
+    $$$SELECT public.pri_import_daily_sales_observation(
         970001, 970001, 970101, DATE '2026-12-01', 'NaN'::numeric, 0, 4
     )$$,
     '22023',
@@ -183,7 +183,7 @@ SELECT throws_ok(
 );
 
 SELECT throws_ok(
-    $$SELECT public.pri_import_daily_sales_observation(
+    $$$SELECT public.pri_import_daily_sales_observation(
         970001, 970001, 970101, DATE '2026-12-01', 1, 1, 10002
     )$$,
     '22023',
@@ -231,7 +231,7 @@ UPDATE public.csv_imports
  WHERE id = 970001 AND supermarket_id = 970001;
 
 SELECT throws_ok(
-    $$SELECT public.pri_import_daily_sales_observation(
+    $$$SELECT public.pri_import_daily_sales_observation(
         970001, 970001, 970101, DATE '2026-12-02', 1, 1, 4
     )$$,
     '42501',
@@ -259,9 +259,9 @@ SELECT set_config(
 );
 
 SELECT throws_ok(
-    $SELECT public.pri_import_daily_sales_observation(
+    $$SELECT public.pri_import_daily_sales_observation(
         970001, 970001, 970101, DATE '2026-12-02', 1, 1, 4
-    )$,
+    )$$,
     '42501',
     NULL,
     'Employee without imports.create and sales.create cannot execute the guarded import'
@@ -274,9 +274,9 @@ SELECT set_config(
 );
 
 SELECT throws_ok(
-    $SELECT public.pri_import_daily_sales_observation(
+    $$SELECT public.pri_import_daily_sales_observation(
         970001, 970001, 970101, DATE '2026-12-02', 1, 1, 4
-    )$,
+    )$$,
     '42501',
     NULL,
     'Another tenant cannot append rows to the first tenant import'
