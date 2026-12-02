@@ -2120,6 +2120,10 @@ def mostrar_usuarios(supabase):
                                         ]
                                         ids_sucursales_org = list(sucursal_por_id.keys())
 
+                                        from src.admin_user_management import (
+                                            active_owner_transition_blockers,
+                                        )
+
                                         if not nuevo_nombre:
                                             st.error("El nombre completo es obligatorio.")
                                         elif not nuevo_rol:
@@ -2128,6 +2132,17 @@ def mostrar_usuarios(supabase):
                                             st.error(
                                                 "Manager, Analyst y Employee deben tener "
                                                 "al menos una sucursal asignada."
+                                            )
+                                        elif active_owner_transition_blockers(
+                                            admin,
+                                            uid,
+                                            target_role=rol_editado,
+                                            target_is_active=bool(perfil.get("is_active")),
+                                        ):
+                                            st.error(
+                                                "No se puede quitar el rol Owner: esta cuenta "
+                                                "es el último Owner activo de la organización. "
+                                                "Asigna primero otro Owner."
                                             )
                                         else:
                                             perfil_anterior = dict(perfil)
@@ -2185,43 +2200,31 @@ def mostrar_usuarios(supabase):
                                                 st.rerun()
 
                                             except Exception as error:
-                                                # Revertir cambios parciales para evitar
-                                                # que perfil, rol y sucursales queden desincronizados.
-                                                try:
-                                                    admin.table("organization_members").update({
-                                                        "role_id": membresia_anterior["role_id"],
-                                                        "role": membresia_anterior["role"]
-                                                    }).eq("id", membresia_anterior["id"]).execute()
-                                                    if ids_sucursales_org:
-                                                        admin.table("user_supermarket_access").delete().eq(
-                                                            "user_id", uid
-                                                        ).in_(
-                                                            "supermarket_id", ids_sucursales_org
-                                                        ).execute()
-                                                    if accesos_anteriores:
-                                                        admin.table("user_supermarket_access").insert([
-                                                            {
-                                                                "user_id": uid,
-                                                                "supermarket_id": x["supermarket_id"],
-                                                                "is_active": x["is_active"]
-                                                            }
-                                                            for x in accesos_anteriores
-                                                        ]).execute()
-                                                    admin.table("profiles").update({
-                                                        "full_name": perfil_anterior.get("full_name"),
-                                                        "role": perfil_anterior.get("role"),
-                                                        "supermarket_id": perfil_anterior.get("supermarket_id")
-                                                    }).eq("id", uid).execute()
-                                                except Exception as error_reversion:
-                                                    print(
-                                                        "PRI: error al revertir la edición "
-                                                        f"de usuario {uid}: {error_reversion}"
-                                                    )
-                                                mostrar_error(
-                                                    error,
-                                                    "No se pudo completar la edición. "
-                                                    "Se intentó restaurar el estado anterior."
+                                                from src.admin_user_management import restore_user_edit_state
+
+                                                errores_reversion = restore_user_edit_state(
+                                                    admin=admin,
+                                                    user_id=uid,
+                                                    membership=membresia_anterior,
+                                                    profile=perfil_anterior,
+                                                    branch_accesses=accesos_anteriores,
+                                                    inserted_branch_ids=sucursales_sin_registro,
                                                 )
+                                                if errores_reversion:
+                                                    mostrar_error(
+                                                        error,
+                                                        "La edición falló y la recuperación quedó incompleta. "
+                                                        "Se requiere revisión manual."
+                                                    )
+                                                    st.error(
+                                                        "No se pudieron restaurar todos los cambios: "
+                                                        + "; ".join(errores_reversion)
+                                                    )
+                                                else:
+                                                    mostrar_error(
+                                                        error,
+                                                        "La edición falló. El estado anterior fue restaurado."
+                                                    )
                             else:
                                 st.warning(
                                     "No hay roles organizacionales válidos para editar esta cuenta."
@@ -2240,15 +2243,32 @@ def mostrar_usuarios(supabase):
                         if estado_actual:
                             if st.button("Desactivar cuenta", key=f"pri_desactivar_{uid}"):
                                 try:
-                                    # El estado global del perfil bloquea el
-                                    # acceso en auth.py y en las funciones RLS.
-                                    # No modificar membresías ni sucursales: así
-                                    # se conserva su estado previo para reactivar.
-                                    admin.table("profiles").update(
-                                        {"is_active": False}
-                                    ).eq("id", uid).execute()
-                                    st.success("Cuenta desactivada.")
-                                    st.rerun()
+                                    from src.admin_user_management import (
+                                        active_owner_transition_blockers,
+                                    )
+
+                                    blockers = active_owner_transition_blockers(
+                                        admin,
+                                        uid,
+                                        target_role=str(perfil.get("role") or "").lower(),
+                                        target_is_active=False,
+                                    )
+                                    if blockers:
+                                        st.error(
+                                            "No se puede desactivar esta cuenta: "
+                                            + "; ".join(blockers)
+                                            + "."
+                                        )
+                                    else:
+                                        # El estado global del perfil bloquea el
+                                        # acceso en auth.py y en las funciones RLS.
+                                        # No modificar membresías ni sucursales: así
+                                        # se conserva su estado previo para reactivar.
+                                        admin.table("profiles").update(
+                                            {"is_active": False}
+                                        ).eq("id", uid).execute()
+                                        st.success("Cuenta desactivada.")
+                                        st.rerun()
                                 except Exception as error:
                                     mostrar_error(error, "No se pudo desactivar la cuenta")
                         else:
