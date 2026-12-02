@@ -104,6 +104,77 @@ class CoveredForecastPipelineTests(unittest.TestCase):
         self.assertEqual(result["coverage"]["counts"]["not_assorted"], 3)
         self.assertEqual(len(result["forecast"]["forecast"]), 7)
 
+    def test_database_approved_operational_evidence_reaches_sales_coverage_gate(self):
+        from src.pri_intelligence.pipeline import run_calendar_assortment_forecast
+
+        days = calendar(45)
+        contract = {
+            "status": "complete",
+            "forecast_eligible": False,
+            "operational_evidence_ready": True,
+            "evidence_classification": "database_approved_immutable",
+            "forecast_block_reason": "sales_coverage_not_evaluated",
+            "calendar": {"operating_dates": days},
+            "assortment": {
+                "daily": [
+                    {
+                        "date": day,
+                        "status": "assorted" if day in days[-42:] else "not_assorted",
+                    }
+                    for day in days
+                ]
+            },
+            "warnings": [
+                "La fuente externa no ha sido autenticada."
+            ],
+        }
+        result = run_calendar_assortment_forecast(
+            observations(days[-42:]),
+            branch_id=12,
+            product_id=99,
+            calendar_assortment_contract=contract,
+        )
+
+        self.assertEqual(result["status"], "experimental_forecast")
+        self.assertEqual(result["coverage"]["status"], "ready_for_baseline")
+        self.assertFalse(result["calendar_assortment"]["forecast_eligible"])
+        self.assertEqual(
+            result["calendar_assortment"]["evidence_classification"],
+            "database_approved_immutable",
+        )
+
+    def test_database_approved_classification_without_readiness_fails_closed(self):
+        from src.pri_intelligence.pipeline import run_calendar_assortment_forecast
+
+        days = calendar(45)
+        contract = {
+            "status": "complete",
+            "forecast_eligible": False,
+            "operational_evidence_ready": False,
+            "evidence_classification": "database_approved_immutable",
+            "forecast_block_reason": "sales_coverage_not_evaluated",
+            "calendar": {"operating_dates": days},
+            "assortment": {
+                "daily": [
+                    {"date": day, "status": "assorted"}
+                    for day in days
+                ]
+            },
+        }
+        result = run_calendar_assortment_forecast(
+            observations(days),
+            branch_id=12,
+            product_id=99,
+            calendar_assortment_contract=contract,
+        )
+
+        self.assertEqual(result["status"], "not_forecastable")
+        self.assertEqual(
+            result["reason"],
+            "incomplete_calendar_or_assortment_evidence",
+        )
+        self.assertIsNone(result["forecast"])
+
     def test_unknown_assortment_history_blocks_forecast(self):
         from src.pri_intelligence.calendar import build_calendar_assortment_contract
         from src.pri_intelligence.pipeline import run_calendar_assortment_forecast
