@@ -210,8 +210,8 @@ def validate_import_row(import_type: str, row: dict[str, Any]) -> dict[str, Any]
         }
 
     if import_type == "daily_sales":
-        raw_sale_date = str(row["sale_date"]).strip()
         try:
+            raw_sale_date = str(row["sale_date"]).strip()
             if (
                 len(raw_sale_date) != 10
                 or raw_sale_date[4] != "-"
@@ -434,9 +434,11 @@ def _write_records(
     table_by_type = {
         "products": "products",
         "daily_sales": "daily_sales",
-        "inventory": "inventory",        "prices": "price_history",
+        "inventory": "inventory",
+        "prices": "price_history",
     }
-    if import_type == "individual_sales":        return _write_individual_sales(supabase, branch_id, records, product_by_sku)
+    if import_type == "individual_sales":
+        return _write_individual_sales(supabase, branch_id, records, product_by_sku)
     table = table_by_type[import_type]
     processed = 0
     errors: list[dict] = []
@@ -703,7 +705,8 @@ def _execute_import(
         outside = [
             row["row_number"] for row in valid
             if not coverage_start <= date.fromisoformat(row["values"]["sale_date"]) <= coverage_end
-        ]        if outside:
+        ]
+        if outside:
             raise ValueError(
                 "Hay filas fuera del período declarado (filas CSV: "
                 + ", ".join(str(number) for number in outside[:10]) + ")."
@@ -713,6 +716,7 @@ def _execute_import(
         existing = _find_import_by_hash(supabase, branch_id, import_type, file_hash)
         if existing:
             return _duplicate_import_result(existing)
+
     log_payload = {
         "supermarket_id": branch_id,
         "uploaded_by": principal.get("user_id"),
@@ -912,7 +916,8 @@ def render_imports_page(supabase, principal: dict,
                                 ]
                                 if outside_rows:
                                     coverage_valid = False
-                                    st.error(                                        "Hay ventas fuera del período declarado. Filas CSV: "
+                                    st.error(
+                                        "Hay ventas fuera del período declarado. Filas CSV: "
                                         + ", ".join(str(number) for number in outside_rows[:10])
                                     )
                         elif provenance_supported:
