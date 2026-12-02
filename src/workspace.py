@@ -1,7 +1,8 @@
-"""Role-aware, read-only operational workspace for PRI organizations.
+"""Permission-aware operational workspace for PRI organizations.
 
-All business queries use the authenticated Supabase client and remain subject
-to PostgreSQL RLS. This module never uses the service-role client.
+All business queries and mutations use the authenticated Supabase client.
+PostgreSQL RLS remains the final authorization boundary. This module never
+uses the service-role client.
 """
 from __future__ import annotations
 
@@ -15,7 +16,7 @@ from src.pri_ai_core.security import (
     AuthorizationError,
     get_current_principal,
 )
-from src.db_pagination import fetch_all_pages
+from src.db_pagination import PaginationLimitExceeded, fetch_all_pages
 from src.supabase_client import get_supabase_client
 
 
@@ -304,54 +305,51 @@ def _render_products(product_rows: list[dict]) -> None:
     st.dataframe(pd.DataFrame(product_rows), use_container_width=True, hide_index=True)
 
 
-def _render_imports(import_rows: list[dict]) -> None:
-    st.subheader("Historial de importaciones")
-    if not import_rows:
-        st.info("Todavía no hay importaciones registradas.")
-        return
-    st.dataframe(pd.DataFrame(import_rows), use_container_width=True, hide_index=True)
+def _load_home_data(
+    supabase,
+    branch_ids: list[int],
+    permissions: set[str],
+    start_date: date,
+    end_date: date,
+    *,
+    page: str,
+) -> dict[str, list[dict]]:
+    """Load dashboard KPIs only on Inicio, avoiding duplicate page queries."""
+    data = {
+        "sales_rows": [],
+        "product_rows": [],
+        "inventory_rows": [],
+        "import_rows": [],
+    }
+    if page != "Inicio":
+        return data
 
-
-def _render_prices(price_rows: list[dict]) -> None:
-    st.subheader("Historial de precios")
-    if not price_rows:
-        st.info("Todavía no hay historial de precios para este alcance.")
-        return
-    st.dataframe(pd.DataFrame(price_rows), use_container_width=True, hide_index=True)
-
-
-def _render_organization(principal: dict) -> None:
-    st.subheader("Resumen de organización")
-    organizations = principal.get("organizations", [])
-    branches = principal.get("branches", [])
-    if not organizations:
-        st.info("No hay organizaciones activas disponibles.")
-        return
-    st.write("Esta sección muestra únicamente el alcance de organización validado.")
-    st.dataframe(
-        pd.DataFrame(organizations).rename(
-            columns={"id": "ID", "name": "Organización", "is_active": "Activa"}
-        ),
-        use_container_width=True,
-        hide_index=True,
-    )
-    st.dataframe(
-        pd.DataFrame(branches).rename(
-            columns={
-                "id": "ID sucursal",
-                "name": "Sucursal",
-                "organization_id": "ID organización",
-                "is_active": "Activa",
-            }
-        ),
-        use_container_width=True,
-        hide_index=True,
-    )
-    st.caption(
-        "La gestión de cuentas de usuario permanece reservada al Super Admin. "
-        "Las acciones de configuración de organización y sucursales se habilitarán "
-        "en una fase posterior, después de completar sus pruebas de interfaz."
-    )
+    if "sales.read" in permissions:
+        data["sales_rows"] = _query_rows(
+            supabase, "daily_sales",
+            "sale_date, quantity_sold, total_amount, supermarket_id",
+            branch_ids, start_date=start_date, end_date=end_date,
+            order_column="sale_date",
+        )
+    if "products.read" in permissions:
+        data["product_rows"] = _query_rows(
+            supabase, "products",
+            "name, sku, brand, category, is_active, supermarket_id",
+            branch_ids, order_column="name",
+        )
+    if "inventory.read" in permissions:
+        data["inventory_rows"] = _query_rows(
+            supabase, "inventory",
+            "product_id, stock_quantity, minimum_stock, updated_at, supermarket_id",
+            branch_ids, order_column="updated_at",
+        )
+    if "imports.read" in permissions:
+        data["import_rows"] = _query_rows(
+            supabase, "csv_imports",
+            "file_name, import_type, status, rows_processed, rows_failed, created_at, supermarket_id",
+            branch_ids, order_column="created_at",
+        )
+    return data
 
 
 def show_workspace(role: str) -> None:
@@ -464,50 +462,32 @@ def show_workspace(role: str) -> None:
             st.warning("La fecha inicial no puede ser posterior a la fecha final.")
             return
 
-    sales_rows: list[dict] = []
-    product_rows: list[dict] = []
-    inventory_rows: list[dict] = []
-    import_rows: list[dict] = []
-    price_rows: list[dict] = []
-
     try:
-        if "sales.read" in permissions and page == "Inicio":
-            sales_rows = _query_rows(
-                supabase, "daily_sales",
-                "sale_date, quantity_sold, total_amount, supermarket_id",
-                branch_ids, start_date=start_date, end_date=end_date,
-                order_column="sale_date",
-            )
-        if "products.read" in permissions:
-            product_rows = _query_rows(
-                supabase, "products",
-                "name, sku, brand, category, is_active, supermarket_id",
-                branch_ids, order_column="name",
-            )
-        if "inventory.read" in permissions:
-            inventory_rows = _query_rows(
-                supabase, "inventory",
-                "product_id, stock_quantity, minimum_stock, updated_at, supermarket_id",
-                branch_ids, order_column="updated_at",
-            )
-        if "imports.read" in permissions:
-            import_rows = _query_rows(
-                supabase, "csv_imports",
-                "file_name, import_type, status, rows_processed, rows_failed, created_at, supermarket_id",
-                branch_ids, order_column="created_at",
-            )
-        if "prices.read" in permissions:
-            price_rows = _query_rows(
-                supabase, "price_history",
-                "product_id, price, recorded_at, source, supermarket_id",
-                branch_ids, order_column="recorded_at",
-            )
+        home_data = _load_home_data(
+            supabase,
+            branch_ids,
+            permissions,
+            start_date,
+            end_date,
+            page=page,
+        )
+    except PaginationLimitExceeded as error:
+        st.warning(
+            "El volumen de datos supera el límite seguro de esta consulta. "
+            "No se mostrarán indicadores parciales. " + str(error)
+        )
+        return
     except Exception:
         st.error(
             "No se pudieron consultar algunos indicadores. "
             "La sesión no obtuvo datos fuera de sus permisos."
         )
         return
+
+    sales_rows = home_data["sales_rows"]
+    product_rows = home_data["product_rows"]
+    inventory_rows = home_data["inventory_rows"]
+    import_rows = home_data["import_rows"]
 
     if page == "Inicio":
         _render_kpis(
