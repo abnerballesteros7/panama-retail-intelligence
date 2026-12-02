@@ -1,6 +1,6 @@
 # Stage 7.27 — pipeline de evaluación y capacidad de PRI AI Core
 
-**Estado:** implementación preparada para revisión; CI y aceptación pendiente. Esta etapa conecta el adaptador de persistencia creado en 7.26 con el pipeline de pronóstico y habilita una capacidad de consulta de solo lectura en PRI AI Core.
+**Estado:** integración de código completada y fusionada el 2026-12-02 mediante PR #106 (`45a9fc8f398b42f16195786bbc7ac81cc3908ad2`). CI #541 y #542 finalizaron correctamente: 458 pruebas Python + 46 subpruebas, build de imagen de producción, build PostgreSQL 17 y suite pgTAP aprobados. Esta etapa conecta el adaptador de persistencia creado en 7.26 con el pipeline de pronóstico y habilita una capacidad de consulta de solo lectura en PRI AI Core.
 
 ## 1. Integración con el pipeline
 
@@ -55,5 +55,7 @@ La herramienta `get_forecast_evaluation_artifacts` se añade a la lista permitid
 4. El pipeline nunca intenta persistir un resultado `not_forecastable`.
 5. El pipeline usa exclusivamente el cliente autenticado y la RPC existente de Stage 7.26.
 6. La documentación distingue código integrado, despliegue alojado, ejecución desde UI y evaluación comercial real.
+
+**Resultado:** los criterios de integración de código y CI quedaron satisfechos con PR #106. La aceptación de UI, la ejecución con un usuario real autorizado y la incorporación de evaluaciones basadas en datos POS/ERP auténticos permanecen pendientes y no forman parte del cierre de esta integración.
 
 No se requiere una nueva migración Supabase para esta etapa: utiliza la tabla, RPC, RLS y permisos ya desplegados en Stage 7.25–7.26.
