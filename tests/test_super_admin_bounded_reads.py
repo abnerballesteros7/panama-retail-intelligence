@@ -12,11 +12,13 @@ class FakeResponse:
 class FakeQuery:
     def __init__(self, rows):
         self.rows = list(rows)
+        self.columns = "*"
         self.start = 0
         self.end = len(self.rows) - 1
         self.ranges = []
 
-    def select(self, _columns):
+    def select(self, columns):
+        self.columns = columns
         return self
 
     def order(self, _column, desc=False):
@@ -32,7 +34,11 @@ class FakeQuery:
         return self
 
     def execute(self):
-        return FakeResponse(self.rows[self.start:self.end + 1])
+        page = self.rows[self.start:self.end + 1]
+        if self.columns != "*":
+            selected = [column.strip() for column in self.columns.split(",")]
+            page = [{key: row.get(key) for key in selected} for row in page]
+        return FakeResponse(page)
 
 
 class FakeSupabase:
