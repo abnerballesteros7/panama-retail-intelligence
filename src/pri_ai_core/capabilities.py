@@ -171,6 +171,7 @@ class CapabilityRegistry:
 
         try:
             return spec.handler(
+                supabase=supabase,
                 principal=principal,
                 arguments=clean_arguments,
             )
@@ -183,6 +184,112 @@ class CapabilityRegistry:
 
 
 CAPABILITY_REGISTRY = CapabilityRegistry()
+
+
+def _read_forecast_evaluation_artifacts(
+    *, supabase: Any, principal: dict, arguments: dict
+) -> dict[str, Any]:
+    """Read immutable evaluation evidence inside one authorized branch."""
+    branch_id = arguments.get("branch_id")
+    if isinstance(branch_id, bool) or not isinstance(branch_id, int) or branch_id <= 0:
+        raise CapabilityError("branch_id debe ser un entero positivo.")
+
+    branch = next(
+        (
+            item for item in principal.get("branches", [])
+            if isinstance(item, dict)
+            and item.get("id") == branch_id
+            and item.get("is_active") is True
+        ),
+        None,
+    )
+    if branch is None:
+        raise AuthorizationError(
+            "No tienes acceso a esa sucursal o no está disponible."
+        )
+
+    product_id = arguments.get("product_id")
+    if product_id is not None and (
+        isinstance(product_id, bool)
+        or not isinstance(product_id, int)
+        or product_id <= 0
+    ):
+        raise CapabilityError("product_id debe ser un entero positivo.")
+
+    limit = arguments.get("limit", 10)
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 50:
+        raise CapabilityError("limit debe estar entre 1 y 50.")
+
+    query = (
+        supabase.table("intelligence_evaluation_artifacts")
+        .select(
+            "id, supermarket_id, product_id, artifact_schema, "
+            "dataset_fingerprint, evaluation_fingerprint, result_fingerprint, "
+            "artifact_fingerprint, selected_model, horizon_days, metrics, "
+            "artifact_payload, provenance_status, identifier_trust, "
+            "source_revision, dependency_lock_sha256, runtime_python, "
+            "container_image_digest, created_at"
+        )
+        .eq("supermarket_id", branch_id)
+    )
+    if product_id is not None:
+        query = query.eq("product_id", product_id)
+
+    try:
+        response = query.order("created_at", desc=True).limit(limit).execute()
+    except Exception as exc:
+        raise CapabilityError(
+            "No se pudieron consultar las evaluaciones de esa sucursal."
+        ) from exc
+
+    rows = getattr(response, "data", None)
+    if not isinstance(rows, list):
+        raise CapabilityError("Supabase devolvió evaluaciones en un formato no válido.")
+
+    # Defense in depth in addition to the exact-branch permission check and RLS.
+    safe_rows = [
+        row for row in rows
+        if isinstance(row, dict)
+        and row.get("supermarket_id") == branch_id
+        and (product_id is None or row.get("product_id") == product_id)
+    ]
+    return {
+        "status": "found" if safe_rows else "no_evaluations",
+        "branch": {
+            "id": branch_id,
+            "name": branch.get("name") or f"Sucursal {branch_id}",
+            "organization_id": branch.get("organization_id"),
+        },
+        "product_id": product_id,
+        "count": len(safe_rows),
+        "evaluations": safe_rows,
+        "read_only": True,
+        "limitations": [
+            "La huella identifica el contenido; no autentica la fuente POS/ERP.",
+            "La procedencia declarada no se verifica de forma independiente.",
+            "Una evaluación experimental no constituye precisión comercial validada.",
+        ],
+    }
+
+
+CAPABILITY_REGISTRY.register(
+    CapabilitySpec(
+        name="read_forecast_evaluation_artifacts",
+        description=(
+            "Consulta artefactos inmutables de evaluación de pronósticos "
+            "en una sucursal autorizada. Solo lectura."
+        ),
+        scope="branch",
+        permission="intelligence.evaluations.read",
+        handler=_read_forecast_evaluation_artifacts,
+        required_arguments=("branch_id",),
+        argument_types={
+            "branch_id": "integer",
+            "product_id": "integer",
+            "limit": "integer",
+        },
+    )
+)
 
 
 def execute_capability(
