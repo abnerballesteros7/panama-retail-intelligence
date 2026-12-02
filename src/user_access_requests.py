@@ -257,6 +257,7 @@ def _approve_request(
     auth_users: list[Any],
     redirect_url: str,
 ) -> str:
+    reviewer_id = _reviewer_id(supabase)
     if request.get("status") != "pending":
         raise ValueError("La solicitud ya no está pendiente y no puede aprobarse.")
 
@@ -321,7 +322,6 @@ def _approve_request(
         raise ValueError("El rol solicitado no es válido para esta organización.")
 
     role = role_rows[0]
-    reviewer_id = _reviewer_id(supabase)
     claim = admin.rpc(
         "claim_user_access_request",
         {"p_request_id": request_id},
