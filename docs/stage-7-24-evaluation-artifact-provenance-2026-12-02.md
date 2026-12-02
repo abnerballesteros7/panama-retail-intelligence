@@ -37,7 +37,7 @@ El sobre no almacena el dataset original ni el código/paquetes. Tampoco es una 
 
 - `requirements.txt` contiene versiones directas fijadas, pero no identifica el árbol completo de dependencias transitivas.
 - No se declara un `dependency_lock_sha256` hasta generar y revisar un lockfile reproducible.
-- El Dockerfile usa `python:3.13-slim` como etiqueta base, no un digest inmutable; por eso el digest de imagen debe permanecer `unknown` hasta que el proceso de build lo publique.
+- El Dockerfile usa `python:3.14.10-slim` como etiqueta base, no un digest inmutable; por eso el digest de imagen debe permanecer `unknown` hasta que el proceso de build lo publique.
 - El commit debe inyectarse desde el pipeline de build/deploy; el módulo no adivina la revisión activa.
 - La versión Python solo se registra cuando el caller la proporciona desde el entorno de ejecución.
 
