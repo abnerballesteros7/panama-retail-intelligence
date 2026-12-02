@@ -2152,17 +2152,24 @@ def mostrar_usuarios(supabase):
                                                 if int(x.get("supermarket_id") or 0)
                                                 in ids_sucursales_org
                                             ]
+                                            # Calcular los accesos nuevos antes de iniciar cambios.
+                                            # Si una escritura falla desde la primera operación,
+                                            # el bloque de recuperación ya conoce esta lista.
+                                            accesos_por_sucursal = {
+                                                int(x["supermarket_id"]): x
+                                                for x in accesos_actuales
+                                                if x.get("supermarket_id") is not None
+                                            }
+                                            sucursales_sin_registro = [
+                                                branch_id for branch_id in nuevos_ids
+                                                if branch_id not in accesos_por_sucursal
+                                            ]
+
                                             try:
                                                 admin.table("organization_members").update({
                                                     "role_id": nuevo_rol["id"],
                                                     "role": rol_editado
                                                 }).eq("id", membresia_actual["id"]).execute()
-
-                                                accesos_por_sucursal = {
-                                                    int(x["supermarket_id"]): x
-                                                    for x in accesos_actuales
-                                                    if x.get("supermarket_id") is not None
-                                                }
                                                 for branch_id in ids_sucursales_org:
                                                     acceso_existente = accesos_por_sucursal.get(branch_id)
                                                     if acceso_existente:
@@ -2174,10 +2181,6 @@ def mostrar_usuarios(supabase):
                                                                 "supermarket_id", branch_id
                                                             ).execute()
 
-                                                sucursales_sin_registro = [
-                                                    branch_id for branch_id in nuevos_ids
-                                                    if branch_id not in accesos_por_sucursal
-                                                ]
                                                 if sucursales_sin_registro:
                                                     admin.table("user_supermarket_access").insert([
                                                         {
