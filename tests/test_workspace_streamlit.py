@@ -1,0 +1,111 @@
+"""Streamlit-level role navigation smoke tests for the customer workspace."""
+from pathlib import Path
+from unittest.mock import Mock
+
+import pytest
+from streamlit.testing.v1 import AppTest
+
+from src import workspace
+
+
+BRANCH = {"id": 11, "name": "Sucursal de prueba", "organization_id": 6, "is_active": True}
+ORGANIZATION = {"id": 6, "name": "Supermercado de prueba", "is_active": True}
+
+ROLE_CASES = [
+    (
+        "owner",
+        [
+            "sales.read", "inventory.read", "products.read",
+            "imports.read", "prices.read", "reports.read",
+        ],
+        ["Inicio", "Ventas", "Inventario", "Productos", "Importaciones",
+         "Precios", "Reportes", "Organización", "Personal", "PRI AI"],
+        "Panel de propietario",
+        {"6": ["organization.manage", "branches.manage"]},
+    ),
+    (
+        "manager",
+        [
+            "sales.read", "inventory.read", "products.read",
+            "imports.read", "prices.read", "reports.read",
+        ],
+        ["Inicio", "Ventas", "Inventario", "Productos", "Importaciones",
+         "Precios", "Reportes", "PRI AI"],
+        "Panel de administración operativa",
+        {},
+    ),
+    (
+        "analyst",
+        [
+            "sales.read", "inventory.read", "products.read",
+            "imports.read", "prices.read", "reports.read",
+        ],
+        ["Inicio", "Ventas", "Inventario", "Productos", "Importaciones",
+         "Precios", "Reportes", "PRI AI"],
+        "Panel de análisis empresarial",
+        {},
+    ),
+    (
+        "employee",
+        ["sales.read", "inventory.read", "products.read"],
+        ["Inicio", "Ventas", "Inventario", "Productos", "PRI AI"],
+        "Panel de operaciones",
+        {},
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    "role,branch_permissions,expected_pages,expected_title,org_permissions",
+    ROLE_CASES,
+    ids=["owner", "manager", "analyst", "employee"],
+)
+def test_workspace_role_renders_authorized_navigation(
+    monkeypatch,
+    role,
+    branch_permissions,
+    expected_pages,
+    expected_title,
+    org_permissions,
+):
+    principal = {
+        "platform_role": role,
+        "branches": [BRANCH],
+        "organizations": [ORGANIZATION],
+        "organization_roles": [
+            {"organization_id": 6, "role_slug": role},
+        ],
+        "permissions_by_branch": {"11": branch_permissions},
+        "permissions_by_organization": org_permissions,
+    }
+    monkeypatch.setattr(workspace, "get_supabase_client", Mock(return_value=object()))
+    monkeypatch.setattr(
+        workspace, "get_current_principal", Mock(return_value=principal)
+    )
+    monkeypatch.setattr(
+        workspace,
+        "_load_home_data",
+        Mock(return_value={
+            "sales_rows": [],
+            "product_rows": [],
+            "inventory_rows": [],
+            "import_rows": [],
+        }),
+    )
+
+    app = AppTest.from_file(
+        str(Path(__file__).parent / "fixtures" / "workspace_role_app.py")
+    ).run()
+
+    assert not app.exception
+    rendered_markdown = "\\n".join(item.value for item in app.markdown)
+    assert expected_title in rendered_markdown
+    assert list(app.sidebar.radio[0].options) == expected_pages
+    assert len(app.error) == 0
+
+    if role == "employee":
+        assert "Personal" not in app.sidebar.radio[0].options
+        assert "Organización" not in app.sidebar.radio[0].options
+    if role in {"manager", "analyst"}:
+        assert "Personal" not in app.sidebar.radio[0].options
+        assert "Organización" not in app.sidebar.radio[0].options
