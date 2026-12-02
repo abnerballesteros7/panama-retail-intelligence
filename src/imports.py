@@ -223,7 +223,9 @@ def validate_import_row(import_type: str, row: dict[str, Any]) -> dict[str, Any]
             raise ValueError("sale_date debe usar el formato exacto YYYY-MM-DD.") from None
         return {
             "sku": sku,
-            "sale_date": sale_date.isoformat(),            "quantity_sold": str(_decimal(row["quantity_sold"], "quantity_sold")),            "total_amount": str(_decimal(row["total_amount"], "total_amount")),
+            "sale_date": sale_date.isoformat(),
+            "quantity_sold": str(_decimal(row["quantity_sold"], "quantity_sold")),
+            "total_amount": str(_decimal(row["total_amount"], "total_amount")),
         }
 
     if import_type == "inventory":
@@ -900,7 +902,8 @@ def render_imports_page(supabase, principal: dict,
                             and isinstance(coverage_range[1], date)
                         ):
                             coverage_start, coverage_end = coverage_range
-                            if coverage_end < coverage_start or (coverage_end - coverage_start).days > 365:                                coverage_valid = False
+                            if coverage_end < coverage_start or (coverage_end - coverage_start).days > 365:
+                                coverage_valid = False
                                 st.error("El período debe ser válido y no superar 366 días.")
                             else:
                                 outside_rows = [
