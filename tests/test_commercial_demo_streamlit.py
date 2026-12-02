@@ -1,5 +1,6 @@
 """Streamlit-level smoke tests for the isolated commercial demo."""
 from datetime import datetime
+from pathlib import Path
 
 import pandas as pd
 from streamlit.testing.v1 import AppTest
@@ -35,7 +36,9 @@ def test_commercial_demo_renders_dashboard_from_synthetic_data(monkeypatch):
         _demo_rows,
     )
 
-    app = AppTest.from_function(commercial_demo.show_commercial_demo).run()
+    app = AppTest.from_file(
+        str(Path(__file__).parent / "fixtures" / "commercial_demo_app.py")
+    ).run()
 
     assert not app.exception
     markdown = "\\n".join(element.value for element in app.markdown)
