@@ -27,6 +27,8 @@ def _clear_auth_state():
         "pri_recovery_email",
         "pri_recovery_code_requested",
         "pri_commercial_demo_open",
+        # Never retain a privileged client across logout or session invalidation.
+        "supabase_admin_client",
     ):
         st.session_state.pop(key, None)
 
