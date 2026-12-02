@@ -23,6 +23,21 @@ def _valid_email(value: str) -> bool:
     )
 
 
+def _positive_id(value: Any, label: str) -> int:
+    """Accept only positive integer identifiers; bools and lossy casts are invalid."""
+    if isinstance(value, bool):
+        raise ValueError(f"{label} debe ser un identificador entero positivo.")
+    if isinstance(value, int):
+        parsed = value
+    elif isinstance(value, str) and re.fullmatch(r"[0-9]+", value.strip()):
+        parsed = int(value.strip())
+    else:
+        raise ValueError(f"{label} debe ser un identificador entero positivo.")
+    if parsed <= 0:
+        raise ValueError(f"{label} debe ser un identificador entero positivo.")
+    return parsed
+
+
 def _row_by_id(admin, table: str, columns: str, row_id: int) -> dict | None:
     rows = (
         admin.table(table)
@@ -110,12 +125,17 @@ def invite_organization_user(
     if not str(redirect_url or "").strip():
         raise ValueError("La URL de retorno de la invitación no está configurada.")
 
-    try:
-        organization_id = int(organization_id)
-        role_id = int(role_id)
-        requested_branch_ids = [int(value) for value in (branch_ids or [])]
-    except (TypeError, ValueError) as error:
-        raise ValueError("La organización, el rol o las sucursales no son válidos.") from error
+    organization_id = _positive_id(organization_id, "La organización")
+    role_id = _positive_id(role_id, "El rol")
+    if branch_ids is None:
+        branch_values = []
+    elif isinstance(branch_ids, (list, tuple)):
+        branch_values = branch_ids
+    else:
+        raise ValueError("Las sucursales deben enviarse como una lista de identificadores.")
+    requested_branch_ids = [
+        _positive_id(value, "Cada sucursal") for value in branch_values
+    ]
 
     if len(set(requested_branch_ids)) != len(requested_branch_ids):
         raise ValueError("La selección contiene sucursales duplicadas.")
@@ -161,9 +181,7 @@ def invite_organization_user(
         branches.append(branch)
 
     new_user_id = ""
-    invitation_attempted = False
     try:
-        invitation_attempted = True
         invitation = admin.auth.admin.invite_user_by_email(
             normalized_email,
             options={
