@@ -1,6 +1,6 @@
 # Plantillas CSV de importación de PRI
 
-Estas plantillas contienen únicamente encabezados: no incluyen datos de ejemplo ni generan registros. Copia el archivo correspondiente, agrega datos reales exportados de tu POS/ERP y revisa el resultado en PRI antes de confirmar la importación.
+Los archivos de plantilla contienen únicamente encabezados. También hay [ejemplos CSV sintéticos](examples/README.md) con registros ficticios para capacitación y pruebas controladas. Copia la plantilla correspondiente, agrega datos exportados de tu POS/ERP y revisa el resultado en PRI antes de confirmar la importación. No uses los ejemplos sintéticos como datos comerciales.
 
 ## Reglas generales
 
@@ -24,6 +24,10 @@ Estas plantillas contienen únicamente encabezados: no incluyen datos de ejemplo
 | `inventory.csv` | Existencia actual por producto | `sku, stock_quantity, minimum_stock` |
 | `individual_sales.csv` | Líneas de tickets | `external_id, sold_at, sku, quantity, unit_price, discount` |
 | `prices.csv` | Observaciones del historial de precios | `sku, price, source` |
+
+## Ejemplos sintéticos
+
+Los cinco archivos de ejemplo están en [`examples/`](examples/). Utilizan SKU `DEMO-001` y `DEMO-002` y fechas de noviembre/diciembre de 2026. Son datos inventados, no datos de clientes ni de comercios reales. Para probarlos, utiliza únicamente una sucursal de ensayo autorizada. El archivo `daily_sales.csv` cubre el período completo del 30-NOV-2026 al 01-DIC-2026; declara esas dos fechas en la interfaz al importarlo. Los tickets individuales y las ventas diarias son representaciones distintas y no deben sumarse entre sí.
 
 ## Reglas por tipo
 
