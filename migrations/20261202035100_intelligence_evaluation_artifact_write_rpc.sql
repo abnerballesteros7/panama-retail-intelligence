@@ -132,6 +132,12 @@ BEGIN
 
     IF p_artifact IS NULL
        OR jsonb_typeof(p_artifact) IS DISTINCT FROM 'object'
+       OR octet_length(p_artifact::text) > 16384
+       OR (p_artifact - ARRAY[
+           'schema', 'dataset_fingerprint', 'evaluation_fingerprint',
+           'result_fingerprint', 'execution_provenance', 'provenance_status',
+           'missing_provenance_fields', 'identifier_trust', 'artifact_fingerprint'
+       ]::text[]) <> '{}'::jsonb
        OR p_artifact->>'schema' IS DISTINCT FROM 'pri_forecast_evaluation_artifact_v1'
        OR p_artifact->>'identifier_trust'
             IS DISTINCT FROM 'caller_supplied_not_independently_verified'
@@ -156,6 +162,27 @@ BEGIN
        OR jsonb_typeof(p_artifact->'missing_provenance_fields')
             IS DISTINCT FROM 'array' THEN
         RAISE EXCEPTION 'Invalid evaluation artifact envelope'
+            USING ERRCODE = '22023';
+    END IF;
+
+    IF (p_artifact->'execution_provenance' - ARRAY[
+            'source_revision', 'dependency_lock_sha256',
+            'runtime_python', 'container_image_digest'
+        ]::text[]) <> '{}'::jsonb
+       OR jsonb_array_length(p_artifact->'missing_provenance_fields') > 4
+       OR EXISTS (
+           SELECT 1
+           FROM jsonb_array_elements_text(
+               p_artifact->'missing_provenance_fields'
+           ) AS missing(field_name)
+           WHERE missing.field_name NOT IN (
+               'source_revision',
+               'dependency_lock_sha256',
+               'runtime_python',
+               'container_image_digest'
+           )
+       ) THEN
+        RAISE EXCEPTION 'Invalid evaluation provenance field set'
             USING ERRCODE = '22023';
     END IF;
 
@@ -209,6 +236,7 @@ BEGIN
 
     IF p_metrics IS NULL
        OR jsonb_typeof(p_metrics) IS DISTINCT FROM 'object'
+       OR octet_length(p_metrics::text) > 2048
        OR NOT (p_metrics ?& ARRAY[
            'mae', 'wape', 'bias_units_per_day', 'bias_pct', 'observations'
        ])
