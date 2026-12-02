@@ -1,6 +1,6 @@
 # Stage 7.31 — opt-in explícito para persistencia de pronósticos experimentales
 
-**Estado:** endurecimiento implementado en rama de trabajo; pendiente de CI y revisión.  
+**Estado:** implementado, validado por CI y fusionado en `main` mediante PR #128.  
 **Fecha:** 2 de diciembre de 2026.
 
 ## Hallazgo
