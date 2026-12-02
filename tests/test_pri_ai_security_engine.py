@@ -104,6 +104,11 @@ def base_tables():
             "id": 11, "name": "Branch A",
             "organization_id": 6, "is_active": True,
         }],
+        "user_supermarket_access": [{
+            "user_id": USER_ID,
+            "supermarket_id": 11,
+            "is_active": True,
+        }],
         "role_permissions": [{
             "role_id": 60, "permission_id": 1,
         }],
