@@ -44,7 +44,7 @@ La herramienta `get_forecast_evaluation_artifacts` se añade a la lista permitid
 - No se han insertado artefactos de producción. La tabla alojada continúa sin datos de evaluación confirmados.
 - No se ha integrado una fuente POS/ERP autenticada ni se ha demostrado la completitud histórica.
 - Los pronósticos siguen siendo experimentales y no habilitan compras, reposición ni decisiones comerciales automáticas.
-- No se ha conectado todavía una vista de dashboard para usuarios autorizados.
+- La vista de historial del dashboard se implementa en Stage 7.28; en el cierre de Stage 7.27 todavía no estaba conectada.
 - No se ha habilitado escritura de evaluaciones desde Gemini ni se ha introducido `service_role` en el cliente.
 
 ## 5. Criterios de aceptación
