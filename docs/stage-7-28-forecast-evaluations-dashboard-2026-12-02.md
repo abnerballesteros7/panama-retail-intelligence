@@ -1,6 +1,6 @@
 # Stage 7.28 — historial de evaluaciones en el workspace
 
-**Estado:** integración de interfaz fusionada mediante PR #107 el 2026-12-02 (commit `14279ff4081e747f3602c930db47190b042a9a99`). CI #547 completó correctamente: 469 pruebas Python + 46 subpruebas, construcción de imagen de producción, construcción PostgreSQL 17 y pgTAP aprobados. La aceptación visual/manual con usuarios reales sigue pendiente.
+**Estado:** integración de interfaz fusionada mediante PR #107 el 2026-12-02 (commit `14279ff4081e747f3602c930db47190b042a9a99`). CI de PR #547 y ejecución posterior a la fusión #548 terminaron con `success`; la suite validó 469 pruebas Python + 46 subpruebas, construcción de imagen de producción, PostgreSQL 17 y pgTAP. La aceptación visual/manual con usuarios reales y la confirmación del despliegue Streamlit siguen pendientes.
 
 ## Objetivo
 
