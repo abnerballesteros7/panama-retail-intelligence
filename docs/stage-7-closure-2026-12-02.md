@@ -1,0 +1,115 @@
+# PRI — cierre técnico de Stage 6 y Stage 7
+
+**Fecha:** 2 de diciembre de 2026  
+**Repositorio:** `abnerballesteros7/panama-retail-intelligence`  
+**Commit de referencia al iniciar el cierre:** `47829ddc90038a82fbf6a600071567f0fa154270`  
+**Decisión:** cerrar el alcance de implementación técnica de Stage 6 y Stage 7. Mantener abierta la preparación de piloto, aceptación E2E y salida comercial.
+
+## 1. Resumen ejecutivo
+
+PRI ha completado el trabajo técnico que razonablemente puede cerrarse desde el repositorio y CI sin comprar infraestructura, crear usuarios Auth de producción, modificar datos de clientes ni habilitar servicios pagados.
+
+Este cierre significa que las funcionalidades y controles incluidos en el alcance están integrados en `main`, con pruebas automatizadas y documentación. **No significa que PRI esté certificado para producción, que haya sido aceptado por un supermercado ni que los pronósticos tengan precisión comercial demostrada.**
+
+## 2. Stage 6 — preparación de base de datos y seguridad automatizada
+
+**Estado: CERRADA EN SU ALCANCE TÉCNICO.**
+
+Evidencia disponible:
+
+- CI construye la imagen de producción y la imagen de pruebas PostgreSQL 17.
+- CI inicializa una base de datos aislada, ejecuta diagnósticos del esquema y pgTAP.
+- Las pruebas Python, Docker y PostgreSQL se ejecutan en GitHub Actions.
+- Las pruebas RLS/RBAC incluyen separación entre organizaciones, permisos por rol y sucursal, y límites de operaciones.
+- Las pruebas alojadas de operaciones seleccionadas se realizaron dentro de transacciones con `ROLLBACK`.
+- La reconciliación de migraciones fue documentada; no se forzó la modificación de privilegios administrados por Supabase que no están disponibles al rol de aplicación.
+
+La CI más reciente verificada durante este cierre corresponde al commit `47829ddc90038a82fbf6a600071567f0fa154270`, ejecución GitHub Actions `46983784321`, con conclusión `success`. El job completó todos sus pasos: suite Python, construcción de imagen de producción, imagen PostgreSQL 17, inicialización aislada, diagnóstico de esquema y pgTAP.
+
+## 3. Stage 7 — PRI Intelligence y PRI AI
+
+**Estado: CERRADA EN SU ALCANCE DE IMPLEMENTACIÓN TÉCNICA.**
+
+Se consideran integrados los bloques documentados 7.1–7.31, incluidos:
+
+- Contratos de calidad, procedencia y cobertura de datos.
+- Evidencia de calendario operativo, surtido y disponibilidad.
+- Análisis consolidado de ventas multi-sucursal.
+- Pipeline de pronóstico condicionado por evidencia y cobertura.
+- Evaluación temporal, huellas reproducibles y procedencia de resultados.
+- Persistencia protegida de artefactos de evaluación, con cliente autenticado y permisos/RLS.
+- Historial de evaluaciones en el Workspace.
+- Controles de PRI AI Core, herramientas autorizadas y consultas de solo lectura.
+- Medición de uso de PRI AI.
+- Bloqueo fail-closed del envío de contexto comercial a Gemini cuando el nivel de tratamiento no está confirmado.
+- Protección para que los pronósticos no verificados no se persistan por defecto.
+
+### Límites explícitos
+
+- El motor de pronósticos sigue siendo experimental. No se debe usar para compras, reposición ni decisiones comerciales hasta completar evaluación temporal con datos auténticos y representativos.
+- No hay un conjunto de exportaciones POS/ERP auténticas de un supermercado piloto conciliado.
+- La persistencia de evaluaciones no implica que ya existan evaluaciones productivas.
+- PRI AI mantiene bloqueado el envío de contexto comercial mientras el administrador no confirme de forma independiente el nivel de tratamiento adecuado. Este documento no autoriza cambiar esa configuración ni activar facturación.
+
+## 4. Evidencia reciente de integración
+
+Las PR #154, #155, #156 y #157 están integradas en `main`:
+
+- #154 añade pruebas Streamlit AppTest para la vista comercial de demostración con datos sintéticos.
+- #155 añade pruebas AppTest de navegación para Owner, Manager, Analyst y Employee con principales simulados.
+- #156 reconcilia documentación de onboarding, alcance de pruebas y aceptación E2E.
+- #157 corrige el alcance de permisos de navegación por organización seleccionada y añade pruebas de regresión.
+
+La ejecución posterior a la integración de #157, run `46983784321`, terminó en `success`. Al revisar el repositorio durante este cierre no había PR abiertas.
+
+**Lo que estas pruebas no prueban:** no crean usuarios Auth, no envían invitaciones, no abren sesiones independientes de navegador, no prueban correo de producción y no demuestran qué SHA está sirviendo Streamlit Community Cloud.
+
+## 5. Puertas externas para el piloto
+
+Estas actividades quedan fuera del cierre de código y deben ejecutarse cuando existan autorización, datos y recursos:
+
+1. Crear/invitar y validar cuentas Auth independientes para Owner, Manager, Analyst y Employee.
+2. Recorrer el Workspace y los flujos operativos en navegador con cada rol.
+3. Confirmar desde Streamlit Community Cloud el commit realmente desplegado y probar esa versión.
+4. Obtener autorización de un supermercado piloto y exportaciones POS/ERP auténticas, minimizadas y sin datos personales innecesarios.
+5. Conciliar ventas, productos, inventario, precios, calendario y surtido contra totales de control del sistema fuente.
+6. Verificar dominio remitente y SMTP para invitaciones reales.
+7. Revisar las alertas de Supabase Security Advisor, incluyendo protección frente a contraseñas comprometidas, y confirmar las opciones disponibles en el plan actual.
+8. Preparar monitoreo, copias de seguridad, restauración, respuesta a incidentes y soporte.
+9. Elegir y financiar infraestructura de producción cuando haya presupuesto.
+
+La guía operativa está en [paquete de preparación para piloto](pilot-readiness-2026-12-02.md), y los criterios de acceso/datos están en [guía de incorporación](data-onboarding-guide-2026-12-02.md).
+
+## 6. Seguridad y autorización
+
+Este cierre no autoriza:
+
+- Crear, editar o eliminar usuarios Auth de producción.
+- Cambiar perfiles, membresías o asignaciones de sucursal en producción.
+- Aplicar migraciones adicionales o modificar datos del proyecto Supabase conectado.
+- Activar Gemini Standard Paid Tier, contratar servicios, comprar dominios o desplegar infraestructura pagada.
+- Introducir datos de clientes o usar pronósticos experimentales en decisiones operativas.
+
+Cualquier cambio de producción, gasto o tratamiento de datos de un cliente requiere autorización explícita y el procedimiento correspondiente.
+
+## 7. Criterio de salida
+
+| Área | Estado al cierre |
+|---|---|
+| Stage 6 — automatización de base de datos/seguridad | Cerrada en alcance técnico |
+| Stage 7 — PRI Intelligence/PRI AI | Cerrada en alcance de implementación técnica |
+| CI de main en commit de referencia | Aprobada |
+| PR abiertas | Ninguna al momento de la revisión |
+| Login real independiente por rol | Pendiente |
+| E2E de navegador | Pendiente |
+| SHA desplegado en Streamlit | Pendiente de confirmación |
+| POS/ERP auténtico y piloto | Pendiente |
+| Dominio/SMTP de producción | Pendiente |
+| Seguridad operativa, backup y monitoreo | Pendiente |
+| Infraestructura comercial pagada | Pendiente de presupuesto/decisión |
+
+## 8. Conclusión
+
+**Se cierra el trabajo técnico de Stage 6 y Stage 7 que puede validarse sin infraestructura adicional ni cambios de producción.** A partir de aquí no se deben abrir PR cosméticas ni continuar creando bloques de desarrollo sin un defecto reproducible o un requisito concreto.
+
+El siguiente hito de PRI ya no es “más código por cerrar”: es una aceptación piloto controlada con sesiones reales, despliegue confirmado y datos POS/ERP auténticos. Hasta completar esas puertas, PRI debe describirse como técnicamente integrado y preparado para validación piloto, no como producto comercial listo para vender.
