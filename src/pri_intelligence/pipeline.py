@@ -217,7 +217,7 @@ def run_and_persist_calendar_assortment_forecast(
     stockout_dates: list[Any] | None = None,
     horizon_days: int = 7,
     minimum_observations: int = MINIMUM_HISTORY_DAYS,
-    allow_unverified_experimental_persistence: bool = False,
+    allow_experimental_persistence: bool = False,
     source_revision: str | None = None,
     dependency_lock_sha256: str | None = None,
     runtime_python: str | None = None,
@@ -228,11 +228,11 @@ def run_and_persist_calendar_assortment_forecast(
     The supplied Supabase client must belong to the authenticated user. The
     database independently derives actor/organization and checks branch access.
     Ineligible coverage never triggers an RPC or a database write. A legacy
-    caller-supplied, unverified evidence contract also requires an explicit
-    opt-in because persistence is experimental and not operational approval.
+    experimental forecast requires an explicit opt-in because persistence
+    is never operational approval.
     """
-    if not isinstance(allow_unverified_experimental_persistence, bool):
-        raise ValueError("allow_unverified_experimental_persistence debe ser booleano.")
+    if not isinstance(allow_experimental_persistence, bool):
+        raise ValueError("allow_experimental_persistence debe ser booleano.")
 
     result = run_calendar_assortment_forecast(
         rows,
@@ -252,16 +252,12 @@ def run_and_persist_calendar_assortment_forecast(
             },
         }
 
-    classification = calendar_assortment_contract.get("evidence_classification")
-    if (
-        classification == "caller_supplied_not_verified"
-        and not allow_unverified_experimental_persistence
-    ):
+    if not allow_experimental_persistence:
         return {
             **result,
             "evaluation_artifact": {
                 "status": "skipped",
-                "reason": "unverified_experimental_persistence_requires_opt_in",
+                "reason": "experimental_persistence_requires_opt_in",
             },
         }
 
