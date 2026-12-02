@@ -318,14 +318,30 @@ class GeminiToolCycleTests(unittest.TestCase):
         )
 
     def test_model_round_limit_uses_one_final_synthesis_without_tools(self):
+        usage_tracker = {
+            "events": [],
+            "unknown_responses": 0,
+            "unknown_attempts": 0,
+        }
+        def usage(prompt, output):
+            return SimpleNamespace(
+                prompt_token_count=prompt,
+                candidates_token_count=output,
+                total_token_count=prompt + output,
+            )
+
         self.client.models.generate_content.side_effect = [
             self.response(
                 [self.function_call()],
                 content=self.function_response_content,
+                usage_metadata=usage(100, 10),
             )
             for _ in range(orchestrator.MAX_MODEL_ROUNDS)
         ] + [
-            self.response(text="Con los resultados obtenidos, este es el resumen.")
+            self.response(
+                text="Con los resultados obtenidos, este es el resumen.",
+                usage_metadata=usage(200, 20),
+            )
         ]
 
         with patch(
@@ -333,12 +349,18 @@ class GeminiToolCycleTests(unittest.TestCase):
             return_value={"ok": True, "result": {"sales_amount": 125.5}},
         ) as execute:
             reply = orchestrator._run_gemini(
-                self.supabase, self.request, "test-key", "test-model"
+                self.supabase, self.request, "test-key", "test-model",
+                usage_tracker=usage_tracker,
             )
 
         self.assertEqual(
             reply,
             "Con los resultados obtenidos, este es el resumen.",
+        )
+        self.assertEqual(len(usage_tracker["events"]), orchestrator.MAX_MODEL_ROUNDS + 1)
+        self.assertEqual(
+            sum(item.total_tokens for item in usage_tracker["events"]),
+            orchestrator.MAX_MODEL_ROUNDS * 110 + 220,
         )
         self.assertEqual(execute.call_count, orchestrator.MAX_MODEL_ROUNDS)
         self.assertEqual(
