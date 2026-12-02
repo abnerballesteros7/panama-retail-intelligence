@@ -7,6 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from src.pri_ai_core import orchestrator
+from src.pri_ai_core.providers import ProviderUsage
 
 
 USER_ID = "authenticated-user-123"
@@ -239,6 +240,48 @@ class PriAIOrchestrationIntegrationTests(unittest.TestCase):
 
         run_model.assert_called_once()
         self.assertEqual(raised.exception.status_code, 401)
+
+
+    def test_completed_turn_includes_provider_usage_summary(self):
+        def fake_run(
+            supabase, request, api_key, model, *,
+            provider_name="gemini", usage_tracker=None,
+        ):
+            usage_tracker["events"].append(
+                ProviderUsage(
+                    provider=provider_name, model=model,
+                    prompt_tokens=100, output_tokens=25, total_tokens=125,
+                )
+            )
+            return "Respuesta medida."
+
+        with patch(
+            "src.pri_ai_core.orchestrator._run_gemini",
+            side_effect=fake_run,
+        ):
+            result = orchestrator.orchestrate_turn(
+                self.supabase, "Resume mis ventas.",
+                api_key="test-api-key", model="test-model",
+            )
+
+        self.assertEqual(result["usage"]["status"], "complete")
+        self.assertEqual(result["usage"]["request_count"], 1)
+        self.assertEqual(result["usage"]["prompt_tokens"], 100)
+        self.assertEqual(result["usage"]["output_tokens"], 25)
+        self.assertEqual(result["usage"]["total_tokens"], 125)
+        self.assertTrue(result["usage"]["billing_ready"])
+
+    def test_completed_turn_without_usage_metadata_is_not_billing_ready(self):
+        with patch(
+            "src.pri_ai_core.orchestrator._run_gemini",
+            return_value="Respuesta sin métricas.",
+        ):
+            result = orchestrator.orchestrate_turn(
+                self.supabase, "Resume mis ventas.",
+                api_key="test-api-key", model="test-model",
+            )
+        self.assertEqual(result["usage"]["status"], "unavailable")
+        self.assertFalse(result["usage"]["billing_ready"])
 
 
 if __name__ == "__main__":
