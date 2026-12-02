@@ -150,6 +150,28 @@ class ImportValidationTests(unittest.TestCase):
                 "discount": "8",
             })
 
+    def test_individual_sales_accepts_iso_8601_timestamp_with_explicit_offset(self):
+        result = validate_import_row("individual_sales", {
+            "external_id": "T-101",
+            "sold_at": "2026-11-30T14:30:00-05:00",
+            "sku": "A-1",
+            "quantity": "1",
+            "unit_price": "2.00",
+        })
+        self.assertEqual(result["sold_at"], "2026-11-30T14:30:00-05:00")
+
+    def test_individual_sales_rejects_ambiguous_non_iso_timestamp(self):
+        for timestamp in ("11/30/2026 14:30:00", "2026-11-30 2:30 PM", "30-11-2026 14:30:00"):
+            with self.subTest(timestamp=timestamp):
+                with self.assertRaisesRegex(ValueError, "ISO 8601"):
+                    validate_import_row("individual_sales", {
+                        "external_id": "T-102",
+                        "sold_at": timestamp,
+                        "sku": "A-1",
+                        "quantity": "1",
+                        "unit_price": "2.00",
+                    })
+
     def test_individual_sales_group_ticket_into_one_atomic_rpc(self):
         supabase = Mock()
         supabase.rpc.return_value.execute.return_value = SimpleNamespace(
