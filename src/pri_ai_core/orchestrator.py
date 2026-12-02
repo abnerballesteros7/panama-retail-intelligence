@@ -360,7 +360,7 @@ def run_cognitive_turn(
     data_processing_tier = (
         str(provider_data_processing_tier or "unverified").strip().lower()
     )
-    if data_processing_tier != "paid":
+    if data_processing_tier != "standard_paid":
         return {
             "status": "provider_data_policy_blocked",
             "reply": (
@@ -369,7 +369,7 @@ def run_cognitive_turn(
                 "el administrador confirme que el proyecto utiliza el nivel "
                 "pagado y sus condiciones de tratamiento de datos. El nivel "
                 "gratuito de Gemini puede utilizar el contenido para mejorar "
-                "los productos de Google. La configuración paid es una "
+                "los productos de Google. La configuración standard_paid es una "
                 "declaración administrativa y PRI no puede verificarla "
                 "automáticamente."
             ),
