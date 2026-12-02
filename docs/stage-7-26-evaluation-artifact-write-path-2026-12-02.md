@@ -18,10 +18,10 @@ The private function:
 4. Requires `intelligence.evaluations.write`.
 5. Resolves `organization_id` from the active branch record.
 6. Resolves `created_by` from `auth.uid()`.
-7. Verifies that the product belongs to the same branch.
+7. Verifies that the product belongs to the same branch and stores an explicit nullable product foreign key for compatibility with legacy artifacts.
 8. Validates the artifact envelope, provenance identifier formats, selected model, horizon and metric contract before inserting.
 
-The database does not accept organization or actor identifiers from the caller. Authenticated users retain no direct INSERT, UPDATE or DELETE grant on the artifact table. The existing append-only trigger remains active.
+The database does not accept organization or actor identifiers from the caller. New writes store product_id with a composite foreign key to the same branch. Authenticated users retain no direct INSERT, UPDATE or DELETE grant on the artifact table. The existing append-only trigger remains active.
 
 ## Role assignment
 
