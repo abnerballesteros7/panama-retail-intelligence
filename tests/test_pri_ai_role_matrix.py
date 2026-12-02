@@ -44,6 +44,8 @@ class FakeQuery:
         self.rows = rows
         self.filters = []
         self.single_row = False
+        self.start = 0
+        self.end = None
 
     def select(self, _columns):
         return self
@@ -59,6 +61,11 @@ class FakeQuery:
     def order(self, _column):
         return self
 
+    def range(self, start, end):
+        self.start = start
+        self.end = end
+        return self
+
     def single(self):
         self.single_row = True
         return self
@@ -72,6 +79,8 @@ class FakeQuery:
                 rows = [row for row in rows if row.get(column) in value]
         if self.single_row:
             return FakeResponse(rows[0] if len(rows) == 1 else None)
+        if self.end is not None:
+            rows = rows[self.start:self.end + 1]
         return FakeResponse(rows)
 
 
