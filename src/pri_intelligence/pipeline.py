@@ -11,6 +11,7 @@ from typing import Any
 
 from .coverage import classify_daily_coverage
 from .forecasting import MINIMUM_HISTORY_DAYS, ForecastInputError, forecast_product_demand
+from .persistence import persist_evaluation_artifact
 
 
 def _positive_identifier(value: Any, field: str) -> int:
@@ -190,3 +191,66 @@ def run_calendar_assortment_forecast(
     )
     result["calendar_assortment"] = calendar_assortment_contract
     return result
+
+
+
+def run_and_persist_calendar_assortment_forecast(
+    supabase: Any,
+    rows: list[dict[str, Any]],
+    *,
+    branch_id: int,
+    product_id: int,
+    calendar_assortment_contract: dict[str, Any],
+    stockout_dates: list[Any] | None = None,
+    horizon_days: int = 7,
+    minimum_observations: int = MINIMUM_HISTORY_DAYS,
+    source_revision: str | None = None,
+    dependency_lock_sha256: str | None = None,
+    runtime_python: str | None = None,
+    container_image_digest: str | None = None,
+) -> dict[str, Any]:
+    """Run the evidence-gated forecast and persist only an eligible evaluation.
+
+    The supplied Supabase client must belong to the authenticated user. The
+    database independently derives actor/organization and checks branch access.
+    Ineligible coverage never triggers an RPC or a database write.
+    """
+    result = run_calendar_assortment_forecast(
+        rows,
+        branch_id=branch_id,
+        product_id=product_id,
+        calendar_assortment_contract=calendar_assortment_contract,
+        stockout_dates=stockout_dates,
+        horizon_days=horizon_days,
+        minimum_observations=minimum_observations,
+    )
+    if result.get("status") != "experimental_forecast":
+        return {
+            **result,
+            "evaluation_artifact": {
+                "status": "skipped",
+                "reason": "forecast_not_eligible",
+            },
+        }
+
+    forecast_result = result.get("forecast")
+    artifact_id = persist_evaluation_artifact(
+        supabase,
+        branch_id=branch_id,
+        product_id=product_id,
+        result=forecast_result,
+        source_revision=source_revision,
+        dependency_lock_sha256=dependency_lock_sha256,
+        runtime_python=runtime_python,
+        container_image_digest=container_image_digest,
+    )
+    return {
+        **result,
+        "evaluation_artifact": {
+            "status": "persisted",
+            "id": artifact_id,
+            "artifact_fingerprint": forecast_result[
+                "result_fingerprint"
+            ]["value"],
+        },
+    }
