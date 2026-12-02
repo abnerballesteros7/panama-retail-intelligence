@@ -8,7 +8,7 @@
 La página oficial de precios de Gemini Developer API diferencia explícitamente el tratamiento del contenido:
 
 - **Free Tier:** Google indica que el contenido puede utilizarse para mejorar sus productos.
-- **Paid Tier:** Google indica que el contenido no se utiliza para mejorar sus productos.
+- **Standard Paid Tier:** Google indica que el contenido no se utiliza para mejorar sus productos. La opción Contributor es una excepción documentada y no queda aprobada por esta configuración.
 
 PRI AI construye contexto con identidad, permisos y datos comerciales de las organizaciones. Por tanto, no debe enviar información de clientes a un proyecto Gemini cuyo nivel de tratamiento sea gratuito o desconocido.
 
@@ -16,7 +16,7 @@ Fuente oficial: https://ai.google.dev/gemini-api/docs/pricing/
 
 ## Protección implementada
 
-- La nueva configuración de servidor `PRI_AI_DATA_PROCESSING_TIER` admite el valor habilitante `paid`; cualquier valor ausente, vacío, `unverified` o `free` bloquea la llamada al proveedor.
+- La nueva configuración de servidor `PRI_AI_DATA_PROCESSING_TIER` admite únicamente el valor habilitante `standard_paid` (Standard Paid Tier); cualquier valor ausente, vacío, `unverified` o `free` bloquea la llamada al proveedor.
 - El valor predeterminado es `unverified`. No se activa ninguna facturación ni se cambia el plan de Google.
 - El backend aplica la condición antes de crear el adaptador o enviar contexto al modelo. La interfaz también informa que PRI AI está pausado por protección de datos.
 - El punto de entrada Docker solo reenvía la variable mediante su allowlist explícita.
@@ -24,7 +24,7 @@ Fuente oficial: https://ai.google.dev/gemini-api/docs/pricing/
 
 ## Límite importante de la confirmación
 
-`PRI_AI_DATA_PROCESSING_TIER = "paid"` es una declaración operativa del administrador después de revisar el proyecto en Google AI Studio. PRI no puede consultar ni verificar automáticamente el nivel de facturación del proyecto. No debe establecerse en `paid` por conveniencia ni como forma de probar la interfaz.
+`PRI_AI_DATA_PROCESSING_TIER = "standard_paid"` es una declaración operativa del administrador después de revisar el proyecto en Google AI Studio. PRI no puede consultar ni verificar automáticamente el nivel de facturación del proyecto. No debe establecerse en `standard_paid` por conveniencia ni como forma de probar la interfaz.
 
 ## Consecuencias operativas
 
@@ -46,7 +46,7 @@ Fuente oficial: https://ai.google.dev/gemini-api/docs/pricing/
 
 1. Sin configuración de nivel, la llamada al proveedor no ocurre.
 2. Con `free`, la llamada al proveedor no ocurre.
-3. Solo con `paid` la orquestación permite continuar al proveedor.
+3. Solo con `standard_paid` la orquestación permite continuar al proveedor.
 4. La interfaz presenta el estado protegido mientras el nivel no esté confirmado.
 5. Docker conserva la configuración mediante la allowlist, sin exponer secretos adicionales.
 6. Ninguna prueba requiere una API key real ni una solicitud de Gemini.
