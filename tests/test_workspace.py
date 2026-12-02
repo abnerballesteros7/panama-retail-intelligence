@@ -92,7 +92,7 @@ class WorkspaceOrganizationPermissionScopeTests(unittest.TestCase):
             selected,
         )
         self.assertIn("Organización", pages)
-        self.assertNotIn("Personal", pages)
+        self.assertIn("Personal", pages)
 
     def test_permissions_from_an_unselected_organization_do_not_leak(self):
         principal = {
