@@ -113,7 +113,6 @@ class ProviderContractTests(unittest.TestCase):
         self.assertEqual(summary["output_tokens"], 50)
         self.assertEqual(summary["total_tokens"], 300)
         self.assertTrue(summary["usage_complete"])
-        self.assertFalse(summary["usage_complete"])
         self.assertFalse(summary["billing_ready"])
         self.assertEqual(summary["events"][1]["model"], "fallback")
 
@@ -125,6 +124,7 @@ class ProviderContractTests(unittest.TestCase):
         summary = summarize_usage([event], unknown_attempts=1)
         self.assertEqual(summary["status"], "partial")
         self.assertIsNone(summary["output_tokens"])
+        self.assertFalse(summary["usage_complete"])
         self.assertFalse(summary["billing_ready"])
         self.assertEqual(summary["unknown_attempts"], 1)
 
