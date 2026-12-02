@@ -1,11 +1,12 @@
 BEGIN;
 
-SELECT plan(18);
+SELECT plan(24);
 
 INSERT INTO auth.users (id, email)
 VALUES
     ('97000000-0000-0000-0000-000000000001', 'provenance.owner.a@example.test'),
-    ('97000000-0000-0000-0000-000000000002', 'provenance.owner.b@example.test');
+    ('97000000-0000-0000-0000-000000000002', 'provenance.owner.b@example.test'),
+    ('97000000-0000-0000-0000-000000000003', 'provenance.employee.a@example.test');
 
 INSERT INTO public.organizations (id, name, slug, is_active, subscription_plan)
 VALUES
@@ -15,7 +16,8 @@ VALUES
 INSERT INTO public.profiles (id, full_name, role, is_active)
 VALUES
     ('97000000-0000-0000-0000-000000000001', 'Provenance Owner A', 'owner', true),
-    ('97000000-0000-0000-0000-000000000002', 'Provenance Owner B', 'owner', true);
+    ('97000000-0000-0000-0000-000000000002', 'Provenance Owner B', 'owner', true),
+    ('97000000-0000-0000-0000-000000000003', 'Provenance Employee A', 'employee', true);
 
 INSERT INTO public.organization_members (organization_id, user_id, role_id, is_active)
 SELECT 970001, '97000000-0000-0000-0000-000000000001'::uuid, r.id, true
@@ -27,6 +29,11 @@ SELECT 970002, '97000000-0000-0000-0000-000000000002'::uuid, r.id, true
   FROM public.roles r
  WHERE r.organization_id = 970002 AND r.slug = 'owner';
 
+INSERT INTO public.organization_members (organization_id, user_id, role_id, is_active)
+SELECT 970001, '97000000-0000-0000-0000-000000000003'::uuid, r.id, true
+  FROM public.roles r
+ WHERE r.organization_id = 970001 AND r.slug = 'employee';
+
 INSERT INTO public."Supermarkets" (id, organization_id, name, slug, is_active)
 VALUES
     (970001, 970001, 'Provenance Branch A', 'provenance-branch-a', true),
@@ -36,6 +43,9 @@ INSERT INTO public.products (id, supermarket_id, sku, name, is_active)
 VALUES
     (970101, 970001, 'PROV-A-001', 'Provenance Product A', true),
     (970201, 970002, 'PROV-B-001', 'Provenance Product B', true);
+
+INSERT INTO public.user_supermarket_access (user_id, supermarket_id, is_active)
+VALUES ('97000000-0000-0000-0000-000000000003', 970001, true);
 
 SET LOCAL ROLE authenticated;
 SELECT set_config(
@@ -76,6 +86,50 @@ SELECT ok(
     AND NOT has_table_privilege('authenticated', 'public.daily_sales_import_observations', 'UPDATE')
     AND NOT has_table_privilege('authenticated', 'public.daily_sales_import_observations', 'DELETE'),
     'Authenticated has no direct write privileges on immutable provenance rows'
+);
+
+SELECT ok(
+    NOT (SELECT p.prosecdef
+           FROM pg_proc p
+          WHERE p.oid = 'public.pri_import_daily_sales_observation(bigint,bigint,bigint,date,numeric,numeric,integer)'::regprocedure),
+    'Public daily-sales import RPC is a SECURITY INVOKER wrapper'
+);
+
+SELECT ok(
+    (SELECT array_position(p.proconfig, 'search_path=""') IS NOT NULL
+       FROM pg_proc p
+      WHERE p.oid = 'public.pri_import_daily_sales_observation(bigint,bigint,bigint,date,numeric,numeric,integer)'::regprocedure),
+    'Daily-sales import RPC fixes an empty search_path'
+);
+
+SELECT ok(
+    (SELECT pg_get_userbyid(p.proowner) = 'postgres'
+       FROM pg_proc p
+      WHERE p.oid = 'public.pri_import_daily_sales_observation(bigint,bigint,bigint,date,numeric,numeric,integer)'::regprocedure),
+    'Daily-sales import RPC is owned by the controlled postgres migration role'
+);
+
+SELECT ok(
+    NOT EXISTS (
+        SELECT 1
+          FROM pg_proc p,
+               LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) acl
+         WHERE p.oid = 'public.pri_import_daily_sales_observation(bigint,bigint,bigint,date,numeric,numeric,integer)'::regprocedure
+           AND acl.grantee = 0
+           AND acl.privilege_type = 'EXECUTE'
+    ),
+    'PUBLIC has no direct EXECUTE grant on the daily-sales import RPC'
+);
+
+SELECT ok(
+    (SELECT p.prosecdef
+            AND array_position(p.proconfig, 'search_path=""') IS NOT NULL
+            AND pg_get_userbyid(p.proowner) = 'postgres'
+            AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
+            AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
+       FROM pg_proc p
+      WHERE p.oid = 'private.pri_import_daily_sales_observation(bigint,bigint,bigint,date,numeric,numeric,integer)'::regprocedure),
+    'Private implementation is SECURITY DEFINER, locked to an empty search_path and executable only by authenticated service roles'
 );
 
 SELECT lives_ok(
@@ -207,6 +261,27 @@ SELECT is(
       WHERE import_id = 970001),
     0::bigint,
     'Another tenant cannot read the first tenant import observations'
+);
+
+SELECT set_config(
+    'request.jwt.claim.sub',
+    '97000000-0000-0000-0000-000000000003',
+    true
+);
+
+SELECT throws_ok(
+    $$SELECT public.pri_import_daily_sales_observation(
+        970001, 970001, 970101, DATE '2026-12-02', 1, 1, 4
+    )$$,
+    '42501',
+    NULL,
+    'Employee without imports.create and sales.create cannot execute the guarded import'
+);
+
+SELECT set_config(
+    'request.jwt.claim.sub',
+    '97000000-0000-0000-0000-000000000002',
+    true
 );
 
 SELECT throws_ok(
