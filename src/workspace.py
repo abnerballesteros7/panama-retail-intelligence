@@ -79,6 +79,8 @@ def build_workspace_navigation(
     }
     if available.intersection(evidence_permissions):
         pages.append("Evidencia operativa")
+    if "intelligence.evaluations.read" in available:
+        pages.append("Inteligencia")
     pages.append("PRI AI")
     return pages
 
@@ -443,6 +445,14 @@ def show_workspace(role: str) -> None:
     if page == "PRI AI":
         from src.pri_ai import mostrar_pri_ai
         mostrar_pri_ai()
+        return
+    if page == "Inteligencia":
+        from src.forecast_evaluations import render_forecast_evaluations_page
+        render_forecast_evaluations_page(
+            supabase,
+            principal,
+            selected_branches,
+        )
         return
 
     start_date = date.today() - timedelta(days=29)
