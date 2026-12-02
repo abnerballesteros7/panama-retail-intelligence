@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from src.db_pagination import fetch_all_pages
+
 
 class AuthorizationError(PermissionError):
     """Raised when a PRI AI request has no valid authenticated authorization."""
@@ -95,17 +97,17 @@ def get_current_principal(supabase) -> dict:
 
     if principal["is_super_admin"]:
         try:
-            principal["organizations"] = _rows(
+            principal["organizations"] = fetch_all_pages(
                 supabase.table("organizations")
                 .select("id, name, slug, contact_email, is_active")
-                .order("id")
-                .execute()
+                .order("id"),
+                page_size=1000,
             )
-            principal["branches"] = _rows(
+            principal["branches"] = fetch_all_pages(
                 supabase.table("Supermarkets")
                 .select("id, name, organization_id, contact_email, is_active")
-                .order("id")
-                .execute()
+                .order("id"),
+                page_size=1000,
             )
         except Exception as exc:
             raise AuthorizationError(
@@ -114,12 +116,14 @@ def get_current_principal(supabase) -> dict:
         return principal
 
     try:
-        memberships = _rows(
+        memberships = fetch_all_pages(
             supabase.table("organization_members")
             .select("organization_id, role_id")
             .eq("user_id", user_id)
             .eq("is_active", True)
-            .execute()
+            .order("organization_id")
+            .order("role_id"),
+            page_size=1000,
         )
     except Exception as exc:
         raise AuthorizationError("No se pudieron verificar tus membresías.") from exc
@@ -144,17 +148,19 @@ def get_current_principal(supabase) -> dict:
     })
 
     try:
-        organizations = _rows(
+        organizations = fetch_all_pages(
             supabase.table("organizations")
             .select("id, name, slug, contact_email, is_active")
             .in_("id", organization_ids)
-            .execute()
+            .order("id"),
+            page_size=1000,
         )
-        roles = _rows(
+        roles = fetch_all_pages(
             supabase.table("roles")
             .select("id, organization_id, name, slug")
             .in_("id", role_ids)
-            .execute()
+            .order("id"),
+            page_size=1000,
         )
     except Exception as exc:
         raise AuthorizationError(
@@ -217,12 +223,13 @@ def get_current_principal(supabase) -> dict:
     ]
 
     try:
-        branches = _rows(
+        branches = fetch_all_pages(
             supabase.table("Supermarkets")
             .select("id, name, organization_id, contact_email, is_active")
             .eq("is_active", True)
             .in_("organization_id", active_org_ids)
-            .execute()
+            .order("id"),
+            page_size=1000,
         )
         # Owners have organization-wide branch scope. Operational roles must
         # be restricted to branches explicitly assigned to this Auth user.
@@ -231,12 +238,13 @@ def get_current_principal(supabase) -> dict:
             for organization_id, role in role_by_org.items()
             if role.get("slug") == "owner"
         }
-        assigned_access = _rows(
+        assigned_access = fetch_all_pages(
             supabase.table("user_supermarket_access")
             .select("supermarket_id")
             .eq("user_id", user_id)
             .eq("is_active", True)
-            .execute()
+            .order("supermarket_id"),
+            page_size=1000,
         )
         assigned_branch_ids = {
             row.get("supermarket_id")
@@ -248,11 +256,13 @@ def get_current_principal(supabase) -> dict:
             if branch.get("organization_id") in owner_org_ids
             or branch.get("id") in assigned_branch_ids
         ]
-        role_permissions = _rows(
+        role_permissions = fetch_all_pages(
             supabase.table("role_permissions")
             .select("role_id, permission_id")
             .in_("role_id", active_role_ids)
-            .execute()
+            .order("role_id")
+            .order("permission_id"),
+            page_size=1000,
         )
         permission_ids = sorted({
             row.get("permission_id")
@@ -261,11 +271,12 @@ def get_current_principal(supabase) -> dict:
         })
         permission_rows = []
         if permission_ids:
-            permission_rows = _rows(
+            permission_rows = fetch_all_pages(
                 supabase.table("permissions")
                 .select("id, permission_key")
                 .in_("id", permission_ids)
-                .execute()
+                .order("id"),
+                page_size=1000,
             )
     except Exception as exc:
         raise AuthorizationError("No se pudieron verificar tus permisos y sucursales.") from exc
