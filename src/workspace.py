@@ -1,7 +1,8 @@
-"""Role-aware, read-only operational workspace for PRI organizations.
+"""Permission-aware operational workspace for PRI organizations.
 
-All business queries use the authenticated Supabase client and remain subject
-to PostgreSQL RLS. This module never uses the service-role client.
+All business queries and mutations use the authenticated Supabase client.
+PostgreSQL RLS remains the final authorization boundary. This module never
+uses the service-role client.
 """
 from __future__ import annotations
 
@@ -302,56 +303,6 @@ def _render_products(product_rows: list[dict]) -> None:
         st.info("El catálogo todavía no tiene productos para este alcance.")
         return
     st.dataframe(pd.DataFrame(product_rows), use_container_width=True, hide_index=True)
-
-
-def _render_imports(import_rows: list[dict]) -> None:
-    st.subheader("Historial de importaciones")
-    if not import_rows:
-        st.info("Todavía no hay importaciones registradas.")
-        return
-    st.dataframe(pd.DataFrame(import_rows), use_container_width=True, hide_index=True)
-
-
-def _render_prices(price_rows: list[dict]) -> None:
-    st.subheader("Historial de precios")
-    if not price_rows:
-        st.info("Todavía no hay historial de precios para este alcance.")
-        return
-    st.dataframe(pd.DataFrame(price_rows), use_container_width=True, hide_index=True)
-
-
-def _render_organization(principal: dict) -> None:
-    st.subheader("Resumen de organización")
-    organizations = principal.get("organizations", [])
-    branches = principal.get("branches", [])
-    if not organizations:
-        st.info("No hay organizaciones activas disponibles.")
-        return
-    st.write("Esta sección muestra únicamente el alcance de organización validado.")
-    st.dataframe(
-        pd.DataFrame(organizations).rename(
-            columns={"id": "ID", "name": "Organización", "is_active": "Activa"}
-        ),
-        use_container_width=True,
-        hide_index=True,
-    )
-    st.dataframe(
-        pd.DataFrame(branches).rename(
-            columns={
-                "id": "ID sucursal",
-                "name": "Sucursal",
-                "organization_id": "ID organización",
-                "is_active": "Activa",
-            }
-        ),
-        use_container_width=True,
-        hide_index=True,
-    )
-    st.caption(
-        "La gestión de cuentas de usuario permanece reservada al Super Admin. "
-        "Las acciones de configuración de organización y sucursales se habilitarán "
-        "en una fase posterior, después de completar sus pruebas de interfaz."
-    )
 
 
 def _load_home_data(
