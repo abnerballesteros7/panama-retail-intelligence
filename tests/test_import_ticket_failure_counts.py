@@ -6,7 +6,6 @@ from unittest.mock import Mock, patch
 from src.imports import (
     _execute_import,
     _failed_row_count,
-    _import_status,
     _write_individual_sales,
     validate_import_row,
 )
