@@ -22,6 +22,8 @@ No solicitar contraseñas del POS/ERP ni credenciales personales. Para una integ
 
 Los importadores CSV procesan los archivos en memoria. El límite actual es **10 MB y 10,000 filas por archivo**; los encabezados españoles comunes se normalizan. Los archivos originales no se guardan en almacenamiento de objetos. PRI conserva registros de importación, conteos, detalles limitados de error y, cuando aplica, huellas SHA-256.
 
+Estados del historial: `pending` (pendiente), `processing` (en proceso), `completed` (todas las filas procesadas sin errores), `partial` (se guardaron algunas filas y otras fueron rechazadas) y `failed` (ninguna fila pudo guardarse). Una importación parcial conserva sus contadores y errores; no se considera una importación completa para la evaluación de cobertura ni habilita pronósticos.
+
 ### A. Catálogo de productos
 
 **Tipo en PRI:** `products`  
