@@ -112,7 +112,9 @@ class ProviderContractTests(unittest.TestCase):
         self.assertEqual(summary["prompt_tokens"], 250)
         self.assertEqual(summary["output_tokens"], 50)
         self.assertEqual(summary["total_tokens"], 300)
-        self.assertTrue(summary["billing_ready"])
+        self.assertTrue(summary["usage_complete"])
+        self.assertFalse(summary["usage_complete"])
+        self.assertFalse(summary["billing_ready"])
         self.assertEqual(summary["events"][1]["model"], "fallback")
 
     def test_usage_summary_never_treats_missing_metadata_as_zero_or_complete(self):
