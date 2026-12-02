@@ -86,6 +86,51 @@ def obtener_supermercados(supabase):
     return fetch_all_pages(consulta, page_size=1000)
 
 
+def obtener_membresias_usuario_admin(admin, user_id):
+    """Load every organization membership before allowing account edits."""
+    return fetch_all_pages(
+        admin.table("organization_members")
+        .select("id,organization_id,role,role_id,is_active")
+        .eq("user_id", user_id)
+        .order("id"),
+        page_size=1000,
+    )
+
+
+def obtener_roles_organizacion_admin(admin, organization_id):
+    """Load the full role catalogue for one organization."""
+    return fetch_all_pages(
+        admin.table("roles")
+        .select("id,name,slug")
+        .eq("organization_id", organization_id)
+        .order("id"),
+        page_size=1000,
+    )
+
+
+def obtener_sucursales_activas_admin(admin, organization_id):
+    """Load every active branch of one organization."""
+    return fetch_all_pages(
+        admin.table("Supermarkets")
+        .select("id,name")
+        .eq("organization_id", organization_id)
+        .eq("is_active", True)
+        .order("id"),
+        page_size=1000,
+    )
+
+
+def obtener_accesos_usuario_admin(admin, user_id):
+    """Load every branch assignment for an account."""
+    return fetch_all_pages(
+        admin.table("user_supermarket_access")
+        .select("supermarket_id,is_active")
+        .eq("user_id", user_id)
+        .order("supermarket_id"),
+        page_size=1000,
+    )
+
+
 def verificar_dependencias(supabase, tabla, columna, valor):
     respuesta = (
         supabase.table(tabla)
@@ -1867,11 +1912,8 @@ def mostrar_usuarios(supabase):
                         )
                     st.session_state["pri_invite_last_organization_id"] = organizacion_id
 
-                roles_disponibles = (
-                    supabase.table("roles")
-                    .select("id,name,slug")
-                    .eq("organization_id", organizacion_id)
-                    .execute().data or []
+                roles_disponibles = obtener_roles_organizacion_admin(
+                    supabase, organizacion_id
                 )
                 roles_validos = {
                     "owner": "Owner",
@@ -2045,23 +2087,15 @@ def mostrar_usuarios(supabase):
                     st.caption(f"ID de usuario: {uid}")
 
                     if perfil.get("role") != "super_admin":
-                        membresias_usuario = (
-                            admin.table("organization_members")
-                            .select("id,organization_id,role,role_id,is_active")
-                            .eq("user_id", uid)
-                            .execute()
-                            .data or []
+                        membresias_usuario = obtener_membresias_usuario_admin(
+                            admin, uid
                         )
 
                         if len(membresias_usuario) == 1:
                             membresia_actual = membresias_usuario[0]
                             org_id_edicion = membresia_actual["organization_id"]
-                            roles_edicion = (
-                                admin.table("roles")
-                                .select("id,name,slug")
-                                .eq("organization_id", org_id_edicion)
-                                .execute()
-                                .data or []
+                            roles_edicion = obtener_roles_organizacion_admin(
+                                admin, org_id_edicion
                             )
                             roles_edicion = [
                                 r for r in roles_edicion
@@ -2072,23 +2106,14 @@ def mostrar_usuarios(supabase):
                             rol_por_slug = {
                                 r["slug"]: r for r in roles_edicion
                             }
-                            sucursales_edicion = (
-                                admin.table("Supermarkets")
-                                .select("id,name")
-                                .eq("organization_id", org_id_edicion)
-                                .eq("is_active", True)
-                                .execute()
-                                .data or []
+                            sucursales_edicion = obtener_sucursales_activas_admin(
+                                admin, org_id_edicion
                             )
                             sucursal_por_id = {
                                 int(x["id"]): x for x in sucursales_edicion
                             }
-                            accesos_actuales = (
-                                admin.table("user_supermarket_access")
-                                .select("supermarket_id,is_active")
-                                .eq("user_id", uid)
-                                .execute()
-                                .data or []
+                            accesos_actuales = obtener_accesos_usuario_admin(
+                                admin, uid
                             )
                             sucursales_actuales = {
                                 int(x["supermarket_id"])
