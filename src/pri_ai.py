@@ -92,6 +92,15 @@ def _obtener_gemini_settings():
     )
 
 
+def _obtener_gemini_data_processing_tier():
+    """Read the administrator's Gemini data-processing tier attestation."""
+    try:
+        value = st.secrets.get("PRI_AI_DATA_PROCESSING_TIER", "unverified")
+    except Exception:
+        value = "unverified"
+    return str(value or "unverified").strip().lower()
+
+
 def _obtener_pri_ai_provider():
     """Read the provider selector from Streamlit Secrets; default to Gemini."""
     try:
@@ -113,6 +122,7 @@ def _render_chat(context, supabase):
     history = st.session_state.setdefault(history_key, [])
     api_key, _configured_model, fallback_model = _obtener_gemini_settings()
     provider_name = _obtener_pri_ai_provider()
+    data_processing_tier = _obtener_gemini_data_processing_tier()
 
     try:
         global_settings = get_global_model_settings(supabase)
@@ -236,9 +246,10 @@ def _render_chat(context, supabase):
 
     quota_wait = _gemini_quota_wait_seconds()
     status_label = (
-        "CUOTA EN ESPERA" if api_key and quota_wait > 0
-        else "GEMINI CONECTADO" if api_key
-        else "CONFIGURACIÓN PENDIENTE"
+        "CONFIGURACIÓN PENDIENTE" if not api_key
+        else "CUOTA EN ESPERA" if quota_wait > 0
+        else "GEMINI CONECTADO" if data_processing_tier == "paid"
+        else "DATOS PROTEGIDOS"
     )
     status_class = "pri-chat-status"
     st.markdown(
@@ -267,6 +278,18 @@ def _render_chat(context, supabase):
         st.warning(
             "Gemini todavía no está disponible. Configura GEMINI_API_KEY "
             "en los Secrets de Streamlit para activar el asistente."
+        )
+        return
+
+    if data_processing_tier != "paid":
+        st.warning(
+            "PRI AI está pausado para proteger los datos comerciales. "
+            "Antes de enviar información de una organización a Gemini, el "
+            "administrador debe confirmar que el proyecto utiliza el nivel "
+            "pagado y sus condiciones de tratamiento de datos. El nivel "
+            "gratuito puede utilizar el contenido para mejorar productos de Google. "
+            "Configura PRI_AI_DATA_PROCESSING_TIER = \"paid\" únicamente "
+            "después de verificarlo en Google AI Studio."
         )
         return
 
@@ -360,6 +383,7 @@ def _render_chat(context, supabase):
                     model=model,
                     fallback_model=fallback_model,
                     provider_name=provider_name,
+                    provider_data_processing_tier=data_processing_tier,
                 )
                 _clear_gemini_quota_guard()
                 reply = result.get("reply") or "No se recibió una respuesta."
