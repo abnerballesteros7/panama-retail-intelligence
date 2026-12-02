@@ -51,6 +51,21 @@ CREATE UNIQUE INDEX intelligence_evaluation_artifacts_branch_fingerprint_uidx
     ON public.intelligence_evaluation_artifacts
        (supermarket_id, artifact_fingerprint);
 
+-- Keep the evaluated product queryable and enforce that it belongs to the same branch.
+-- Nullable only to preserve compatibility with any legacy service-role artifacts.
+ALTER TABLE public.intelligence_evaluation_artifacts
+    ADD COLUMN product_id bigint;
+
+ALTER TABLE public.intelligence_evaluation_artifacts
+    ADD CONSTRAINT intelligence_evaluation_artifacts_product_fk
+    FOREIGN KEY (supermarket_id, product_id)
+    REFERENCES public.products (supermarket_id, id)
+    ON DELETE RESTRICT;
+
+CREATE INDEX intelligence_evaluation_artifacts_branch_product_created_idx
+    ON public.intelligence_evaluation_artifacts
+       (supermarket_id, product_id, created_at DESC, id DESC);
+
 CREATE FUNCTION private.persist_intelligence_evaluation_artifact(
     p_supermarket_id bigint,
     p_product_id bigint,
@@ -275,6 +290,7 @@ BEGIN
     INSERT INTO public.intelligence_evaluation_artifacts (
         organization_id,
         supermarket_id,
+        product_id,
         artifact_schema,
         dataset_fingerprint,
         evaluation_fingerprint,
@@ -295,6 +311,7 @@ BEGIN
     VALUES (
         v_organization_id,
         p_supermarket_id,
+        p_product_id,
         p_artifact->>'schema',
         p_artifact->>'dataset_fingerprint',
         p_artifact->>'evaluation_fingerprint',
