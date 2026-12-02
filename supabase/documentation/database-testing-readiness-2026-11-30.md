@@ -77,10 +77,10 @@ Se verificaron las funciones de autorización `private.*`, auditoría, validaci�
 
 ### Endurecimiento aplicado en la rama
 
-- `20261201000000_harden_public_function_default_privileges.sql`: retira EXECUTE predeterminado para `PUBLIC`, `anon` y `authenticated` en funciones futuras creadas por `postgres`/ `supabase_admin`, en los esquemas de aplicación `public` y `private`. Conserva grants explícitos existentes.
+- `20261202001141_harden_public_function_default_privileges.sql`: revoca EXECUTE predeterminado para `PUBLIC` en funciones futuras creadas por `postgres`, y para `anon`/`authenticated` en `public` y `private`. No modifica los privilegios predeterminados de `supabase_admin`, que siguen pendientes.
 - La misma migración retira EXECUTE directo de `anon` y `authenticated` en `set_pri_ai_settings_updated_at()` y `sync_organization_member_role()`, que son helpers invocados por triggers.
-- `20261201030000_revoke_anon_sequence_privileges.sql`: revoca privilegios actuales de secuencias públicas para `PUBLIC` y `anon`, y evita que se concedan por defecto a esos roles en secuencias futuras.
-- `20261201040000_harden_public_table_default_privileges.sql`: revoca privilegios predeterminados sobre tablas futuras para `PUBLIC`, `anon` y `authenticated`, globalmente y en `public`/`private`, para objetos creados por `postgres`/`supabase_admin`. No modifica los grants de tablas existentes.
+- `20261202001153_revoke_anon_sequence_privileges.sql`: revoca privilegios actuales de secuencias públicas para `PUBLIC` y `anon`, y evita que se concedan por defecto en secuencias futuras creadas por `postgres`. No modifica los valores predeterminados de `supabase_admin`.
+- `20261202001156_harden_public_table_default_privileges.sql`: revoca privilegios predeterminados sobre tablas futuras para `PUBLIC`, `anon` y `authenticated`, globalmente y en `public`/`private`, para objetos creados por `postgres`. No modifica los grants de tablas existentes ni los valores predeterminados de `supabase_admin`.
 - pgTAP comprueba los permisos de las dos funciones auxiliares, los RPC de invitaciones, los privilegios predeterminados de funciones/tablas, el acceso actual de `anon` a tablas y su acceso actual/futuro a secuencias.
 
 Las políticas RLS revisadas aplican controles de organización/sucursal y permisos. Las operaciones globales sobre perfiles, membresías, asignaciones de sucursal y configuración de plataforma están reservadas al Super Admin; los Owners no crean ni administran cuentas de usuario. Los Owners pueden gestionar únicamente su organización, sucursales y roles personalizados conforme a sus permisos.
@@ -182,6 +182,20 @@ Los siguientes puntos son **seguimiento post-cierre** para aceptación previa a 
 - La simulación local de Auth no sustituye una prueba de staging.
 - 159/159 no significa CRUD exhaustivo en todas las tablas ni certificación de seguridad.
 - PR #45 fue fusionado el 01-DIC-2026. El cierre corresponde exclusivamente al alcance automatizable validado en CI; no certifica aceptación de Supabase staging ni preparación para producción.
+
+
+
+## 11. Reconciliación del historial de migraciones remoto (02-DIC-2026)
+
+Se comparó el historial real de `supabase_migrations.schema_migrations` del proyecto conectado con los 19 archivos versionados en `migrations/`. Se encontraron 12 archivos cuyo prefijo de versión no coincidía con la versión registrada remotamente.
+
+- Los 12 nombres de archivo se alinearon con la versión exacta registrada por Supabase.
+- En 7 migraciones, el SQL del archivo ya coincidía exactamente con el SQL almacenado en el historial; se conservó su contenido y se corrigió únicamente el prefijo de versión.
+- En 5 migraciones, el archivo contenía SQL adicional que no aparece en el historial remoto. Se restauró el archivo al SQL efectivamente registrado, para que el repositorio no afirme que se aplicaron sentencias que no se ejecutaron.
+- Se actualizaron las referencias del Dockerfile de pruebas y de esta documentación.
+- Esta reconciliación es documental/de repositorio: no ejecuta SQL, no altera el esquema remoto y no aplica migraciones.
+
+**Riesgo residual confirmado:** los privilegios predeterminados de objetos propiedad de `supabase_admin` en `public` siguen concediendo privilegios amplios a `anon`, `authenticated` y `service_role` según el tipo de objeto. El rol de migración conectado es `postgres`, no es miembro de `supabase_admin` y no puede cambiar esos valores predeterminados. No se deben crear objetos de aplicación bajo `supabase_admin`; las migraciones de aplicación deben ejecutarse con el propietario previsto y verificar owner/ACL de cada objeto. La corrección de esos defaults requiere un mecanismo soportado por Supabase o intervención del proveedor; no se intentará forzarla desde producción.
 
 ## 10. Referencias
 
