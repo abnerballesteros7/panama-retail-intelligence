@@ -75,6 +75,7 @@ Después de las pruebas se consultaron los registros con prefijo `PRI-E2E-` y el
 | Ventas diarias | 0 |
 | Ventas POS | 0 |
 | Importaciones | 0 |
+| Solicitudes de acceso | 0 |
 
 No se crearon usuarios Auth, organizaciones ni sucursales. No se modificaron datos operativos preexistentes. Las secuencias identity pueden avanzar aunque una transacción se revierta; eso no representa filas persistidas.
 
