@@ -7,9 +7,69 @@ from unittest.mock import patch
 
 from src.workspace import (
     _load_home_data,
+    _role_for_scope,
     aggregate_sales,
     build_workspace_navigation,
 )
+
+
+class WorkspaceRolePresentationTests(unittest.TestCase):
+    def test_single_organization_uses_verified_membership_role(self):
+        for role in ("owner", "manager", "analyst", "employee"):
+            with self.subTest(role=role):
+                principal = {
+                    "organizations": [{"id": 6}],
+                    "organization_roles": [{
+                        "organization_id": 6,
+                        "role_slug": role,
+                    }],
+                }
+                self.assertEqual(_role_for_scope(principal), role)
+                self.assertEqual(
+                    _role_for_scope(
+                        principal,
+                        [{"id": 11, "organization_id": 6}],
+                    ),
+                    role,
+                )
+
+    def test_platform_employee_role_does_not_override_owner_membership(self):
+        principal = {
+            "platform_role": "employee",
+            "organizations": [{"id": 6}],
+            "organization_roles": [{
+                "organization_id": 6,
+                "role_slug": "owner",
+            }],
+        }
+        self.assertEqual(_role_for_scope(principal), "owner")
+
+    def test_mixed_organization_roles_use_neutral_workspace_label(self):
+        principal = {
+            "organizations": [{"id": 6}, {"id": 7}],
+            "organization_roles": [
+                {"organization_id": 6, "role_slug": "owner"},
+                {"organization_id": 7, "role_slug": "analyst"},
+            ],
+        }
+        self.assertEqual(_role_for_scope(principal), "workspace")
+        self.assertEqual(
+            _role_for_scope(
+                principal,
+                [{"id": 12, "organization_id": 7}],
+            ),
+            "analyst",
+        )
+
+    def test_unverified_or_missing_membership_role_fails_to_neutral_label(self):
+        principal = {
+            "organizations": [{"id": 6}],
+            "organization_roles": [{
+                "organization_id": 6,
+                "role_slug": "super_admin",
+            }],
+        }
+        self.assertEqual(_role_for_scope(principal), "workspace")
 
 
 class WorkspaceNavigationTests(unittest.TestCase):
