@@ -358,6 +358,17 @@ class UserAccessRequestValidationTests(unittest.TestCase):
             )
         self.assertIsNone(admin.invited_email)
 
+    def test_approval_refuses_dict_shaped_existing_auth_email(self):
+        admin = FakeAdmin()
+        existing = {"email": "STAFF@example.com"}
+        with self.assertRaisesRegex(ValueError, "Ya existe una cuenta"):
+            _approve_request(
+                admin, FakeSupabase(), request(), [existing],
+                "https://pri.example.com"
+            )
+        self.assertEqual(admin.invitation_count, 0)
+        self.assertIsNone(admin.invited_email)
+
     def test_rejection_records_reviewer_and_note_without_creating_account(self):
         admin = FakeAdmin()
         rejected = _reject_request(admin, FakeSupabase(), 31, "Datos incompletos")

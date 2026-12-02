@@ -268,7 +268,12 @@ def _approve_request(
     full_name = str(request.get("full_name") or "").strip()
 
     if any(
-        str(getattr(user, "email", "") or "").strip().lower() == email
+        str(
+            (
+                user.get("email", "") if isinstance(user, dict)
+                else getattr(user, "email", "")
+            ) or ""
+        ).strip().casefold() == email.casefold()
         for user in auth_users
     ):
         raise ValueError(
