@@ -124,6 +124,8 @@ SELECT
 FROM evaluation_rpc_fixtures
 WHERE fixture_name = 'owner';
 
+GRANT SELECT ON evaluation_rpc_fixtures TO authenticated;
+
 SELECT ok(
     EXISTS (
         SELECT 1 FROM public.permissions
