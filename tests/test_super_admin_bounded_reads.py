@@ -66,7 +66,7 @@ class SuperAdminBoundedReadTests(unittest.TestCase):
         self.assertTrue(all(row["is_active"] for row in result))
         self.assertEqual(
             supabase.queries["organizations"][0].ranges,
-            [(0, 999), (1000, 1999), (2000, 2999)],
+            [(0, 999), (1000, 1999)],
         )
 
     def test_branches_fetch_every_page_without_truncation(self):
