@@ -130,6 +130,31 @@ def tables_for(role="super_admin", active=True, org_active=True, membership=True
 
 
 class PriAuthSessionTests(unittest.TestCase):
+    def test_verified_auth_user_matches_expected_link_identity(self):
+        from src.auth import _get_verified_auth_user
+
+        supabase = FakeSupabase(tables_for())
+
+        user = _get_verified_auth_user(supabase, USER_ID)
+
+        self.assertEqual(user.id, USER_ID)
+
+    def test_verified_auth_user_rejects_different_link_identity(self):
+        from src.auth import _get_verified_auth_user
+
+        supabase = FakeSupabase(tables_for(), user_id="different-user")
+
+        with self.assertRaises(PermissionError):
+            _get_verified_auth_user(supabase, USER_ID)
+
+    def test_verified_auth_user_rejects_missing_expected_identity(self):
+        from src.auth import _get_verified_auth_user
+
+        supabase = FakeSupabase(tables_for())
+
+        with self.assertRaises(PermissionError):
+            _get_verified_auth_user(supabase, "")
+
     def test_valid_super_admin_session_refreshes_profile(self):
         state = session_state()
         supabase = FakeSupabase(tables_for())
