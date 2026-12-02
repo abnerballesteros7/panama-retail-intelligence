@@ -124,3 +124,30 @@ No se creó una rama Supabase de pago. No se utilizaron credenciales `service_ro
 ## Conclusión
 
 **Aprobado parcialmente:** aislamiento multiempresa y operaciones PostgreSQL/RLS de Owner para los módulos indicados. **Aceptación E2E de interfaz y roles todavía abierta.** Esta evidencia no declara PRI listo para producción comercial.
+
+
+## 7. Pruebas de interfaz Streamlit por rol — 2-DIC-2026
+
+Se añadieron y fusionaron dos bloques de pruebas automatizadas de interfaz:
+
+- [PR #154 — vista comercial de demostración](https://github.com/abnerballesteros7/panama-retail-intelligence/pull/154): AppTest verifica que el dashboard comercial renderice sus indicadores, filtros, gráficos y exportación con datos sintéticos; también comprueba que un error de carga impida mostrar el control de exportación.
+- [PR #155 — navegación del Workspace por rol](https://github.com/abnerballesteros7/panama-retail-intelligence/pull/155): AppTest ejecuta el Workspace con principales simulados para Owner, Manager, Analyst y Employee y comprueba título, navegación visible y ausencia de errores de renderizado.
+
+Ambas PR se fusionaron después de que la CI correspondiente aprobara la suite Python, la construcción de la imagen de producción, la imagen de pruebas PostgreSQL 17, el diagnóstico del esquema y pgTAP. La CI posterior a la fusión de PR #154 también terminó correctamente. La ejecución posterior a la fusión de PR #155 debe conservarse como evidencia separada en GitHub Actions.
+
+**Alcance y limitación:** estas pruebas automatizan la representación de la interfaz con datos sintéticos y principales simulados. No crean ni autentican usuarios reales, no prueban envío/recepción de invitaciones, no abren sesiones independientes del navegador y no verifican que Streamlit Community Cloud haya desplegado el último commit. Por tanto, mejoran la cobertura de UI pero no cierran la aceptación E2E alojada.
+
+## 8. Estado de cierre
+
+**Aprobado en código/CI:** aislamiento RLS/RBAC transaccional documentado en las secciones anteriores; pruebas automatizadas de la vista comercial de demostración; y pruebas Streamlit AppTest de navegación de los cuatro roles.
+
+**Pendiente fuera del alcance de estas pruebas automatizadas:**
+
+1. Crear o invitar, con autorización del usuario responsable, cuentas Auth independientes para Owner, Manager, Analyst y Employee y verificar login real.
+2. Ejecutar el recorrido completo de formularios y módulos en un navegador con sesiones independientes, incluyendo cargas CSV.
+3. Confirmar el commit desplegado en Streamlit Community Cloud y validar el comportamiento de la versión publicada.
+4. Configurar un dominio remitente verificado y SMTP de producción para invitaciones.
+5. Probar con exportaciones auténticas de POS/ERP, con autorización del supermercado y datos minimizados.
+6. Revisar las alertas pendientes de Supabase Security Advisor, copias de seguridad, monitoreo y recuperación antes de producción.
+
+No se crearon cuentas Auth, no se modificó producción y no se desplegó una infraestructura pagada como parte de las PR #154 o #155.
