@@ -56,7 +56,7 @@ Se observaron dos cuentas de `auth.users` sin fila correspondiente en `public.pr
 
 La migración `index_all_public_foreign_keys` añadió índices de cobertura para las 17 claves foráneas que carecían de un índice válido con columnas iniciales en el mismo orden. La consulta de catálogo posterior devuelve **0 claves foráneas públicas sin índice de cobertura**.
 
-El asesor reporta 36 índices sin uso observado. Las tablas operativas y de evidencia tienen pocos o ningún registro real, por lo que las estadísticas de uso no representan una carga real. No se eliminaron índices en bloque; revisar con consultas reales y `EXPLAIN (ANALYZE, BUFFERS)` cuando exista carga representativa.
+El asesor reporta 35 índices sin uso observado en la inspección posterior. Las tablas operativas y de evidencia tienen pocos o ningún registro real, por lo que las estadísticas de uso no representan una carga real. No se eliminaron índices en bloque; revisar con consultas reales y `EXPLAIN (ANALYZE, BUFFERS)` cuando exista carga representativa.
 
 ### 3.2 Paginación y workspace
 
