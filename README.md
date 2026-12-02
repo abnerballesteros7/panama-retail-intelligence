@@ -345,6 +345,8 @@ Las pruebas automatizadas cubren contratos y comportamientos de la aplicación, 
 
 La Etapa 7 construye la capa de inteligencia analítica y conversacional de PRI. Separa el motor que calcula y valida resultados del componente de IA que interpreta solicitudes y presenta respuestas.
 
+**Estado oficial: EN PROGRESO — la Etapa 7 no está cerrada.** El cierre de PRI AI v1 corresponde a la Etapa 4 y el cierre funcional SaaS corresponde a la Etapa 5; ninguno de esos cierres certifica la finalización de PRI Intelligence ni de toda la Etapa 7.
+
 ### Componentes
 
 - **PRI Intelligence:** contratos analíticos, análisis consolidado de ventas por sucursal y motor experimental de pronósticos.
