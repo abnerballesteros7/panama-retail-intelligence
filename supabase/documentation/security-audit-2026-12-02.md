@@ -76,8 +76,8 @@ Se dispone de datos sintéticos en el repositorio para demostración. Los tests 
 
 - Se prepara en PR la reconciliación de las 19 migraciones del repositorio con las 19 versiones registradas remotamente; las 12 discrepancias de versión quedan alineadas en la rama de revisión.
 - Se añadieron pruebas pgTAP para el ledger de inventario: atomicidad, rechazo de saldo negativo, atribución del actor, inmutabilidad y aislamiento entre tenants.
-- Se optimiza el workspace para no cargar datasets de KPIs en páginas que no los usan.
-- Se alinea el entorno de CI y el contenedor con Python 3.14.10, la versión observada en el despliegue.
+- La PR abierta #89 propone optimizar el workspace para no cargar datasets de KPIs en páginas que no los usan; permanece sin fusionar.
+- La PR abierta #92 propone alinear CI y el contenedor con Python 3.14.10, la versión observada en el despliegue; permanece sin fusionar.
 - No se aplicaron migraciones, no se modificó Auth, no se alteraron datos y no se desplegó código a producción.
 
 ## 7. Criterios antes de producción comercial
