@@ -123,6 +123,12 @@ class EvaluationDisplayIsolationTests(unittest.TestCase):
         self.assertEqual(rows[0]["WAPE"], "14.00%")
         self.assertEqual(rows[0]["Sesgo (%)"], "1.00%")
 
+    def test_non_list_response_is_rejected_as_empty(self):
+        self.assertEqual(
+            evaluation_table_rows(None, branch_id=11),
+            [],
+        )
+
     def test_malformed_metrics_do_not_break_display_normalization(self):
         rows = evaluation_table_rows(
             [{"id": 101, "supermarket_id": 11, "metrics": None}],
