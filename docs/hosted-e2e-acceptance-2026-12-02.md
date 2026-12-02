@@ -1,0 +1,99 @@
+# Aceptación transaccional alojada — 2-DIC-2026
+
+**Proyecto:** Panama Retail Intelligence  
+**Supabase:** proyecto conectado de PRI, PostgreSQL 17.12  
+**Repositorio:** rama `main`, commit base `b9f17c7e48b79c6b9fe6adacb7c67b620f5d3464`  
+**Tipo de prueba:** operaciones reales contra PostgreSQL alojado usando el rol `authenticated`, identidad Owner y claims JWT de prueba; todas las escrituras dentro de transacciones terminadas con `ROLLBACK`.
+
+## Resultado
+
+La capa de base de datos y RLS permitió ejecutar las operaciones autorizadas en la sucursal propia y bloqueó intentos cross-tenant. Las escrituras temporales se revirtieron; la consulta final no encontró filas de prueba persistentes.
+
+## Evidencia ejecutada
+
+### 1. Aislamiento entre organizaciones
+
+Se utilizaron dos perfiles Owner ya existentes, pertenecientes a organizaciones y sucursales distintas.
+
+- Owner de organización 6: vio 1 organización y 1 sucursal autorizadas.
+- Owner de organización 10: vio 1 organización y 1 sucursal autorizadas.
+- Cada Owner pudo insertar un producto en su propia sucursal.
+- Los intentos de insertar productos en la sucursal del otro tenant fueron rechazados por RLS con SQLSTATE `42501`.
+
+### 2. Operaciones CRUD comerciales — Owner
+
+Dentro de una transacción revertida se comprobaron:
+
+| Módulo | Operaciones verificadas |
+|---|---|
+| Productos | INSERT, UPDATE y DELETE |
+| Ventas POS | INSERT de venta y líneas, UPDATE de línea, DELETE de línea y venta; RPC atómica, idempotencia de ticket y rechazo cross-tenant |
+| Ventas diarias | INSERT, UPDATE y DELETE |
+| Historial de precios | INSERT, UPDATE y DELETE |
+| Importaciones CSV | INSERT y UPDATE de estado |
+
+Las consultas posteriores dentro de la transacción confirmaron que las filas creadas para productos, ventas, líneas, ventas diarias y precios habían sido eliminadas antes del `ROLLBACK`.
+
+La RPC `pri_import_sale_with_items` se ejecutó con dos líneas y devolvió una venta de USD 8.50 con dos ítems. Una segunda solicitud con el mismo identificador externo devolvió `duplicate: true` y `items_inserted: 0`. Un Owner que intentó invocarla sobre la sucursal del otro tenant recibió SQLSTATE `42501`. Las tres pruebas se revirtieron.
+
+### 3. Inventario y ledger
+
+Se probó la ruta de inventario con un producto temporal:
+
+1. Upsert del mínimo de reposición.
+2. Entrada de 6 unidades.
+3. Actualización del mínimo sin alterar la existencia.
+4. Salida de 2 unidades.
+
+Resultado observado:
+
+- Existencia final: 4.
+- Mínimo de reposición: 4.
+- Movimientos: 2.
+- Saldos anteriores: `[0, 6]`.
+- Saldos posteriores: `[6, 4]`.
+- El usuario registrado en los movimientos coincidió con `auth.uid()`.
+
+Una salida adicional de 2 unidades cuando solo quedaba 1 fue rechazada por el trigger con el error `Inventory movement would result in negative stock` (SQLSTATE `P0001`).
+
+### 4. Solicitudes de acceso y límite de autoridad Owner
+
+- El Owner de organización 6 pudo crear una solicitud temporal para un colaborador con rol Employee y sucursal 11. La fila quedó en estado `pending`, vinculada a `auth.uid()`, y fue revertida.
+- El mismo Owner intentó insertar directamente una membresía en `organization_members`; RLS la rechazó con SQLSTATE `42501`.
+- No se creó ninguna cuenta Auth ni perfil. La creación de cuenta, perfil, membresía y acceso a sucursal permanece reservada al flujo de aprobación del Super Admin.
+
+### 4. Limpieza y ausencia de cambios persistentes
+
+Después de las pruebas se consultaron los registros con prefijo `PRI-E2E-` y el archivo `pri-e2e-`:
+
+| Tipo de registro | Filas persistentes |
+|---|---:|
+| Productos | 0 |
+| Movimientos de inventario | 0 |
+| Existencias de inventario | 0 |
+| Historial de precios | 0 |
+| Ventas diarias | 0 |
+| Ventas POS | 0 |
+| Importaciones | 0 |
+| Solicitudes de acceso | 0 |
+
+No se crearon usuarios Auth, organizaciones ni sucursales. No se modificaron datos operativos preexistentes. Las secuencias identity pueden avanzar aunque una transacción se revierta; eso no representa filas persistidas.
+
+## Límites de esta aceptación
+
+Esta validación cubre PostgreSQL alojado, políticas RLS, triggers, constraints y operaciones de escritura/lectura en el contexto Owner. **No equivale a una prueba E2E completa de Streamlit** ni a una aceptación comercial.
+
+Continúan pendientes:
+
+- Recorrer la interfaz Streamlit y los formularios reales con navegador.
+- Probar cuentas Manager, Analyst y Employee. Actualmente el proyecto conectado tiene dos perfiles Owner y un Super Admin; no hay perfiles operativos de esos tres roles disponibles para una prueba real.
+- Validar el flujo real de invitación y correo de esos roles.
+- Probar cargas CSV completas desde la interfaz y verificar resultados/errores de usuario.
+- Validar los módulos con datos representativos y volumen de supermercado.
+- Confirmar el despliegue actual de Streamlit Community Cloud desde la propia aplicación.
+
+No se creó una rama Supabase de pago. No se utilizaron credenciales `service_role` para las operaciones de clientes.
+
+## Conclusión
+
+**Aprobado parcialmente:** aislamiento multiempresa y operaciones PostgreSQL/RLS de Owner para los módulos indicados. **Aceptación E2E de interfaz y roles todavía abierta.** Esta evidencia no declara PRI listo para producción comercial.
