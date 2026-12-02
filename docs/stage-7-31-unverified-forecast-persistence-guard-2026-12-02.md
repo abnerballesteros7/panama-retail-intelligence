@@ -5,9 +5,9 @@
 
 ## Hallazgo
 
-El pipeline de Stage 7.27 permite evaluar en memoria un contrato de calendario/surtido clasificado como `caller_supplied_not_verified`. Esa ruta es útil para pruebas y experimentación, pero el punto de entrada `run_and_persist_calendar_assortment_forecast` también podía guardar un artefacto cuando la cobertura diaria resultaba suficiente, sin que el caller expresara explícitamente que aceptaba persistir evidencia no verificada.
+El pipeline de Stage 7.27 permite evaluar pronósticos experimentales en memoria con contratos de calendario/surtido. El punto de entrada `run_and_persist_calendar_assortment_forecast` podía guardar un artefacto cuando la cobertura diaria resultaba suficiente, sin que el caller expresara explícitamente que aceptaba persistir el resultado experimental.
 
-No existe actualmente un call site de producción en Streamlit o en un job; aun así, un futuro caller podía invocar la función exportada y guardar una evaluación experimental sin una intención explícita.
+No existe actualmente un call site de producción en Streamlit o en un job; aun así, un futuro caller podía invocar la función exportada y guardar una evaluación experimental sin una intención explícita. El riesgo aplicaba tanto a contratos caller-supplied como a contratos clasificados como database-approved.
 
 ## Cambio
 
