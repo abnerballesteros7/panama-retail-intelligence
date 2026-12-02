@@ -849,7 +849,10 @@ def _execute_import(
             (
                 supabase.table("csv_imports")
                 .update({
-                    "status": "failed",
+                    "status": _import_status(
+                        processed,
+                        max(1, len(valid) - processed + len(validation_errors)),
+                    ),
                     "rows_processed": processed,
                     "rows_failed": max(1, len(valid) - processed + len(validation_errors)),
                     "error_details": failure_details,
