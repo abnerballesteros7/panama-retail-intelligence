@@ -228,3 +228,56 @@ class UserEditRollbackTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class ActiveOwnerTransitionBlockerTests(unittest.TestCase):
+    def _responses(self, other_owners=None):
+        return {
+            ("organization_members", (
+                ("is_active", True),
+                ("role", "owner"),
+                ("user_id", "user-1"),
+            )): [{"organization_id": 42}],
+            ("organization_members", (
+                ("is_active", True),
+                ("not_user_id", "user-1"),
+                ("organization_id", 42),
+                ("role", "owner"),
+            )): other_owners or [],
+        }
+
+    def test_last_owner_cannot_be_demoted(self):
+        from src.admin_user_management import active_owner_transition_blockers
+
+        blockers = active_owner_transition_blockers(
+            FakeAdmin(self._responses()), "user-1", "manager", True
+        )
+        self.assertEqual(len(blockers), 1)
+        self.assertIn("último Owner activo", blockers[0])
+
+    def test_last_owner_cannot_be_deactivated(self):
+        from src.admin_user_management import active_owner_transition_blockers
+
+        blockers = active_owner_transition_blockers(
+            FakeAdmin(self._responses()), "user-1", "owner", False
+        )
+        self.assertEqual(len(blockers), 1)
+
+    def test_owner_transition_allowed_when_another_active_owner_exists(self):
+        from src.admin_user_management import active_owner_transition_blockers
+
+        blockers = active_owner_transition_blockers(
+            FakeAdmin(self._responses([{"user_id": "user-2"}])),
+            "user-1",
+            "manager",
+            True,
+        )
+        self.assertEqual(blockers, [])
+
+    def test_noop_owner_assignment_does_not_query_or_block(self):
+        from src.admin_user_management import active_owner_transition_blockers
+
+        blockers = active_owner_transition_blockers(
+            FakeAdmin(), "user-1", "owner", True
+        )
+        self.assertEqual(blockers, [])
+
