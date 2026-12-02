@@ -194,7 +194,7 @@ SELECT throws_ok(
             'identifier_trust','caller_supplied_not_independently_verified'
         ),
         'partial', 'caller_supplied_not_independently_verified'
-    )$,
+    )$$,
     '23503', NULL,
     'Composite branch foreign key rejects cross-organization ownership'
 );
