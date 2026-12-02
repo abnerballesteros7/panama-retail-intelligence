@@ -211,16 +211,9 @@ def validate_import_row(import_type: str, row: dict[str, Any]) -> dict[str, Any]
 
     if import_type == "daily_sales":
         try:
-            raw_sale_date = str(row["sale_date"]).strip()
-            if (
-                len(raw_sale_date) != 10
-                or raw_sale_date[4] != "-"
-                or raw_sale_date[7] != "-"
-            ):
-                raise ValueError("Fecha fuera del formato ISO.")
-            sale_date = date.fromisoformat(raw_sale_date)
+            sale_date = pd.to_datetime(str(row["sale_date"]).strip(), errors="raise").date()
         except Exception:
-            raise ValueError("sale_date debe usar el formato exacto YYYY-MM-DD.") from None
+            raise ValueError("sale_date debe ser una fecha válida (YYYY-MM-DD).") from None
         return {
             "sku": sku,
             "sale_date": sale_date.isoformat(),
@@ -323,7 +316,6 @@ def _write_individual_sales(supabase, branch_id: int, records: list[dict],
             errors.append({
                 "row": ticket_rows[0]["row_number"],
                 "error": f"El ticket {external_id} contiene distintas fechas u horas de venta; no se importó.",
-                "rows_failed": len(ticket_rows),
             })
             continue
 
@@ -345,7 +337,6 @@ def _write_individual_sales(supabase, branch_id: int, records: list[dict],
             errors.append({
                 "row": ticket_rows[0]["row_number"],
                 "error": f"Ticket {external_id} no importado; SKU no encontrado en esta sucursal: {', '.join(sorted(set(missing_skus)))}.",
-                "rows_failed": len(ticket_rows),
             })
             continue
 
@@ -366,7 +357,6 @@ def _write_individual_sales(supabase, branch_id: int, records: list[dict],
                 errors.append({
                     "row": ticket_rows[0]["row_number"],
                     "error": f"Ticket {external_id} ya existe en esta sucursal; se omitió para evitar duplicados.",
-                    "rows_failed": len(ticket_rows),
                 })
                 continue
             processed += len(ticket_rows)
@@ -374,7 +364,6 @@ def _write_individual_sales(supabase, branch_id: int, records: list[dict],
             errors.append({
                 "row": ticket_rows[0]["row_number"],
                 "error": f"No se pudo guardar el ticket {external_id}; el ticket completo fue revertido.",
-                "rows_failed": len(ticket_rows),
             })
     return processed, errors
 
@@ -670,15 +659,6 @@ def _duplicate_import_result(existing: dict) -> dict:
     }
 
 
-def _failed_row_count(errors: list[dict]) -> int:
-    """Count rejected CSV rows, including every line of a rejected ticket."""
-    return sum(
-        max(1, int(item.get("rows_failed") or 1))
-        for item in errors
-        if isinstance(item, dict)
-    )
-
-
 def _execute_import(
     supabase, principal: dict, branch_id: int,
     file_name: str, import_type: str, valid: list[dict],
@@ -767,7 +747,7 @@ def _execute_import(
             import_id=int(import_id),
         )
         all_errors = (validation_errors + write_errors)[:100]
-        failed = _failed_row_count(validation_errors + write_errors)
+        failed = len(validation_errors) + len(write_errors)
         status = "completed" if processed > 0 or failed == 0 else "failed"
         (
             supabase.table("csv_imports")
@@ -800,7 +780,7 @@ def _execute_import(
                 .update({
                     "status": "failed",
                     "rows_processed": processed,
-                    "rows_failed": max(1, len(valid) - processed + len(validation_errors) + len(write_errors)),
+                    "rows_failed": max(1, len(valid) - processed + len(validation_errors)),
                     "error_details": failure_details,
                 })
                 .eq("id", int(import_id))
