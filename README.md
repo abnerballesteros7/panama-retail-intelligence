@@ -124,7 +124,7 @@ PRI utiliza una arquitectura de base de datos compartida con separación lógica
 - Credenciales administrativas reservadas para operaciones privilegiadas del servidor.
 - Registros de auditoría para operaciones contempladas por el sistema.
 
-RLS está habilitado en las 17 tablas del esquema `public`, y `anon` no tiene privilegios de lectura ni escritura sobre ellas. La migración `20261130031007_move_pri_rls_helpers_to_private_schema` centralizó los helpers de autorización en `private`; `20261130040333_owner_org_branch_permissions` alineó las políticas de organizaciones y sucursales con RBAC; y `20261130041005_rls_policy_performance` optimizó políticas e índices. Se probaron transaccionalmente dos Owners de organizaciones distintas: cada uno pudo actualizar su propia organización y sucursal (1 fila) y no pudo actualizar las del otro tenant (0 filas). También se verificó aislamiento de lectura y actualización en siete tablas comerciales (`products`, `sales`, `sale_items`, `daily_sales`, `inventory`, `price_history` y `csv_imports`), además de rechazos de INSERT cross-tenant. Todas las pruebas usaron fixtures y `ROLLBACK`, sin dejar cambios persistentes. La revisión actual de seguridad y rendimiento está documentada en [security-performance-review-2026-11-30.md](supabase/documentation/security-performance-review-2026-11-30.md). La matriz CRUD completa para todos los roles todavía requiere pruebas adicionales.
+RLS está habilitado en las tablas del esquema `public` verificadas en la revisión de seguridad, y `anon` no tiene privilegios de lectura ni escritura sobre ellas. La migración `20261130031007_move_pri_rls_helpers_to_private_schema` centralizó los helpers de autorización en `private`; `20261130040333_owner_org_branch_permissions` alineó las políticas de organizaciones y sucursales con RBAC; y `20261130041005_rls_policy_performance` optimizó políticas e índices. Se probaron transaccionalmente dos Owners de organizaciones distintas: cada uno pudo actualizar su propia organización y sucursal (1 fila) y no pudo actualizar las del otro tenant (0 filas). También se verificó aislamiento de lectura y actualización en siete tablas comerciales (`products`, `sales`, `sale_items`, `daily_sales`, `inventory`, `price_history` y `csv_imports`), además de rechazos de INSERT cross-tenant. Todas las pruebas usaron fixtures y `ROLLBACK`, sin dejar cambios persistentes. La revisión de seguridad y rendimiento está documentada en [security-performance-review-2026-11-30.md](supabase/documentation/security-performance-review-2026-11-30.md). La matriz CRUD completa para todos los roles todavía requiere pruebas adicionales. En diciembre de 2026 se aplicaron migraciones adicionales de endurecimiento, evidencia operativa y persistencia de evaluaciones. Hay una limitación pendiente: el ejecutor de migraciones alojado no pudo modificar los privilegios por defecto pertenecientes al rol `supabase_admin`; las migraciones aplicadas endurecieron los valores por defecto del rol `postgres`, pero no se debe asumir que los valores por defecto de `supabase_admin` quedaron modificados.
 
 ## 📁 Estructura principal del repositorio
 
@@ -359,11 +359,23 @@ El motor actual es experimental y utiliza modelos base (último valor, promedio 
 
 **Limitaciones conocidas:** no hay evidencia suficiente para afirmar precisión comercial; no se han incorporado de forma completa promociones, precios, devoluciones, quiebres históricos ni conciliación entre ventas diarias y transacciones POS. Los resultados dependen de evidencia autorizada, completa y trazable.
 
-### Evidencia operativa y seguridad
+### Evidencia operativa, evaluación reproducible y seguridad
 
-El diseño de fuentes confiables define procedencia, versiones, correcciones auditables, fechas efectivas, revisión de integridad y autorización por tenant. La persistencia de esa evidencia y su integración con fuentes operativas reales siguen pendientes de implementación y validación en un entorno aislado.
+El diseño de fuentes confiables define procedencia, versiones, correcciones auditables, fechas efectivas, revisión de integridad y autorización por tenant. La estructura de persistencia para evidencia operativa ya fue desplegada en Supabase: lotes de evidencia, calendario operativo, surtido, disponibilidad de productos y observaciones de importación de ventas. Su conexión con fuentes POS/ERP reales y su validación operativa siguen pendientes; desplegar el esquema no significa que ya existan integraciones productivas.
 
 PRI AI no recibe autoridad de los identificadores proporcionados por el modelo: la organización y las sucursales autorizadas deben derivarse del principal autenticado en el backend. Las capacidades deben validar permisos al ejecutarse. La IA no debe ejecutar SQL arbitrario ni código arbitrario.
+
+### Persistencia de artefactos de evaluación
+
+La migración `intelligence_evaluation_artifact_persistence` fue aplicada en Supabase después de fusionar el PR [#84](https://github.com/abnerballesteros7/panama-retail-intelligence/pull/84). Crea `public.intelligence_evaluation_artifacts` para conservar artefactos de evaluación de pronósticos con alcance por sucursal y organización.
+
+- RLS habilitado y política de lectura para usuarios autenticados con permiso `intelligence.evaluations.read`.
+- Los usuarios autenticados tienen acceso de solo lectura; `service_role` dispone de los privilegios de servicio previstos.
+- Un trigger de inmutabilidad impide modificar o eliminar artefactos existentes.
+- Se verificó la existencia de la tabla, la política, el permiso y el trigger después de aplicar la migración.
+- La tabla está desplegada, pero todavía no se declara integrada con el dashboard ni se han insertado datos de evaluación de producción.
+
+La migración está registrada en el historial de Supabase como `intelligence_evaluation_artifact_persistence`. El despliegue de esta tabla no activa pronósticos comerciales ni certifica su precisión.
 
 Documentación técnica relacionada:
 
@@ -391,9 +403,12 @@ Documentación técnica relacionada:
 
 ### Trabajo pendiente antes de producción
 
+- Reconciliar los archivos de migración de privilegios por defecto del repositorio con el SQL que pudo aplicarse en Supabase y resolver la limitación de permisos sobre objetos propiedad de `supabase_admin`.
 - Completar la auditoría integral de lectura y escritura RLS para todas las tablas y roles, incluyendo pruebas de aislamiento multiempresa más amplias.
+- Integrar la persistencia de artefactos de evaluación con el flujo de evaluación y la interfaz, y probar inserción, lectura autorizada e inmutabilidad con datos de prueba.
 - Completar los flujos de escritura/importación y las acciones de gestión de organización/sucursales; el workspace actual es una primera versión de consulta.
 - Validar PRI AI con permisos y datos de prueba representativos y completar sus pruebas de seguridad.
+- No habilitar pronósticos comerciales hasta disponer de datos POS/ERP auténticos, cobertura histórica verificable, evaluación temporal reproducible y validación operativa.
 - Resolver la configuración de correo de producción: el SMTP actual permanece en modo sandbox hasta verificar un dominio remitente.
 - Configurar monitoreo, copias de seguridad y procedimientos de recuperación.
 - Completar la preparación y validación de la infraestructura de producción en Azure.
