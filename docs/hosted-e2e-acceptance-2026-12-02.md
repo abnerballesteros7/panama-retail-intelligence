@@ -27,12 +27,14 @@ Dentro de una transacción revertida se comprobaron:
 | Módulo | Operaciones verificadas |
 |---|---|
 | Productos | INSERT, UPDATE y DELETE |
-| Ventas POS | INSERT de venta y líneas, UPDATE de línea, DELETE de línea y venta |
+| Ventas POS | INSERT de venta y líneas, UPDATE de línea, DELETE de línea y venta; RPC atómica, idempotencia de ticket y rechazo cross-tenant |
 | Ventas diarias | INSERT, UPDATE y DELETE |
 | Historial de precios | INSERT, UPDATE y DELETE |
 | Importaciones CSV | INSERT y UPDATE de estado |
 
 Las consultas posteriores dentro de la transacción confirmaron que las filas creadas para productos, ventas, líneas, ventas diarias y precios habían sido eliminadas antes del `ROLLBACK`.
+
+La RPC `pri_import_sale_with_items` se ejecutó con dos líneas y devolvió una venta de USD 8.50 con dos ítems. Una segunda solicitud con el mismo identificador externo devolvió `duplicate: true` y `items_inserted: 0`. Un Owner que intentó invocarla sobre la sucursal del otro tenant recibió SQLSTATE `42501`. Las tres pruebas se revirtieron.
 
 ### 3. Inventario y ledger
 
