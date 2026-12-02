@@ -42,6 +42,27 @@ def _invalidate_session(supabase):
         _clear_auth_state()
 
 
+
+def _get_verified_auth_user(supabase, expected_user_id):
+    """Return the server-verified Supabase identity bound to an expected user ID."""
+    expected_user_id = str(expected_user_id or "").strip()
+    if not expected_user_id:
+        raise PermissionError("El enlace de autenticación no tiene un usuario válido.")
+
+    auth_response = supabase.auth.get_user()
+    auth_user = getattr(auth_response, "user", None)
+    authenticated_user_id = str(
+        getattr(auth_user, "id", "") or ""
+    ).strip()
+
+    if not authenticated_user_id or authenticated_user_id != expected_user_id:
+        raise PermissionError(
+            "La sesión autenticada no coincide con el usuario del enlace."
+        )
+
+    return auth_user
+
+
 def _load_authorized_profile(supabase, user_id):
     """Load fresh profile and verify current organization membership."""
     profile_response = (

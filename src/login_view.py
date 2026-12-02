@@ -1,6 +1,6 @@
 import streamlit as st
 
-from src.auth import _load_authorized_profile, login
+from src.auth import _get_verified_auth_user, _load_authorized_profile, login
 from src.supabase_client import get_supabase_client
 from src.turnstile import show_turnstile
 
@@ -135,6 +135,10 @@ def _procesar_enlace_autenticacion():
         if not usuario:
             raise Exception("El enlace no devolvió una sesión válida.")
 
+        # Bind the one-time link identity to the live Auth session before
+        # allowing the password form to use that session.
+        usuario = _get_verified_auth_user(supabase, str(usuario.id))
+
         st.session_state["pri_auth_verified"] = True
         st.session_state["pri_auth_user_id"] = str(usuario.id)
         st.session_state["pri_auth_email"] = usuario.email or ""
@@ -200,7 +204,8 @@ def _mostrar_configuracion_password():
                 # Aplicar exactamente las mismas reglas de autorización
                 # que se utilizan al iniciar y revalidar una sesión.
                 usuario_id = st.session_state.get("pri_auth_user_id", "")
-                perfil = _load_authorized_profile(supabase, usuario_id)
+                auth_user = _get_verified_auth_user(supabase, usuario_id)
+                perfil = _load_authorized_profile(supabase, str(auth_user.id))
 
                 respuesta = supabase.auth.update_user({
                     "password": password
@@ -210,6 +215,10 @@ def _mostrar_configuracion_password():
                 if not usuario:
                     raise Exception(
                         "Supabase no devolvió el usuario actualizado."
+                    )
+                if str(usuario.id) != str(auth_user.id):
+                    raise PermissionError(
+                        "La cuenta actualizada no coincide con la sesión verificada."
                     )
 
                 st.session_state["user"] = {
