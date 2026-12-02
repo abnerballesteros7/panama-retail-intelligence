@@ -21,6 +21,8 @@ COPY migrations/20261202001209_product_availability_evidence_persistence.sql /do
 COPY migrations/20261202001213_daily_sales_import_provenance.sql /docker-entrypoint-initdb.d/zz-daily-sales-import-provenance.sql
 COPY migrations/20261202001231_intelligence_evaluation_artifact_persistence.sql /docker-entrypoint-initdb.d/zzz-intelligence-evaluation-artifact-persistence.sql
 COPY migrations/20261202004606_revoke_authenticated_identity_sequence_privileges.sql /docker-entrypoint-initdb.d/zzzz-revoke-authenticated-identity-sequence-privileges.sql
+COPY migrations/20261202014311_index_all_public_foreign_keys.sql /docker-entrypoint-initdb.d/zzzzz-index-all-public-foreign-keys.sql
+COPY migrations/20261202060000_private_daily_sales_import_rpc.sql /docker-entrypoint-initdb.d/zzzzzz-private-daily-sales-import-rpc.sql
 
 COPY tests/database/001_schema_smoke.sql /tests/001_schema_smoke.sql
 COPY tests/database/002_multi_tenant_isolation.sql /tests/002_multi_tenant_isolation.sql
@@ -36,3 +38,4 @@ COPY tests/database/33_product_availability_evidence_persistence.sql /tests/33_p
 COPY tests/database/34_intelligence_evaluation_artifact_persistence.sql /tests/34_intelligence_evaluation_artifact_persistence.sql
 COPY tests/database/35_authenticated_identity_sequence_privileges.sql /tests/35_authenticated_identity_sequence_privileges.sql
 COPY tests/database/36_inventory_movement_ledger.sql /tests/36_inventory_movement_ledger.sql
+COPY tests/database/36_public_foreign_key_indexes.sql /tests/37_public_foreign_key_indexes.sql

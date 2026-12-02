@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(23);
+SELECT plan(24);
 
 INSERT INTO auth.users (id, email)
 VALUES
@@ -89,10 +89,10 @@ SELECT ok(
 );
 
 SELECT ok(
-    (SELECT p.prosecdef
-       FROM pg_proc p
-      WHERE p.oid = 'public.pri_import_daily_sales_observation(bigint,bigint,bigint,date,numeric,numeric,integer)'::regprocedure),
-    'Daily-sales import RPC is explicitly SECURITY DEFINER'
+    NOT (SELECT p.prosecdef
+           FROM pg_proc p
+          WHERE p.oid = 'public.pri_import_daily_sales_observation(bigint,bigint,bigint,date,numeric,numeric,integer)'::regprocedure),
+    'Public daily-sales import RPC is a SECURITY INVOKER wrapper'
 );
 
 SELECT ok(
@@ -119,6 +119,17 @@ SELECT ok(
            AND acl.privilege_type = 'EXECUTE'
     ),
     'PUBLIC has no direct EXECUTE grant on the daily-sales import RPC'
+);
+
+SELECT ok(
+    (SELECT p.prosecdef
+            AND array_position(p.proconfig, 'search_path=""') IS NOT NULL
+            AND pg_get_userbyid(p.proowner) = 'postgres'
+            AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
+            AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
+       FROM pg_proc p
+      WHERE p.oid = 'private.pri_import_daily_sales_observation(bigint,bigint,bigint,date,numeric,numeric,integer)'::regprocedure),
+    'Private implementation is SECURITY DEFINER, locked to an empty search_path and executable only by authenticated service roles'
 );
 
 SELECT lives_ok(
