@@ -1,0 +1,73 @@
+# Plantillas CSV de importación de PRI
+
+Estas plantillas contienen únicamente encabezados: no incluyen datos de ejemplo ni generan registros. Copia el archivo correspondiente, agrega datos reales exportados de tu POS/ERP y revisa el resultado en PRI antes de confirmar la importación.
+
+## Reglas generales
+
+- Exporta como CSV UTF-8. PRI también intenta leer archivos Latin-1.
+- Usa una fila de encabezados y una fila por registro.
+- Se aceptan delimitadores comunes (coma, punto y coma o tabulación detectada).
+- Límite actual: 10 MB y 10.000 filas por archivo.
+- Los valores decimales usan punto, por ejemplo `12.50`; no incluyas símbolos de moneda ni separadores de miles.
+- No agregues totales, subtotales, filas vacías decorativas ni fórmulas.
+- Los SKU deben identificar un producto de forma consistente dentro de la sucursal.
+- La importación se ejecuta en la sucursal seleccionada. Revisa la sucursal antes de confirmar.
+- PRI valida y muestra una vista previa; las filas inválidas se omiten y quedan en el historial de errores.
+- No vuelvas a importar el mismo archivo para la misma sucursal y tipo: PRI utiliza una huella del contenido para evitar duplicados cuando la migración de idempotencia está disponible.
+
+## Plantillas
+
+| Archivo | Uso | Columnas |
+|---|---|---|
+| `products.csv` | Crear productos | `name, sku, barcode, brand, category, unit` |
+| `daily_sales.csv` | Ventas agregadas por producto y día | `sku, sale_date, quantity_sold, total_amount` |
+| `inventory.csv` | Existencia actual por producto | `sku, stock_quantity, minimum_stock` |
+| `individual_sales.csv` | Líneas de tickets | `external_id, sold_at, sku, quantity, unit_price, discount` |
+| `prices.csv` | Observaciones del historial de precios | `sku, price, source` |
+
+## Reglas por tipo
+
+### Productos
+
+- `name` es obligatorio; `sku` puede quedar vacío, aunque se recomienda un SKU estable y único.
+- `barcode`, `brand`, `category` y `unit` son opcionales.
+- No se permiten SKU repetidos dentro del archivo ni variantes que solo difieran en mayúsculas/minúsculas dentro de la sucursal.
+
+### Ventas diarias
+
+- `sale_date` debe usar exactamente `YYYY-MM-DD`.
+- `quantity_sold` y `total_amount` admiten cero o valores positivos.
+- Debes declarar en la interfaz el período completo cubierto por el archivo, incluyendo días sin ventas.
+- No se sobrescriben observaciones existentes. Cada fila aceptada conserva su vínculo con la importación y su evidencia de procedencia.
+- El período declarado es información aportada por quien importa; no certifica por sí solo la autenticidad del POS/ERP.
+
+### Inventario
+
+- `stock_quantity` y `minimum_stock` admiten cero o valores positivos; el mínimo es opcional.
+- Cada SKU debe existir en el catálogo de la sucursal.
+- La actualización de existencias queda sujeta a las reglas y al historial de movimientos de inventario.
+
+### Ventas individuales (tickets)
+
+- `external_id` identifica el ticket y puede repetirse para agrupar varias líneas del mismo ticket.
+- Todas las líneas de un ticket deben tener el mismo `sold_at`.
+- `sold_at` debe ser ISO 8601, por ejemplo `2026-12-01T14:30:00-05:00`. Si omites la zona, PRI interpreta la hora como Panamá.
+- `quantity` debe ser mayor que cero; `unit_price` admite cero o más; `discount` es opcional y por defecto es cero.
+- Todos los SKU del ticket deben existir en la sucursal.
+- PRI guarda cada ticket y todas sus líneas en una operación atómica: si una línea falla, el ticket completo se revierte.
+
+### Historial de precios
+
+- `price` debe ser mayor que cero.
+- `source` es opcional; si se omite, PRI registra `csv`.
+- Varias observaciones del mismo SKU son válidas porque el historial conserva cambios en el tiempo.
+
+## Antes de confirmar
+
+1. Selecciona la sucursal correcta.
+2. Selecciona el tipo de importación que corresponde al archivo.
+3. Comprueba la vista previa, las filas válidas y los errores.
+4. Para ventas diarias, declara el período completo correcto.
+5. Confirma solo cuando el resumen sea coherente con el archivo de origen.
+
+**Importante:** estas plantillas describen el contrato actual del importador CSV de PRI. Un archivo exportado por un POS/ERP puede requerir una transformación previa. No cambies ni inventes datos para hacer coincidir cifras; conserva el archivo original del proveedor como evidencia.
