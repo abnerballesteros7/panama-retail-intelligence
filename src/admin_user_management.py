@@ -137,3 +137,47 @@ def restore_user_edit_state(
             failures.append(f"{label}: {error}")
 
     return failures
+
+def active_owner_transition_blockers(
+    admin,
+    user_id: str,
+    target_role: str | None,
+    target_is_active: bool,
+) -> list[str]:
+    """Prevent role/deactivation changes that remove an organization's last Owner."""
+    if target_role == "owner" and target_is_active:
+        return []
+
+    memberships = (
+        admin.table("organization_members")
+        .select("organization_id")
+        .eq("user_id", user_id)
+        .eq("role", "owner")
+        .eq("is_active", True)
+        .execute()
+        .data
+        or []
+    )
+    blockers: list[str] = []
+    for membership in memberships:
+        organization_id = membership.get("organization_id")
+        if organization_id is None:
+            continue
+        other_owners = (
+            admin.table("organization_members")
+            .select("user_id")
+            .eq("organization_id", organization_id)
+            .eq("role", "owner")
+            .eq("is_active", True)
+            .neq("user_id", user_id)
+            .limit(1)
+            .execute()
+            .data
+            or []
+        )
+        if not other_owners:
+            blockers.append(
+                f"es el último Owner activo de la organización {organization_id}; "
+                "asigna otro Owner antes de cambiar su rol o desactivar la cuenta"
+            )
+    return blockers
