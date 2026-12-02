@@ -1,6 +1,5 @@
 """Regression tests for row-level counts in rejected individual-sale tickets."""
 import unittest
-from types import SimpleNamespace
 from unittest.mock import Mock
 
 from src.imports import (
