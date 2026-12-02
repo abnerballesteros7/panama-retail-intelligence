@@ -247,9 +247,9 @@ def _render_chat(context, supabase):
     quota_wait = _gemini_quota_wait_seconds()
     status_label = (
         "CONFIGURACIÓN PENDIENTE" if not api_key
+        else "DATOS PROTEGIDOS" if data_processing_tier != "paid"
         else "CUOTA EN ESPERA" if quota_wait > 0
-        else "GEMINI CONECTADO" if data_processing_tier == "paid"
-        else "DATOS PROTEGIDOS"
+        else "GEMINI CONECTADO"
     )
     status_class = "pri-chat-status"
     st.markdown(
