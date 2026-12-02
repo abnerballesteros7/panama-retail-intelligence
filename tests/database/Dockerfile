@@ -38,3 +38,4 @@ COPY tests/database/33_product_availability_evidence_persistence.sql /tests/33_p
 COPY tests/database/34_intelligence_evaluation_artifact_persistence.sql /tests/34_intelligence_evaluation_artifact_persistence.sql
 COPY tests/database/35_authenticated_identity_sequence_privileges.sql /tests/35_authenticated_identity_sequence_privileges.sql
 COPY tests/database/36_inventory_movement_ledger.sql /tests/36_inventory_movement_ledger.sql
+COPY tests/database/36_public_foreign_key_indexes.sql /tests/37_public_foreign_key_indexes.sql
