@@ -186,11 +186,11 @@ BEGIN
             USING ERRCODE = '22023';
     END IF;
 
-    IF NOT (p_artifact->'execution_provenance' ?& ARRAY[
+    IF NOT ((p_artifact->'execution_provenance') ?& ARRAY[
             'source_revision', 'dependency_lock_sha256',
             'runtime_python', 'container_image_digest'
         ])
-       OR (p_artifact->'execution_provenance' - ARRAY[
+       OR ((p_artifact->'execution_provenance') - ARRAY[
             'source_revision', 'dependency_lock_sha256',
             'runtime_python', 'container_image_digest'
         ]::text[]) <> '{}'::jsonb
