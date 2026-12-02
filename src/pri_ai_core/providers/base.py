@@ -6,8 +6,8 @@ execute tools; those responsibilities remain in the PRI AI backend.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import Any, Protocol, runtime_checkable
+from dataclasses import asdict, dataclass, field
+from typing import Any, Mapping, Protocol, runtime_checkable
 
 
 @dataclass(frozen=True)
@@ -17,6 +17,118 @@ class ProviderToolCall:
     name: str
     arguments: Any
     call_id: str | None = None
+
+
+@dataclass(frozen=True)
+class ProviderUsage:
+    """Normalized token counters reported by a provider for one model request."""
+
+    provider: str
+    model: str
+    prompt_tokens: int | None = None
+    output_tokens: int | None = None
+    cached_input_tokens: int | None = None
+    reasoning_tokens: int | None = None
+    tool_input_tokens: int | None = None
+    total_tokens: int | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def _reported_counter(metadata: Any, key: str) -> int | None:
+    value = (
+        metadata.get(key)
+        if isinstance(metadata, Mapping)
+        else getattr(metadata, key, None)
+    )
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        return None
+    return value
+
+
+def normalize_usage_metadata(
+    metadata: Any,
+    *,
+    provider: str,
+    model: str,
+) -> ProviderUsage | None:
+    """Normalize SDK usage fields; missing or invalid counters remain unknown."""
+    if metadata is None:
+        return None
+    counters = {
+        "prompt_tokens": _reported_counter(metadata, "prompt_token_count"),
+        "output_tokens": _reported_counter(metadata, "candidates_token_count"),
+        "cached_input_tokens": _reported_counter(
+            metadata, "cached_content_token_count"
+        ),
+        "reasoning_tokens": _reported_counter(metadata, "thoughts_token_count"),
+        "tool_input_tokens": _reported_counter(metadata, "tool_use_prompt_token_count"),
+        "total_tokens": _reported_counter(metadata, "total_token_count"),
+    }
+    if not any(value is not None for value in counters.values()):
+        return None
+    return ProviderUsage(provider=provider, model=model, **counters)
+
+
+def summarize_usage(
+    events: list[ProviderUsage],
+    *,
+    unknown_responses: int = 0,
+    unknown_attempts: int = 0,
+) -> dict[str, Any]:
+    """Aggregate every provider round without treating missing usage as zero."""
+    if not isinstance(events, list) or any(
+        not isinstance(item, ProviderUsage) for item in events
+    ):
+        raise TypeError("events solo puede contener ProviderUsage.")
+    for count in (unknown_responses, unknown_attempts):
+        if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+            raise ValueError("Los contadores desconocidos deben ser enteros no negativos.")
+    request_count = len(events) + unknown_responses + unknown_attempts
+    required = ("prompt_tokens", "output_tokens", "total_tokens")
+    complete = all(
+        all(getattr(event, field_name) is not None for field_name in required)
+        for event in events
+    )
+    if request_count == 0:
+        status = "unavailable"
+    elif not events:
+        status = "unknown"
+    elif complete and unknown_responses == 0 and unknown_attempts == 0:
+        status = "complete"
+    else:
+        status = "partial"
+    fields = (
+        "prompt_tokens", "output_tokens", "cached_input_tokens",
+        "reasoning_tokens", "tool_input_tokens", "total_tokens",
+    )
+    totals = {}
+    coverage = {}
+    for field_name in fields:
+        values = [
+            getattr(event, field_name)
+            for event in events
+            if getattr(event, field_name) is not None
+        ]
+        totals[field_name] = sum(values) if values else None
+        coverage[field_name] = {
+            "reported_requests": len(values),
+            "total_requests": request_count,
+        }
+    return {
+        "status": status,
+        "request_count": request_count,
+        "reported_requests": len(events),
+        "unknown_responses": unknown_responses,
+        "unknown_attempts": unknown_attempts,
+        **totals,
+        "field_coverage": coverage,
+        "events": [event.to_dict() for event in events],
+        "usage_complete": status == "complete",
+        # Charging remains disabled until a priced, persisted ledger exists.
+        "billing_ready": False,
+    }
 
 
 @dataclass(frozen=True)
@@ -30,6 +142,7 @@ class ProviderResponse:
     text: str | None = None
     tool_calls: tuple[ProviderToolCall, ...] = field(default_factory=tuple)
     provider_state: Any = None
+    usage: ProviderUsage | None = None
 
 
 @dataclass(frozen=True)

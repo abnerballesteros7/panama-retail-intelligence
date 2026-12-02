@@ -13,7 +13,10 @@ import logging
 from .context import build_pri_ai_context, get_context_summary
 from .security import AuthorizationError, get_current_principal
 from .tools import execute_tool, get_tool_definitions
-from .providers import ProviderError, ProviderRequest, create_provider, resolve_provider_settings
+from .providers import (
+    ProviderError, ProviderRequest, ProviderUsage, create_provider,
+    resolve_provider_settings, summarize_usage,
+)
 
 MAX_USER_MESSAGE_LENGTH = 8000
 MAX_HISTORY_MESSAGES = 8
@@ -166,6 +169,16 @@ def prepare_assistant_request(
     }
 
 
+def _record_provider_usage(response: Any, usage_tracker: dict[str, Any] | None) -> None:
+    """Record one provider response without assuming missing counters are zero."""
+    if usage_tracker is None:
+        return
+    if isinstance(getattr(response, "usage", None), ProviderUsage):
+        usage_tracker.setdefault("events", []).append(response.usage)
+    else:
+        usage_tracker["unknown_responses"] = usage_tracker.get("unknown_responses", 0) + 1
+
+
 def _run_gemini(
     supabase,
     request: dict,
@@ -173,6 +186,7 @@ def _run_gemini(
     model: str,
     *,
     provider_name: str = "gemini",
+    usage_tracker: dict[str, Any] | None = None,
 ) -> str:
     """Run the selected registered adapter; only the core executes tools."""
     try:
@@ -201,7 +215,11 @@ def _run_gemini(
             try:
                 response = provider.generate(provider_request)
             except ProviderError as exc:
+                if usage_tracker is not None:
+                    usage_tracker["unknown_attempts"] = usage_tracker.get("unknown_attempts", 0) + 1
                 raise GeminiServiceError(str(exc), exc.status_code) from exc
+
+            _record_provider_usage(response, usage_tracker)
 
             if response.tool_calls:
                 messages.append({
@@ -274,7 +292,11 @@ def _run_gemini(
         try:
             final_response = provider.generate(final_request)
         except ProviderError as exc:
+            if usage_tracker is not None:
+                usage_tracker["unknown_attempts"] = usage_tracker.get("unknown_attempts", 0) + 1
             raise GeminiServiceError(str(exc), exc.status_code) from exc
+
+        _record_provider_usage(final_response, usage_tracker)
 
         if final_response.tool_calls:
             raise OrchestrationError(
@@ -344,6 +366,11 @@ def run_cognitive_turn(
         else ""
     )
     model_used = primary_model
+    usage_tracker: dict[str, Any] = {
+        "events": [],
+        "unknown_responses": 0,
+        "unknown_attempts": 0,
+    }
     model_started = time.perf_counter()
     try:
         reply = _run_gemini(
@@ -352,6 +379,7 @@ def run_cognitive_turn(
             api_key.strip(),
             primary_model,
             provider_name=selected_provider,
+            usage_tracker=usage_tracker,
         )
     except GeminiServiceError as primary_error:
         if (
@@ -367,6 +395,7 @@ def run_cognitive_turn(
                 api_key.strip(),
                 alternate_model,
                 provider_name=selected_provider,
+                usage_tracker=usage_tracker,
             )
             model_used = alternate_model
         except GeminiServiceError as fallback_error:
@@ -397,6 +426,11 @@ def run_cognitive_turn(
         "reply": reply,
         "model_used": model_used,
         "provider_used": selected_provider,
+        "usage": summarize_usage(
+            usage_tracker["events"],
+            unknown_responses=usage_tracker["unknown_responses"],
+            unknown_attempts=usage_tracker["unknown_attempts"],
+        ),
         "timings_ms": {
             "preparation": preparation_ms,
             "model": model_ms,

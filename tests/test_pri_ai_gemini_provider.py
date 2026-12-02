@@ -117,10 +117,11 @@ class GeminiProviderAdapterTests(unittest.TestCase):
         }
 
     @staticmethod
-    def sdk_response(*, calls=None, text=None, candidate=None):
+    def sdk_response(*, calls=None, text=None, candidate=None, usage_metadata=None):
         return SimpleNamespace(
             function_calls=list(calls or []),
             text=text,
+            usage_metadata=usage_metadata,
             candidates=(
                 [SimpleNamespace(content=candidate)]
                 if candidate is not None else []
@@ -254,6 +255,74 @@ class GeminiProviderAdapterTests(unittest.TestCase):
         self.assertEqual(response.text, "Respuesta final.")
         self.assertEqual(response.tool_calls, ())
         self.assertIsNone(response.provider_state)
+
+    def test_usage_metadata_is_normalized_for_text_and_tool_responses(self):
+        metadata = SimpleNamespace(
+            prompt_token_count=120,
+            candidates_token_count=30,
+            cached_content_token_count=20,
+            thoughts_token_count=5,
+            tool_use_prompt_token_count=7,
+            total_token_count=162,
+        )
+        self.client.models.generate_content.return_value = self.sdk_response(
+            text="Respuesta con uso.",
+            usage_metadata=metadata,
+        )
+        text_response = self.provider.generate(
+            ProviderRequest(
+                system_instruction="System.",
+                messages=({"role": "user", "content": "Hola."},),
+            )
+        )
+        self.assertEqual(text_response.usage.provider, "gemini")
+        self.assertEqual(text_response.usage.model, "gemini-test-model")
+        self.assertEqual(text_response.usage.prompt_tokens, 120)
+        self.assertEqual(text_response.usage.output_tokens, 30)
+        self.assertEqual(text_response.usage.cached_input_tokens, 20)
+        self.assertEqual(text_response.usage.reasoning_tokens, 5)
+        self.assertEqual(text_response.usage.tool_input_tokens, 7)
+        self.assertEqual(text_response.usage.total_tokens, 162)
+
+        self.client.models.generate_content.return_value = self.sdk_response(
+            calls=[SimpleNamespace(name="get_sales_summary", args={"branch_id": 11}, id="call-usage")],
+            candidate=self.candidate_content,
+            usage_metadata=metadata,
+        )
+        tool_response = self.provider.generate(
+            ProviderRequest(
+                system_instruction="System.",
+                messages=({"role": "user", "content": "Consulta."},),
+                tools=(self.tool_definition(),),
+            )
+        )
+        self.assertEqual(tool_response.usage.total_tokens, 162)
+
+    def test_missing_or_invalid_usage_metadata_is_not_fabricated(self):
+        self.client.models.generate_content.return_value = self.sdk_response(text="Sin métricas.")
+        response = self.provider.generate(
+            ProviderRequest(
+                system_instruction="System.",
+                messages=({"role": "user", "content": "Hola."},),
+            )
+        )
+        self.assertIsNone(response.usage)
+
+        self.client.models.generate_content.return_value = self.sdk_response(
+            text="Métricas inválidas.",
+            usage_metadata=SimpleNamespace(
+                prompt_token_count=-1,
+                candidates_token_count=True,
+                total_token_count="unknown",
+            ),
+        )
+        invalid = self.provider.generate(
+            ProviderRequest(
+                system_instruction="System.",
+                messages=({"role": "user", "content": "Hola."},),
+            )
+        )
+        self.assertIsNone(invalid.usage)
 
     def test_empty_tool_schema_uses_declaration_without_parameter_schema(self):
         self.client.models.generate_content.return_value = self.sdk_response(

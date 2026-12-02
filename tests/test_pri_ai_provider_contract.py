@@ -9,6 +9,9 @@ from src.pri_ai_core.providers import (
     ProviderRequest,
     ProviderResponse,
     ProviderToolCall,
+    ProviderUsage,
+    normalize_usage_metadata,
+    summarize_usage,
 )
 
 
@@ -79,6 +82,55 @@ class ProviderContractTests(unittest.TestCase):
 
         self.assertIs(request.provider_state, state)
         self.assertIs(response.provider_state, state)
+
+
+    def test_usage_normalization_preserves_missing_counters(self):
+        usage = normalize_usage_metadata(
+            {
+                "prompt_token_count": 100,
+                "candidates_token_count": 20,
+                "total_token_count": 120,
+                "cached_content_token_count": None,
+                "thoughts_token_count": True,
+            },
+            provider="gemini",
+            model="gemini-test",
+        )
+        self.assertEqual(usage.prompt_tokens, 100)
+        self.assertEqual(usage.output_tokens, 20)
+        self.assertEqual(usage.total_tokens, 120)
+        self.assertIsNone(usage.cached_input_tokens)
+        self.assertIsNone(usage.reasoning_tokens)
+
+    def test_usage_summary_aggregates_multiple_models_and_rounds(self):
+        events = [
+            ProviderUsage(provider="gemini", model="primary", prompt_tokens=100, output_tokens=20, total_tokens=120),
+            ProviderUsage(provider="gemini", model="fallback", prompt_tokens=150, output_tokens=30, total_tokens=180),
+        ]
+        summary = summarize_usage(events)
+        self.assertEqual(summary["status"], "complete")
+        self.assertEqual(summary["prompt_tokens"], 250)
+        self.assertEqual(summary["output_tokens"], 50)
+        self.assertEqual(summary["total_tokens"], 300)
+        self.assertTrue(summary["usage_complete"])
+        self.assertFalse(summary["billing_ready"])
+        self.assertEqual(summary["events"][1]["model"], "fallback")
+
+    def test_usage_summary_never_treats_missing_metadata_as_zero_or_complete(self):
+        event = ProviderUsage(
+            provider="gemini", model="test", prompt_tokens=100,
+            output_tokens=None, total_tokens=100,
+        )
+        summary = summarize_usage([event], unknown_attempts=1)
+        self.assertEqual(summary["status"], "partial")
+        self.assertIsNone(summary["output_tokens"])
+        self.assertFalse(summary["usage_complete"])
+        self.assertFalse(summary["billing_ready"])
+        self.assertEqual(summary["unknown_attempts"], 1)
+
+    def test_usage_summary_distinguishes_unavailable_from_unknown(self):
+        self.assertEqual(summarize_usage([])["status"], "unavailable")
+        self.assertEqual(summarize_usage([], unknown_attempts=1)["status"], "unknown")
 
 
 if __name__ == "__main__":
