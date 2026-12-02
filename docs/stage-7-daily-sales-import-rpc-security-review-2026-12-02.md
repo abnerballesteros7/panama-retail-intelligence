@@ -2,19 +2,24 @@
 
 **Fecha:** 2026-12-02  
 **Proyecto:** Panama Retail Intelligence  
-**Estado:** refactorización de la frontera API implementada en rama; pendiente CI y validación del linter alojado.
+**Estado:** refactor aplicado en Supabase y verificado mediante catálogo, asesor de seguridad y prueba transaccional autenticada con ROLLBACK.
 
-## Diseño
+## Diseño aplicado
 
-La importación diaria necesita privilegios elevados para insertar en una transacción el hecho diario y su snapshot inmutable, mientras conserva RLS en las tablas. La migración `private_daily_sales_import_rpc` mueve la implementación `SECURITY DEFINER` a `private.pri_import_daily_sales_observation` y conserva el endpoint público como wrapper `SECURITY INVOKER`.
+La importación diaria necesita privilegios elevados para insertar en una transacción el hecho diario y su snapshot inmutable, mientras conserva RLS en las tablas. La migración remota `private_daily_sales_import_rpc` mueve la implementación `SECURITY DEFINER` a `private.pri_import_daily_sales_observation` y conserva el endpoint público como wrapper `SECURITY INVOKER`.
 
 El wrapper conserva nombre y firma. El cliente Streamlit continúa llamando `supabase.rpc("pri_import_daily_sales_observation", ...)`; no requiere cambios de contrato.
 
-La implementación privada mantiene `search_path` vacío, propietario `postgres`, validación de `auth.uid()`, permisos `imports.create` y `sales.create`, tenant, estado y propietario de importación, período declarado, producto de la sucursal y límites de filas y valores. PUBLIC y anon no reciben EXECUTE. El esquema `private` no debe estar incluido en los esquemas expuestos por PostgREST.
+La implementación privada mantiene `search_path` vacío, propietario `postgres`, validación de `auth.uid()`, permisos `imports.create` y `sales.create`, tenant, estado y propietario de importación, período declarado, producto de la sucursal y límites de filas y valores. PUBLIC y anon no reciben EXECUTE. El esquema `private` no está expuesto por el endpoint PostgREST utilizado.
 
-## Pruebas
+## Evidencia de verificación alojada
 
-pgTAP verifica que el wrapper público es SECURITY INVOKER y que la implementación privada es SECURITY DEFINER, con propietario y search_path controlados. También conserva pruebas de autorización por rol, actor, período, estado, producto, duplicados, inmutabilidad y aislamiento cross-tenant. Los fixtures usan ROLLBACK y no escriben datos de prueba en Supabase alojado.
+- Catálogo: función pública `prosecdef=false`, privada `prosecdef=true`; ambas propiedad de `postgres` y con `search_path` vacío.
+- Privilegios: `authenticated` y `service_role` tienen EXECUTE; `anon` no tiene EXECUTE.
+- Asesor Supabase: desapareció `authenticated_security_definer_function_executable`; permanece el aviso independiente de protección de contraseñas filtradas.
+- Prueba transaccional: dos tenants y dos sucursales sintéticas; un Owner autenticado llamó al wrapper público. Se insertó un hecho de ventas diarias y su snapshot de procedencia (1/1). Se ejecutó `ROLLBACK`.
+- Verificación posterior: cero filas de prueba persistidas en Auth, organizaciones, sucursales, ventas o snapshots.
+- CI: Python, construcción de imagen, PostgreSQL 17 y pgTAP aprobaron, incluida la prueba de 24 assertions del RPC y la prueba de índices FK.
 
 ## Hallazgo independiente: defaults del rol proveedor
 
@@ -22,4 +27,6 @@ Los defaults del rol `supabase_admin` en `public` todavía incluyen grants a ano
 
 ## Límites
 
-El refactor debe confirmarse con el linter alojado y una llamada RPC autenticada después de aplicar la migración. No sustituye la auditoría CRUD completa de todas las tablas ni la validación E2E con cuentas y datos representativos. La Etapa 7 continúa abierta.
+Este refactor cierra el hallazgo de exposición del RPC privilegiado en el esquema API público. No sustituye la auditoría CRUD completa de todas las tablas ni la validación E2E del workspace con datos operativos representativos.
+
+La Etapa 7 continúa abierta. No habilita pronósticos comerciales ni certifica la precisión del motor.
