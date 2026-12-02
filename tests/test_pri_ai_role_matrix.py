@@ -160,6 +160,53 @@ class PriAIRoleMatrixTests(unittest.TestCase):
         )
         require_super_admin(principal)
 
+    def test_super_admin_scope_reads_all_pages_of_organizations_and_branches(self):
+        supabase = FakeSupabase(platform_role="super_admin")
+        supabase.tables["organizations"] = [
+            {"id": index, "name": f"Org {index}", "is_active": True}
+            for index in range(1, 2051)
+        ]
+        supabase.tables["Supermarkets"] = [
+            {
+                "id": index,
+                "name": f"Branch {index}",
+                "organization_id": ((index - 1) % 2050) + 1,
+                "is_active": True,
+            }
+            for index in range(1, 2101)
+        ]
+
+        principal = get_current_principal(supabase)
+
+        self.assertEqual(len(principal["organizations"]), 2050)
+        self.assertEqual(len(principal["branches"]), 2100)
+        self.assertEqual(principal["organizations"][0]["id"], 1)
+        self.assertEqual(principal["organizations"][-1]["id"], 2050)
+        self.assertEqual(principal["branches"][0]["id"], 1)
+        self.assertEqual(principal["branches"][-1]["id"], 2100)
+
+    def test_owner_scope_reads_all_pages_of_active_branches(self):
+        supabase = FakeSupabase(
+            organization_role="owner",
+            role_id=60,
+            permissions=["sales.read"],
+        )
+        supabase.tables["Supermarkets"] = [
+            {
+                "id": index,
+                "name": f"Branch {index}",
+                "organization_id": 6,
+                "is_active": True,
+            }
+            for index in range(1, 2051)
+        ]
+
+        principal = get_current_principal(supabase)
+
+        self.assertEqual(len(principal["branches"]), 2050)
+        self.assertEqual(principal["branches"][0]["id"], 1)
+        self.assertEqual(principal["branches"][-1]["id"], 2050)
+
     def test_each_organization_role_receives_only_its_assigned_permissions(self):
         for role_slug, role_id, assigned in ORG_ROLE_CASES:
             with self.subTest(role=role_slug):
