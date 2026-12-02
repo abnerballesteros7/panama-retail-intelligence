@@ -7,6 +7,8 @@ import pandas as pd
 
 from src.imports import (
     _execute_import,
+    _load_products,
+    _write_records,
     _write_individual_sales,
     _write_daily_sales_with_provenance,
     _supports_daily_sales_provenance,
@@ -16,6 +18,37 @@ from src.imports import (
     validate_dataframe,
     validate_import_row,
 )
+
+
+class ProductSkuResolutionTests(unittest.TestCase):
+    def test_load_products_rejects_case_insensitive_sku_collisions(self):
+        supabase = Mock()
+        (
+            supabase.table.return_value.select.return_value.eq.return_value
+            .order.return_value.range.return_value.execute
+        ).return_value = SimpleNamespace(data=[
+            {"id": 10, "sku": "ABC-1"},
+            {"id": 11, "sku": "abc-1"},
+        ])
+
+        with self.assertRaisesRegex(ValueError, "SKU ambiguos"):
+            _load_products(supabase, 11)
+
+    def test_product_import_rejects_existing_sku_case_variant(self):
+        supabase = Mock()
+        records = [{
+            "row_number": 4,
+            "values": {"name": "Producto duplicado", "sku": "abc-1"},
+        }]
+
+        processed, errors = _write_records(
+            supabase, "products", 11, records, {"abc-1": 10}
+        )
+
+        self.assertEqual(processed, 0)
+        self.assertEqual(errors[0]["row"], 4)
+        self.assertIn("mayúsculas/minúsculas", errors[0]["error"])
+        supabase.table.assert_not_called()
 
 
 class ImportHeaderTests(unittest.TestCase):

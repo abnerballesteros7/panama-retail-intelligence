@@ -44,7 +44,7 @@ Arroz especial 5 lb,ARR-005,745000000001,Marca Demo,Abarrotes,bolsa
 Leche entera 1 L,LEC-001,745000000002,Marca Demo,Lácteos,unidad
 ```
 
-Recomendación: usar el mismo SKU en todos los archivos y no reciclarlo para otro producto. Sin SKU, el producto no podrá enlazarse automáticamente con ventas, inventario ni precios.
+Recomendación: usar el mismo SKU en todos los archivos y no reciclarlo para otro producto. PRI compara los SKU sin distinguir mayúsculas/minúsculas: `ABC-1` y `abc-1` se consideran el mismo código y no deben existir como productos distintos en una sucursal. Si el catálogo ya contiene códigos que solo difieren en mayúsculas/minúsculas, la importación se bloquea para evitar asociar ventas al producto equivocado. Sin SKU, el producto no podrá enlazarse automáticamente con ventas, inventario ni precios.
 
 ### B. Ventas diarias agregadas por producto
 

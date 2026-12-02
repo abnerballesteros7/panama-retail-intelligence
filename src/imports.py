@@ -469,6 +469,16 @@ def _write_records(
         for record in batch:
             values = record["values"]
             if import_type == "products":
+                sku = str(values.get("sku") or "").strip()
+                if sku and sku.casefold() in product_by_sku:
+                    errors.append({
+                        "row": record["row_number"],
+                        "error": (
+                            f"El SKU {sku} ya existe en esta sucursal; "
+                            "no se permiten variantes que solo difieran en mayúsculas/minúsculas."
+                        ),
+                    })
+                    continue
                 payload = {"supermarket_id": branch_id, **values}
             else:
                 product_id = product_by_sku.get(values["sku"].casefold())
@@ -558,7 +568,16 @@ def _load_products(supabase, branch_id: int) -> dict[str, int]:
         for item in items:
             sku = str(item.get("sku") or "").strip()
             if sku:
-                result[sku.casefold()] = int(item["id"])
+                normalized_sku = sku.casefold()
+                product_id = int(item["id"])
+                existing_id = result.get(normalized_sku)
+                if existing_id is not None and existing_id != product_id:
+                    raise ValueError(
+                        "El catálogo de esta sucursal contiene SKU ambiguos que solo "
+                        "difieren en mayúsculas/minúsculas. Corrige esos productos "
+                        "antes de importar ventas, inventario o precios."
+                    )
+                result[normalized_sku] = product_id
         if len(items) < page_size:
             break
         offset += page_size
@@ -778,9 +797,10 @@ def _execute_import(
     processed = 0
     write_errors: list[dict] = []
     try:
-        product_by_sku = {}
-        if import_type != "products":
-            product_by_sku = _load_products(supabase, branch_id)
+        # Resolve the branch catalog for every import type. Besides mapping SKUs
+        # to product IDs, this detects case-insensitive collisions before they can
+        # make a later sales/inventory import resolve to an arbitrary product.
+        product_by_sku = _load_products(supabase, branch_id)
 
         processed, write_errors = _write_records(
             supabase, import_type, branch_id, valid, product_by_sku,
