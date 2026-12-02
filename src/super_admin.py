@@ -2281,19 +2281,16 @@ def mostrar_usuarios(supabase):
                                 disabled=not confirmar_eliminacion
                             ):
                                 try:
-                                    importaciones = (
-                                        admin.table("csv_imports")
-                                        .select("id")
-                                        .eq("uploaded_by", uid)
-                                        .limit(1)
-                                        .execute()
-                                        .data or []
+                                    from src.admin_user_management import (
+                                        account_deletion_blockers,
                                     )
-                                    if importaciones:
+
+                                    blockers = account_deletion_blockers(admin, uid)
+                                    if blockers:
                                         st.error(
                                             "No se puede eliminar esta cuenta: "
-                                            "tiene importaciones asociadas. "
-                                            "Desactívala para conservar la trazabilidad."
+                                            + "; ".join(blockers)
+                                            + "."
                                         )
                                     else:
                                         admin.auth.admin.delete_user(uid)
