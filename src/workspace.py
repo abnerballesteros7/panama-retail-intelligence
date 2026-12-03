@@ -301,48 +301,50 @@ def _render_kpis(
         st.info("Tu rol todavía no tiene indicadores de consulta asignados.")
         return
 
-    if role == "owner":
-        st.markdown(
-            """
-            <style>
-            .pri-owner-section { margin: .4rem 0 1rem; }
-            .pri-owner-section h3 { margin: 0; color: #EDF5FA; font-size: 1.22rem; font-weight: 760; letter-spacing: -.025em; }
-            .pri-owner-section p { margin: .25rem 0 0; color: #8CA2B7; font-size: .88rem; }
-            .pri-owner-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(205px,1fr)); gap: 14px; margin: 1rem 0 1.4rem; }
-            .pri-owner-card { position: relative; overflow: hidden; min-height: 142px; padding: 17px 18px; border: 1px solid #263C52; border-radius: 16px; background: linear-gradient(145deg,#14263A 0%,#0E1B2B 100%); box-shadow: 0 8px 24px rgba(0,0,0,.13); }
-            .pri-owner-card:after { content: ''; position: absolute; width: 110px; height: 110px; border-radius: 50%; right: -42px; top: -48px; background: var(--glow); opacity: .10; }
-            .pri-owner-card-top { display:flex; align-items:center; gap:10px; color:#AFC1D1; font-size:.72rem; font-weight:800; letter-spacing:.075em; text-transform:uppercase; }
-            .pri-owner-icon { display:grid; place-items:center; width:36px; height:36px; border-radius:11px; color:var(--glow); background:rgba(255,255,255,.07); font-size:1.2rem; }
-            .pri-owner-value { margin-top:15px; color:#F4F8FC; font-size:clamp(1.45rem,2.3vw,1.9rem); font-weight:820; letter-spacing:-.045em; line-height:1.1; }
-            .pri-owner-detail { margin-top:6px; color:#8198AE; font-size:.78rem; }
-            @media(max-width:640px){ .pri-owner-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;} .pri-owner-card{padding:13px;min-height:132px;} .pri-owner-card-top{font-size:.62rem;} }
-            </style>
-            <div class="pri-owner-section">
-              <h3>Resumen ejecutivo</h3>
-              <p>Indicadores clave de las sucursales dentro de tu alcance</p>
-            </div>
-            """,
-            unsafe_allow_html=True,
+    section_titles = {
+        "owner": ("Resumen ejecutivo", "Indicadores clave de las sucursales dentro de tu alcance"),
+        "manager": ("Resumen operativo", "Indicadores de la operación de tus sucursales asignadas"),
+        "analyst": ("Resumen analítico", "Indicadores disponibles para explorar el rendimiento comercial"),
+        "employee": ("Resumen de operaciones", "Información operativa disponible para tu sucursal"),
+        "workspace": ("Resumen del espacio de trabajo", "Indicadores disponibles según tus permisos"),
+    }
+    section_title, section_description = section_titles.get(
+        role, section_titles["workspace"]
+    )
+    st.markdown(
+        f"""
+        <style>
+        .pri-dashboard-section {{ margin: .4rem 0 1rem; }}
+        .pri-dashboard-section h3 {{ margin: 0; color: #EDF5FA; font-size: 1.22rem; font-weight: 760; letter-spacing: -.025em; }}
+        .pri-dashboard-section p {{ margin: .25rem 0 0; color: #8CA2B7; font-size: .88rem; }}
+        .pri-dashboard-grid {{ display: grid; grid-template-columns: repeat(auto-fit,minmax(205px,1fr)); gap: 14px; margin: 1rem 0 1.4rem; }}
+        .pri-dashboard-card {{ position: relative; overflow: hidden; min-height: 142px; padding: 17px 18px; border: 1px solid #263C52; border-radius: 16px; background: linear-gradient(145deg,#14263A 0%,#0E1B2B 100%); box-shadow: 0 8px 24px rgba(0,0,0,.13); }}
+        .pri-dashboard-card:after {{ content: ''; position: absolute; width: 110px; height: 110px; border-radius: 50%; right: -42px; top: -48px; background: var(--glow); opacity: .10; pointer-events:none; }}
+        .pri-dashboard-card-top {{ position:relative; z-index:1; display:flex; align-items:center; gap:10px; color:#AFC1D1; font-size:.72rem; font-weight:800; letter-spacing:.075em; text-transform:uppercase; }}
+        .pri-dashboard-icon {{ display:grid; place-items:center; flex:0 0 36px; width:36px; height:36px; border-radius:11px; color:var(--glow); background:rgba(255,255,255,.07); font-size:1.2rem; }}
+        .pri-dashboard-value {{ position:relative; z-index:1; margin-top:15px; color:#F4F8FC; font-size:clamp(1.45rem,2.3vw,1.9rem); font-weight:820; letter-spacing:-.045em; line-height:1.1; overflow-wrap:anywhere; }}
+        .pri-dashboard-detail {{ position:relative; z-index:1; margin-top:6px; color:#8198AE; font-size:.78rem; }}
+        @media(max-width:640px){{ .pri-dashboard-grid{{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;}} .pri-dashboard-card{{padding:13px;min-height:132px;}} .pri-dashboard-card-top{{font-size:.62rem;}} }}
+        </style>
+        <div class="pri-dashboard-section">
+          <h3>{section_title}</h3>
+          <p>{section_description}</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    cards = []
+    for label, value, detail, icon, color in metrics:
+        cards.append(
+            f'<div class="pri-dashboard-card" style="--glow:{color}">'
+            f'<div class="pri-dashboard-card-top"><span class="pri-dashboard-icon">{icon}</span>{label}</div>'
+            f'<div class="pri-dashboard-value">{value}</div>'
+            f'<div class="pri-dashboard-detail">{detail}</div></div>'
         )
-        cards = []
-        for label, value, detail, icon, color in metrics:
-            cards.append(
-                f'<div class="pri-owner-card" style="--glow:{color}">'
-                f'<div class="pri-owner-card-top"><span class="pri-owner-icon">{icon}</span>{label}</div>'
-                f'<div class="pri-owner-value">{value}</div>'
-                f'<div class="pri-owner-detail">{detail}</div></div>'
-            )
-        st.markdown('<div class="pri-owner-grid">' + "".join(cards) + '</div>', unsafe_allow_html=True)
-        return
-
-    columns = st.columns(min(4, len(metrics)), gap="medium")
-    for index, (label, value, detail, _icon, _color) in enumerate(metrics):
-        with columns[index % len(columns)]:
-            with st.container(border=True):
-                st.caption(label)
-                st.subheader(value)
-                st.caption(detail)
-
+    st.markdown(
+        '<div class="pri-dashboard-grid">' + "".join(cards) + '</div>',
+        unsafe_allow_html=True,
+    )
 
 def _render_sales(sales_rows: list[dict]) -> None:
     st.markdown(
