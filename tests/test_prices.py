@@ -9,6 +9,11 @@ class PriceValidationTests(unittest.TestCase):
     def test_valid_price_is_decimal(self):
         self.assertEqual(validate_price("3.50"), Decimal("3.50"))
 
+    def test_accepts_common_locale_formats(self):
+        self.assertEqual(validate_price("1,000.50"), Decimal("1000.50"))
+        self.assertEqual(validate_price("1.000,50"), Decimal("1000.50"))
+        self.assertEqual(validate_price("1,5"), Decimal("1.5"))
+
     def test_integer_price_is_valid(self):
         self.assertEqual(validate_price(12), Decimal("12"))
 

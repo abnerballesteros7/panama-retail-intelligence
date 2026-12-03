@@ -2,6 +2,7 @@
 import unittest
 from decimal import Decimal
 
+from src.number_format import parse_localized_decimal
 from src.inventory import (
     calculate_stock_after,
     validate_inventory_payload,
@@ -11,9 +12,16 @@ from src.inventory import (
 
 class InventoryPayloadTests(unittest.TestCase):
     def test_accepts_integer_and_fractional_quantities(self):
-        result = validate_inventory_payload("12", "2.5")
-        self.assertEqual(result["stock_quantity"], Decimal("12"))
+        result = validate_inventory_payload("1,000", "2.5")
+        self.assertEqual(result["stock_quantity"], Decimal("1000"))
         self.assertEqual(result["minimum_stock"], Decimal("2.5"))
+
+    def test_parses_thousands_and_decimal_separators(self):
+        self.assertEqual(parse_localized_decimal("1,000"), Decimal("1000"))
+        self.assertEqual(parse_localized_decimal("1.50"), Decimal("1.50"))
+        self.assertEqual(parse_localized_decimal("1,5"), Decimal("1.5"))
+        self.assertEqual(parse_localized_decimal("1,000.50"), Decimal("1000.50"))
+        self.assertEqual(parse_localized_decimal("1.000,50"), Decimal("1000.50"))
 
     def test_accepts_zero(self):
         result = validate_inventory_payload(0, 0)
@@ -43,8 +51,8 @@ class InventoryPayloadTests(unittest.TestCase):
 
 class InventoryMovementTests(unittest.TestCase):
     def test_entry_is_positive(self):
-        result = validate_movement_payload("entry", "5", "Compra recibida")
-        self.assertEqual(result["quantity_delta"], Decimal("5"))
+        result = validate_movement_payload("entry", "1,000", "Compra recibida")
+        self.assertEqual(result["quantity_delta"], Decimal("1000"))
 
     def test_exit_is_negative(self):
         result = validate_movement_payload("exit", "2.5", "Merma")

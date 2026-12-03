@@ -14,6 +14,7 @@ import streamlit as st
 
 from src.db_pagination import fetch_all_pages
 from src.pri_ai_core.security import has_permission
+from src.number_format import format_decimal, parse_localized_decimal
 
 
 PRICE_COLUMNS = "id, supermarket_id, product_id, price, recorded_at, source"
@@ -22,10 +23,7 @@ PRODUCT_COLUMNS = "id, name, sku, is_active"
 
 def validate_price(value: Any) -> Decimal:
     """Return a positive, finite price with at most four decimal places."""
-    try:
-        amount = Decimal(str(value))
-    except (InvalidOperation, TypeError, ValueError):
-        raise ValueError("El precio debe ser un número válido.") from None
+    amount = parse_localized_decimal(value, "El precio")
     if not amount.is_finite() or amount <= 0:
         raise ValueError("El precio debe ser mayor que cero.")
     if amount > Decimal("999999999999.9999"):
@@ -71,12 +69,11 @@ def _render_create_form(supabase, branch: dict, products: list[dict]) -> None:
     with st.expander("＋ Registrar nuevo precio", expanded=False):
         with st.form(f"pri_price_create_{branch_id}", clear_on_submit=True):
             selected = st.selectbox("Producto", list(by_label))
-            amount = st.number_input(
+            amount = st.text_input(
                 "Precio de venta (USD)",
-                min_value=0.0001,
-                value=0.01,
-                step=0.01,
-                format="%.4f",
+                value="0.01",
+                placeholder="Ej. 1,000.50",
+                help="Usa coma para miles y punto para decimales. También se acepta 1.000,50.",
             )
             source = st.selectbox(
                 "Origen del registro",
@@ -131,12 +128,11 @@ def _render_update_form(supabase, branch_id: int, history: list[dict], products:
         with st.form(f"pri_price_update_{branch_id}"):
             selected = st.selectbox("Registro", list(choices))
             current = choices[selected]
-            amount = st.number_input(
+            amount = st.text_input(
                 "Precio corregido (USD)",
-                min_value=0.0001,
-                value=float(current["price"]),
-                step=0.01,
-                format="%.4f",
+                value=format_decimal(current["price"]),
+                placeholder="Ej. 1,000.50",
+                help="Usa coma para miles y punto para decimales. También se acepta 1.000,50.",
             )
             source = st.selectbox(
                 "Origen",
@@ -219,7 +215,7 @@ def render_prices_page(
         rows.append({
             "Producto": product.get("name") or "Producto",
             "SKU": product.get("sku") or "—",
-            "Precio (USD)": float(record["price"]),
+            "Precio (USD)": f"$ {format_decimal(record['price'])}",
             "Fecha de registro": record.get("recorded_at"),
             "Origen": record.get("source") or "—",
         })
