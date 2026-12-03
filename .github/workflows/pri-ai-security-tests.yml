@@ -6,6 +6,7 @@ on:
       - main
       - infra/azure-container-prep
       - 'stage6/**'
+      - staging
     paths:
       - "src/pri_ai_core/**"
       - "src/**"
@@ -30,6 +31,7 @@ on:
     branches:
       - main
       - infra/azure-container-prep
+      - staging
   workflow_dispatch:
 
 permissions:
