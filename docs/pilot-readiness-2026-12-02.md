@@ -20,7 +20,7 @@ La meta del piloto es demostrar que una organización puede operar sus sucursale
 | PRI AI — privacidad | Gate fail-closed | No envía contexto comercial hasta confirmar Standard Paid Tier |
 | PostgreSQL/RLS | Validado en pruebas alojadas y CI | No sustituye login real ni recorrido visual |
 | Paginación de seguridad | Implementada en auth, PRI AI y Centro de Control | No sustituye paginación visual ni pruebas de volumen con datos de supermercado |
-| Interfaz Streamlit | Pendiente de aceptación E2E | Falta recorrerla con sesiones reales de cliente |
+| Interfaz Streamlit | Validación manual de cuatro roles reportada por el usuario | Las cuatro cuentas de laboratorio fueron creadas y utilizadas; falta consolidar evidencia detallada por acción y validar el despliegue/flujo completo de importación |
 | POS/ERP | Pendiente | No hay proveedor piloto ni export auténtico validado |
 | Correo de invitación | Pendiente para producción | Resend continúa en modo de prueba; requiere dominio verificado o SMTP |
 | Dominio propio | Pendiente | No comprado ni configurado |
@@ -54,7 +54,7 @@ Secuencia de roles:
 4. **Analyst:** confirma lectura de información comercial y ausencia de escrituras operativas (ventas, productos, inventario, precios, importaciones y evidencia). La matriz concede además `intelligence.evaluations.write`, limitado a guardar artefactos de evaluación append-only mediante RPC; no permite editar registros comerciales ni constituye escritura general. Esta ruta todavía no está integrada al pipeline de pronósticos, dashboard o PRI AI Core.
 5. **Employee (si aplica):** confirma el alcance operativo mínimo asignado.
 
-Cada rol debe iniciar sesión con una cuenta Auth independiente y recorrer la interfaz real. La matriz RLS transaccional no sustituye esta prueba.
+Las cuatro cuentas Auth independientes de laboratorio ya fueron creadas y utilizadas por el usuario en PRI. La matriz RLS transaccional no sustituye el registro detallado de qué acciones y denegaciones se comprobaron en cada sesión.
 
 ## 5. Paquete de archivos para la primera sucursal
 
@@ -124,7 +124,7 @@ La medición de tokens no es facturación: el ledger, tarifas ejecutables, cuota
 
 El piloto solo se declara aceptado cuando:
 
-- Las cuentas reales de cada rol inician sesión correctamente.
+- Las cuatro cuentas independientes de laboratorio ya fueron utilizadas; para cerrar la aceptación formal deben conservarse resultados por rol, acciones autorizadas/denegadas y evidencia sin PII.
 - Cada rol ve y ejecuta únicamente las acciones autorizadas.
 - Los datos importados coinciden con los controles acordados o las diferencias están explicadas y aceptadas.
 - No existen duplicados inesperados ni errores de aislamiento.
@@ -138,7 +138,7 @@ El piloto solo se declara aceptado cuando:
 ### Requieren colaboración externa, no necesariamente dinero
 
 - Un supermercado piloto que autorice el proceso.
-- Cuentas y sesiones reales de Owner/Manager/Analyst.
+- Exportaciones auténticas del POS/ERP y sus totales de control.
 - Exportaciones auténticas del POS/ERP y sus totales de control.
 - Identificación del proveedor POS/ERP y su método verificable de origen.
 - Confirmación del commit que realmente está desplegado en Streamlit.
@@ -239,3 +239,19 @@ La aceptación de roles queda cerrada solo cuando las cuatro sesiones independie
 
 **Estado al publicar este guion:** preparado para ejecución, pero aún no ejecutado. No se crearon usuarios, invitaciones, membresías ni datos nuevos en Supabase.
 
+
+
+## 12. Actualización — validación de cuatro cuentas de laboratorio, 3-DIC-2026
+
+El usuario confirma que las cuatro cuentas independientes se construyeron y se utilizaron en PRI:
+
+| Rol | Cuenta de laboratorio | Organización | Sucursal |
+|---|---|---|---|
+| Owner | `pri.owner.test@proton.me` | Supermercados El Istmeño Test (ID 7) | PRI Laboratorio de Pruebas (ID 12) |
+| Manager | `pri.manager.test@proton.me` | Supermercados El Istmeño Test (ID 7) | PRI Laboratorio de Pruebas (ID 12) |
+| Analyst | `pri.analyst.test@proton.me` | Supermercados El Istmeño Test (ID 7) | PRI Laboratorio de Pruebas (ID 12) |
+| Employee | `pri.employee.test@proton.me` | Supermercados El Istmeño Test (ID 7) | PRI Laboratorio de Pruebas (ID 12) |
+
+**Estado corregido:** ya no se considera pendiente crear estas cuentas ni realizar su primer uso/login. El uso de las cuatro cuentas queda registrado como validación manual reportada por el usuario. Este registro no inventa resultados detallados de cada permiso, pantalla, URL directa, importación CSV o intento cross-tenant: para certificar esos casos se requiere conservar una matriz PASS/FAIL/BLOCKED por acción y evidencia sin datos sensibles.
+
+Continúan pendientes por separado: confirmar el SHA realmente desplegado en Streamlit Cloud; completar la prueba integral de importaciones y conciliación; validar exportaciones auténticas POS/ERP con autorización; y preparar operación comercial (correo verificado, backups/restauración, monitoreo y soporte). No se requiere volver a crear las cuatro cuentas para continuar.
