@@ -172,3 +172,69 @@ Este documento sirve como lista de ejecución y evidencia; no autoriza crear cue
 - El ensayo de restauración de backups sigue pendiente; tener un runbook no demuestra que la recuperación haya sido probada.
 
 **Prioridad de cierre sin gasto:** confirmar la revisión desplegada, completar auditoría de navegación y permisos con las pruebas automatizadas disponibles, y preparar un guion de aceptación manual que pueda ejecutarse cuando existan cuentas Auth independientes. El piloto comercial continúa condicionado a exportaciones POS/ERP auténticas, autorización del supermercado y conciliación de datos.
+
+## 11. Guion ejecutable de aceptación por sesión — 3-DIC-2026
+
+Este guion está diseñado para ejecutarse cuando existan identidades Auth independientes. No requiere modificar la base de datos para cada prueba y no autoriza crear usuarios en producción por sí solo.
+
+### Preparación del entorno
+
+- [ ] Confirmar en Streamlit Cloud el commit desplegado y anotarlo en el acta.
+- [ ] Usar una organización y sucursal de laboratorio autorizadas; nunca datos de un cliente real para las primeras pruebas.
+- [ ] Confirmar que la organización tiene los roles de sistema Owner, Manager, Analyst y Employee provisionados.
+- [ ] Preparar cuatro correos distintos controlados por los participantes. Cada persona usa su propia sesión privada del navegador; no compartir cuentas.
+- [ ] El Super Admin crea/invita las cuentas y asigna rol/sucursal conforme al flujo aprobado. El Owner no debe recibir permisos de administración de plataforma.
+- [ ] Usar únicamente datos sintéticos y archivos de ejemplo mientras no exista autorización de datos reales.
+- [ ] Registrar hora, navegador, commit, organización y sucursal. No registrar contraseñas, cookies, JWT, API keys ni datos personales.
+
+### Matriz de comprobación por rol
+
+| Prueba | Owner | Manager | Analyst | Employee |
+|---|---|---|---|---|
+| Login y cierre de sesión | Debe pasar | Debe pasar | Debe pasar | Debe pasar |
+| Ver organización y sucursales asignadas | Sí | Solo asignadas | Solo asignadas | Solo asignadas |
+| Consultar ventas/productos/inventario | Sí | Según permisos | Lectura | Alcance mínimo |
+| Crear/editar productos | Según permisos | Permitido por rol | Denegado | Denegado |
+| Modificar inventario/precios | Según permisos | Permitido por rol | Denegado | Denegado |
+| Importar CSV | Según permisos | Según permisos habilitados | Denegado | Denegado |
+| Administrar usuarios/invitaciones | No | No | No | No |
+| Enviar solicitud de acceso de colaborador | Sí, propia organización | No asumir autoridad | No | No |
+| Leer datos de otra organización | Nunca | Nunca | Nunca | Nunca |
+
+**Nota de interpretación:** las pruebas de PostgreSQL alojado ya comprobaron parte de la matriz RBAC dentro de transacciones revertidas. Esta tabla exige comprobar el comportamiento visible de la aplicación con cuatro sesiones Auth reales. Si una acción no aparece en el menú, también se debe intentar acceder a su ruta de forma directa cuando sea posible; ocultar un botón no sustituye autorización del servidor.
+
+### Ejecución — repetir para cada cuenta
+
+- [ ] Iniciar sesión con la cuenta individual y confirmar que el rol mostrado coincide con el asignado.
+- [ ] Confirmar que la organización y sucursal visibles son las autorizadas.
+- [ ] Abrir cada módulo que el rol debe poder consultar y registrar resultado.
+- [ ] Intentar abrir una función no autorizada desde navegación y URL directa; debe denegarse sin exponer datos ni ejecutar cambios.
+- [ ] En Owner, probar solicitud de acceso a un colaborador dentro de su organización. Confirmar que no puede crear Auth users, invitar directamente, aprobar solicitudes ni asignar membresías.
+- [ ] En Manager, probar una escritura operativa autorizada con un registro sintético y comprobar el resultado en la interfaz.
+- [ ] En Analyst y Employee, intentar una escritura operativa no autorizada; debe rechazarse y no debe persistir ninguna modificación.
+- [ ] Cerrar sesión y comprobar que la siguiente cuenta no hereda la sesión anterior.
+
+### Prueba de aislamiento entre organizaciones
+
+- [ ] Usar una segunda organización/sucursal de laboratorio con datos sintéticos distintos.
+- [ ] Iniciar sesión con un usuario de la organización A e intentar consultar el identificador conocido de un registro de B mediante filtros/rutas disponibles.
+- [ ] Repetir desde B hacia A.
+- [ ] Resultado esperado: cero filas ajenas o denegación explícita; nunca revelar nombres, importes ni metadatos del otro tenant.
+- [ ] Verificar que los intentos no dejaron escrituras parciales.
+
+### Registro de resultado
+
+Completar una fila por prueba, sin credenciales ni datos sensibles:
+
+| Fecha/hora | Commit desplegado | Rol | Módulo/acción | Resultado esperado | Resultado observado | Evidencia sin PII | Incidencia |
+|---|---|---|---|---|---|---|---|
+| | | | | | | | |
+
+Estados permitidos: **PASS**, **FAIL**, **BLOCKED** o **NOT RUN**. No marcar PASS por inferencia ni por una prueba de base de datos si el caso exige navegador.
+
+### Criterio de cierre
+
+La aceptación de roles queda cerrada solo cuando las cuatro sesiones independientes completan login, alcance de sucursal, navegación, denegaciones y aislamiento; las escrituras autorizadas se verifican; y no quedan fallos críticos/altos sin resolver. Si no hay cuatro correos independientes o el correo de invitación no está operativo, marcar el bloque como **BLOCKED**, no como aprobado.
+
+**Estado al publicar este guion:** preparado para ejecución, pero aún no ejecutado. No se crearon usuarios, invitaciones, membresías ni datos nuevos en Supabase.
+
