@@ -375,7 +375,7 @@ class UserAccessRequestValidationTests(unittest.TestCase):
         admin = FakeAdmin()
         admin.fail_on_insert_table = "user_supermarket_access"
 
-        with self.assertRaisesRegex(RuntimeError, "invitación pudo haberse enviado"):
+        with self.assertRaisesRegex(RuntimeError, "resultado de la invitación es ambiguo"):
             _approve_request(
                 admin, FakeSupabase(), request(), [], "https://pri.example.com"
             )
