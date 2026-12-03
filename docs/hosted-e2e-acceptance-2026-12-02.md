@@ -112,8 +112,7 @@ Esta validación cubre PostgreSQL alojado, políticas RLS, triggers, constraints
 
 Continúan pendientes:
 
-- Recorrer la interfaz Streamlit y los formularios reales con navegador.
-- Crear/invitar cuentas Auth independientes para Manager, Analyst y Employee y completar login real con cada una. La matriz RLS/RBAC de esos roles ya se probó transaccionalmente, pero no se crearon cuentas ni se simularon sesiones de navegador.
+- Consolidar la evidencia detallada del recorrido por interfaz y formularios para cada una de las cuatro cuentas independientes ya utilizadas por el usuario. No se debe volver a crear esas cuentas ni repetir su primer login como tarea pendiente.
 - Validar el flujo real de invitación y correo de esos roles desde el Centro de Control del Super Admin.
 - Probar cargas CSV completas desde la interfaz y verificar resultados/errores de usuario.
 - Validar los módulos con datos representativos y volumen de supermercado.
@@ -143,8 +142,8 @@ Ambas PR se fusionaron después de que la CI correspondiente aprobara la suite P
 
 **Pendiente fuera del alcance de estas pruebas automatizadas:**
 
-1. Crear o invitar, con autorización del usuario responsable, cuentas Auth independientes para Owner, Manager, Analyst y Employee y verificar login real.
-2. Ejecutar el recorrido completo de formularios y módulos en un navegador con sesiones independientes, incluyendo cargas CSV.
+1. Consolidar en una matriz la evidencia de acciones permitidas/denegadas y pantallas recorridas con las cuatro cuentas Auth independientes ya creadas y utilizadas.
+2. Completar la prueba de formularios y módulos en navegador, incluyendo cargas CSV e intentos de acceso no autorizado por URL directa cuando aplique.
 3. Confirmar el commit desplegado en Streamlit Community Cloud y validar el comportamiento de la versión publicada.
 4. Configurar un dominio remitente verificado y SMTP de producción para invitaciones.
 5. Probar con exportaciones auténticas de POS/ERP, con autorización del supermercado y datos minimizados.
@@ -161,3 +160,17 @@ No se crearon cuentas Auth, no se modificó producción y no se desplegó una in
 - El HEAD de `main` se verificó como `0a5c7c778f76647d963feea64059c3701e28b819`. La revisión actualmente desplegada en Streamlit Community Cloud no se pudo confirmar desde GitHub; requiere verificación en el panel de Streamlit.
 - El usuario reportó una prueba manual positiva de la aplicación publicada (“10/10”). Se registra como revisión manual de la interfaz, no como aceptación E2E independiente por rol.
 - La aceptación con cuentas Auth separadas, invitaciones reales, importación desde navegador, exportaciones POS/ERP auténticas y conciliación del supermercado continúa pendiente.
+
+
+## 10. Corrección de estado — cuatro cuentas de laboratorio utilizadas, 3-DIC-2026
+
+El usuario confirma que construimos y utilizamos las cuatro cuentas independientes de PRI en la organización **Supermercados El Istmeño Test (ID 7)**, sucursal **PRI Laboratorio de Pruebas (ID 12)**:
+
+- Owner: `pri.owner.test@proton.me`
+- Manager: `pri.manager.test@proton.me`
+- Analyst: `pri.analyst.test@proton.me`
+- Employee: `pri.employee.test@proton.me`
+
+Por tanto, se corrige la afirmación histórica de que no existían cuentas Auth independientes: esa afirmación describía la prueba transaccional del 2-DIC y quedó superada por la provisión y uso posterior de las cuatro cuentas. **La creación y primer uso/login de las cuatro cuentas ya no son pendientes.**
+
+El uso de las cuatro cuentas se registra como validación manual confirmada por el usuario. No se atribuyen PASS a acciones específicas que no estén documentadas individualmente en este acta. La aceptación E2E integral continúa abierta hasta conservar resultados por rol para permisos, navegación, formularios, importaciones CSV, aislamiento cross-tenant y confirmación del SHA desplegado. No se requiere recrear las cuentas.
