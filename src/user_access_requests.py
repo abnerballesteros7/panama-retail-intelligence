@@ -246,7 +246,7 @@ def _definitive_auth_email_delivery_rejection(error: Exception) -> int | None:
     ]
     message = " ".join(str(value) for value in candidates if value is not None)
     match = re.search(
-        r"could not send email.{0,240}?\b(5\\d{2})\b",
+        r"could not send email.{0,240}?\b(5\d{2})\b",
         message,
         flags=re.IGNORECASE | re.DOTALL,
     )
