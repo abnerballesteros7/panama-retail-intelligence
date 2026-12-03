@@ -1,0 +1,12 @@
+#!/bin/sh
+# PRI local safeguard: reject pushes whose destination is main.
+# Install with: git config core.hooksPath .githooks
+while read local_ref local_sha remote_ref remote_sha
+do
+  if [ "$remote_ref" = "refs/heads/main" ]; then
+    echo "PRI: direct push to main is blocked by this local hook." >&2
+    echo "Create/push a feature branch and open a Pull Request instead." >&2
+    exit 1
+  fi
+done
+exit 0
