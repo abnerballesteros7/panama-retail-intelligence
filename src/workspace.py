@@ -286,16 +286,16 @@ def _render_kpis(
     metrics = []
     if "sales.read" in permissions:
         metrics.extend([
-            ("INGRESOS DEL PERÍODO", _money(revenue), f"{len(sales_rows):,} registros", "payments", "#35D0BC"),
-            ("UNIDADES VENDIDAS", f"{units:,.0f}", "Unidades registradas", "shopping_cart", "#65A9FF"),
+            ("INGRESOS DEL PERÍODO", _money(revenue), f"{len(sales_rows):,} registros", "💰", "#35D0BC"),
+            ("UNIDADES VENDIDAS", f"{units:,.0f}", "Unidades registradas", "🛒", "#65A9FF"),
         ])
     if "products.read" in permissions:
-        metrics.append(("PRODUCTOS", f"{len(product_rows):,}", "Catálogo visible", "inventory_2", "#B39BFF"))
+        metrics.append(("PRODUCTOS", f"{len(product_rows):,}", "Catálogo visible", "📦", "#B39BFF"))
     if "inventory.read" in permissions:
-        metrics.append(("ALERTAS DE STOCK", f"{low_stock:,}", "En o por debajo del mínimo", "warning", "#F2B75B"))
+        metrics.append(("ALERTAS DE STOCK", f"{low_stock:,}", "En o por debajo del mínimo", "⚠️", "#F2B75B"))
     if "imports.read" in permissions:
         pending = sum(row.get("status") in {"pending", "processing"} for row in import_rows)
-        metrics.append(("IMPORTACIONES", f"{len(import_rows):,}", f"{pending:,} pendientes", "cloud_upload", "#62D6E8"))
+        metrics.append(("IMPORTACIONES", f"{len(import_rows):,}", f"{pending:,} pendientes", "📥", "#62D6E8"))
 
     if not metrics:
         st.info("Tu rol todavía no tiene indicadores de consulta asignados.")
