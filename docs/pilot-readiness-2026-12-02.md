@@ -172,7 +172,7 @@ Este documento sirve como lista de ejecución y evidencia; no autoriza crear cue
 - PRI AI sigue bloqueado para contexto comercial hasta verificar Standard Paid Tier y condiciones de Google. No se habilitó facturación ni se modificaron claves.
 - El ensayo de restauración de backups sigue pendiente; tener un runbook no demuestra que la recuperación haya sido probada.
 
-**Prioridad de cierre sin gasto:** confirmar la revisión desplegada, completar auditoría de navegación y permisos con las pruebas automatizadas disponibles, y preparar un guion de aceptación manual que pueda ejecutarse cuando existan cuentas Auth independientes. El piloto comercial continúa condicionado a exportaciones POS/ERP auténticas, autorización del supermercado y conciliación de datos.
+**Prioridad de cierre sin gasto:** confirmar la revisión desplegada, consolidar la evidencia detallada de navegación y permisos de las cuatro cuentas independientes de laboratorio ya utilizadas, y completar las pruebas de importación/conciliación que puedan realizarse con datos sintéticos. No recrear las cuentas ni repetir su primer login. El piloto comercial continúa condicionado a exportaciones POS/ERP auténticas, autorización del supermercado y conciliación de datos.
 
 ## 11. Guion ejecutable de aceptación por sesión — 3-DIC-2026
 
