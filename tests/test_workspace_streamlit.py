@@ -28,8 +28,8 @@ ROLE_CASES = [
             "imports.read", "prices.read", "reports.read",
         ],
         [
-            "🏠   Inicio", "📈   Ventas", "📦   Inventario", "🛍️   Productos", "📥   Importaciones",
-            "🏷️   Precios", "📊   Reportes", "🏢   Organización", "👥   Personal", "🤖   PRI AI",
+            "⌂   Inicio", "↗   Ventas", "▦   Inventario", "▤   Productos", "⇧   Importaciones",
+            "◇   Precios", "▥   Reportes", "▣   Organización", "♙   Personal", "✧   PRI AI",
         ],
         "Panel de propietario",
         {"6": ["organization.manage", "branches.manage"]},
@@ -41,8 +41,8 @@ ROLE_CASES = [
             "imports.read", "prices.read", "reports.read",
         ],
         [
-            "🏠   Inicio", "📈   Ventas", "📦   Inventario", "🛍️   Productos", "📥   Importaciones",
-            "🏷️   Precios", "📊   Reportes", "🤖   PRI AI",
+            "⌂   Inicio", "↗   Ventas", "▦   Inventario", "▤   Productos", "⇧   Importaciones",
+            "◇   Precios", "▥   Reportes", "✧   PRI AI",
         ],
         "Panel de administración operativa",
         {},
@@ -54,8 +54,8 @@ ROLE_CASES = [
             "imports.read", "prices.read", "reports.read",
         ],
         [
-            "🏠   Inicio", "📈   Ventas", "📦   Inventario", "🛍️   Productos", "📥   Importaciones",
-            "🏷️   Precios", "📊   Reportes", "🤖   PRI AI",
+            "⌂   Inicio", "↗   Ventas", "▦   Inventario", "▤   Productos", "⇧   Importaciones",
+            "◇   Precios", "▥   Reportes", "✧   PRI AI",
         ],
         "Panel de análisis empresarial",
         {},
@@ -63,7 +63,7 @@ ROLE_CASES = [
     (
         "employee",
         ["sales.read", "inventory.read", "products.read"],
-        ["🏠   Inicio", "📈   Ventas", "📦   Inventario", "🛍️   Productos", "🤖   PRI AI"],
+        ["⌂   Inicio", "↗   Ventas", "▦   Inventario", "▤   Productos", "✧   PRI AI"],
         "Panel de operaciones",
         {},
     ),
@@ -124,5 +124,5 @@ def test_workspace_role_renders_authorized_navigation(
     assert len(app.error) == 0
 
     if role in {"manager", "analyst", "employee"}:
-        assert "👥   Personal" not in navigation
-        assert "🏢   Organización" not in navigation
+        assert "♙   Personal" not in navigation
+        assert "▣   Organización" not in navigation
