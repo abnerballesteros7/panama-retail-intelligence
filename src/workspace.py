@@ -444,6 +444,85 @@ def _load_home_data(
     return data
 
 
+def _render_workspace_navigation(pages: list[str], *, key: str) -> str:
+    """Render a compact icon navigation without Streamlit's default radio dots."""
+    icons = {
+        "Inicio": "⌂",
+        "Ventas": "↗",
+        "Inventario": "▦",
+        "Productos": "◇",
+        "Importaciones": "⇧",
+        "Precios": "$",
+        "Reportes": "▤",
+        "Organización": "▣",
+        "Personal": "♙",
+        "Evidencia operativa": "◈",
+        "Inteligencia": "✧",
+        "PRI AI": "✳",
+    }
+    st.markdown(
+        """
+        <style>
+        [data-testid="stSidebar"] [data-testid="stRadio"] {
+            padding-top: .25rem;
+        }
+        [data-testid="stSidebar"] [data-testid="stRadio"] > label {
+            display: none;
+        }
+        [data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] {
+            gap: .32rem;
+        }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"] {
+            display: flex;
+            align-items: center;
+            width: 100%;
+            min-height: 42px;
+            box-sizing: border-box;
+            padding: .62rem .8rem;
+            margin: 0;
+            border: 1px solid transparent;
+            border-radius: 10px;
+            background: transparent;
+            color: #AFC1D1;
+            transition: background .16s ease, border-color .16s ease, color .16s ease;
+            cursor: pointer;
+        }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"] > div:first-of-type {
+            display: none !important;
+        }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"] p {
+            color: inherit;
+            font-size: .91rem;
+            font-weight: 560;
+            margin: 0;
+        }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:hover {
+            background: rgba(85,197,180,.08);
+            color: #EAF7F5;
+        }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:has(input:checked) {
+            background: rgba(85,197,180,.13);
+            border-color: rgba(85,197,180,.28);
+            color: #65D8C6;
+            box-shadow: inset 3px 0 0 #55C5B4;
+        }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:has(input:checked) p {
+            color: #65D8C6;
+            font-weight: 740;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+    return st.sidebar.radio(
+        "Navegación",
+        pages,
+        key=key,
+        format_func=lambda page: f"{icons.get(page, '•')}   {page}",
+        label_visibility="collapsed",
+    )
+
+
 def show_workspace(role: str) -> None:
     """Render the authenticated, permission-aware customer workspace."""
     role = str(role or "").strip().lower()
@@ -493,10 +572,9 @@ def show_workspace(role: str) -> None:
             "Tu cuenta está activa, pero todavía no tiene sucursales activas "
             "visibles para la operación. Contacta al Super Admin."
         )
-        page = st.sidebar.radio(
-            "Navegación", ["Inicio", "PRI AI"],
+        page = _render_workspace_navigation(
+            ["Inicio", "PRI AI"],
             key=f"pri_workspace_nav_{role}_empty",
-            label_visibility="collapsed",
         )
         if page == "PRI AI":
             from src.pri_ai import mostrar_pri_ai
@@ -533,11 +611,9 @@ def show_workspace(role: str) -> None:
         _permissions_for_organizations(principal, selected_organization_ids),
     )
 
-    page = st.sidebar.radio(
-        "Navegación",
+    page = _render_workspace_navigation(
         pages,
         key=f"pri_workspace_navigation_{role}",
-        label_visibility="collapsed",
     )
 
     _render_header(workspace_role, organization_names)
