@@ -1,7 +1,70 @@
 """Offline tests for PRI SaaS business-report aggregation."""
 import unittest
+from unittest.mock import patch
 
-from src.reports import aggregate_report_rows, aggregate_ticket_report_rows
+from src.reports import (
+    _authorized_branches,
+    aggregate_report_rows,
+    aggregate_ticket_report_rows,
+)
+
+
+class BusinessReportAuthorizationTests(unittest.TestCase):
+    def setUp(self):
+        self.principal = {"user_id": "employee-test"}
+        self.branches = [{"id": 12, "name": "PRI Laboratorio de Pruebas"}]
+
+    @patch("src.reports.has_permission")
+    def test_sales_read_alone_allows_sales_page(self, has_permission):
+        has_permission.side_effect = lambda _principal, permission, branch_id: (
+            permission == "sales.read" and branch_id == 12
+        )
+
+        allowed = _authorized_branches(
+            self.principal, self.branches, require_reports=False
+        )
+
+        self.assertEqual(allowed, self.branches)
+        has_permission.assert_called_once_with(
+            self.principal, "sales.read", branch_id=12
+        )
+
+    @patch("src.reports.has_permission")
+    def test_sales_read_alone_does_not_allow_business_reports(self, has_permission):
+        has_permission.side_effect = lambda _principal, permission, branch_id: (
+            permission == "sales.read" and branch_id == 12
+        )
+
+        allowed = _authorized_branches(
+            self.principal, self.branches, require_reports=True
+        )
+
+        self.assertEqual(allowed, [])
+        self.assertEqual(has_permission.call_count, 2)
+
+    @patch("src.reports.has_permission")
+    def test_business_reports_require_both_permissions(self, has_permission):
+        has_permission.return_value = True
+
+        allowed = _authorized_branches(
+            self.principal, self.branches, require_reports=True
+        )
+
+        self.assertEqual(allowed, self.branches)
+        self.assertEqual(
+            [call.args[1] for call in has_permission.call_args_list],
+            ["sales.read", "reports.read"],
+        )
+
+    @patch("src.reports.has_permission")
+    def test_reports_read_without_sales_read_does_not_allow_sales_or_reports(self, has_permission):
+        has_permission.return_value = False
+
+        allowed = _authorized_branches(
+            self.principal, self.branches, require_reports=False
+        )
+
+        self.assertEqual(allowed, [])
 
 
 class BusinessReportAggregationTests(unittest.TestCase):
