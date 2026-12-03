@@ -193,8 +193,12 @@ def show_workspace_preview() -> None:
         """
         <style>
         .main .block-container {
-            max-width: 1600px !important;
-            padding: .2rem 1.45rem 1.5rem !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            padding: .45rem clamp(1rem, 2vw, 1.5rem) 1.5rem !important;
+        }
+        [data-testid="stMainBlockContainer"] {
+            max-width: 100% !important;
         }
         [data-testid="stVerticalBlock"] { gap: .65rem !important; }
         [data-testid="stHorizontalBlock"] { gap: .8rem !important; }
