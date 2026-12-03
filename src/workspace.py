@@ -485,15 +485,28 @@ def _render_workspace_navigation(pages: list[str], *, key: str) -> str:
             margin: 0 0 .28rem 0;
         }
         [data-testid="stSidebar"] [data-testid="stButton"] button {
+            display: flex;
             width: 100%;
-            min-height: 43px;
-            justify-content: flex-start;
-            text-align: left;
+            min-height: 46px;
+            align-items: center;
+            justify-content: flex-start !important;
+            text-align: left !important;
             border-radius: 11px;
-            padding: .55rem .82rem;
-            font-size: .91rem;
-            font-weight: 620;
+            padding: .62rem .9rem;
+            font-size: 1.02rem;
+            font-weight: 650;
             transition: background .16s ease, border-color .16s ease, color .16s ease;
+        }
+        [data-testid="stSidebar"] [data-testid="stButton"] button > div {
+            width: 100%;
+            justify-content: flex-start !important;
+        }
+        [data-testid="stSidebar"] [data-testid="stButton"] button p {
+            width: 100%;
+            margin: 0;
+            text-align: left !important;
+            font-size: inherit;
+            font-weight: inherit;
         }
         [data-testid="stSidebar"] [data-testid="stButton"] button[kind="secondary"] {
             color: #AFC1D1;
