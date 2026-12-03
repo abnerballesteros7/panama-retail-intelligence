@@ -490,6 +490,28 @@ def _render_workspace_navigation(pages: list[str], *, key: str) -> str:
         [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"] > div:first-of-type {
             display: none !important;
         }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]::before {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 1.35rem;
+            margin-right: .7rem;
+            color: #79A99F;
+            font-size: 1rem;
+            font-weight: 700;
+        }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:nth-of-type(1)::before { content: "⌂"; }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:nth-of-type(2)::before { content: "↗"; }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:nth-of-type(3)::before { content: "▦"; }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:nth-of-type(4)::before { content: "◇"; }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:nth-of-type(5)::before { content: "⇧"; }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:nth-of-type(6)::before { content: "$"; }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:nth-of-type(7)::before { content: "▤"; }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:nth-of-type(8)::before { content: "▣"; }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:nth-of-type(9)::before { content: "♙"; }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:nth-of-type(10)::before { content: "◈"; }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:nth-of-type(11)::before { content: "✧"; }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:nth-of-type(12)::before { content: "✳"; }
         [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"] p {
             color: inherit;
             font-size: .91rem;
@@ -518,7 +540,6 @@ def _render_workspace_navigation(pages: list[str], *, key: str) -> str:
         "Navegación",
         pages,
         key=key,
-        format_func=lambda page: f"{icons.get(page, '•')}   {page}",
         label_visibility="collapsed",
     )
 
