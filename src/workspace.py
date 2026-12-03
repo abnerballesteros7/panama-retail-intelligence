@@ -549,11 +549,14 @@ def _render_workspace_navigation(pages: list[str], *, key: str) -> str:
             align-items: center;
             justify-content: flex-start !important;
             text-align: left !important;
-            border-radius: 11px;
+            border-radius: 10px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: #9FB2C4;
             padding: .62rem .9rem;
             font-size: 1.02rem;
             font-weight: 650;
-            transition: background .16s ease, border-color .16s ease, color .16s ease;
+            transition: all .18s ease;
         }
         [data-testid="stSidebar"] [data-testid="stButton"] button > div {
             width: 100%;
@@ -566,24 +569,17 @@ def _render_workspace_navigation(pages: list[str], *, key: str) -> str:
             font-size: inherit;
             font-weight: inherit;
         }
-        [data-testid="stSidebar"] [data-testid="stButton"] button[kind="secondary"] {
-            color: #AFC1D1;
-            background: transparent;
-            border: 1px solid transparent;
-        }
-        [data-testid="stSidebar"] [data-testid="stButton"] button[kind="secondary"]:hover {
-            color: #EAF7F5;
-            background: rgba(85,197,180,.08);
-            border-color: rgba(85,197,180,.16);
+        [data-testid="stSidebar"] [data-testid="stButton"] button:hover {
+            background: #14283B;
+            color: #EAF8F6;
+            border-color: #24495A;
+            transform: translateX(2px);
         }
         [data-testid="stSidebar"] [data-testid="stButton"] button[kind="primary"] {
-            color: #65D8C6;
-            background: rgba(85,197,180,.13);
-            border: 1px solid rgba(85,197,180,.28);
-            box-shadow: inset 3px 0 0 #55C5B4;
-        }
-        [data-testid="stSidebar"] [data-testid="stButton"] button p {
-            font-weight: inherit;
+            background: linear-gradient(100deg, rgba(40, 132, 133, .24), rgba(24, 73, 94, .30)) !important;
+            border: 1px solid rgba(53, 208, 188, .38) !important;
+            color: #63E0CF !important;
+            box-shadow: inset 3px 0 0 #35D0BC, 0 5px 18px rgba(0,0,0,.12);
         }
         </style>
         """,
@@ -641,13 +637,14 @@ def show_workspace(role: str) -> None:
         for item in branches
     }
 
-    st.sidebar.caption("PRI WORKSPACE")
+    _render_workspace_sidebar_brand()
 
     if not branches:
         workspace_role = _role_for_scope(principal)
         st.sidebar.caption(
             f"Rol en la organización: {ROLE_TITLES[workspace_role].replace('Panel de ', '')}"
         )
+        _render_workspace_sidebar_session(workspace_role)
         _render_header(workspace_role, organization_names)
         st.info(
             "Tu cuenta está activa, pero todavía no tiene sucursales activas "
@@ -677,6 +674,7 @@ def show_workspace(role: str) -> None:
     st.sidebar.caption(
         f"Rol en la organización: {ROLE_TITLES[workspace_role].replace('Panel de ', '')}"
     )
+    _render_workspace_sidebar_session(workspace_role)
     branch_ids = [int(item["id"]) for item in selected_branches]
     permissions = _permissions_for_branches(principal, branch_ids)
     selected_organization_ids = sorted({
