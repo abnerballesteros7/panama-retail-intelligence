@@ -81,7 +81,7 @@ Se ejecutaron pruebas adicionales en PostgreSQL alojado para los tres roles oper
 
 El repositorio también contiene pruebas unitarias de navegación por permisos en `tests/test_workspace.py`: Manager no recibe administración de organización ni usuarios; Analyst recibe páginas de lectura; Employee no recibe Importaciones, Precios ni Reportes; y la navegación no mezcla permisos entre sucursales.
 
-**Importante:** esto es una matriz RLS/RBAC transaccional, no tres sesiones de login reales. No se crearon usuarios Auth, no se enviaron invitaciones y no se probaron las pantallas con credenciales independientes.
+**Importante:** esto es una matriz RLS/RBAC transaccional, no tres sesiones de login reales. En la prueba transaccional documentada en esta sección no se crearon usuarios Auth ni se probaron sesiones de navegador. Una actualización posterior del 3-DIC-2026 registra que las cuatro cuentas independientes de laboratorio sí fueron creadas y utilizadas.
 
 ### 5. Solicitudes de acceso y límite de autoridad Owner
 
@@ -149,7 +149,7 @@ Ambas PR se fusionaron después de que la CI correspondiente aprobara la suite P
 5. Probar con exportaciones auténticas de POS/ERP, con autorización del supermercado y datos minimizados.
 6. Revisar las alertas pendientes de Supabase Security Advisor, copias de seguridad, monitoreo y recuperación antes de producción.
 
-No se crearon cuentas Auth, no se modificó producción y no se desplegó una infraestructura pagada como parte de las PR #154 o #155.
+Las PR #154 y #155 no crearon cuentas Auth, no modificaron producción ni desplegaron infraestructura pagada. Las cuatro cuentas de laboratorio se crearon y utilizaron posteriormente, según la actualización del 3-DIC-2026.
 
 
 ## 9. Actualización posterior — 3-DIC-2026
@@ -159,7 +159,7 @@ No se crearon cuentas Auth, no se modificó producción y no se desplegó una in
 - PR #166 documentó el cierre técnico y las dependencias externas del piloto; su CI de PR terminó correctamente. No hubo ejecución post-merge porque el cambio fue solo documental.
 - El HEAD de `main` se verificó como `0a5c7c778f76647d963feea64059c3701e28b819`. La revisión actualmente desplegada en Streamlit Community Cloud no se pudo confirmar desde GitHub; requiere verificación en el panel de Streamlit.
 - El usuario reportó una prueba manual positiva de la aplicación publicada (“10/10”). Se registra como revisión manual de la interfaz, no como aceptación E2E independiente por rol.
-- La aceptación con cuentas Auth separadas, invitaciones reales, importación desde navegador, exportaciones POS/ERP auténticas y conciliación del supermercado continúa pendiente.
+- La creación y primer uso de las cuatro cuentas Auth independientes ya se completó según confirmación del usuario. Continúan pendientes la documentación detallada de acciones por rol, el flujo de invitaciones/correo de producción, importación integral desde navegador, exportaciones POS/ERP auténticas y conciliación del supermercado.
 
 
 ## 10. Corrección de estado — cuatro cuentas de laboratorio utilizadas, 3-DIC-2026

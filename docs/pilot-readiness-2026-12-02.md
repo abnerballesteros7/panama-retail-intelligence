@@ -235,9 +235,9 @@ Estados permitidos: **PASS**, **FAIL**, **BLOCKED** o **NOT RUN**. No marcar PAS
 
 ### Criterio de cierre
 
-La aceptación de roles queda cerrada solo cuando las cuatro sesiones independientes completan login, alcance de sucursal, navegación, denegaciones y aislamiento; las escrituras autorizadas se verifican; y no quedan fallos críticos/altos sin resolver. Si no hay cuatro correos independientes o el correo de invitación no está operativo, marcar el bloque como **BLOCKED**, no como aprobado.
+La aceptación de roles queda cerrada solo cuando las cuatro sesiones independientes completan login, alcance de sucursal, navegación, denegaciones y aislamiento; las escrituras autorizadas se verifican; y no quedan fallos críticos/altos sin resolver. Si el flujo de invitación por correo no está operativo, registrar ese subcaso como **BLOCKED**; no invalida el hecho de que las cuatro cuentas de laboratorio existentes ya fueron utilizadas.
 
-**Estado al publicar este guion:** preparado para ejecución, pero aún no ejecutado. No se crearon usuarios, invitaciones, membresías ni datos nuevos en Supabase.
+**Estado histórico al publicar este guion:** preparado para ejecución; en ese momento aún no se había documentado el uso de las cuatro cuentas. La actualización de 3-DIC-2026 confirma que las cuatro cuentas de laboratorio fueron creadas y utilizadas. No se deben recrear. La matriz detallada por acción sigue pendiente de consolidación.
 
 
 
