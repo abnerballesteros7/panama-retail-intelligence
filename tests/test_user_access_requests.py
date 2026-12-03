@@ -8,6 +8,7 @@ from src.user_access_requests import (
     _active_owner_organizations,
     _approve_request,
     _auth_user_id,
+    _definitive_auth_rejection_status,
     _reject_request,
     render_admin_access_requests,
     valid_email,
@@ -316,11 +317,65 @@ class UserAccessRequestValidationTests(unittest.TestCase):
         self.assertFalse(result.data)
         self.assertEqual(admin.rows["user_access_requests"][0]["status"], "processing")
 
+    def test_explicit_auth_4xx_rejection_releases_request_without_creating_user(self):
+        class AuthRejected(Exception):
+            status = 422
+
+        admin = FakeAdmin()
+        admin.invite_user_by_email = lambda *_args, **_kwargs: (
+            (_ for _ in ()).throw(AuthRejected("email provider rejected request"))
+        )
+        admin.auth.admin.invite_user_by_email = admin.invite_user_by_email
+
+        with self.assertRaisesRegex(RuntimeError, "HTTP 422"):
+            _approve_request(
+                admin, FakeSupabase(), request(), [], "https://pri.example.com"
+            )
+
+        row = admin.rows["user_access_requests"][0]
+        self.assertEqual(row["status"], "pending")
+        self.assertIn("HTTP 422", row["review_note"])
+        self.assertEqual(admin.rows["profiles"], [])
+        self.assertEqual(admin.rows["organization_members"], [])
+        self.assertEqual(admin.rows["user_supermarket_access"], [])
+        self.assertEqual(admin.deleted_auth_users, [])
+
+    def test_ambiguous_auth_5xx_keeps_request_locked(self):
+        class AuthServerError(Exception):
+            status_code = 503
+
+        admin = FakeAdmin()
+        admin.invite_user_by_email = lambda *_args, **_kwargs: (
+            (_ for _ in ()).throw(AuthServerError("upstream unavailable"))
+        )
+        admin.auth.admin.invite_user_by_email = admin.invite_user_by_email
+
+        with self.assertRaisesRegex(RuntimeError, "resultado de la invitación es ambiguo"):
+            _approve_request(
+                admin, FakeSupabase(), request(), [], "https://pri.example.com"
+            )
+
+        self.assertEqual(admin.rows["user_access_requests"][0]["status"], "processing")
+        self.assertEqual(admin.rows["profiles"], [])
+        self.assertEqual(admin.deleted_auth_users, [])
+
+    def test_auth_408_409_and_425_are_not_treated_as_definitive(self):
+        for status in (408, 409, 425, 500, 503):
+            with self.subTest(status=status):
+                error = Exception("ambiguous")
+                error.status_code = status
+                self.assertIsNone(_definitive_auth_rejection_status(error))
+
+    def test_auth_4xx_is_definitive_except_ambiguous_statuses(self):
+        error = Exception("rejected")
+        error.status_code = 422
+        self.assertEqual(_definitive_auth_rejection_status(error), 422)
+
     def test_approval_compensates_when_branch_access_insert_fails(self):
         admin = FakeAdmin()
         admin.fail_on_insert_table = "user_supermarket_access"
 
-        with self.assertRaisesRegex(RuntimeError, "invitación pudo haberse enviado"):
+        with self.assertRaisesRegex(RuntimeError, "resultado de la invitación es ambiguo"):
             _approve_request(
                 admin, FakeSupabase(), request(), [], "https://pri.example.com"
             )

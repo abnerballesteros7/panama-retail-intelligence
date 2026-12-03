@@ -205,6 +205,29 @@ def _auth_user_id(invitation: Any) -> str:
     return str(getattr(user, "id", "") or "")
 
 
+
+
+def _definitive_auth_rejection_status(error: Exception) -> int | None:
+    """Return an HTTP 4xx status only when Auth explicitly rejected the request.
+
+    Timeouts, connection failures, 408, 409, 425, and server errors remain
+    ambiguous and must keep the access request locked for reconciliation.
+    """
+    candidates = [
+        getattr(error, "status", None),
+        getattr(error, "status_code", None),
+        getattr(getattr(error, "response", None), "status_code", None),
+    ]
+    for candidate in candidates:
+        try:
+            status = int(candidate)
+        except (TypeError, ValueError):
+            continue
+        if 400 <= status < 500 and status not in {408, 409, 425}:
+            return status
+    return None
+
+
 def _rollback_invited_user(admin, user_id: str) -> list[str]:
     """Best-effort compensation; return every resource that could not be removed."""
     failures = []
@@ -403,22 +426,45 @@ def _approve_request(
                     + ", ".join(rollback_failures)
                     + ". No reenvíes la invitación hasta verificar la cuenta."
                 ) from error
-        if not invitation_attempted:
+        definitive_status = (
+            _definitive_auth_rejection_status(error)
+            if invitation_attempted and not new_user_id
+            else None
+        )
+        if not invitation_attempted or definitive_status is not None:
             try:
-                admin.table("user_access_requests").update({
+                update = {
                     "status": "pending",
-                }).eq("id", request_id).eq("status", "processing").execute()
+                    "review_note": (
+                        f"Supabase Auth rechazó la invitación (HTTP {definitive_status}). "
+                        "No se creó una cuenta ni se confirmó el envío del correo."
+                        if definitive_status is not None
+                        else None
+                    ),
+                }
+                if definitive_status is None:
+                    update.pop("review_note")
+                admin.table("user_access_requests").update(
+                    update
+                ).eq("id", request_id).eq("status", "processing").execute()
             except Exception as release_error:
                 raise RuntimeError(
                     "La aprobación falló y no se pudo liberar la reserva "
                     "de la solicitud. Requiere revisión manual."
                 ) from release_error
+            if definitive_status is not None:
+                raise RuntimeError(
+                    f"Supabase Auth rechazó la invitación (HTTP {definitive_status}). "
+                    "No se creó una cuenta ni se confirmó el envío del correo. "
+                    "La solicitud volvió a pendientes; corrige la causa antes "
+                    "de volver a aprobarla."
+                ) from error
         else:
             raise RuntimeError(
-                "La invitación pudo haberse enviado, pero el proceso no "
-                "terminó de forma confirmada. La solicitud permanece en "
-                "processing para evitar una segunda invitación. Verifica "
-                "Supabase Auth y los accesos antes de resolverla manualmente."
+                "El resultado de la invitación es ambiguo: no se pudo confirmar "
+                "si Supabase Auth creó la cuenta o envió el correo. La solicitud "
+                "permanece en processing para evitar duplicados. Verifica Auth "
+                "y los accesos antes de resolverla manualmente."
             ) from error
         raise
 
