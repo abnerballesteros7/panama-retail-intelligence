@@ -241,6 +241,7 @@ def render_products_page(
                         )
                         st.stop()
 
+                    initial_price_saved = False
                     if initial_price is not None:
                         try:
                             (
@@ -253,20 +254,18 @@ def render_products_page(
                                 })
                                 .execute()
                             )
+                            initial_price_saved = True
                         except Exception:
                             st.warning(
                                 "El producto se creó correctamente, pero no se "
                                 "pudo guardar su precio inicial. Puedes registrarlo "
                                 "desde el módulo Precios; no vuelvas a crear el producto."
                             )
-                            st.rerun()
 
-                    st.success(
-                        "Producto y precio inicial registrados correctamente."
-                        if initial_price is not None
-                        else "Producto creado correctamente."
-                    )
-                    st.rerun()
+                    if initial_price is not None and initial_price_saved:
+                        st.success("Producto y precio inicial registrados correctamente.")
+                    elif initial_price is None:
+                        st.success("Producto creado correctamente.")
                 except ValueError as error:
                     st.error(str(error))
                 except Exception:
