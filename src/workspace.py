@@ -6,6 +6,7 @@ uses the service-role client.
 """
 from __future__ import annotations
 
+import html
 from datetime import date, timedelta
 from typing import Any
 
@@ -454,21 +455,78 @@ def _load_home_data(
     return data
 
 
+def _render_workspace_sidebar_brand() -> None:
+    """Render the same PRI identity block used by the Super Admin sidebar."""
+    st.markdown("""
+    <style>
+    [data-testid="stSidebar"] {
+        background: linear-gradient(180deg, #0A1422 0%, #0B1727 100%);
+        border-right: 1px solid #1C3045;
+        min-width: 255px; max-width: 255px;
+    }
+    [data-testid="stSidebarUserContent"] { padding-top: .55rem !important; }
+    [data-testid="stSidebar"] > div:first-child { padding: .55rem 1rem 1.3rem 1rem !important; }
+    [data-testid="stSidebar"] [data-testid="stCaptionContainer"] {
+        color: #607A91; font-size: 10px; font-weight: 800;
+        letter-spacing: 1.6px; text-transform: uppercase;
+    }
+    .pri-sidebar-brand { display:flex; align-items:center; gap:12px; padding:8px 8px 18px; }
+    .pri-sidebar-logo {
+        width:43px; height:43px; display:flex; align-items:center; justify-content:center;
+        border-radius:13px; color:#06201F; font-family:'Manrope',sans-serif;
+        font-size:19px; font-weight:900; letter-spacing:-1px;
+        background:linear-gradient(145deg,#52E1CA,#239FAD);
+        box-shadow:0 5px 22px rgba(53,208,188,.18);
+    }
+    .pri-sidebar-name { color:#F2F7FB; font-family:'Manrope',sans-serif; font-size:20px; font-weight:900; letter-spacing:3px; line-height:1.1; }
+    .pri-sidebar-sub { color:#91A8BC; font-size:10px; font-weight:700; letter-spacing:.85px; line-height:1.45; margin-top:6px; }
+    [data-testid="stSidebar"] hr { border-color:#1D3044; margin:1.1rem 0; }
+    .pri-sidebar-session { padding:8px 9px 5px; }
+    .pri-sidebar-session-label { color:#607A91; font-size:9px; font-weight:800; letter-spacing:1.5px; }
+    .pri-sidebar-session-name { color:#E5EEF5; font-size:12px; font-weight:700; margin-top:7px; overflow-wrap:anywhere; }
+    .pri-sidebar-session-role { color:#51D7C4; font-size:9px; font-weight:800; letter-spacing:1px; margin-top:4px; }
+    </style>
+    """, unsafe_allow_html=True)
+    st.sidebar.markdown("""
+    <div class="pri-sidebar-brand">
+        <div class="pri-sidebar-logo">PRI</div>
+        <div><div class="pri-sidebar-name">PRI</div>
+        <div class="pri-sidebar-sub">PANAMA RETAIL INTELLIGENCE</div></div>
+    </div>
+    """, unsafe_allow_html=True)
+    st.sidebar.caption("WORKSPACE")
+
+
+def _render_workspace_sidebar_session(role: str) -> None:
+    """Show the signed-in user and organization role in the sidebar footer."""
+    profile = st.session_state.get("profile") or {}
+    full_name = html.escape(str(profile.get("full_name") or "Usuario PRI"))
+    role_label = html.escape(str(role or "workspace").upper())
+    st.sidebar.divider()
+    st.sidebar.markdown(f"""
+    <div class="pri-sidebar-session">
+        <div class="pri-sidebar-session-label">SESIÓN ACTIVA</div>
+        <div class="pri-sidebar-session-name">{full_name}</div>
+        <div class="pri-sidebar-session-role">{role_label.upper()}</div>
+    </div>
+    """, unsafe_allow_html=True)
+
+
 def _render_workspace_navigation(pages: list[str], *, key: str) -> str:
     """Render native sidebar buttons styled as PRI navigation, without radio inputs."""
     icons = {
-        "Inicio": "🏠",
-        "Ventas": "📈",
-        "Inventario": "📦",
-        "Productos": "🛍️",
-        "Importaciones": "📥",
-        "Precios": "🏷️",
-        "Reportes": "📊",
-        "Organización": "🏢",
-        "Personal": "👥",
-        "Evidencia operativa": "🧾",
-        "Inteligencia": "✨",
-        "PRI AI": "🤖",
+        "Inicio": "⌂",
+        "Ventas": "↗",
+        "Inventario": "▦",
+        "Productos": "▤",
+        "Importaciones": "⇧",
+        "Precios": "◇",
+        "Reportes": "▥",
+        "Organización": "▣",
+        "Personal": "♙",
+        "Evidencia operativa": "▧",
+        "Inteligencia": "✦",
+        "PRI AI": "✧",
     }
     if not pages:
         return "Inicio"
@@ -491,11 +549,14 @@ def _render_workspace_navigation(pages: list[str], *, key: str) -> str:
             align-items: center;
             justify-content: flex-start !important;
             text-align: left !important;
-            border-radius: 11px;
+            border-radius: 10px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: #9FB2C4;
             padding: .62rem .9rem;
             font-size: 1.02rem;
             font-weight: 650;
-            transition: background .16s ease, border-color .16s ease, color .16s ease;
+            transition: all .18s ease;
         }
         [data-testid="stSidebar"] [data-testid="stButton"] button > div {
             width: 100%;
@@ -508,24 +569,17 @@ def _render_workspace_navigation(pages: list[str], *, key: str) -> str:
             font-size: inherit;
             font-weight: inherit;
         }
-        [data-testid="stSidebar"] [data-testid="stButton"] button[kind="secondary"] {
-            color: #AFC1D1;
-            background: transparent;
-            border: 1px solid transparent;
-        }
-        [data-testid="stSidebar"] [data-testid="stButton"] button[kind="secondary"]:hover {
-            color: #EAF7F5;
-            background: rgba(85,197,180,.08);
-            border-color: rgba(85,197,180,.16);
+        [data-testid="stSidebar"] [data-testid="stButton"] button:hover {
+            background: #14283B;
+            color: #EAF8F6;
+            border-color: #24495A;
+            transform: translateX(2px);
         }
         [data-testid="stSidebar"] [data-testid="stButton"] button[kind="primary"] {
-            color: #65D8C6;
-            background: rgba(85,197,180,.13);
-            border: 1px solid rgba(85,197,180,.28);
-            box-shadow: inset 3px 0 0 #55C5B4;
-        }
-        [data-testid="stSidebar"] [data-testid="stButton"] button p {
-            font-weight: inherit;
+            background: linear-gradient(100deg, rgba(40, 132, 133, .24), rgba(24, 73, 94, .30)) !important;
+            border: 1px solid rgba(53, 208, 188, .38) !important;
+            color: #63E0CF !important;
+            box-shadow: inset 3px 0 0 #35D0BC, 0 5px 18px rgba(0,0,0,.12);
         }
         </style>
         """,
@@ -583,7 +637,7 @@ def show_workspace(role: str) -> None:
         for item in branches
     }
 
-    st.sidebar.caption("PRI WORKSPACE")
+    _render_workspace_sidebar_brand()
 
     if not branches:
         workspace_role = _role_for_scope(principal)
@@ -599,6 +653,7 @@ def show_workspace(role: str) -> None:
             ["Inicio", "PRI AI"],
             key=f"pri_workspace_nav_{role}_empty",
         )
+        _render_workspace_sidebar_session(workspace_role)
         if page == "PRI AI":
             from src.pri_ai import mostrar_pri_ai
             mostrar_pri_ai()
@@ -638,6 +693,7 @@ def show_workspace(role: str) -> None:
         pages,
         key=f"pri_workspace_navigation_{role}",
     )
+    _render_workspace_sidebar_session(workspace_role)
 
     _render_header(workspace_role, organization_names)
     selected_names = [str(item.get("name") or f"Sucursal {item['id']}") for item in selected_branches]
