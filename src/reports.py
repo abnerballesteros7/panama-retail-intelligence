@@ -289,15 +289,25 @@ def _load_ticket_report_data(
 
 
 def _authorized_branches(
-    principal: dict, selected_branches: list[dict[str, Any]]
+    principal: dict,
+    selected_branches: list[dict[str, Any]],
+    *,
+    require_reports: bool,
 ) -> list[dict[str, Any]]:
-    return [
-        branch for branch in selected_branches
-        if isinstance(branch, dict)
-        and branch.get("id") is not None
-        and has_permission(principal, "reports.read", branch_id=int(branch["id"]))
-        and has_permission(principal, "sales.read", branch_id=int(branch["id"]))
-    ]
+    """Return branches with sales access, optionally requiring business-report access."""
+    allowed = []
+    for branch in selected_branches:
+        if not isinstance(branch, dict) or branch.get("id") is None:
+            continue
+        branch_id = int(branch["id"])
+        if not has_permission(principal, "sales.read", branch_id=branch_id):
+            continue
+        if require_reports and not has_permission(
+            principal, "reports.read", branch_id=branch_id
+        ):
+            continue
+        allowed.append(branch)
+    return allowed
 
 
 def _report_period(key: str) -> tuple[date, date] | None:
@@ -346,10 +356,16 @@ def _render_source_and_data(
     selected_branches: list[dict[str, Any]],
     *,
     page: str,
+    require_reports: bool,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, date, date, str] | None:
-    readable = _authorized_branches(principal, selected_branches)
+    readable = _authorized_branches(
+        principal, selected_branches, require_reports=require_reports
+    )
     if not readable:
-        st.info("Necesitas los permisos reports.read y sales.read en una sucursal para consultar esta información.")
+        if require_reports:
+            st.info("Necesitas los permisos reports.read y sales.read en una sucursal para consultar esta información.")
+        else:
+            st.info("Necesitas el permiso sales.read en una sucursal para consultar esta información.")
         return None
     period = _report_period(f"pri_{page}_report_dates")
     if period is None:
@@ -388,7 +404,8 @@ def render_sales_page(
     """Render sales overview with an explicit choice of source dataset."""
     st.subheader("Rendimiento de ventas")
     result = _render_source_and_data(
-        supabase, principal, selected_branches, page="sales"
+        supabase, principal, selected_branches, page="sales",
+        require_reports=False,
     )
     if result is None:
         return
@@ -417,7 +434,8 @@ def render_reports_page(
     """Render extended reports without mixing distinct sales data sources."""
     st.subheader("Reportes empresariales")
     result = _render_source_and_data(
-        supabase, principal, selected_branches, page="reports"
+        supabase, principal, selected_branches, page="reports",
+        require_reports=True,
     )
     if result is None:
         return
