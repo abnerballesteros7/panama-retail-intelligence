@@ -515,18 +515,18 @@ def _render_workspace_sidebar_session(role: str) -> None:
 def _render_workspace_navigation(pages: list[str], *, key: str) -> str:
     """Render native sidebar buttons styled as PRI navigation, without radio inputs."""
     icons = {
-        "Inicio": "🏠",
-        "Ventas": "📈",
-        "Inventario": "📦",
-        "Productos": "🛍️",
-        "Importaciones": "📥",
-        "Precios": "🏷️",
-        "Reportes": "📊",
-        "Organización": "🏢",
-        "Personal": "👥",
-        "Evidencia operativa": "🧾",
-        "Inteligencia": "✨",
-        "PRI AI": "🤖",
+        "Inicio": "⌂",
+        "Ventas": "↗",
+        "Inventario": "▦",
+        "Productos": "▤",
+        "Importaciones": "⇧",
+        "Precios": "◇",
+        "Reportes": "▥",
+        "Organización": "▣",
+        "Personal": "♙",
+        "Evidencia operativa": "▧",
+        "Inteligencia": "✦",
+        "PRI AI": "✧",
     }
     if not pages:
         return "Inicio"
@@ -644,7 +644,6 @@ def show_workspace(role: str) -> None:
         st.sidebar.caption(
             f"Rol en la organización: {ROLE_TITLES[workspace_role].replace('Panel de ', '')}"
         )
-        _render_workspace_sidebar_session(workspace_role)
         _render_header(workspace_role, organization_names)
         st.info(
             "Tu cuenta está activa, pero todavía no tiene sucursales activas "
@@ -654,6 +653,7 @@ def show_workspace(role: str) -> None:
             ["Inicio", "PRI AI"],
             key=f"pri_workspace_nav_{role}_empty",
         )
+        _render_workspace_sidebar_session(workspace_role)
         if page == "PRI AI":
             from src.pri_ai import mostrar_pri_ai
             mostrar_pri_ai()
@@ -674,7 +674,6 @@ def show_workspace(role: str) -> None:
     st.sidebar.caption(
         f"Rol en la organización: {ROLE_TITLES[workspace_role].replace('Panel de ', '')}"
     )
-    _render_workspace_sidebar_session(workspace_role)
     branch_ids = [int(item["id"]) for item in selected_branches]
     permissions = _permissions_for_branches(principal, branch_ids)
     selected_organization_ids = sorted({
@@ -694,6 +693,7 @@ def show_workspace(role: str) -> None:
         pages,
         key=f"pri_workspace_navigation_{role}",
     )
+    _render_workspace_sidebar_session(workspace_role)
 
     _render_header(workspace_role, organization_names)
     selected_names = [str(item.get("name") or f"Sucursal {item['id']}") for item in selected_branches]
