@@ -1800,14 +1800,19 @@ def obtener_url_pri():
     return str(url).strip().rstrip("/") + "/"
 
 
+def _valor_usuario_auth(usuario, campo):
+    """Read Auth user fields from either SDK objects or dictionary payloads."""
+    if isinstance(usuario, dict):
+        return usuario.get(campo)
+    return getattr(usuario, campo, None)
+
+
 def obtener_usuarios_auth(admin):
     usuarios = []
     pagina = 1
     while True:
         respuesta = admin.auth.admin.list_users(page=pagina, per_page=100)
-        lote = getattr(respuesta, "users", None)
-        if lote is None and isinstance(respuesta, dict):
-            lote = respuesta.get("users", [])
+        lote = _valor_usuario_auth(respuesta, "users")
         lote = lote or []
         usuarios.extend(lote)
         if len(lote) < 100:
@@ -1832,14 +1837,18 @@ def mostrar_usuarios(supabase):
         perfiles = consultar_tabla(supabase, "profiles")
         auth_users = obtener_usuarios_auth(admin)
 
-        auth_por_id = {
-            str(getattr(u, "id", "")): u for u in auth_users
-        }
+        auth_por_id = {}
+        for auth_user in auth_users:
+            auth_uid = _valor_usuario_auth(auth_user, "id")
+            if auth_uid:
+                auth_por_id[str(auth_uid)] = auth_user
 
         perfiles_por_id = {str(p.get("id")): p for p in perfiles}
         for uid, auth_user in auth_por_id.items():
             if uid in perfiles_por_id:
-                perfiles_por_id[uid]["email"] = getattr(auth_user, "email", "") or ""
+                perfiles_por_id[uid]["email"] = (
+                    _valor_usuario_auth(auth_user, "email") or ""
+                )
 
         pendientes = sum(
             1 for u in auth_users
@@ -2033,7 +2042,7 @@ def mostrar_usuarios(supabase):
             for perfil in perfiles:
                 uid = str(perfil.get("id"))
                 auth_user = auth_por_id.get(uid)
-                email = getattr(auth_user, "email", "") if auth_user else ""
+                email = _valor_usuario_auth(auth_user, "email") if auth_user else ""
                 filas.append({
                     "ID": uid,
                     "Nombre": perfil.get("full_name") or "Sin nombre",
@@ -2045,7 +2054,7 @@ def mostrar_usuarios(supabase):
                         else "—"
                     ),
                     "Estado": "Activo" if perfil.get("is_active") else "Inactivo",
-                    "Correo confirmado": "Sí" if auth_user and getattr(auth_user, "email_confirmed_at", None) else "Pendiente"
+                    "Correo confirmado": "Sí" if auth_user and _valor_usuario_auth(auth_user, "email_confirmed_at") else "Pendiente"
                 })
 
             if busqueda:
