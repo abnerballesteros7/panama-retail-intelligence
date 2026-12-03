@@ -68,8 +68,8 @@ La ejecución posterior a la integración de #157, run `46983784321`, terminó e
 
 Estas actividades quedan fuera del cierre de código y deben ejecutarse cuando existan autorización, datos y recursos:
 
-1. Crear/invitar y validar cuentas Auth independientes para Owner, Manager, Analyst y Employee.
-2. Recorrer el Workspace y los flujos operativos en navegador con cada rol.
+1. Consolidar evidencia detallada de las acciones y permisos comprobados con las cuatro cuentas Auth independientes de laboratorio Owner, Manager, Analyst y Employee, ya creadas y utilizadas por el usuario.
+2. Completar el recorrido de Workspace y los flujos operativos en navegador con cada rol, incluyendo importaciones CSV.
 3. Confirmar desde Streamlit Community Cloud el commit realmente desplegado y probar esa versión.
 4. Obtener autorización de un supermercado piloto y exportaciones POS/ERP auténticas, minimizadas y sin datos personales innecesarios.
 5. Conciliar ventas, productos, inventario, precios, calendario y surtido contra totales de control del sistema fuente.
@@ -100,7 +100,8 @@ Cualquier cambio de producción, gasto o tratamiento de datos de un cliente requ
 | Stage 7 — PRI Intelligence/PRI AI | Cerrada en alcance de implementación técnica |
 | CI de main en commit de referencia | Aprobada |
 | PR abiertas | Ninguna al momento de la revisión |
-| Login real independiente por rol | Pendiente |
+| Cuatro cuentas Auth independientes creadas y utilizadas | Completado según confirmación del usuario |
+| Evidencia detallada E2E por acción/rol | Pendiente de consolidación |
 | E2E de navegador | Pendiente |
 | SHA desplegado en Streamlit | Pendiente de confirmación |
 | POS/ERP auténtico y piloto | Pendiente |
@@ -113,3 +114,8 @@ Cualquier cambio de producción, gasto o tratamiento de datos de un cliente requ
 **Se cierra el trabajo técnico de Stage 6 y Stage 7 que puede validarse sin infraestructura adicional ni cambios de producción.** A partir de aquí no se deben abrir PR cosméticas ni continuar creando bloques de desarrollo sin un defecto reproducible o un requisito concreto.
 
 El siguiente hito de PRI ya no es “más código por cerrar”: es una aceptación piloto controlada con sesiones reales, despliegue confirmado y datos POS/ERP auténticos. Hasta completar esas puertas, PRI debe describirse como técnicamente integrado y preparado para validación piloto, no como producto comercial listo para vender.
+
+
+## 9. Actualización de estado — 3-DIC-2026
+
+El usuario confirmó que las cuatro cuentas Auth independientes de laboratorio Owner, Manager, Analyst y Employee fueron creadas y utilizadas en **Supermercados El Istmeño Test (organización 7, sucursal 12)**. Por tanto, la creación y primer uso/login ya no son puertas pendientes. La evidencia detallada por acción y rol, el recorrido completo de navegador, las importaciones CSV, la confirmación del SHA desplegado y el piloto con exportaciones POS/ERP auténticas continúan abiertos. No se requiere recrear las cuentas. Esta actualización no cambia el alcance de cierre técnico de Stage 6/7 ni autoriza operaciones en Supabase producción.
