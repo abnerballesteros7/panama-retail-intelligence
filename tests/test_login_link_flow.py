@@ -54,7 +54,7 @@ class FakeSupabase:
 
 
 class LoginLinkFlowTests(unittest.TestCase):
-    def _run_callback(self, params, authenticated_user_id=USER_ID):
+    def _run_callback(self, params, authenticated_user_id=USER_ID, callback_tokens=None):
         state = {}
         query_params = FakeQueryParams(params)
         supabase = FakeSupabase(authenticated_user_id)
@@ -65,7 +65,7 @@ class LoginLinkFlowTests(unittest.TestCase):
             patch("src.login_view.st.query_params", query_params),
             patch("src.login_view.st.error"),
         ):
-            result = _procesar_enlace_autenticacion()
+            result = _procesar_enlace_autenticacion(callback_tokens)
 
         return result, state, query_params, supabase
 
@@ -99,6 +99,45 @@ class LoginLinkFlowTests(unittest.TestCase):
             [name for name, _ in supabase.auth.calls],
             ["exchange_code_for_session", "get_user"],
         )
+
+    def test_fragment_tokens_are_accepted_from_component_without_url_parameters(self):
+        callback_tokens = {
+            "access_token": "fragment-access",
+            "refresh_token": "fragment-refresh",
+            "type": "invite",
+        }
+        result, state, query_params, supabase = self._run_callback(
+            {},
+            callback_tokens=callback_tokens,
+        )
+
+        self.assertTrue(result)
+        self.assertTrue(state["pri_auth_verified"])
+        self.assertEqual(state["pri_auth_user_id"], USER_ID)
+        self.assertEqual(state["pri_auth_type"], "invite")
+        self.assertEqual(query_params, {})
+        self.assertEqual(
+            [name for name, _ in supabase.auth.calls],
+            ["set_session", "get_user"],
+        )
+        self.assertEqual(
+            supabase.auth.calls[0][1],
+            ("fragment-access", "fragment-refresh"),
+        )
+
+    def test_component_callback_rejects_unsupported_auth_type(self):
+        result, state, query_params, supabase = self._run_callback(
+            {},
+            callback_tokens={
+                "access_token": "fragment-access",
+                "refresh_token": "fragment-refresh",
+                "type": "signup",
+            },
+        )
+
+        self.assertFalse(result)
+        self.assertNotIn("pri_auth_verified", state)
+        self.assertEqual(supabase.auth.calls, [])
 
     def test_legacy_access_refresh_tokens_bind_verified_identity(self):
         result, state, query_params, supabase = self._run_callback({
