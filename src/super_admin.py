@@ -233,8 +233,12 @@ def aplicar_diseno_pri():
     }
 
     .main .block-container {
-        max-width: 1680px;
-        padding: .55rem 2.8rem 3rem 2.8rem;
+        width: 100%;
+        max-width: 100%;
+        padding: .55rem clamp(1rem, 2vw, 1.65rem) 2rem;
+    }
+    [data-testid="stMainBlockContainer"] {
+        max-width: 100% !important;
     }
 
     /* SIDEBAR */
