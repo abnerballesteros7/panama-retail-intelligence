@@ -2039,7 +2039,11 @@ def mostrar_usuarios(supabase):
                     "Nombre": perfil.get("full_name") or "Sin nombre",
                     "Correo": email or "No disponible",
                     "Rol": perfil.get("role"),
-                    "Sucursal principal": perfil.get("supermarket_id") or "—",
+                    "Sucursal principal": (
+                        str(perfil.get("supermarket_id"))
+                        if perfil.get("supermarket_id") is not None
+                        else "—"
+                    ),
                     "Estado": "Activo" if perfil.get("is_active") else "Inactivo",
                     "Correo confirmado": "Sí" if auth_user and getattr(auth_user, "email_confirmed_at", None) else "Pendiente"
                 })
