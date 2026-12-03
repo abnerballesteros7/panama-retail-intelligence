@@ -1,7 +1,7 @@
-"""Offline tests for PRI product payload validation."""
+"""Offline tests for PRI product payload validation and catalog price mapping."""
 import unittest
 
-from src.products import validate_product_payload
+from src.products import latest_price_map, validate_product_payload
 
 
 class ProductPayloadTests(unittest.TestCase):
@@ -35,6 +35,21 @@ class ProductPayloadTests(unittest.TestCase):
     def test_optional_field_length_is_limited(self):
         with self.assertRaises(ValueError):
             validate_product_payload({"name": "Producto", "sku": "x" * 161})
+
+
+class LatestProductPriceTests(unittest.TestCase):
+    def test_uses_newest_price_for_each_branch_and_product(self):
+        records = [
+            {"supermarket_id": 12, "product_id": 42, "price": "2.50", "recorded_at": "2026-12-03T04:40:00Z"},
+            {"supermarket_id": 12, "product_id": 42, "price": "2.25", "recorded_at": "2026-12-02T04:40:00Z"},
+            {"supermarket_id": 13, "product_id": 42, "price": "3.00", "recorded_at": "2026-12-03T04:41:00Z"},
+        ]
+        result = latest_price_map(records)
+        self.assertEqual(result[(12, 42)], "2.50")
+        self.assertEqual(result[(13, 42)], "3.00")
+
+    def test_empty_history_returns_empty_mapping(self):
+        self.assertEqual(latest_price_map([]), {})
 
 
 if __name__ == "__main__":
