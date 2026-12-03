@@ -554,7 +554,7 @@ def _render_workspace_navigation(pages: list[str], *, key: str) -> str:
             background: transparent;
             color: #9FB2C4;
             padding: .62rem .9rem;
-            font-size: 1.02rem;
+            font-size: 16px !important;
             font-weight: 650;
             transition: all .18s ease;
         }
@@ -566,7 +566,7 @@ def _render_workspace_navigation(pages: list[str], *, key: str) -> str:
             width: 100%;
             margin: 0;
             text-align: left !important;
-            font-size: inherit;
+            font-size: 16px !important;
             font-weight: inherit;
         }
         [data-testid="stSidebar"] [data-testid="stButton"] button:hover {
