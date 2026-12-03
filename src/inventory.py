@@ -9,6 +9,7 @@ import streamlit as st
 
 from src.db_pagination import fetch_all_pages
 from src.pri_ai_core.security import has_permission
+from src.number_format import format_decimal, parse_localized_decimal
 
 
 MOVEMENT_HISTORY_LIMIT = 100
@@ -37,12 +38,7 @@ def _branch_label(branch: dict[str, Any]) -> str:
 
 
 def _quantity(value: Any, label: str) -> Decimal:
-    try:
-        number = Decimal(str(value))
-    except (InvalidOperation, TypeError, ValueError):
-        raise ValueError(f"{label} debe ser un número válido.") from None
-    if not number.is_finite():
-        raise ValueError(f"{label} debe ser un número válido.")
+    number = parse_localized_decimal(value, label)
     if abs(number) > Decimal("999999999999"):
         raise ValueError(f"{label} supera el máximo permitido.")
     return number
@@ -156,13 +152,11 @@ def _render_movement_form(supabase, branch_id: int, products: list[dict]) -> Non
             key=f"pri_movement_type_{branch_id}",
         )
         with st.form(f"pri_inventory_movement_{branch_id}"):
-            quantity = st.number_input(
+            quantity = st.text_input(
                 "Cantidad (en ajustes usa negativo para disminuir)",
-                min_value=-999999999999.0 if movement_type == "adjustment" else 0.001,
-                max_value=999999999999.0,
-                value=1.0,
-                step=1.0,
-                format="%.3f",
+                value="1",
+                placeholder="Ej. 1,000 o 1.50",
+                help="Usa coma para miles y punto para decimales. También se acepta 1.000,50.",
                 key=f"pri_movement_quantity_{branch_id}_{movement_type}",
             )
             reason = st.text_area("Motivo", max_chars=500, key=f"pri_movement_reason_{branch_id}")
@@ -210,13 +204,12 @@ def _render_minimum_stock_form(
         product_id = int(options[label]["id"])
         current_minimum = current_by_product.get(product_id, 0.0)
         with st.form(f"pri_inventory_minimum_{branch_id}_{product_id}"):
-            st.caption(f"Mínimo configurado actualmente: {current_minimum:g}")
-            minimum = st.number_input(
+            st.caption(f"Mínimo configurado actualmente: {format_decimal(current_minimum)}")
+            minimum = st.text_input(
                 "Nuevo stock mínimo",
-                min_value=0.0,
-                value=current_minimum,
-                step=1.0,
-                format="%.3f",
+                value=format_decimal(current_minimum),
+                placeholder="Ej. 1,000 o 1.50",
+                help="Usa coma para miles y punto para decimales.",
                 key=f"pri_minimum_value_{branch_id}_{product_id}",
             )
             submitted = st.form_submit_button("Guardar mínimo", use_container_width=True)
@@ -281,14 +274,14 @@ def render_inventory_page(
         product = product_by_id.get(int(item["product_id"]))
         if product is None:
             continue
-        stock = float(item.get("stock_quantity") or 0)
-        minimum = float(item.get("minimum_stock") or 0)
+        stock = _quantity(item.get("stock_quantity") or 0, "La existencia")
+        minimum = _quantity(item.get("minimum_stock") or 0, "El stock mínimo")
         rows.append({
             "Producto": product.get("name"),
             "SKU": product.get("sku") or "—",
             "Unidad": product.get("unit") or "—",
-            "Existencia": stock,
-            "Stock mínimo": minimum,
+            "Existencia": format_decimal(stock),
+            "Stock mínimo": format_decimal(minimum),
             "Estado": "Reponer" if stock <= minimum else "Disponible",
             "Última actualización": item.get("updated_at"),
         })
@@ -317,9 +310,9 @@ def render_inventory_page(
                 "Fecha": item.get("created_at"),
                 "Producto": product.get("name") or f"Producto #{item['product_id']}",
                 "Tipo": MOVEMENT_LABELS.get(item.get("movement_type"), item.get("movement_type")),
-                "Variación": float(item.get("quantity_delta") or 0),
-                "Antes": float(item.get("stock_before") or 0),
-                "Después": float(item.get("stock_after") or 0),
+                "Variación": format_decimal(item.get("quantity_delta") or 0),
+                "Antes": format_decimal(item.get("stock_before") or 0),
+                "Después": format_decimal(item.get("stock_after") or 0),
                 "Motivo": item.get("reason"),
                 "Referencia": item.get("reference") or "—",
             })
