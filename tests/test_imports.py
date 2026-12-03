@@ -448,3 +448,87 @@ class SyntheticImportExampleContractTests(unittest.TestCase):
         ticket = [row for row in rows if row["external_id"] == "TICKET-DEMO-1001"]
         self.assertEqual(len(ticket), 2)
         self.assertEqual(len({row["sold_at"] for row in ticket}), 1)
+
+
+class ImportExecutionOutcomeTests(unittest.TestCase):
+    """Exercise the orchestration contract without connecting to a live database."""
+
+    @patch("src.imports._write_records", return_value=(3, []))
+    @patch("src.imports._load_products", return_value={"demo-001": 101})
+    @patch("src.imports._supports_file_hash", return_value=False)
+    def test_successful_import_persists_completed_audit_summary(
+        self, supports_hash, load_products, write_records
+    ):
+        supabase = Mock()
+        supabase.table.return_value.insert.return_value.select.return_value.single.return_value.execute.return_value = SimpleNamespace(
+            data={"id": 501}
+        )
+        result = _execute_import(
+            supabase, {"user_id": "test-user"}, 11, "inventory.csv",
+            "inventory",
+            [{"row_number": 2, "values": {"sku": "DEMO-001"}}],
+            [],
+        )
+        self.assertEqual(
+            {key: result[key] for key in ("import_id", "processed", "failed", "status")},
+            {"import_id": 501, "processed": 3, "failed": 0, "status": "completed"},
+        )
+        audit = supabase.table.return_value.update.call_args.args[0]
+        self.assertEqual(audit["status"], "completed")
+        self.assertEqual(audit["rows_processed"], 3)
+        self.assertEqual(audit["rows_failed"], 0)
+        self.assertIsNone(audit["error_details"])
+        write_records.assert_called_once()
+
+    @patch("src.imports._write_records", return_value=(2, [
+        {"row": 4, "error": "rejected", "rows_failed": 2},
+    ]))
+    @patch("src.imports._load_products", return_value={"demo-001": 101})
+    @patch("src.imports._supports_file_hash", return_value=False)
+    def test_partial_import_counts_rejected_ticket_lines_and_persists_errors(
+        self, supports_hash, load_products, write_records
+    ):
+        supabase = Mock()
+        supabase.table.return_value.insert.return_value.select.return_value.single.return_value.execute.return_value = SimpleNamespace(
+            data={"id": 502}
+        )
+        result = _execute_import(
+            supabase, {"user_id": "test-user"}, 11, "tickets.csv",
+            "individual_sales",
+            [{"row_number": 2, "values": {"sku": "DEMO-001"}}],
+            [{"row": 3, "error": "invalid row"}],
+        )
+        self.assertEqual(result["status"], "partial")
+        self.assertEqual(result["processed"], 2)
+        self.assertEqual(result["failed"], 3)
+        audit = supabase.table.return_value.update.call_args.args[0]
+        self.assertEqual(audit["status"], "partial")
+        self.assertEqual(audit["rows_processed"], 2)
+        self.assertEqual(audit["rows_failed"], 3)
+        self.assertEqual(len(audit["error_details"]), 2)
+        self.assertEqual(audit["error_details"][1]["rows_failed"], 2)
+
+    @patch("src.imports._write_records", return_value=(0, [
+        {"row": 2, "error": "write rejected"},
+    ]))
+    @patch("src.imports._load_products", return_value={"demo-001": 101})
+    @patch("src.imports._supports_file_hash", return_value=False)
+    def test_import_with_no_successful_rows_is_marked_failed(
+        self, supports_hash, load_products, write_records
+    ):
+        supabase = Mock()
+        supabase.table.return_value.insert.return_value.select.return_value.single.return_value.execute.return_value = SimpleNamespace(
+            data={"id": 503}
+        )
+        result = _execute_import(
+            supabase, {"user_id": "test-user"}, 11, "inventory.csv",
+            "inventory",
+            [{"row_number": 2, "values": {"sku": "DEMO-001"}}],
+            [],
+        )
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["processed"], 0)
+        self.assertEqual(result["failed"], 1)
+        audit = supabase.table.return_value.update.call_args.args[0]
+        self.assertEqual(audit["status"], "failed")
+        self.assertEqual(audit["rows_failed"], 1)
