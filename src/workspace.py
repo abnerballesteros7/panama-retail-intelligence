@@ -545,7 +545,7 @@ def _render_workspace_navigation(pages: list[str], *, key: str) -> str:
         [data-testid="stSidebar"] [data-testid="stButton"] button {
             display: flex;
             width: 100%;
-            min-height: 46px;
+            min-height: 50px;
             align-items: center;
             justify-content: flex-start !important;
             text-align: left !important;
@@ -554,7 +554,7 @@ def _render_workspace_navigation(pages: list[str], *, key: str) -> str:
             background: transparent;
             color: #9FB2C4;
             padding: .62rem .9rem;
-            font-size: 16px !important;
+            font-size: 18px !important;
             font-weight: 650;
             transition: all .18s ease;
         }
