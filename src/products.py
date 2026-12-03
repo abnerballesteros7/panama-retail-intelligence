@@ -11,6 +11,7 @@ import streamlit as st
 
 from src.db_pagination import fetch_all_pages
 from src.pri_ai_core.security import has_permission
+from src.prices import validate_price
 
 
 PRODUCT_COLUMNS = (
@@ -174,6 +175,10 @@ def render_products_page(
                 key="pri_product_create_branch",
             )
             selected_branch = branch_by_label[selected_branch_label]
+            selected_branch_id = int(selected_branch["id"])
+            can_create_initial_price = _can(
+                principal, "prices.create", selected_branch_id
+            )
             with st.form("pri_product_create_form", clear_on_submit=True):
                 name = st.text_input("Nombre *")
                 sku = st.text_input("SKU")
@@ -181,6 +186,21 @@ def render_products_page(
                 brand = st.text_input("Marca")
                 category = st.text_input("Categoría")
                 unit = st.text_input("Unidad (ej. unidad, kg, litro)")
+                initial_price_text = ""
+                if can_create_initial_price:
+                    initial_price_text = st.text_input(
+                        "Precio de venta inicial (USD) · opcional",
+                        placeholder="Ej. 1.50",
+                        help=(
+                            "Si lo completas, PRI registrará el precio inicial "
+                            "en el historial de precios de esta sucursal."
+                        ),
+                    )
+                else:
+                    st.caption(
+                        "Tu rol puede crear productos, pero no registrar precios. "
+                        "Podrás añadir el precio desde el módulo Precios si tienes permiso."
+                    )
                 submitted = st.form_submit_button(
                     "Crear producto",
                     use_container_width=True,
@@ -195,13 +215,57 @@ def render_products_page(
                         "category": category,
                         "unit": unit,
                     })
-                    payload["supermarket_id"] = int(selected_branch["id"])
-                    (
+                    initial_price = None
+                    if initial_price_text.strip():
+                        if not can_create_initial_price:
+                            raise ValueError(
+                                "Tu rol no tiene permiso para registrar el precio inicial."
+                            )
+                        initial_price = validate_price(initial_price_text.strip())
+
+                    payload["supermarket_id"] = selected_branch_id
+                    product_response = (
                         supabase.table("products")
                         .insert(payload)
+                        .select("id")
+                        .single()
                         .execute()
                     )
-                    st.success("Producto creado correctamente.")
+                    created_product = getattr(product_response, "data", None) or {}
+                    product_id = created_product.get("id")
+                    if product_id is None:
+                        st.error(
+                            "El producto pudo haberse creado, pero PRI no pudo "
+                            "confirmar su identificador. Revisa el catálogo antes "
+                            "de volver a intentarlo."
+                        )
+                        st.stop()
+
+                    if initial_price is not None:
+                        try:
+                            (
+                                supabase.table("price_history")
+                                .insert({
+                                    "supermarket_id": selected_branch_id,
+                                    "product_id": int(product_id),
+                                    "price": str(initial_price),
+                                    "source": "manual",
+                                })
+                                .execute()
+                            )
+                        except Exception:
+                            st.warning(
+                                "El producto se creó correctamente, pero no se "
+                                "pudo guardar su precio inicial. Puedes registrarlo "
+                                "desde el módulo Precios; no vuelvas a crear el producto."
+                            )
+                            st.rerun()
+
+                    st.success(
+                        "Producto y precio inicial registrados correctamente."
+                        if initial_price is not None
+                        else "Producto creado correctamente."
+                    )
                     st.rerun()
                 except ValueError as error:
                     st.error(str(error))
