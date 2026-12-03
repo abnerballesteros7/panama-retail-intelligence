@@ -6,8 +6,8 @@ uses the service-role client.
 """
 from __future__ import annotations
 
-from datetime import date, timedelta
 import html
+from datetime import date, timedelta
 from typing import Any
 
 import pandas as pd
@@ -501,7 +501,7 @@ def _render_workspace_sidebar_session(role: str) -> None:
     """Show the signed-in user and organization role in the sidebar footer."""
     profile = st.session_state.get("profile") or {}
     full_name = html.escape(str(profile.get("full_name") or "Usuario PRI"))
-    role_label = html.escape(ROLE_TITLES.get(role, ROLE_TITLES["workspace"]).replace("Panel de ", ""))
+    role_label = html.escape(str(role or "workspace").upper())
     st.sidebar.divider()
     st.sidebar.markdown(f"""
     <div class="pri-sidebar-session">
