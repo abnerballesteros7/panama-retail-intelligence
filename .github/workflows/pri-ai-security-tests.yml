@@ -44,6 +44,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          # Gitleaks must inspect repository history, not only the latest snapshot.
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -65,7 +68,7 @@ jobs:
           docker run --rm \
             -v "$PWD:/repo" \
             zricethezav/gitleaks:v8.24.2 \
-            detect --source=/repo --no-git --redact --exit-code=1
+            detect --source=/repo --redact --exit-code=1
 
       - name: Run Python test suite
         run: python -m pytest -q
