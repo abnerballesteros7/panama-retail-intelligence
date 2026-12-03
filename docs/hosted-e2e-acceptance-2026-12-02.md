@@ -157,6 +157,7 @@ No se crearon cuentas Auth, no se modificó producción y no se desplegó una in
 
 - PR #164 corrigió los permisos predeterminados de Owner y su migración fue aplicada a Supabase (versión `20261203004213`). Los cuatro roles Owner de las organizaciones existentes revisadas tienen 24 permisos y no reciben `users.manage`. Esta corrección no crea cuentas ni membresías.
 - PR #165 actualizó los ejemplos sintéticos para que `daily_sales.csv` y el archivo de tickets representen el mismo total de 4 unidades y USD 6.00 en 2026-12-01. Son formatos alternativos, no fuentes que deban importarse simultáneamente.
-- El HEAD de `main` se verificó como `ca00d73b26ac6120f0187fa0c481c1563418d4d0`. La revisión actualmente desplegada en Streamlit Community Cloud no se pudo confirmar desde GitHub; requiere verificación en el panel de Streamlit.
+- PR #166 documentó el cierre técnico y las dependencias externas del piloto; su CI de PR terminó correctamente. No hubo ejecución post-merge porque el cambio fue solo documental.
+- El HEAD de `main` se verificó como `0a5c7c778f76647d963feea64059c3701e28b819`. La revisión actualmente desplegada en Streamlit Community Cloud no se pudo confirmar desde GitHub; requiere verificación en el panel de Streamlit.
 - El usuario reportó una prueba manual positiva de la aplicación publicada (“10/10”). Se registra como revisión manual de la interfaz, no como aceptación E2E independiente por rol.
 - La aceptación con cuentas Auth separadas, invitaciones reales, importación desde navegador, exportaciones POS/ERP auténticas y conciliación del supermercado continúa pendiente.
