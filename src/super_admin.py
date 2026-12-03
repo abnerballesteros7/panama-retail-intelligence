@@ -1888,7 +1888,9 @@ def mostrar_usuarios(supabase):
         organizaciones = obtener_organizaciones(supabase, solo_activas=True)
         supermercados = obtener_supermercados(supabase)
         perfiles = consultar_tabla(supabase, "profiles")
-        auth_users = obtener_usuarios_auth(admin)
+        auth_users = completar_usuarios_auth_por_perfil(
+            admin, perfiles, obtener_usuarios_auth(admin)
+        )
 
         auth_por_id = {
             str(_auth_user_field(u, "id", "")): u
