@@ -288,16 +288,33 @@ def _load_ticket_report_data(
     return sales_rows, item_rows, products
 
 
+def _required_permissions_for_page(page: str) -> tuple[str, ...]:
+    """Return the least-privilege permission set for each sales workspace page."""
+    if page == "sales":
+        return ("sales.read",)
+    if page == "reports":
+        return ("sales.read", "reports.read")
+    raise ValueError(f"Página de ventas no reconocida: {page}")
+
+
 def _authorized_branches(
-    principal: dict, selected_branches: list[dict[str, Any]]
+    principal: dict,
+    selected_branches: list[dict[str, Any]],
+    *,
+    page: str,
 ) -> list[dict[str, Any]]:
-    return [
-        branch for branch in selected_branches
-        if isinstance(branch, dict)
-        and branch.get("id") is not None
-        and has_permission(principal, "reports.read", branch_id=int(branch["id"]))
-        and has_permission(principal, "sales.read", branch_id=int(branch["id"]))
-    ]
+    required_permissions = _required_permissions_for_page(page)
+    readable: list[dict[str, Any]] = []
+    for branch in selected_branches:
+        if not isinstance(branch, dict) or branch.get("id") is None:
+            continue
+        branch_id = int(branch["id"])
+        if all(
+            has_permission(principal, permission, branch_id=branch_id)
+            for permission in required_permissions
+        ):
+            readable.append(branch)
+    return readable
 
 
 def _report_period(key: str) -> tuple[date, date] | None:
@@ -347,9 +364,14 @@ def _render_source_and_data(
     *,
     page: str,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, date, date, str] | None:
-    readable = _authorized_branches(principal, selected_branches)
+    readable = _authorized_branches(principal, selected_branches, page=page)
     if not readable:
-        st.info("Necesitas los permisos reports.read y sales.read en una sucursal para consultar esta información.")
+        required = _required_permissions_for_page(page)
+        permission_labels = " y ".join(required)
+        st.info(
+            f"Necesitas el permiso {permission_labels} en una sucursal "
+            "para consultar esta información."
+        )
         return None
     period = _report_period(f"pri_{page}_report_dates")
     if period is None:
