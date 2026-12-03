@@ -1,7 +1,56 @@
 """Offline tests for PRI SaaS business-report aggregation."""
 import unittest
+from unittest.mock import patch
 
-from src.reports import aggregate_report_rows, aggregate_ticket_report_rows
+from src.reports import (
+    _authorized_branches,
+    _required_permissions_for_page,
+    aggregate_report_rows,
+    aggregate_ticket_report_rows,
+)
+
+
+
+class SalesPageAuthorizationTests(unittest.TestCase):
+    def test_sales_page_requires_only_sales_read(self):
+        self.assertEqual(_required_permissions_for_page("sales"), ("sales.read",))
+
+    def test_business_reports_require_sales_and_reports_read(self):
+        self.assertEqual(
+            _required_permissions_for_page("reports"),
+            ("sales.read", "reports.read"),
+        )
+
+    def test_employee_with_sales_read_can_open_sales_page(self):
+        principal = {"role": "employee"}
+        branches = [{"id": 12, "name": "PRI Laboratorio de Pruebas"}]
+        with patch(
+            "src.reports.has_permission",
+            side_effect=lambda _principal, permission, branch_id: (
+                permission == "sales.read" and branch_id == 12
+            ),
+        ) as permission_check:
+            readable = _authorized_branches(principal, branches, page="sales")
+        self.assertEqual(readable, branches)
+        permission_check.assert_called_once_with(
+            principal, "sales.read", branch_id=12
+        )
+
+    def test_employee_without_reports_read_cannot_open_business_reports(self):
+        principal = {"role": "employee"}
+        branches = [{"id": 12, "name": "PRI Laboratorio de Pruebas"}]
+        with patch(
+            "src.reports.has_permission",
+            side_effect=lambda _principal, permission, branch_id: (
+                permission == "sales.read" and branch_id == 12
+            ),
+        ):
+            readable = _authorized_branches(principal, branches, page="reports")
+        self.assertEqual(readable, [])
+
+    def test_unknown_page_fails_closed(self):
+        with self.assertRaises(ValueError):
+            _required_permissions_for_page("unexpected")
 
 
 class BusinessReportAggregationTests(unittest.TestCase):
