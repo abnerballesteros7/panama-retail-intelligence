@@ -51,7 +51,7 @@ Secuencia de roles:
 1. **Super Admin:** crea la organización y sucursales, invita al Owner y valida la autoridad global.
 2. **Owner:** confirma que solo ve su organización; gestiona su operación y sucursales según permisos. Puede enviar solicitudes de acceso para colaboradores de su propia organización (Manager, Analyst o Employee), indicando la sucursal y el rol propuestos. No crea cuentas Auth, no envía invitaciones directamente ni asigna membresías o accesos; el Super Admin revisa la solicitud y, si la aprueba, ejecuta el alta y la invitación.
 3. **Manager:** prueba las acciones de gestión permitidas en las sucursales asignadas.
-4. **Analyst:** confirma acceso de lectura y ausencia de acciones de escritura.
+4. **Analyst:** confirma lectura de información comercial y ausencia de escrituras operativas (ventas, productos, inventario, precios, importaciones y evidencia). La matriz concede además `intelligence.evaluations.write`, limitado a guardar artefactos de evaluación append-only mediante RPC; no permite editar registros comerciales ni constituye escritura general. Esta ruta todavía no está integrada al pipeline de pronósticos, dashboard o PRI AI Core.
 5. **Employee (si aplica):** confirma el alcance operativo mínimo asignado.
 
 Cada rol debe iniciar sesión con una cuenta Auth independiente y recorrer la interfaz real. La matriz RLS transaccional no sustituye esta prueba.
@@ -79,7 +79,7 @@ Los archivos deben ser exportaciones autorizadas del sistema fuente. Conservar e
 - Owner puede enviar una solicitud de acceso limitada a su propia organización y sucursal activa.
 - Owner no puede crear cuentas Auth, invitar directamente, crear membresías ni asignar accesos; esas acciones requieren revisión y aprobación del Super Admin.
 - Manager ve solo las sucursales asignadas y sus acciones permitidas.
-- Analyst puede consultar, pero no ejecutar escrituras.
+- Analyst puede consultar y no ejecutar escrituras operativas. La única excepción de la matriz es `intelligence.evaluations.write`, una capacidad separada y acotada a artefactos de evaluación append-only; no debe confundirse con edición de datos comerciales.
 - Una cuenta de otra organización no puede leer ni modificar datos del piloto.
 - Los intentos no autorizados quedan bloqueados y auditados.
 

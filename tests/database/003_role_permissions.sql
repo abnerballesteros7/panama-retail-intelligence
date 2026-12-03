@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(24);
+SELECT plan(26);
 
 -- Fixtures: one organization, two branches, and one user per system role.
 INSERT INTO auth.users (id)
@@ -64,8 +64,8 @@ SELECT is(
     (SELECT count(*) FROM public.role_permissions rp
      JOIN public.roles r ON r.id = rp.role_id
      WHERE r.organization_id = 930001 AND r.slug = 'owner'),
-    25::bigint,
-    'Owner receives all 25 default permissions'
+    24::bigint,
+    'Owner receives 24 tenant permissions, excluding platform user administration'
 );
 
 SELECT is(
@@ -109,6 +109,12 @@ SELECT is(
     'Owner can create sales in Branch A'
 );
 
+SELECT is(
+    private.has_permission(930001, 'users.manage'),
+    false,
+    'Owner cannot manage platform Auth users or memberships'
+);
+
 -- Owner evidence access includes read, submit and review.
 SELECT set_config('request.jwt.claim.sub', '93000000-0000-0000-0000-000000000001', true);
 SELECT is(private.has_permission(930001, 'operational_evidence.read'), true, 'Owner can read evidence');
@@ -145,6 +151,12 @@ SELECT is(
     private.has_permission(930001, 'reports.read'),
     true,
     'Analyst can read reports in an assigned branch'
+);
+
+SELECT is(
+    private.has_permission(930001, 'intelligence.evaluations.write'),
+    true,
+    'Analyst can persist only the separately authorized evaluation artifact'
 );
 
 SELECT is(
