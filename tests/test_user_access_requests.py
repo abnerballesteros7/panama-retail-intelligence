@@ -9,6 +9,7 @@ from src.user_access_requests import (
     _approve_request,
     _auth_user_id,
     _definitive_auth_rejection_status,
+    _definitive_auth_email_delivery_rejection,
     _reject_request,
     render_admin_access_requests,
     valid_email,
