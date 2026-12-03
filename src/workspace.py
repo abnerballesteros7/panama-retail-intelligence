@@ -219,13 +219,21 @@ def _render_header(role: str, organization_names: list[str]) -> None:
         }
         .main .block-container,
         [data-testid="stAppViewBlockContainer"] {
-            max-width: 1600px;
-            padding-top: .75rem !important;
+            width: 100%;
+            max-width: 100%;
+            padding-top: .55rem !important;
         }
         .main .block-container {
-            padding-right: 2.5rem;
-            padding-bottom: 3rem;
-            padding-left: 2.5rem;
+            padding-right: clamp(1rem, 2vw, 1.65rem);
+            padding-bottom: 2rem;
+            padding-left: clamp(1rem, 2vw, 1.65rem);
+        }
+        [data-testid="stMainBlockContainer"] {
+            max-width: 100% !important;
+        }
+        .pri-workspace-subtitle {
+            margin-top: .4rem;
+            margin-bottom: .8rem;
         }
         .pri-eyebrow {
             color: var(--pri-teal);
