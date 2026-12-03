@@ -455,95 +455,82 @@ def _load_home_data(
 
 
 def _render_workspace_navigation(pages: list[str], *, key: str) -> str:
-    """Render a compact icon navigation without Streamlit's default radio dots."""
+    """Render native sidebar buttons styled as PRI navigation, without radio inputs."""
     icons = {
-        "Inicio": "⌂",
-        "Ventas": "↗",
-        "Inventario": "▦",
-        "Productos": "◇",
-        "Importaciones": "⇧",
-        "Precios": "$",
-        "Reportes": "▤",
-        "Organización": "▣",
-        "Personal": "♙",
-        "Evidencia operativa": "◈",
-        "Inteligencia": "✧",
-        "PRI AI": "✳",
+        "Inicio": "🏠",
+        "Ventas": "📈",
+        "Inventario": "📦",
+        "Productos": "🛍️",
+        "Importaciones": "📥",
+        "Precios": "🏷️",
+        "Reportes": "📊",
+        "Organización": "🏢",
+        "Personal": "👥",
+        "Evidencia operativa": "🧾",
+        "Inteligencia": "✨",
+        "PRI AI": "🤖",
     }
+    if not pages:
+        return "Inicio"
+
+    selected = st.session_state.get(key, pages[0])
+    if selected not in pages:
+        selected = pages[0]
+        st.session_state[key] = selected
+
     st.markdown(
         """
         <style>
-        [data-testid="stSidebar"] [data-testid="stRadio"] {
-            padding-top: .25rem;
+        [data-testid="stSidebar"] [data-testid="stButton"] {
+            margin: 0 0 .28rem 0;
         }
-        [data-testid="stSidebar"] [data-testid="stRadio"] > label {
-            display: none;
-        }
-        [data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] {
-            gap: .32rem;
-        }
-        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"] {
-            display: flex;
-            align-items: center;
+        [data-testid="stSidebar"] [data-testid="stButton"] button {
             width: 100%;
-            min-height: 42px;
-            box-sizing: border-box;
-            padding: .62rem .8rem;
-            margin: 0;
-            border: 1px solid transparent;
-            border-radius: 10px;
-            background: transparent;
-            color: #AFC1D1;
-            transition: background .16s ease, border-color .16s ease, color .16s ease;
-            cursor: pointer;
-        }
-        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"] > div:first-child,
-        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"] > div:first-of-type,
-        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"] input[type="radio"] {
-            display: none !important;
-            appearance: none !important;
-        }
-        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]::before {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 1.35rem;
-            margin-right: .7rem;
-            color: #79A99F;
-            font-size: 1rem;
-            font-weight: 700;
-        }
-        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"] p {
-            color: inherit;
+            min-height: 43px;
+            justify-content: flex-start;
+            text-align: left;
+            border-radius: 11px;
+            padding: .55rem .82rem;
             font-size: .91rem;
-            font-weight: 560;
-            margin: 0;
+            font-weight: 620;
+            transition: background .16s ease, border-color .16s ease, color .16s ease;
         }
-        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:hover {
-            background: rgba(85,197,180,.08);
+        [data-testid="stSidebar"] [data-testid="stButton"] button[kind="secondary"] {
+            color: #AFC1D1;
+            background: transparent;
+            border: 1px solid transparent;
+        }
+        [data-testid="stSidebar"] [data-testid="stButton"] button[kind="secondary"]:hover {
             color: #EAF7F5;
+            background: rgba(85,197,180,.08);
+            border-color: rgba(85,197,180,.16);
         }
-        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:has(input:checked) {
-            background: rgba(85,197,180,.13);
-            border-color: rgba(85,197,180,.28);
+        [data-testid="stSidebar"] [data-testid="stButton"] button[kind="primary"] {
             color: #65D8C6;
+            background: rgba(85,197,180,.13);
+            border: 1px solid rgba(85,197,180,.28);
             box-shadow: inset 3px 0 0 #55C5B4;
         }
-        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:has(input:checked) p {
-            color: #65D8C6;
-            font-weight: 740;
+        [data-testid="stSidebar"] [data-testid="stButton"] button p {
+            font-weight: inherit;
         }
         </style>
         """,
         unsafe_allow_html=True,
     )
-    return st.sidebar.radio(
-        "Navegación",
-        pages,
-        format_func=lambda page: f"{icons.get(page, '•')}  {page}",
-        key=key,
-        label_visibility="collapsed",
-    )
+
+    for page in pages:
+        icon = icons.get(page, "•")
+        if st.sidebar.button(
+            f"{icon}   {page}",
+            key=f"{key}_item_{pages.index(page)}",
+            type="primary" if page == selected else "secondary",
+            use_container_width=True,
+        ):
+            st.session_state[key] = page
+            st.rerun()
+
+    return selected
 
 
 def show_workspace(role: str) -> None:
