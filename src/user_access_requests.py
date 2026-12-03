@@ -228,6 +228,31 @@ def _definitive_auth_rejection_status(error: Exception) -> int | None:
     return None
 
 
+def _definitive_auth_email_delivery_rejection(error: Exception) -> int | None:
+    """Detect an explicit permanent SMTP rejection returned by Supabase Auth.
+
+    Supabase may wrap a mail-provider rejection in HTTP 500. A permanent SMTP
+    5xx response after the exact "could not send email" marker is not a
+    transient network outcome: the invitation email was rejected by the
+    provider, so it must not leave the request indefinitely in processing.
+    """
+    response = getattr(error, "response", None)
+    candidates = [
+        str(error),
+        getattr(error, "message", None),
+        getattr(error, "error", None),
+        getattr(response, "text", None),
+        getattr(error, "args", None),
+    ]
+    message = " ".join(str(value) for value in candidates if value is not None)
+    match = re.search(
+        r"could not send email.{0,240}?\\b(5\\d{2})\\b",
+        message,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    return int(match.group(1)) if match else None
+
+
 def _rollback_invited_user(admin, user_id: str) -> list[str]:
     """Best-effort compensation; return every resource that could not be removed."""
     failures = []
@@ -431,19 +456,33 @@ def _approve_request(
             if invitation_attempted and not new_user_id
             else None
         )
-        if not invitation_attempted or definitive_status is not None:
+        smtp_rejection_status = (
+            _definitive_auth_email_delivery_rejection(error)
+            if invitation_attempted and not new_user_id
+            else None
+        )
+        if (
+            not invitation_attempted
+            or definitive_status is not None
+            or smtp_rejection_status is not None
+        ):
             try:
-                update = {
-                    "status": "pending",
-                    "review_note": (
+                if definitive_status is not None:
+                    review_note = (
                         f"Supabase Auth rechazó la invitación (HTTP {definitive_status}). "
                         "No se creó una cuenta ni se confirmó el envío del correo."
-                        if definitive_status is not None
-                        else None
-                    ),
-                }
-                if definitive_status is None:
-                    update.pop("review_note")
+                    )
+                elif smtp_rejection_status is not None:
+                    review_note = (
+                        "El proveedor de correo rechazó la invitación "
+                        f"(SMTP {smtp_rejection_status}). Corrige la configuración "
+                        "del proveedor antes de volver a aprobarla."
+                    )
+                else:
+                    review_note = None
+                update = {"status": "pending"}
+                if review_note is not None:
+                    update["review_note"] = review_note
                 admin.table("user_access_requests").update(
                     update
                 ).eq("id", request_id).eq("status", "processing").execute()
@@ -457,6 +496,13 @@ def _approve_request(
                     f"Supabase Auth rechazó la invitación (HTTP {definitive_status}). "
                     "No se creó una cuenta ni se confirmó el envío del correo. "
                     "La solicitud volvió a pendientes; corrige la causa antes "
+                    "de volver a aprobarla."
+                ) from error
+            if smtp_rejection_status is not None:
+                raise RuntimeError(
+                    "El proveedor de correo rechazó la invitación "
+                    f"(SMTP {smtp_rejection_status}). La solicitud volvió a "
+                    "pendientes; corrige la configuración del correo antes "
                     "de volver a aprobarla."
                 ) from error
         else:
