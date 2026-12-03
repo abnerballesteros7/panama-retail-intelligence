@@ -159,3 +159,16 @@ No comprar ni activar nada como parte de este paquete. Confirmar precios, condic
 **PRI está preparado para continuar validación técnica y organizar un piloto controlado, pero todavía no está aceptado comercialmente por un supermercado.** El siguiente bloqueo principal no es solo el pago: también se necesita un socio piloto, sesiones reales y exportaciones POS/ERP auténticas.
 
 Este documento sirve como lista de ejecución y evidencia; no autoriza crear cuentas, recibir datos ni contratar servicios.
+
+
+## Actualización de estado — 3 de diciembre de 2026
+
+- PR #164 quedó fusionada y su migración RBAC se aplicó en Supabase. Los roles Owner existentes de las organizaciones revisadas tienen 24 permisos y ninguno incluye `users.manage`. El alta de cuentas Auth, invitaciones y membresías continúa reservada al Super Admin.
+- PR #165 quedó fusionada. Los archivos de ejemplo de ventas diarias y tickets son dos representaciones alternativas del mismo conjunto sintético; debe elegirse una sola fuente para evitar duplicar ventas.
+- El HEAD de `main` verificado es `ca00d73b26ac6120f0187fa0c481c1563418d4d0`. La revisión desplegada por Streamlit Community Cloud aún debe confirmarse desde su panel o runtime.
+- La revisión manual del usuario sobre la aplicación publicada fue positiva (“10/10”), pero no sustituye sesiones Auth independientes para Owner, Manager, Analyst y Employee.
+- La protección contra contraseñas filtradas sigue desactivada en Supabase; requiere plan Pro o superior según la documentación del proveedor. No se habilitó ni se cambió el plan.
+- PRI AI sigue bloqueado para contexto comercial hasta verificar Standard Paid Tier y condiciones de Google. No se habilitó facturación ni se modificaron claves.
+- El ensayo de restauración de backups sigue pendiente; tener un runbook no demuestra que la recuperación haya sido probada.
+
+**Prioridad de cierre sin gasto:** confirmar la revisión desplegada, completar auditoría de navegación y permisos con las pruebas automatizadas disponibles, y preparar un guion de aceptación manual que pueda ejecutarse cuando existan cuentas Auth independientes. El piloto comercial continúa condicionado a exportaciones POS/ERP auténticas, autorización del supermercado y conciliación de datos.
