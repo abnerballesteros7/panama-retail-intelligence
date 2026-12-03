@@ -1807,6 +1807,14 @@ def _auth_user_field(user, field, default=None):
     return getattr(user, field, default)
 
 
+def _auth_user_from_response(response):
+    """Unwrap get_user_by_id responses while accepting an already-unwrapped user."""
+    user = _auth_user_field(response, "user")
+    if user is not None:
+        return user
+    return response if _auth_user_field(response, "id") else None
+
+
 def obtener_usuarios_auth(admin):
     """List Auth users across supported supabase-py response shapes."""
     usuarios = []
@@ -1814,7 +1822,8 @@ def obtener_usuarios_auth(admin):
     while True:
         respuesta = admin.auth.admin.list_users(page=pagina, per_page=100)
 
-        # supabase-py versions may return a list directly or a response wrapper.
+        # supabase-py 2.34.x returns list[User]; wrappers are accepted for
+        # compatibility with SDK versions and test doubles.
         if isinstance(respuesta, list):
             lote = respuesta
         elif isinstance(respuesta, dict):
@@ -1832,6 +1841,37 @@ def obtener_usuarios_auth(admin):
             break
         pagina += 1
     return usuarios
+
+
+def completar_usuarios_auth_por_perfil(admin, perfiles, usuarios):
+    """Recover Auth users missing from list_users through exact ID lookups.
+
+    This is a bounded fallback: only profile IDs absent from the paginated
+    Auth listing are queried, and lookup failures never block the directory.
+    """
+    por_id = {
+        str(_auth_user_field(user, "id", "")): user
+        for user in usuarios
+        if _auth_user_field(user, "id")
+    }
+    resultado = list(usuarios)
+
+    for perfil in perfiles:
+        uid = str(perfil.get("id") or "")
+        if not uid or uid in por_id:
+            continue
+        try:
+            respuesta = admin.auth.admin.get_user_by_id(uid)
+            usuario = _auth_user_from_response(respuesta)
+            auth_uid = str(_auth_user_field(usuario, "id", "")) if usuario else ""
+            if auth_uid == uid:
+                por_id[uid] = usuario
+                resultado.append(usuario)
+        except Exception:
+            # Keep the directory usable if one Auth lookup fails.
+            continue
+
+    return resultado
 
 
 def mostrar_usuarios(supabase):
