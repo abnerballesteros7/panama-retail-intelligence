@@ -28,8 +28,8 @@ ROLE_CASES = [
             "imports.read", "prices.read", "reports.read",
         ],
         [
-            "⌂  Inicio", "↗  Ventas", "▦  Inventario", "◇  Productos", "⇧  Importaciones",
-            "$  Precios", "▤  Reportes", "▣  Organización", "♙  Personal", "✳  PRI AI",
+            "🏠   Inicio", "📈   Ventas", "📦   Inventario", "🛍️   Productos", "📥   Importaciones",
+            "🏷️   Precios", "📊   Reportes", "🏢   Organización", "👥   Personal", "🤖   PRI AI",
         ],
         "Panel de propietario",
         {"6": ["organization.manage", "branches.manage"]},
@@ -41,8 +41,8 @@ ROLE_CASES = [
             "imports.read", "prices.read", "reports.read",
         ],
         [
-            "⌂  Inicio", "↗  Ventas", "▦  Inventario", "◇  Productos", "⇧  Importaciones",
-            "$  Precios", "▤  Reportes", "✳  PRI AI",
+            "🏠   Inicio", "📈   Ventas", "📦   Inventario", "🛍️   Productos", "📥   Importaciones",
+            "🏷️   Precios", "📊   Reportes", "🤖   PRI AI",
         ],
         "Panel de administración operativa",
         {},
@@ -54,8 +54,8 @@ ROLE_CASES = [
             "imports.read", "prices.read", "reports.read",
         ],
         [
-            "⌂  Inicio", "↗  Ventas", "▦  Inventario", "◇  Productos", "⇧  Importaciones",
-            "$  Precios", "▤  Reportes", "✳  PRI AI",
+            "🏠   Inicio", "📈   Ventas", "📦   Inventario", "🛍️   Productos", "📥   Importaciones",
+            "🏷️   Precios", "📊   Reportes", "🤖   PRI AI",
         ],
         "Panel de análisis empresarial",
         {},
@@ -63,7 +63,7 @@ ROLE_CASES = [
     (
         "employee",
         ["sales.read", "inventory.read", "products.read"],
-        ["⌂  Inicio", "↗  Ventas", "▦  Inventario", "◇  Productos", "✳  PRI AI"],
+        ["🏠   Inicio", "📈   Ventas", "📦   Inventario", "🛍️   Productos", "🤖   PRI AI"],
         "Panel de operaciones",
         {},
     ),
@@ -119,10 +119,10 @@ def test_workspace_role_renders_authorized_navigation(
     assert not app.exception
     rendered_markdown = "\\n".join(item.value for item in app.markdown)
     assert expected_title in rendered_markdown
-    navigation = list(app.sidebar.radio[0].options)
+    navigation = [button.label for button in app.sidebar.button]
     assert navigation == expected_pages
     assert len(app.error) == 0
 
     if role in {"manager", "analyst", "employee"}:
-        assert "♙  Personal" not in navigation
-        assert "▣  Organización" not in navigation
+        assert "👥   Personal" not in navigation
+        assert "🏢   Organización" not in navigation
