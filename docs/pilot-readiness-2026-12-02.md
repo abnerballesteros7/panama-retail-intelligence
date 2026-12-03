@@ -165,7 +165,8 @@ Este documento sirve como lista de ejecución y evidencia; no autoriza crear cue
 
 - PR #164 quedó fusionada y su migración RBAC se aplicó en Supabase. Los roles Owner existentes de las organizaciones revisadas tienen 24 permisos y ninguno incluye `users.manage`. El alta de cuentas Auth, invitaciones y membresías continúa reservada al Super Admin.
 - PR #165 quedó fusionada. Los archivos de ejemplo de ventas diarias y tickets son dos representaciones alternativas del mismo conjunto sintético; debe elegirse una sola fuente para evitar duplicar ventas.
-- El HEAD de `main` verificado es `ca00d73b26ac6120f0187fa0c481c1563418d4d0`. La revisión desplegada por Streamlit Community Cloud aún debe confirmarse desde su panel o runtime.
+- PR #166 actualizó el estado documental de cierre técnico y dependencias del piloto; la CI de la PR terminó correctamente. Al ser un cambio solo documental, no hubo ejecución post-merge del workflow filtrado por rutas.
+- El HEAD de `main` verificado es `0a5c7c778f76647d963feea64059c3701e28b819`. La revisión desplegada por Streamlit Community Cloud aún debe confirmarse desde su panel o runtime.
 - La revisión manual del usuario sobre la aplicación publicada fue positiva (“10/10”), pero no sustituye sesiones Auth independientes para Owner, Manager, Analyst y Employee.
 - La protección contra contraseñas filtradas sigue desactivada en Supabase; requiere plan Pro o superior según la documentación del proveedor. No se habilitó ni se cambió el plan.
 - PRI AI sigue bloqueado para contexto comercial hasta verificar Standard Paid Tier y condiciones de Google. No se habilitó facturación ni se modificaron claves.
