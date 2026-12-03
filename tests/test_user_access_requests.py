@@ -9,6 +9,7 @@ from src.user_access_requests import (
     _approve_request,
     _auth_user_id,
     _definitive_auth_rejection_status,
+    _definitive_auth_email_delivery_rejection,
     _reject_request,
     render_admin_access_requests,
     valid_email,
@@ -339,6 +340,36 @@ class UserAccessRequestValidationTests(unittest.TestCase):
         self.assertEqual(admin.rows["organization_members"], [])
         self.assertEqual(admin.rows["user_supermarket_access"], [])
         self.assertEqual(admin.deleted_auth_users, [])
+
+    def test_resend_smtp_550_rejection_releases_request(self):
+        class MailProviderRejected(Exception):
+            status_code = 500
+
+        admin = FakeAdmin()
+        admin.invite_user_by_email = lambda *_args, **_kwargs: (
+            (_ for _ in ()).throw(MailProviderRejected(
+                'gomail: could not send email 1: 550 "You can only send testing emails"'
+            ))
+        )
+        admin.auth.admin.invite_user_by_email = admin.invite_user_by_email
+
+        with self.assertRaisesRegex(RuntimeError, "SMTP 550"):
+            _approve_request(
+                admin, FakeSupabase(), request(), [], "https://pri.example.com"
+            )
+
+        row = admin.rows["user_access_requests"][0]
+        self.assertEqual(row["status"], "pending")
+        self.assertIn("SMTP 550", row["review_note"])
+        self.assertEqual(admin.rows["profiles"], [])
+        self.assertEqual(admin.rows["organization_members"], [])
+        self.assertEqual(admin.rows["user_supermarket_access"], [])
+        self.assertEqual(admin.deleted_auth_users, [])
+
+    def test_non_mail_provider_500_remains_ambiguous(self):
+        error = Exception("internal server error 550 unrelated")
+        error.status_code = 500
+        self.assertIsNone(_definitive_auth_email_delivery_rejection(error))
 
     def test_ambiguous_auth_5xx_keeps_request_locked(self):
         class AuthServerError(Exception):
