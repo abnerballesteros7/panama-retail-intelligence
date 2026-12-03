@@ -500,11 +500,19 @@ def render_admin_access_requests(
                     "No reenvíes la invitación mientras no confirmes si el correo anterior salió "
                     "y si la cuenta ya existe."
                 )
-                if st.button(
-                    "Devolver a pendientes solo si no existe cuenta Auth",
-                    key=f"pri_recover_access_request_{request_id}",
-                    use_container_width=True,
-                ):
+                st.markdown("**Recuperación segura de esta solicitud**")
+                st.caption(
+                    "Esta acción solo devuelve la solicitud a pendientes si Supabase "
+                    "confirma que no existe una cuenta Auth con ese correo. No crea "
+                    "usuarios ni envía invitaciones."
+                )
+                with st.form(f"pri_recover_access_request_form_{request_id}"):
+                    recover = st.form_submit_button(
+                        f"Recuperar solicitud #{request_id}",
+                        type="primary",
+                        use_container_width=True,
+                    )
+                if recover:
                     try:
                         recovered = admin.rpc(
                             "reopen_user_access_request_if_no_auth_user",
@@ -512,14 +520,14 @@ def render_admin_access_requests(
                         ).execute()
                         if getattr(recovered, "data", None) is True:
                             st.success(
-                                "No existe una cuenta Auth para ese correo. "
+                                "Verificación completada: no existe una cuenta Auth. "
                                 "La solicitud volvió a pendientes y puede revisarse otra vez."
                             )
                             st.rerun()
                         else:
                             st.warning(
                                 "La solicitud sigue bloqueada: existe una cuenta Auth "
-                                "o el estado cambió. Revisa la cuenta y sus accesos manualmente."
+                                "o su estado cambió. No se modificó la solicitud."
                             )
                     except Exception as error:
                         show_error(
