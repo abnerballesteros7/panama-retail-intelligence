@@ -40,6 +40,20 @@ def validate_product_payload(values: dict[str, Any]) -> dict[str, Any]:
     return normalized
 
 
+def latest_price_map(records: list[dict[str, Any]]) -> dict[tuple[int, int], Any]:
+    """Map (branch_id, product_id) to the newest price in descending history order."""
+    latest: dict[tuple[int, int], Any] = {}
+    for record in records:
+        key = (int(record["supermarket_id"]), int(record["product_id"]))
+        latest.setdefault(key, record.get("price"))
+    return latest
+
+
+def _format_price(value: Any) -> str:
+    amount = f"{float(value):,.4f}".rstrip("0").rstrip(".")
+    return f"$ {amount}"
+
+
 def _branch_label(branch: dict[str, Any]) -> str:
     return f"{branch.get('name') or 'Sucursal'} · #{branch['id']}"
 
@@ -157,6 +171,10 @@ def render_products_page(
     readable_ids = [
         branch_id for branch_id in branch_ids
         if _can(principal, "products.read", branch_id)
+    ]
+    price_readable_ids = [
+        branch_id for branch_id in branch_ids
+        if _can(principal, "prices.read", branch_id)
     ]
     creatable_branches = [
         branch for branch in selected_branches
@@ -290,6 +308,25 @@ def render_products_page(
         st.error("No se pudo cargar el catálogo de productos.")
         return
 
+    latest_prices: dict[tuple[int, int], Any] = {}
+    prices_loaded = True
+    if price_readable_ids:
+        try:
+            price_records = fetch_all_pages(
+                supabase.table("price_history")
+                .select("supermarket_id, product_id, price, recorded_at")
+                .in_("supermarket_id", price_readable_ids)
+                .order("recorded_at", desc=True),
+                page_size=1000,
+            )
+            latest_prices = latest_price_map(price_records)
+        except Exception:
+            prices_loaded = False
+            st.warning(
+                "El catálogo se cargó, pero no fue posible consultar los precios. "
+                "Revisa el módulo Precios."
+            )
+
     if not products:
         st.info("Todavía no hay productos registrados en las sucursales seleccionadas.")
         return
@@ -313,6 +350,15 @@ def render_products_page(
             if branch.get("id") is not None
         }
         for product in visible_products:
+            branch_id = int(product["supermarket_id"])
+            product_id = int(product["id"])
+            if branch_id not in price_readable_ids:
+                price_label = "Sin acceso"
+            elif not prices_loaded:
+                price_label = "No disponible"
+            else:
+                price = latest_prices.get((branch_id, product_id))
+                price_label = _format_price(price) if price is not None else "Sin precio"
             display_rows.append({
                 "Producto": product.get("name"),
                 "SKU": product.get("sku") or "—",
@@ -320,9 +366,10 @@ def render_products_page(
                 "Marca": product.get("brand") or "—",
                 "Categoría": product.get("category") or "—",
                 "Unidad": product.get("unit") or "—",
+                "Precio de venta (USD)": price_label,
                 "Sucursal": branch_names.get(
-                    int(product["supermarket_id"]),
-                    f"Sucursal {product['supermarket_id']}",
+                    branch_id,
+                    f"Sucursal {branch_id}",
                 ),
                 "Estado": "Activo" if product.get("is_active") else "Inactivo",
             })
