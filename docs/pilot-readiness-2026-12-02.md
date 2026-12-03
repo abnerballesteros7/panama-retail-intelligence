@@ -49,7 +49,7 @@ El Super Admin crea las cuentas de plataforma y las vincula a la organización/s
 Secuencia de roles:
 
 1. **Super Admin:** crea la organización y sucursales, invita al Owner y valida la autoridad global.
-2. **Owner:** confirma que solo ve su organización; gestiona su operación y sucursales según permisos. No invita ni administra cuentas de usuario.
+2. **Owner:** confirma que solo ve su organización; gestiona su operación y sucursales según permisos. Puede enviar solicitudes de acceso para colaboradores de su propia organización (Manager, Analyst o Employee), indicando la sucursal y el rol propuestos. No crea cuentas Auth, no envía invitaciones directamente ni asigna membresías o accesos; el Super Admin revisa la solicitud y, si la aprueba, ejecuta el alta y la invitación.
 3. **Manager:** prueba las acciones de gestión permitidas en las sucursales asignadas.
 4. **Analyst:** confirma acceso de lectura y ausencia de acciones de escritura.
 5. **Employee (si aplica):** confirma el alcance operativo mínimo asignado.
@@ -76,7 +76,8 @@ Los archivos deben ser exportaciones autorizadas del sistema fuente. Conservar e
 ### A. Acceso y aislamiento
 
 - Owner inicia sesión y ve la organización/sucursales correctas.
-- Owner no puede administrar cuentas de usuario.
+- Owner puede enviar una solicitud de acceso limitada a su propia organización y sucursal activa.
+- Owner no puede crear cuentas Auth, invitar directamente, crear membresías ni asignar accesos; esas acciones requieren revisión y aprobación del Super Admin.
 - Manager ve solo las sucursales asignadas y sus acciones permitidas.
 - Analyst puede consultar, pero no ejecutar escrituras.
 - Una cuenta de otra organización no puede leer ni modificar datos del piloto.
