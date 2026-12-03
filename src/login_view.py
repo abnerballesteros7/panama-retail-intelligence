@@ -13,49 +13,55 @@ def _obtener_url_pri():
     return str(url).strip().rstrip("/") + "/"
 
 
-def _capturar_tokens_autenticacion():
-    """
-    Captura los tokens que Supabase devuelve en el fragmento de la URL
-    después de aceptar una invitación o recuperar una contraseña.
-    """
-    st.iframe(
-        """
-        <script>
-        (() => {
-            try {
-                const parentWindow = window.parent;
-                const hash = parentWindow.location.hash || "";
-                if (!hash || !hash.includes("access_token=")) return;
+_AUTH_CALLBACK_COMPONENT = st.components.v2.component(
+    name="pri_auth_callback",
+    html="<span aria-hidden='true'></span>",
+    js="""
+    export default function(component) {
+        const { setTriggerValue } = component;
+        const hash = window.location.hash || "";
+        if (!hash.includes("access_token=")) return;
 
-                const tokens = new URLSearchParams(hash.substring(1));
-                const authType = tokens.get("type");
-                if (!["invite", "recovery"].includes(authType)) return;
+        try {
+            const params = new URLSearchParams(hash.slice(1));
+            const authType = params.get("type");
+            const accessToken = params.get("access_token");
+            const refreshToken = params.get("refresh_token");
 
-                const accessToken = tokens.get("access_token");
-                const refreshToken = tokens.get("refresh_token");
-                if (!accessToken || !refreshToken) return;
-
-                const target = new URL(parentWindow.location.href);
-                target.hash = "";
-                target.searchParams.set("pri_auth_access_token", accessToken);
-                target.searchParams.set("pri_auth_refresh_token", refreshToken);
-                target.searchParams.set("pri_auth_type", authType);
-
-                parentWindow.history.replaceState({}, "", target.toString());
-                parentWindow.location.reload();
-            } catch (error) {
-                console.error(
-                    "No se pudo procesar el retorno de autenticación PRI.",
-                    error
-                );
+            if (
+                !["invite", "recovery"].includes(authType) ||
+                !accessToken ||
+                !refreshToken
+            ) {
+                return;
             }
-        })();
-        </script>
-        """,
-        width=1,
-        height=1,
-        alt="Procesamiento de enlaces de invitación y recuperación de PRI"
+
+            // Remove the fragment before sending credentials to Python.
+            // Tokens travel through Streamlit's component channel, never URL query parameters.
+            const cleanUrl = window.location.pathname + window.location.search;
+            window.history.replaceState({}, document.title, cleanUrl);
+
+            setTriggerValue("tokens", {
+                access_token: accessToken,
+                refresh_token: refreshToken,
+                type: authType,
+            });
+        } catch (error) {
+            console.error("No se pudo procesar el retorno de autenticación PRI.");
+        }
+    }
+    """,
+)
+
+
+def _capturar_tokens_autenticacion():
+    """Capture Supabase callback tokens without putting them in the request URL."""
+    result = _AUTH_CALLBACK_COMPONENT(
+        on_tokens_change=lambda: None,
+        key="pri_auth_callback",
     )
+    tokens = getattr(result, "tokens", None)
+    return tokens if isinstance(tokens, dict) else None
 
 
 def _limpiar_estado_autenticacion():
@@ -73,7 +79,7 @@ def _limpiar_estado_autenticacion():
         st.session_state.pop(key, None)
 
 
-def _procesar_enlace_autenticacion():
+def _procesar_enlace_autenticacion(callback_tokens=None):
     supabase = get_supabase_client()
 
     if st.session_state.get("pri_auth_verified"):
@@ -92,11 +98,23 @@ def _procesar_enlace_autenticacion():
         st.session_state["pri_auth_type"] = "invite"
         return True
 
-    access_token = st.query_params.get("pri_auth_access_token")
-    refresh_token = st.query_params.get("pri_auth_refresh_token")
-    auth_type = st.query_params.get("pri_auth_type")
+    access_token = None
+    refresh_token = None
+    auth_type = None
 
-    # Compatibilidad con los parámetros usados por la versión anterior.
+    if isinstance(callback_tokens, dict):
+        access_token = callback_tokens.get("access_token")
+        refresh_token = callback_tokens.get("refresh_token")
+        auth_type = callback_tokens.get("type")
+
+    # Temporary compatibility for links issued by previous deployed versions.
+    # New callbacks never place access or refresh tokens in the URL.
+    if not access_token:
+        access_token = st.query_params.get("pri_auth_access_token")
+        refresh_token = st.query_params.get("pri_auth_refresh_token")
+        auth_type = st.query_params.get("pri_auth_type")
+
+    # Compatibility with the older invite parameter names.
     if not access_token:
         access_token = st.query_params.get("pri_invite_access_token")
         refresh_token = st.query_params.get("pri_invite_refresh_token")
@@ -346,7 +364,7 @@ def _mostrar_recuperacion_password():
 
 
 def show_login():
-    _capturar_tokens_autenticacion()
+    callback_tokens = _capturar_tokens_autenticacion()
 
     st.markdown(
         """
@@ -453,7 +471,7 @@ def show_login():
         unsafe_allow_html=True
     )
 
-    if _procesar_enlace_autenticacion():
+    if _procesar_enlace_autenticacion(callback_tokens):
         if st.session_state.get("pri_auth_verified"):
             _mostrar_configuracion_password()
         return
