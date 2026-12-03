@@ -272,6 +272,8 @@ def _render_kpis(
     product_rows: list[dict],
     inventory_rows: list[dict],
     import_rows: list[dict],
+    *,
+    role: str = "",
 ) -> None:
     revenue = sum(float(row.get("total_amount") or 0) for row in sales_rows)
     units = sum(float(row.get("quantity_sold") or 0) for row in sales_rows)
@@ -284,32 +286,72 @@ def _render_kpis(
     metrics = []
     if "sales.read" in permissions:
         metrics.extend([
-            ("INGRESOS DEL PERÍODO", _money(revenue), f"{len(sales_rows):,} registros"),
-            ("UNIDADES VENDIDAS", f"{units:,.0f}", "Unidades registradas"),
+            ("INGRESOS DEL PERÍODO", _money(revenue), f"{len(sales_rows):,} registros", "💰", "#35D0BC"),
+            ("UNIDADES VENDIDAS", f"{units:,.0f}", "Unidades registradas", "🛒", "#65A9FF"),
         ])
     if "products.read" in permissions:
-        metrics.append(("PRODUCTOS", f"{len(product_rows):,}", "Catálogo visible"))
+        metrics.append(("PRODUCTOS", f"{len(product_rows):,}", "Catálogo visible", "📦", "#B39BFF"))
     if "inventory.read" in permissions:
-        metrics.append(("ALERTAS DE STOCK", f"{low_stock:,}", "En o por debajo del mínimo"))
+        metrics.append(("ALERTAS DE STOCK", f"{low_stock:,}", "En o por debajo del mínimo", "⚠️", "#F2B75B"))
     if "imports.read" in permissions:
         pending = sum(row.get("status") in {"pending", "processing"} for row in import_rows)
-        metrics.append(("IMPORTACIONES", f"{len(import_rows):,}", f"{pending:,} pendientes"))
+        metrics.append(("IMPORTACIONES", f"{len(import_rows):,}", f"{pending:,} pendientes", "📥", "#62D6E8"))
 
     if not metrics:
         st.info("Tu rol todavía no tiene indicadores de consulta asignados.")
         return
 
-    columns = st.columns(min(4, len(metrics)), gap="medium")
-    for index, (label, value, detail) in enumerate(metrics):
-        with columns[index % len(columns)]:
-            with st.container(border=True):
-                st.caption(label)
-                st.subheader(value)
-                st.caption(detail)
-
+    section_titles = {
+        "owner": ("Resumen ejecutivo", "Indicadores clave de las sucursales dentro de tu alcance"),
+        "manager": ("Resumen operativo", "Indicadores de la operación de tus sucursales asignadas"),
+        "analyst": ("Resumen analítico", "Indicadores disponibles para explorar el rendimiento comercial"),
+        "employee": ("Resumen de operaciones", "Información operativa disponible para tu sucursal"),
+        "workspace": ("Resumen del espacio de trabajo", "Indicadores disponibles según tus permisos"),
+    }
+    section_title, section_description = section_titles.get(
+        role, section_titles["workspace"]
+    )
+    st.markdown(
+        f"""
+        <style>
+        .pri-dashboard-section {{ margin: .4rem 0 1rem; }}
+        .pri-dashboard-section h3 {{ margin: 0; color: #EDF5FA; font-size: 1.22rem; font-weight: 760; letter-spacing: -.025em; }}
+        .pri-dashboard-section p {{ margin: .25rem 0 0; color: #8CA2B7; font-size: .88rem; }}
+        .pri-dashboard-grid {{ display: grid; grid-template-columns: repeat(auto-fit,minmax(205px,1fr)); gap: 14px; margin: 1rem 0 1.4rem; }}
+        .pri-dashboard-card {{ position: relative; overflow: hidden; min-height: 142px; padding: 17px 18px; border: 1px solid #263C52; border-radius: 16px; background: linear-gradient(145deg,#14263A 0%,#0E1B2B 100%); box-shadow: 0 8px 24px rgba(0,0,0,.13); }}
+        .pri-dashboard-card:after {{ content: ''; position: absolute; width: 110px; height: 110px; border-radius: 50%; right: -42px; top: -48px; background: var(--glow); opacity: .10; pointer-events:none; }}
+        .pri-dashboard-card-top {{ position:relative; z-index:1; display:flex; align-items:center; gap:10px; color:#AFC1D1; font-size:.72rem; font-weight:800; letter-spacing:.075em; text-transform:uppercase; }}
+        .pri-dashboard-icon {{ display:grid; place-items:center; flex:0 0 36px; width:36px; height:36px; border-radius:11px; color:var(--glow); background:rgba(255,255,255,.07); font-size:1.2rem; }}
+        .pri-dashboard-value {{ position:relative; z-index:1; margin-top:15px; color:#F4F8FC; font-size:clamp(1.45rem,2.3vw,1.9rem); font-weight:820; letter-spacing:-.045em; line-height:1.1; overflow-wrap:anywhere; }}
+        .pri-dashboard-detail {{ position:relative; z-index:1; margin-top:6px; color:#8198AE; font-size:.78rem; }}
+        @media(max-width:640px){{ .pri-dashboard-grid{{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;}} .pri-dashboard-card{{padding:13px;min-height:132px;}} .pri-dashboard-card-top{{font-size:.62rem;}} }}
+        </style>
+        <div class="pri-dashboard-section">
+          <h3>{section_title}</h3>
+          <p>{section_description}</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    cards = []
+    for label, value, detail, icon, color in metrics:
+        cards.append(
+            f'<div class="pri-dashboard-card" style="--glow:{color}">'
+            f'<div class="pri-dashboard-card-top"><span class="pri-dashboard-icon">{icon}</span>{label}</div>'
+            f'<div class="pri-dashboard-value">{value}</div>'
+            f'<div class="pri-dashboard-detail">{detail}</div></div>'
+        )
+    st.markdown(
+        '<div class="pri-dashboard-grid">' + "".join(cards) + '</div>',
+        unsafe_allow_html=True,
+    )
 
 def _render_sales(sales_rows: list[dict]) -> None:
-    st.subheader("Rendimiento de ventas")
+    st.markdown(
+        '<div class="pri-owner-section"><h3>↗ Rendimiento de ventas</h3>'
+        '<p>Comportamiento de los ingresos durante el período seleccionado</p></div>',
+        unsafe_allow_html=True,
+    )
     if not sales_rows:
         st.info(
             "Todavía no hay ventas diarias cargadas para el alcance seleccionado. "
@@ -402,6 +444,106 @@ def _load_home_data(
     return data
 
 
+def _render_workspace_navigation(pages: list[str], *, key: str) -> str:
+    """Render a compact icon navigation without Streamlit's default radio dots."""
+    icons = {
+        "Inicio": "⌂",
+        "Ventas": "↗",
+        "Inventario": "▦",
+        "Productos": "◇",
+        "Importaciones": "⇧",
+        "Precios": "$",
+        "Reportes": "▤",
+        "Organización": "▣",
+        "Personal": "♙",
+        "Evidencia operativa": "◈",
+        "Inteligencia": "✧",
+        "PRI AI": "✳",
+    }
+    st.markdown(
+        """
+        <style>
+        [data-testid="stSidebar"] [data-testid="stRadio"] {
+            padding-top: .25rem;
+        }
+        [data-testid="stSidebar"] [data-testid="stRadio"] > label {
+            display: none;
+        }
+        [data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] {
+            gap: .32rem;
+        }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"] {
+            display: flex;
+            align-items: center;
+            width: 100%;
+            min-height: 42px;
+            box-sizing: border-box;
+            padding: .62rem .8rem;
+            margin: 0;
+            border: 1px solid transparent;
+            border-radius: 10px;
+            background: transparent;
+            color: #AFC1D1;
+            transition: background .16s ease, border-color .16s ease, color .16s ease;
+            cursor: pointer;
+        }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"] > div:first-of-type {
+            display: none !important;
+        }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]::before {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 1.35rem;
+            margin-right: .7rem;
+            color: #79A99F;
+            font-size: 1rem;
+            font-weight: 700;
+        }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:nth-of-type(1)::before { content: "⌂"; }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:nth-of-type(2)::before { content: "↗"; }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:nth-of-type(3)::before { content: "▦"; }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:nth-of-type(4)::before { content: "◇"; }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:nth-of-type(5)::before { content: "⇧"; }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:nth-of-type(6)::before { content: "$"; }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:nth-of-type(7)::before { content: "▤"; }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:nth-of-type(8)::before { content: "▣"; }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:nth-of-type(9)::before { content: "♙"; }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:nth-of-type(10)::before { content: "◈"; }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:nth-of-type(11)::before { content: "✧"; }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:nth-of-type(12)::before { content: "✳"; }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"] p {
+            color: inherit;
+            font-size: .91rem;
+            font-weight: 560;
+            margin: 0;
+        }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:hover {
+            background: rgba(85,197,180,.08);
+            color: #EAF7F5;
+        }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:has(input:checked) {
+            background: rgba(85,197,180,.13);
+            border-color: rgba(85,197,180,.28);
+            color: #65D8C6;
+            box-shadow: inset 3px 0 0 #55C5B4;
+        }
+        [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:has(input:checked) p {
+            color: #65D8C6;
+            font-weight: 740;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+    return st.sidebar.radio(
+        "Navegación",
+        pages,
+        key=key,
+        label_visibility="collapsed",
+    )
+
+
 def show_workspace(role: str) -> None:
     """Render the authenticated, permission-aware customer workspace."""
     role = str(role or "").strip().lower()
@@ -451,10 +593,9 @@ def show_workspace(role: str) -> None:
             "Tu cuenta está activa, pero todavía no tiene sucursales activas "
             "visibles para la operación. Contacta al Super Admin."
         )
-        page = st.sidebar.radio(
-            "Navegación", ["Inicio", "PRI AI"],
+        page = _render_workspace_navigation(
+            ["Inicio", "PRI AI"],
             key=f"pri_workspace_nav_{role}_empty",
-            label_visibility="collapsed",
         )
         if page == "PRI AI":
             from src.pri_ai import mostrar_pri_ai
@@ -491,11 +632,9 @@ def show_workspace(role: str) -> None:
         _permissions_for_organizations(principal, selected_organization_ids),
     )
 
-    page = st.sidebar.radio(
-        "Navegación",
+    page = _render_workspace_navigation(
         pages,
         key=f"pri_workspace_navigation_{role}",
-        label_visibility="collapsed",
     )
 
     _render_header(workspace_role, organization_names)
@@ -563,6 +702,7 @@ def show_workspace(role: str) -> None:
         _render_kpis(
             branch_ids, permissions, sales_rows, product_rows,
             inventory_rows, import_rows,
+            role=role,
         )
         st.divider()
         if "sales.read" in permissions:
