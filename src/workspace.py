@@ -272,6 +272,8 @@ def _render_kpis(
     product_rows: list[dict],
     inventory_rows: list[dict],
     import_rows: list[dict],
+    *,
+    role: str = "",
 ) -> None:
     revenue = sum(float(row.get("total_amount") or 0) for row in sales_rows)
     units = sum(float(row.get("quantity_sold") or 0) for row in sales_rows)
@@ -284,23 +286,57 @@ def _render_kpis(
     metrics = []
     if "sales.read" in permissions:
         metrics.extend([
-            ("INGRESOS DEL PERÍODO", _money(revenue), f"{len(sales_rows):,} registros"),
-            ("UNIDADES VENDIDAS", f"{units:,.0f}", "Unidades registradas"),
+            ("INGRESOS DEL PERÍODO", _money(revenue), f"{len(sales_rows):,} registros", "payments", "#35D0BC"),
+            ("UNIDADES VENDIDAS", f"{units:,.0f}", "Unidades registradas", "shopping_cart", "#65A9FF"),
         ])
     if "products.read" in permissions:
-        metrics.append(("PRODUCTOS", f"{len(product_rows):,}", "Catálogo visible"))
+        metrics.append(("PRODUCTOS", f"{len(product_rows):,}", "Catálogo visible", "inventory_2", "#B39BFF"))
     if "inventory.read" in permissions:
-        metrics.append(("ALERTAS DE STOCK", f"{low_stock:,}", "En o por debajo del mínimo"))
+        metrics.append(("ALERTAS DE STOCK", f"{low_stock:,}", "En o por debajo del mínimo", "warning", "#F2B75B"))
     if "imports.read" in permissions:
         pending = sum(row.get("status") in {"pending", "processing"} for row in import_rows)
-        metrics.append(("IMPORTACIONES", f"{len(import_rows):,}", f"{pending:,} pendientes"))
+        metrics.append(("IMPORTACIONES", f"{len(import_rows):,}", f"{pending:,} pendientes", "cloud_upload", "#62D6E8"))
 
     if not metrics:
         st.info("Tu rol todavía no tiene indicadores de consulta asignados.")
         return
 
+    if role == "owner":
+        st.markdown(
+            """
+            <style>
+            .pri-owner-section { margin: .4rem 0 1rem; }
+            .pri-owner-section h3 { margin: 0; color: #EDF5FA; font-size: 1.22rem; font-weight: 760; letter-spacing: -.025em; }
+            .pri-owner-section p { margin: .25rem 0 0; color: #8CA2B7; font-size: .88rem; }
+            .pri-owner-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(205px,1fr)); gap: 14px; margin: 1rem 0 1.4rem; }
+            .pri-owner-card { position: relative; overflow: hidden; min-height: 142px; padding: 17px 18px; border: 1px solid #263C52; border-radius: 16px; background: linear-gradient(145deg,#14263A 0%,#0E1B2B 100%); box-shadow: 0 8px 24px rgba(0,0,0,.13); }
+            .pri-owner-card:after { content: ''; position: absolute; width: 110px; height: 110px; border-radius: 50%; right: -42px; top: -48px; background: var(--glow); opacity: .10; }
+            .pri-owner-card-top { display:flex; align-items:center; gap:10px; color:#AFC1D1; font-size:.72rem; font-weight:800; letter-spacing:.075em; text-transform:uppercase; }
+            .pri-owner-icon { display:grid; place-items:center; width:36px; height:36px; border-radius:11px; color:var(--glow); background:rgba(255,255,255,.07); font-size:1.2rem; }
+            .pri-owner-value { margin-top:15px; color:#F4F8FC; font-size:clamp(1.45rem,2.3vw,1.9rem); font-weight:820; letter-spacing:-.045em; line-height:1.1; }
+            .pri-owner-detail { margin-top:6px; color:#8198AE; font-size:.78rem; }
+            @media(max-width:640px){ .pri-owner-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;} .pri-owner-card{padding:13px;min-height:132px;} .pri-owner-card-top{font-size:.62rem;} }
+            </style>
+            <div class="pri-owner-section">
+              <h3>Resumen ejecutivo</h3>
+              <p>Indicadores clave de las sucursales dentro de tu alcance</p>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        cards = []
+        for label, value, detail, icon, color in metrics:
+            cards.append(
+                f'<div class="pri-owner-card" style="--glow:{color}">'
+                f'<div class="pri-owner-card-top"><span class="pri-owner-icon">{icon}</span>{label}</div>'
+                f'<div class="pri-owner-value">{value}</div>'
+                f'<div class="pri-owner-detail">{detail}</div></div>'
+            )
+        st.markdown('<div class="pri-owner-grid">' + "".join(cards) + '</div>', unsafe_allow_html=True)
+        return
+
     columns = st.columns(min(4, len(metrics)), gap="medium")
-    for index, (label, value, detail) in enumerate(metrics):
+    for index, (label, value, detail, _icon, _color) in enumerate(metrics):
         with columns[index % len(columns)]:
             with st.container(border=True):
                 st.caption(label)
@@ -309,7 +345,11 @@ def _render_kpis(
 
 
 def _render_sales(sales_rows: list[dict]) -> None:
-    st.subheader("Rendimiento de ventas")
+    st.markdown(
+        '<div class="pri-owner-section"><h3>↗ Rendimiento de ventas</h3>'
+        '<p>Comportamiento de los ingresos durante el período seleccionado</p></div>',
+        unsafe_allow_html=True,
+    )
     if not sales_rows:
         st.info(
             "Todavía no hay ventas diarias cargadas para el alcance seleccionado. "
@@ -563,6 +603,7 @@ def show_workspace(role: str) -> None:
         _render_kpis(
             branch_ids, permissions, sales_rows, product_rows,
             inventory_rows, import_rows,
+            role=role,
         )
         st.divider()
         if "sales.read" in permissions:
