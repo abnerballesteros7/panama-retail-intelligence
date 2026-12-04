@@ -65,8 +65,16 @@ SELECT ok(
       'private.pri_import_row_hmac(bigint,text,jsonb)','EXECUTE')
   AND NOT has_function_privilege('anon',
       'private.pri_import_row_hmac(bigint,text,jsonb)','EXECUTE')
-  AND NOT has_table_privilege('authenticated','vault.secrets','SELECT')
-  AND NOT has_table_privilege('authenticated','vault.decrypted_secrets','SELECT'),
+  AND NOT has_table_privilege(
+      'authenticated',
+      (SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+       WHERE n.nspname='vault' AND c.relname='secrets'),
+      'SELECT')
+  AND NOT has_table_privilege(
+      'authenticated',
+      (SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+       WHERE n.nspname='vault' AND c.relname='decrypted_secrets'),
+      'SELECT'),
   'La clave Vault y la función HMAC no son accesibles para clientes'
 );
 
