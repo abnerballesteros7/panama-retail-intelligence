@@ -49,3 +49,5 @@ COPY tests/database/38_intelligence_evaluation_artifact_write_rpc.sql /tests/38_
 COPY tests/database/39_csv_import_partial_status.sql /tests/39_csv_import_partial_status.sql
 COPY tests/database/40_csv_import_row_ledger.sql /tests/40_csv_import_row_ledger.sql
 COPY tests/database/41_product_import_row_provenance.sql /tests/41_product_import_row_provenance.sql
+COPY migrations/20261204110000_atomic_inventory_import_row_ledger.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzz-atomic-inventory-import-row-ledger.sql
+COPY tests/database/42_inventory_import_row_provenance.sql /tests/42_inventory_import_row_provenance.sql
