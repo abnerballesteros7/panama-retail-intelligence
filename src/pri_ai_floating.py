@@ -160,7 +160,10 @@ def mostrar_asistente_flotante(
         return
 
     owner_key = "pri_floating_assistant_owner"
-    if st.session_state.get(owner_key) != user_id:
+    previous_user_id = st.session_state.get(owner_key)
+    if previous_user_id != user_id:
+        if previous_user_id:
+            st.session_state.pop(_history_state_key(str(previous_user_id)), None)
         st.session_state[owner_key] = user_id
         st.session_state["pri_floating_assistant_open"] = False
         st.session_state[_history_state_key(user_id)] = []
