@@ -245,6 +245,7 @@ class ImportValidationTests(unittest.TestCase):
         ]
         validation_errors = [{
             "row": 0,
+            "source_rows": [4, 5, 6],
             "rows_failed": 3,
             "error": "Se bloqueó el ticket completo.",
         }]
