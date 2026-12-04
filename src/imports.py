@@ -1230,14 +1230,27 @@ def _execute_import(
                          "Revisa la conexión, los permisos y vuelve a intentarlo.",
             }]
         )[:100]
-        recovery_failed = max(0, len(valid) - processed) + _failed_row_count(validation_errors)
-        if processed == 0 and recovery_failed == 0:
+        unresolved = any(
+            isinstance(item, dict) and item.get("outcome_unknown")
+            for item in write_errors
+        )
+        known_write_errors = [
+            item for item in write_errors
+            if not (isinstance(item, dict) and item.get("outcome_unknown"))
+        ]
+        recovery_failed = _failed_row_count(validation_errors + known_write_errors)
+        recovery_status = (
+            "processing" if unresolved
+            else _import_status(processed, recovery_failed)
+        )
+        if not unresolved and processed == 0 and recovery_failed == 0:
             recovery_failed = 1
+            recovery_status = "failed"
         try:
             (
                 supabase.table("csv_imports")
                 .update({
-                    "status": _import_status(processed, recovery_failed),
+                    "status": recovery_status,
                     "rows_processed": processed,
                     "rows_failed": recovery_failed,
                     "error_details": failure_details,
