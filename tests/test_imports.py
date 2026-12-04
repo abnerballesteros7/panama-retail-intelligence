@@ -173,6 +173,34 @@ class ImportValidationTests(unittest.TestCase):
         self.assertEqual(update_call.args[0]["rows_processed"], 0)
         supabase.table.return_value.update.return_value.eq.return_value.eq.return_value.execute.assert_called_once()
 
+    @patch("src.imports._load_products", side_effect=OSError("database unavailable"))
+    @patch("src.imports._supports_file_hash", return_value=False)
+    def test_interrupted_import_counts_all_rows_in_rejected_ticket(
+        self, supports_hash, load_products
+    ):
+        supabase = Mock()
+        supabase.table.return_value.insert.return_value.select.return_value.single.return_value.execute.return_value = SimpleNamespace(
+            data={"id": 78}
+        )
+        valid = [
+            {"row_number": 2, "values": {"sku": "A-1"}},
+            {"row_number": 3, "values": {"sku": "B-1"}},
+        ]
+        validation_errors = [{
+            "row": 0,
+            "rows_failed": 3,
+            "error": "Se bloqueó el ticket completo.",
+        }]
+        with self.assertRaisesRegex(RuntimeError, "No se pudo completar"):
+            _execute_import(
+                supabase, {"user_id": "test-user"}, 11, "tickets.csv",
+                "individual_sales", valid, validation_errors,
+            )
+        audit = supabase.table.return_value.update.call_args.args[0]
+        self.assertEqual(audit["status"], "failed")
+        self.assertEqual(audit["rows_processed"], 0)
+        self.assertEqual(audit["rows_failed"], 5)
+
     def test_validates_individual_sale_line_and_default_discount(self):
         result = validate_import_row("individual_sales", {
             "external_id": "T-100",
