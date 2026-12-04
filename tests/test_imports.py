@@ -14,6 +14,7 @@ from src.imports import (
     _write_daily_sales_with_provenance,
     _write_products_with_provenance,
     _write_inventory_with_provenance,
+    _write_prices_with_provenance,
     _supports_daily_sales_provenance,
     _duplicate_import_result,
     normalize_headers,
@@ -316,6 +317,51 @@ class InventoryRowProvenanceTests(unittest.TestCase):
             _write_records(
                 Mock(), "inventory", 11,
                 [{"row_number": 2, "values": {"sku": "A-1", "stock_quantity": "1", "minimum_stock": "0"}}],
+                {"a-1": 101}, import_id=None,
+            )
+
+
+class PriceRowProvenanceTests(unittest.TestCase):
+    def test_price_writer_appends_observation_through_atomic_rpc(self):
+        supabase = Mock()
+        supabase.rpc.return_value.execute.return_value = SimpleNamespace(
+            data={"accepted": True, "duplicate": True, "target_record_id": 901}
+        )
+        records = [{
+            "row_number": 12,
+            "values": {"sku": "A-1", "price": "2.50", "source": "ERP export"},
+        }]
+        processed, errors = _write_prices_with_provenance(
+            supabase, 72, 11, records, {"a-1": 101}
+        )
+        self.assertEqual(processed, 1)
+        self.assertEqual(errors, [])
+        name, args = supabase.rpc.call_args.args
+        self.assertEqual(name, "pri_import_price_with_provenance")
+        self.assertEqual(args["p_import_id"], 72)
+        self.assertEqual(args["p_supermarket_id"], 11)
+        self.assertEqual(args["p_product_id"], 101)
+        self.assertEqual(args["p_price"], "2.50")
+        self.assertEqual(args["p_source"], "ERP export")
+        self.assertEqual(args["p_source_row_number"], 12)
+        supabase.table.assert_not_called()
+
+    def test_price_missing_sku_is_not_sent_to_rpc(self):
+        supabase = Mock()
+        processed, errors = _write_prices_with_provenance(
+            supabase, 72, 11,
+            [{"row_number": 2, "values": {"sku": "MISSING", "price": "2.50"}}],
+            {},
+        )
+        self.assertEqual(processed, 0)
+        self.assertEqual(errors[0]["row"], 2)
+        supabase.rpc.assert_not_called()
+
+    def test_price_writer_requires_import_id(self):
+        with self.assertRaisesRegex(ValueError, "identificador de procedencia"):
+            _write_records(
+                Mock(), "prices", 11,
+                [{"row_number": 2, "values": {"sku": "A-1", "price": "2.50", "source": "csv"}}],
                 {"a-1": 101}, import_id=None,
             )
 
