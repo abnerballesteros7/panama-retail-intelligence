@@ -1151,6 +1151,112 @@ def _record_import_row_outcomes(
     return len(payload)
 
 
+def _reconcile_import_ledger(
+    supabase, import_id: int, branch_id: int, import_type: str,
+    expected_source_rows: list[int],
+) -> dict[str, int]:
+    """Derive final import counters from durable row provenance, never memory.
+
+    A missing, pending, processing, malformed, or mismatched ledger row remains
+    unresolved. It is not counted as committed or rejected and keeps the parent
+    import in processing so a retry cannot mistake uncertainty for rollback.
+    """
+    expected = {int(number) for number in expected_source_rows}
+    target_tables = {
+        "products": "products",
+        "daily_sales": "daily_sales",
+        "inventory": "inventory",
+        "prices": "price_history",
+        "individual_sales": "sales",
+    }
+    expected_target = target_tables.get(import_type)
+    if expected_target is None:
+        raise ValueError("Tipo de importación sin destino de ledger reconocido.")
+
+    rows: list[dict] = []
+    page_size = 1000
+    offset = 0
+    while True:
+        response = (
+            supabase.table("csv_import_rows")
+            .select("source_row_number,status,target_table,target_record_id")
+            .eq("import_id", int(import_id))
+            .eq("supermarket_id", int(branch_id))
+            .order("source_row_number")
+            .range(offset, offset + page_size - 1)
+            .execute()
+        )
+        page = getattr(response, "data", None)
+        if not isinstance(page, list):
+            raise RuntimeError("No se pudo reconciliar el ledger de importación.")
+        rows.extend(page)
+        if len(page) < page_size:
+            break
+        offset += page_size
+
+    by_number: dict[int, dict] = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            raise RuntimeError("El ledger devolvió una fila no válida.")
+        number = row.get("source_row_number")
+        if isinstance(number, bool) or not isinstance(number, int) or number in by_number:
+            raise RuntimeError("El ledger contiene números de fila duplicados o inválidos.")
+        by_number[number] = row
+
+    committed = rejected = unknown = unresolved = 0
+    for number in expected:
+        row = by_number.get(number)
+        if row is None:
+            unresolved += 1
+            continue
+        status = row.get("status")
+        if status == "committed":
+            target_id = row.get("target_record_id")
+            if (
+                row.get("target_table") == expected_target
+                and isinstance(target_id, int)
+                and not isinstance(target_id, bool)
+                and target_id > 0
+            ):
+                committed += 1
+            else:
+                unresolved += 1
+        elif status == "rejected":
+            rejected += 1
+        elif status == "unknown":
+            unknown += 1
+        else:
+            unresolved += 1
+
+    # Unexpected provenance must not silently disappear from the reconciliation.
+    unresolved += len(set(by_number) - expected)
+    return {
+        "committed": committed,
+        "rejected": rejected,
+        "unknown": unknown,
+        "unresolved": unresolved,
+    }
+
+
+def _expected_import_source_rows(valid: list[dict], errors: list[dict]) -> list[int]:
+    """Collect every CSV source row represented by validation or write inputs."""
+    numbers: set[int] = set()
+    for record in valid:
+        value = record.get("row_number") if isinstance(record, dict) else None
+        if isinstance(value, int) and not isinstance(value, bool) and 2 <= value <= MAX_ROWS + 1:
+            numbers.add(value)
+    for item in errors:
+        if not isinstance(item, dict):
+            continue
+        values = item.get("source_rows")
+        if not isinstance(values, list):
+            values = [item.get("row")]
+        for value in values:
+            if isinstance(value, int) and not isinstance(value, bool) and 2 <= value <= MAX_ROWS + 1:
+                numbers.add(value)
+    return sorted(numbers)
+
+
 def _failed_row_count(errors: list[dict]) -> int:
     """Count rejected CSV rows, including every line of a rejected ticket."""
     return sum(
@@ -1269,15 +1375,15 @@ def _execute_import(
         except Exception:
             outcome_recording_failed = True
             raise
-        unresolved = outcome_recording_failed or any(
-            isinstance(item, dict) and item.get("outcome_unknown")
-            for item in write_errors
+        reconciliation = _reconcile_import_ledger(
+            supabase, int(import_id), branch_id, import_type,
+            _expected_import_source_rows(valid, validation_errors),
         )
-        known_write_errors = [
-            item for item in write_errors
-            if not (isinstance(item, dict) and item.get("outcome_unknown"))
-        ]
-        failed = _failed_row_count(validation_errors + known_write_errors)
+        # The ledger is authoritative: RPC response loss and Python counters
+        # cannot turn an unconfirmed row into a committed or rejected result.
+        processed = reconciliation["committed"]
+        failed = reconciliation["rejected"]
+        unresolved = reconciliation["unknown"] > 0 or reconciliation["unresolved"] > 0
         status = "processing" if unresolved else _import_status(processed, failed)
         (
             supabase.table("csv_imports")
@@ -1304,29 +1410,28 @@ def _execute_import(
                          "Revisa la conexión, los permisos y vuelve a intentarlo.",
             }]
         )[:100]
-        unresolved = outcome_recording_failed or any(
-            isinstance(item, dict) and item.get("outcome_unknown")
-            for item in write_errors
-        )
-        known_write_errors = [
-            item for item in write_errors
-            if not (isinstance(item, dict) and item.get("outcome_unknown"))
-        ]
-        if unresolved:
-            # Count only known failures; unknown RPC outcomes stay unresolved.
-            recovery_failed = _failed_row_count(validation_errors + known_write_errors)
-            recovery_status = "processing"
-        else:
-            # If orchestration failed before row writers returned, every valid
-            # row not confirmed processed remains a known failed attempt.
-            recovery_failed = (
-                max(0, len(valid) - processed)
-                + _failed_row_count(validation_errors)
+        # Re-read committed/rejected/unknown outcomes after any exception. A
+        # timeout can happen after PostgreSQL committed, so in-memory counters
+        # and the exception itself are not evidence of rollback.
+        try:
+            reconciliation = _reconcile_import_ledger(
+                supabase, int(import_id), branch_id, import_type,
+                _expected_import_source_rows(valid, validation_errors),
             )
-            recovery_status = _import_status(processed, recovery_failed)
-        if not unresolved and processed == 0 and recovery_failed == 0:
-            recovery_failed = 1
-            recovery_status = "failed"
+            processed = reconciliation["committed"]
+            recovery_failed = reconciliation["rejected"]
+            unresolved = (
+                reconciliation["unknown"] > 0
+                or reconciliation["unresolved"] > 0
+            )
+            recovery_status = (
+                "processing" if unresolved
+                else _import_status(processed, recovery_failed)
+            )
+        except Exception:
+            # If the ledger cannot be read, preserve uncertainty explicitly.
+            recovery_failed = 0
+            recovery_status = "processing"
         try:
             (
                 supabase.table("csv_imports")
