@@ -56,6 +56,23 @@ class FloatingAssistantSessionTests(unittest.TestCase):
         self.assertIn("existencias, rotación", reply)
         self.assertIn("no consulté datos reales", reply)
 
+    def test_demo_reply_classifies_permission_questions_before_inventory(self):
+        reply = _demo_reply(
+            "¿Puedes modificar precios, registrar ventas, cambiar inventarios o crear usuarios?"
+        )
+        self.assertIn("consultas autorizadas de solo lectura", reply)
+        self.assertIn("No modifica precios ni inventarios", reply)
+        self.assertIn("no crea usuarios", reply)
+        self.assertNotIn("revisaría existencias, rotación", reply)
+
+    def test_demo_reply_explains_capabilities_and_limitations(self):
+        reply = _demo_reply(
+            "¿Qué puedes hacer como asistente inteligente y cuáles son tus limitaciones?"
+        )
+        self.assertIn("analizar ventas, inventario, productos y sucursales", reply)
+        self.assertIn("Mi acceso es de solo lectura", reply)
+        self.assertIn("no administro usuarios", reply)
+
     def test_demo_reply_is_deterministic(self):
         prompt = "¿Qué puedes hacer?"
         self.assertEqual(_demo_reply(prompt), _demo_reply(prompt))
