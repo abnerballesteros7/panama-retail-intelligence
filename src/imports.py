@@ -817,34 +817,94 @@ def _history(supabase, branch_id: int) -> list[dict]:
     return data
 
 
-def _supports_daily_sales_provenance(supabase) -> bool:
-    """Fail closed until the provenance migration is installed."""
+def _supports_import_provenance(supabase, import_type: str) -> bool:
+    """Fail closed unless the row ledger and the selected public RPC are ready.
+
+    The RPC probe deliberately supplies NULL arguments. Each writer validates
+    its payload before any database write, so SQLSTATE 22023 proves that the
+    public PostgREST endpoint and its private implementation are reachable.
+    """
+    rpc_contracts = {
+        "products": (
+            "pri_import_product_with_provenance",
+            {
+                "p_import_id": None, "p_supermarket_id": None,
+                "p_source_row_number": None, "p_name": None,
+                "p_sku": None, "p_barcode": None, "p_brand": None,
+                "p_category": None, "p_unit": None,
+            },
+        ),
+        "daily_sales": (
+            "pri_import_daily_sales_observation",
+            {
+                "p_import_id": None, "p_supermarket_id": None,
+                "p_product_id": None, "p_sale_date": None,
+                "p_quantity_sold": None, "p_total_amount": None,
+                "p_source_row_number": None,
+            },
+        ),
+        "inventory": (
+            "pri_import_inventory_snapshot",
+            {
+                "p_import_id": None, "p_supermarket_id": None,
+                "p_product_id": None, "p_stock_quantity": None,
+                "p_minimum_stock": None, "p_source_row_number": None,
+            },
+        ),
+        "prices": (
+            "pri_import_price_with_provenance",
+            {
+                "p_import_id": None, "p_supermarket_id": None,
+                "p_product_id": None, "p_price": None,
+                "p_source": None, "p_source_row_number": None,
+            },
+        ),
+        "individual_sales": (
+            "pri_import_sale_with_provenance",
+            {
+                "p_import_id": None, "p_supermarket_id": None,
+                "p_external_id": None, "p_sold_at": None,
+                "p_source": None, "p_items": None,
+            },
+        ),
+    }
+    contract = rpc_contracts.get(import_type)
+    if contract is None:
+        return False
+
     try:
         (
-            supabase.table("daily_sales_import_observations")
+            supabase.table("csv_import_rows")
             .select("id")
             .limit(1)
             .execute()
         )
-        (
-            supabase.table("csv_imports")
-            .select("coverage_start, coverage_end")
-            .limit(1)
-            .execute()
-        )
-        return True
+        if import_type == "daily_sales":
+            (
+                supabase.table("daily_sales_import_observations")
+                .select("id")
+                .limit(1)
+                .execute()
+            )
+            (
+                supabase.table("csv_imports")
+                .select("coverage_start, coverage_end")
+                .limit(1)
+                .execute()
+            )
+
+        rpc_name, arguments = contract
+        supabase.rpc(rpc_name, arguments).execute()
     except Exception as error:
-        message = str(error).lower()
-        missing_schema = any(token in message for token in (
-            "daily_sales_import_observations",
-            "coverage_start",
-            "coverage_end",
-        )) and any(token in message for token in (
-            "does not exist", "42p01", "42703", "schema cache", "not found",
-        ))
-        if missing_schema:
-            return False
-        raise RuntimeError("No se pudo verificar la trazabilidad de ventas diarias.") from error
+        # The private writer rejects NULL payloads before touching any table.
+        # Any other error (missing function/table, stale schema cache, denied
+        # schema usage, or transient API failure) means the import must stay off.
+        if str(getattr(error, "code", "")) == "22023" or "22023" in str(error):
+            return True
+        return False
+
+    # A successful NULL-payload call would violate the writer contract.
+    return False
 
 
 def _supports_file_hash(supabase) -> bool:
@@ -1137,23 +1197,20 @@ def render_imports_page(supabase, principal: dict,
             )
             if uploaded is not None:
                 try:
+                    provenance_ready = _supports_import_provenance(supabase, selected_type)
+                    if not provenance_ready:
+                        st.warning(
+                            "Importación bloqueada: PRI no pudo confirmar que el ledger de filas "
+                            "y el RPC atómico estén disponibles para este tipo de archivo. "
+                            "Verifica las migraciones de procedencia y la caché de API de Supabase. "
+                            "No se procesará ninguna fila."
+                        )
                     frame = parse_csv_bytes(uploaded.getvalue())
                     valid, validation_errors = validate_dataframe(selected_type, frame)
                     coverage_start = None
                     coverage_end = None
-                    coverage_valid = True
+                    coverage_valid = provenance_ready
                     if selected_type == "daily_sales":
-                        try:
-                            provenance_supported = _supports_daily_sales_provenance(supabase)
-                        except RuntimeError:
-                            provenance_supported = False
-                        if not provenance_supported:
-                            coverage_valid = False
-                            st.warning(
-                                "La importación de ventas diarias está temporalmente bloqueada "
-                                "hasta aplicar la migración de trazabilidad de PRI. "
-                                "No se guardarán ventas sin su evidencia de procedencia."
-                            )
                         coverage_range = st.date_input(
                             "Período completo que cubre el archivo (incluye días sin ventas)",
                             value=(date.today(), date.today()),
