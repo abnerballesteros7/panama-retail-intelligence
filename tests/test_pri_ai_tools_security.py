@@ -462,12 +462,68 @@ class PriAIToolsSecurityTests(unittest.TestCase):
         self.assertIn("get_sales_summary", names)
         self.assertIn("get_consolidated_sales_analysis", names)
 
+    def test_sales_anomaly_tool_requires_exact_branch_permission(self):
+        with self.assertRaises(tools.AuthorizationError):
+            self.run_tool(
+                FakeSupabase(),
+                "get_sales_anomalies",
+                {
+                    "branch_id": 11,
+                    "start_date": "2026-11-01",
+                    "end_date": "2026-11-30",
+                },
+                principal(sales_read=False),
+            )
+
+    def test_sales_anomaly_tool_detects_drop_from_observed_history(self):
+        from datetime import date, timedelta
+
+        rows = [
+            {
+                "sale_date": (date(2026, 11, 1) + timedelta(days=index)).isoformat(),
+                "quantity_sold": 10 if index < 9 else 2,
+            }
+            for index in range(10)
+        ]
+        supabase = FakeSupabase(rows)
+        result = self.run_tool(
+            supabase,
+            "get_sales_anomalies",
+            {
+                "branch_id": 11,
+                "start_date": "2026-11-01",
+                "end_date": "2026-11-30",
+            },
+            principal(sales_read=True),
+        )
+
+        summary = result["result"]
+        self.assertTrue(summary["read_only"])
+        self.assertEqual(summary["source"], "daily_sales")
+        self.assertEqual(summary["observed_days_count"], 10)
+        self.assertEqual(len(summary["anomalies"]), 1)
+        self.assertEqual(summary["anomalies"][0]["type"], "drop")
+        self.assertEqual(summary["anomalies"][0]["date"], "2026-11-10")
+        self.assertEqual(summary["anomalies"][0]["relative_change_percent"], -80.0)
+
+    def test_sales_anomaly_tool_is_offered_only_with_sales_permission(self):
+        denied = tools.get_tool_definitions(principal(sales_read=False))
+        allowed = tools.get_tool_definitions(principal(sales_read=True))
+        self.assertNotIn(
+            "get_sales_anomalies",
+            {item["function"]["name"] for item in denied},
+        )
+        self.assertIn(
+            "get_sales_anomalies",
+            {item["function"]["name"] for item in allowed},
+        )
+
     def test_engine_has_no_write_tools_or_arbitrary_sql(self):
         status = tools.get_tools_engine_status()
         self.assertEqual(status["database_write_tools"], 0)
         self.assertFalse(status["arbitrary_sql_enabled"])
-        self.assertEqual(status["registered_tool_count"], 10)
-        self.assertEqual(status["database_read_tools"], 4)
+        self.assertEqual(status["registered_tool_count"], 11)
+        self.assertEqual(status["database_read_tools"], 5)
 
 
 if __name__ == "__main__":
