@@ -38,8 +38,8 @@ class FakeQuery:
         self.filters.append(("lte", column, value))
         return self
 
-    def order(self, column, **kwargs):
-        self.filters.append(("order", column, kwargs))
+    def order(self, column):
+        self.filters.append(("order", column))
         return self
 
     def limit(self, value):
@@ -56,13 +56,6 @@ class FakeQuery:
 
     def execute(self):
         rows = list(self.rows)
-        for item in self.filters:
-            if item[0] == "eq":
-                rows = [row for row in rows if row.get(item[1]) == item[2]]
-            elif item[0] == "gte":
-                rows = [row for row in rows if str(row.get(item[1], "")) >= item[2]]
-            elif item[0] == "lte":
-                rows = [row for row in rows if str(row.get(item[1], "")) <= item[2]]
         if self.end is not None:
             rows = rows[self.start:self.end + 1]
         return FakeResponse(rows)
