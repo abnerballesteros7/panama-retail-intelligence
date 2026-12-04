@@ -28,7 +28,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
   const stop=document.getElementById("stop");
   const status=document.getElementById("status");
   let recognition=null, lastText="", lastResponse="";
-  let sequence=0, speaking=false;
+  let sequence=0, speaking=false, discardRecognition=false;
   function send(action, extra){
     sequence+=1;
     const value=Object.assign({action:action,event_id:Date.now().toString()+"-"+sequence},extra||{});
@@ -53,7 +53,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
     recognition.continuous=false;
     recognition.interimResults=true;
     recognition.maxAlternatives=1;
-    lastText="";
+    lastText=""; discardRecognition=false;
     listen.disabled=true; status.textContent="Escuchando…";
     recognition.onresult=function(event){
       let finalText="";
@@ -69,8 +69,9 @@ button:disabled{opacity:.45;cursor:not-allowed}
     };
     recognition.onend=function(){
       listen.disabled=false;
-      if(lastText){status.textContent="Dictado listo; pasando el texto a PRI…";send("transcript",{transcript:lastText});}
-      else if(status.textContent==="Escuchando…") status.textContent="No se detectó voz. Inténtalo otra vez.";
+      if(lastText&&!discardRecognition){status.textContent="Dictado listo; pasando el texto a PRI…";send("transcript",{transcript:lastText});}
+      else if(!discardRecognition&&status.textContent==="Escuchando…") status.textContent="No se detectó voz. Inténtalo otra vez.";
+      discardRecognition=false;
     };
     try{recognition.start()}catch(e){listen.disabled=false;status.textContent="No se pudo iniciar el micrófono.";}
   }
@@ -88,7 +89,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
   }
   listen.addEventListener("click",startListening);
   speak.addEventListener("click",speakReply);
-  stop.addEventListener("click",function(){if(recognition){try{recognition.stop()}catch(e){}}stopSpeech();});
+  stop.addEventListener("click",function(){if(recognition){discardRecognition=true;try{recognition.abort()}catch(e){}}stopSpeech();});
   window.addEventListener("message",function(event){
     if(event.source!==window.parent||!event.data||event.data.type!=="streamlit:render")return;
     const args=event.data.args||{};
