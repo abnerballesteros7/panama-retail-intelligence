@@ -99,6 +99,27 @@ else:
     st.stop()
 
 # ==========================================================
+# ASISTENTE FLOTANTE PRI — solo en rutas autenticadas
+# ==========================================================
+
+from src.pri_ai_floating import mostrar_asistente_flotante
+from src.supabase_client import get_supabase_client
+
+try:
+    _pri_current_module = str(
+        st.session_state.get("active_page")
+        or st.session_state.get("current_page")
+        or ""
+    ).strip()
+    mostrar_asistente_flotante(
+        get_supabase_client(),
+        module_context=_pri_current_module or None,
+    )
+except Exception:
+    # The floating UI must never break the authenticated workspace.
+    pass
+
+# ==========================================================
 # CERRAR SESIÓN
 # ==========================================================
 

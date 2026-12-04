@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{color-scheme:dark;font-family:Inter,system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:transparent;color:#dce9f2}
+.voice{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+button{border:1px solid rgba(85,197,180,.45);border-radius:999px;padding:8px 13px;background:#10283a;color:#e9fffb;font:600 12px system-ui;cursor:pointer}
+button.primary{background:linear-gradient(135deg,#8affdf,#39a99e);color:#06252b;border-color:#75e8d3}
+button:disabled{opacity:.45;cursor:not-allowed}
+.status{font:11px system-ui;color:#9db5c6;min-height:16px}
+</style>
+</head>
+<body>
+<div class="voice">
+  <button id="listen" class="primary" type="button">🎙 Hablar</button>
+  <button id="speak" type="button" disabled>🔊 Leer respuesta</button>
+  <button id="stop" type="button">■ Detener</button>
+  <span id="status" class="status" role="status" aria-live="polite">El navegador puede procesar el audio; PRI no lo envía a Gemini</span>
+</div>
+<script>
+(function(){
+  const listen=document.getElementById("listen");
+  const speak=document.getElementById("speak");
+  const stop=document.getElementById("stop");
+  const status=document.getElementById("status");
+  let activeSession=null, lastResponse="", sequence=0, speaking=false;
+  function send(action, extra){
+    sequence+=1;
+    const value=Object.assign({action:action,event_id:Date.now().toString()+"-"+sequence},extra||{});
+    window.parent.postMessage({isStreamlitMessage:true,type:"streamlit:setComponentValue",value:value},"*");
+  }
+  function resize(){
+    window.parent.postMessage({isStreamlitMessage:true,type:"streamlit:setFrameHeight",height:58},"*");
+  }
+  function stopSpeech(announce){
+    if("speechSynthesis" in window) window.speechSynthesis.cancel();
+    speaking=false;
+    if(announce){status.textContent="Lectura detenida";send("stopped");}
+  }
+  function abortRecognition(){
+    const session=activeSession;
+    if(!session)return;
+    session.discarded=true;
+    activeSession=null;
+    listen.disabled=false;
+    try{session.recognition.abort();}catch(e){}
+  }
+  function startListening(){
+    const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!SpeechRecognition){
+      status.textContent="Este navegador no admite dictado. Puedes escribir tu mensaje.";
+      send("unsupported");return;
+    }
+    abortRecognition();
+    const recognition=new SpeechRecognition();
+    const session={recognition:recognition,transcript:"",discarded:false};
+    activeSession=session;
+    recognition.lang=window.__priLanguage||"es-PA";
+    recognition.continuous=false;
+    recognition.interimResults=true;
+    recognition.maxAlternatives=1;
+    listen.disabled=true;
+    status.textContent="Escuchando…";
+    recognition.onresult=function(event){
+      if(session.discarded||activeSession!==session)return;
+      let finalText="";
+      for(let i=event.resultIndex;i<event.results.length;i++){
+        const spoken=event.results[i][0].transcript||"";
+        if(event.results[i].isFinal)finalText+=spoken;
+      }
+      if(finalText.trim())session.transcript=(session.transcript+" "+finalText).trim().slice(0,8000);
+    };
+    recognition.onerror=function(event){
+      if(activeSession!==session)return;
+      status.textContent=event.error==="not-allowed"?"Permite el micrófono en el navegador.":"No se pudo reconocer la voz.";
+      send("error");
+    };
+    recognition.onend=function(){
+      if(activeSession!==session||session.discarded)return;
+      activeSession=null;
+      listen.disabled=false;
+      if(session.transcript){
+        status.textContent="Dictado listo; pasando el texto a PRI…";
+        send("transcript",{transcript:session.transcript});
+      }else if(status.textContent==="Escuchando…"){
+        status.textContent="No se detectó voz. Inténtalo otra vez.";
+      }
+    };
+    try{recognition.start();}
+    catch(e){
+      if(activeSession===session)activeSession=null;
+      listen.disabled=false;
+      status.textContent="No se pudo iniciar el micrófono.";
+    }
+  }
+  function speakReply(){
+    if(!("speechSynthesis" in window)){
+      status.textContent="La lectura de voz no está disponible.";
+      send("unsupported");return;
+    }
+    if(!lastResponse.trim()){
+      status.textContent="Todavía no hay una respuesta para leer.";return;
+    }
+    abortRecognition();
+    stopSpeech(false);
+    const utterance=new SpeechSynthesisUtterance(lastResponse);
+    utterance.lang=window.__priLanguage||"es-PA";
+    utterance.rate=1;utterance.pitch=1;
+    utterance.onstart=function(){speaking=true;status.textContent="PRI está hablando…";send("speaking");};
+    utterance.onend=function(){speaking=false;status.textContent="Lectura finalizada.";};
+    utterance.onerror=function(){speaking=false;status.textContent="No se pudo reproducir la respuesta.";};
+    window.speechSynthesis.speak(utterance);
+  }
+  listen.addEventListener("click",startListening);
+  speak.addEventListener("click",speakReply);
+  stop.addEventListener("click",function(){
+    abortRecognition();
+    stopSpeech(true);
+  });
+  window.addEventListener("message",function(event){
+    if(event.source!==window.parent||!event.data||event.data.type!=="streamlit:render")return;
+    const args=event.data.args||{};
+    window.__priLanguage=args.language||"es-PA";
+    const text=typeof args.assistant_text==="string"?args.assistant_text:"";
+    if(text!==lastResponse){
+      lastResponse=text;
+      if(speaking)stopSpeech(true);
+    }
+    speak.disabled=!lastResponse.trim();
+  });
+  window.parent.postMessage({isStreamlitMessage:true,type:"streamlit:componentReady",apiVersion:1},"*");
+  resize();
+})();
+</script>
+</body>
+</html>
