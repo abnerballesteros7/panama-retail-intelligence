@@ -71,7 +71,7 @@ class FloatingAssistantSessionTests(unittest.TestCase):
         )
         self.assertIn("analizar ventas, inventario, productos y sucursales", reply)
         self.assertIn("Mi acceso es de solo lectura", reply)
-        self.assertIn("no administro usuarios", reply)
+        self.assertIn("ni administro usuarios", reply)
 
     def test_demo_reply_is_deterministic(self):
         prompt = "¿Qué puedes hacer?"
