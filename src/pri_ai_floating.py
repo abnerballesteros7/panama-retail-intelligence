@@ -77,10 +77,10 @@ def _render_floating_panel(supabase, context: dict, module_context: str | None) 
         key="pri_floating_voice_controls",
     )
     if voice_event and voice_event.get("action") == "transcript":
-        sequence = voice_event.get("sequence")
-        event_key = f"pri_floating_voice_sequence_{user_id}"
-        if sequence is not None and st.session_state.get(event_key) != sequence:
-            st.session_state[event_key] = sequence
+        event_id = voice_event.get("event_id")
+        event_key = f"pri_floating_voice_event_{user_id}"
+        if event_id and st.session_state.get(event_key) != event_id:
+            st.session_state[event_key] = event_id
             st.session_state["pri_floating_prompt"] = voice_event["transcript"]
             st.rerun()
 
