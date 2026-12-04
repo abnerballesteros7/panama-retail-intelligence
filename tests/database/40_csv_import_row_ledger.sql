@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(19);
+SELECT plan(20);
 
 INSERT INTO auth.users (id, email)
 VALUES
@@ -223,6 +223,18 @@ SELECT throws_ok(
     )$q$,
     '23514', NULL,
     'La versión de clave no puede existir sin fingerprint'
+);
+
+SELECT throws_ok(
+    $q$INSERT INTO public.csv_import_rows (
+        import_id, supermarket_id, source_row_number, status,
+        row_fingerprint, fingerprint_key_version, created_by
+    ) VALUES (
+        990001, 990001, 14, 'pending', repeat('g', 64), 1,
+        '99000000-0000-0000-0000-000000000001'
+    )$q$,
+    '23514', NULL,
+    'El fingerprint solo acepta caracteres hexadecimales minúsculos'
 );
 
 SELECT throws_ok(
