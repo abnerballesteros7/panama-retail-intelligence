@@ -216,6 +216,14 @@ jobs:
             pg_prove -U postgres -d pri_security_rebuild \
             /tests/45_public_csv_import_rpc_contract.sql
 
+          docker exec pri-db-tests \
+            pg_prove -U postgres -d pri_security_rebuild \
+            /tests/46_durable_csv_import_row_outcomes.sql
+
+          docker exec pri-db-tests \
+            pg_prove -U postgres -d pri_security_rebuild \
+            /tests/47_import_row_hmac_fingerprints.sql
+
       - name: Remove database test container
         if: always()
         run: docker rm -f pri-db-tests || true

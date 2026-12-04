@@ -41,6 +41,8 @@ VALUES (991001, 991001, auth.uid(), 'outcomes.csv', 'products', 'processing', 0,
 
 RESET ROLE;
 SET LOCAL ROLE service_role;
+INSERT INTO public.products (id, supermarket_id, name, sku, is_active)
+VALUES (991101, 991001, 'Outcome fixture product', 'OUTCOME-991101', true);
 INSERT INTO public.csv_import_rows (
     import_id, supermarket_id, source_row_number, status,
     target_table, target_record_id, created_by

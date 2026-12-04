@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(15);
+SELECT plan(18);
 
 INSERT INTO auth.users(id,email)
 VALUES ('99400000-0000-0000-0000-000000000001','sales-row.owner@example.test');
@@ -65,6 +65,18 @@ SELECT throws_ok($$SELECT private.pri_import_sale_with_provenance(
   994002,994001,'POS-FOREIGN','2026-12-01T10:00:00-05:00','csv',
   '[{"product_id":994999,"quantity":1,"unit_price":1,"source_row_number":6}]'::jsonb
 )$$,'23503',NULL,'Rechaza producto fuera de sucursal');
+
+SELECT ok((SELECT count(*)=2 AND count(DISTINCT row_fingerprint)=1
+  AND bool_and(row_fingerprint ~ '^[0-9a-f]{64}$')
+  AND bool_and(fingerprint_key_version=1)
+  FROM public.csv_import_rows WHERE import_id=994001 AND target_table='sales'),
+  'Todas las líneas del ticket comparten un HMAC del ticket completo');
+SELECT is((SELECT count(DISTINCT fingerprint_occurrence) FROM public.csv_import_rows
+  WHERE import_id=994001 AND target_table='sales'),1::bigint,
+  'Las líneas del mismo ticket comparten una ocurrencia');
+SELECT is((SELECT count(DISTINCT row_fingerprint) FROM public.csv_import_rows
+  WHERE import_id=994002 AND target_table='sales'),1::bigint,
+  'Una importación posterior del mismo ticket produce la misma huella');
 
 SELECT * FROM finish();
 ROLLBACK;

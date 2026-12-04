@@ -3,6 +3,7 @@ FROM postgres:17.12
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         postgresql-17-pgtap \
+        postgresql-contrib-17 \
         libtap-parser-sourcehandler-pgtap-perl \
     && rm -rf /var/lib/apt/lists/*
 
@@ -59,3 +60,6 @@ COPY migrations/20261204204501_public_csv_import_rpc_wrappers.sql /docker-entryp
 COPY migrations/20261204213344_durable_csv_import_row_outcomes.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzz-durable-csv-import-row-outcomes.sql
 COPY tests/database/45_public_csv_import_rpc_contract.sql /tests/45_public_csv_import_rpc_contract.sql
 COPY tests/database/46_durable_csv_import_row_outcomes.sql /tests/46_durable_csv_import_row_outcomes.sql
+COPY tests/database/47_vault_test_fixture.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzz-vault-test-fixture.sql
+COPY migrations/20261204233000_import_row_hmac_fingerprints.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzz-import-row-hmac-fingerprints.sql
+COPY tests/database/47_import_row_hmac_fingerprints.sql /tests/47_import_row_hmac_fingerprints.sql
