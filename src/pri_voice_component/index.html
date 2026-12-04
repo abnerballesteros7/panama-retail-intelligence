@@ -31,7 +31,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
   let sequence=0, speaking=false;
   function send(action, extra){
     sequence+=1;
-    const value=Object.assign({action:action,sequence:sequence},extra||{});
+    const value=Object.assign({action:action,event_id:Date.now().toString()+"-"+sequence},extra||{});
     window.parent.postMessage({isStreamlitMessage:true,type:"streamlit:setComponentValue",value:value},"*");
   }
   function resize(){
