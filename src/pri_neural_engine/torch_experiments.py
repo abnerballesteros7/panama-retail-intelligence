@@ -5,8 +5,6 @@ PyTorch only when the experiment is called and never reads customer data.
 """
 from __future__ import annotations
 
-from hashlib import sha256
-import json
 import math
 from typing import Any
 
@@ -39,14 +37,14 @@ def run_synthetic_torch_demand_experiment(
 
     This is a technical learning-loop demonstration, not a production forecast.
     """
-    if isinstance(horizon_days, bool) or horizon_days not in (7, 14):
+    if isinstance(horizon_days, bool) or not isinstance(horizon_days, int) or horizon_days not in (7, 14):
         raise ValueError("horizon_days debe ser 7 o 14.")
     if isinstance(epochs, bool) or not isinstance(epochs, int) or not 20 <= epochs <= 1000:
         raise ValueError("epochs debe ser un entero entre 20 y 1000.")
     if isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
         raise ValueError("seed debe ser un entero no negativo.")
-    if days < max(84, horizon_days * 4) or days > 366:
-        raise ValueError("days debe estar entre 84 y 366 para este experimento.")
+    if isinstance(days, bool) or not isinstance(days, int) or days < max(84, horizon_days * 4) or days > 366:
+        raise ValueError("days debe ser un entero entre 84 y 366 para este experimento.")
 
     torch, nn = _torch_modules()
     torch.manual_seed(seed)
