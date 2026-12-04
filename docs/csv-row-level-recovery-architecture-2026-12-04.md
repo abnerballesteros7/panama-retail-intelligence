@@ -1,13 +1,13 @@
 # Integridad y recuperación de importaciones CSV
 
 **Actualizado:** 2026-12-04  
-**Estado:** procedencia transaccional por fila implementada para los cinco tipos de importación; recuperación automática todavía deshabilitada/no implementada.
+**Estado:** procedencia transaccional por fila y persistencia durable de resultados `rejected`/`unknown` implementadas para los cinco tipos; recuperación automática completa todavía deshabilitada/no implementada.
 
 ## 1. Estado verificado en `main`
 
-La PR #226 incorporó los escritores transaccionales y la PR #227 alineó los nombres locales de las siete migraciones con las versiones ya registradas en Supabase. Las migraciones están aplicadas en el proyecto de producción y el pipeline posterior a la fusión de #227 terminó correctamente.
+La PR #226 incorporó los escritores transaccionales, la PR #227 alineó los nombres locales de las siete migraciones y la PR #231 añadió el registro durable de resultados `rejected`/`unknown`. Las migraciones están aplicadas en el proyecto de producción; la PR #231 pasó Python, PostgreSQL 17 y pgTAP antes de fusionarse.
 
-La tabla `public.csv_import_rows` existe, tiene RLS y conserva metadatos de procedencia (no el contenido bruto del CSV). La clave única `(import_id, source_row_number)` impide duplicar la evidencia de una fila dentro de una misma importación.
+La tabla `public.csv_import_rows` existe, tiene RLS y conserva metadatos de procedencia (no el contenido bruto del CSV). La clave única `(import_id, source_row_number)` impide duplicar la evidencia de una fila dentro de una misma importación. La migración `20261204213344_durable_csv_import_row_outcomes` está aplicada en producción; su RPC registra resultados rechazados y desconocidos con códigos sanitizados.
 
 Los cinco tipos tienen rutas de escritura con RPC atómico que guarda el dato de negocio y su procedencia en la misma transacción:
 
@@ -34,8 +34,8 @@ Esto ofrece idempotencia para repetir llamadas a los RPC de la misma importació
 
 ## 3. Bloqueos restantes para recuperación automática
 
-1. **Rechazos durables:** los RPC actuales registran la procedencia de filas comprometidas. La aplicación conserva errores de validación/escritura en el resumen `csv_imports`, limitado a 100 detalles; todavía no existe un registro durable completo de cada fila rechazada.
-2. **Resultado ambiguo:** los escritores Python capturan excepciones de RPC. Si se pierde la respuesta después de un commit, el cliente debe reconciliar leyendo el ledger antes de contar la fila como fallida. No debe inferir rollback a partir de una excepción de red.
+1. **Rechazos y resultados ambiguos:** `private.pri_record_import_row_outcomes` y su adaptador público registran `rejected` y `unknown` en el ledger existente. La función exige actor autenticado, acceso y permiso `imports.create`, importación en `processing` del mismo uploader, lote limitado y códigos de error allowlist. Bloquea la fila padre `csv_imports`, igual que los escritores atómicos, y nunca sobrescribe evidencia terminal. La aplicación registra errores de validación y escritura; si no puede confirmar el registro durable, conserva la importación en `processing`.
+2. **Conciliación de escrituras confirmadas:** los escritores Python reconcilian excepciones de RPC contra el ledger. Si se pierde la respuesta después de un commit, solo una procedencia comprometida con tabla e ID destino esperados cuenta como confirmada. La ausencia o ilegibilidad de evidencia se clasifica como `unknown`, nunca como rollback.
 3. **Linaje de reintentos:** falta un contrato de recuperación que cree un nuevo intento enlazado al original y reclame filas/unidades de forma transaccional.
 4. **Concurrencia entre recuperaciones:** falta bloquear la fila/unidad original y demostrar que no hay otro intento activo o comprometido.
 5. **Correspondencia de archivos:** no se almacena el CSV bruto ni existe todavía un fingerprint HMAC por fila con versión de canonización y ordinal de ocurrencia. Si el usuario vuelve a cargar un archivo corregido/reordenado, la correspondencia debe demostrarse; de lo contrario se exige conciliación manual.
@@ -57,17 +57,17 @@ Esto ofrece idempotencia para repetir llamadas a los RPC de la misma importació
 
 1. Añadir consultas de reconciliación por `import_id` y filas/unidades, con tests de respuesta perdida antes/después del commit.
 2. Hacer que el orquestador derive los conteos de filas confirmadas del ledger, no solo de contadores en memoria.
-3. Persistir resultados rechazados/ambiguos con un contrato seguro, sin permitir escrituras directas del cliente.
-4. Diseñar linaje y reclamación concurrente de intentos de recuperación.
-5. Añadir fingerprint HMAC/canonización solo con gestión segura de claves y sin exponerlos a usuarios.
-6. Implementar UI de conciliación y recuperación después de superar pruebas pgTAP de tenant, concurrencia, rollback, ticket completo e inventario cambiado.
+3. Diseñar linaje y reclamación concurrente de intentos de recuperación. La persistencia de resultados `rejected`/`unknown` ya está implementada; no habilitar reintentos automáticos hasta probar el flujo de recuperación.
+4. Añadir fingerprint HMAC/canonización solo con gestión segura de claves y sin exponerlos a usuarios.
+5. Implementar UI de conciliación y recuperación después de superar pruebas pgTAP de tenant, concurrencia, rollback, ticket completo e inventario cambiado.
 
 ## 6. Evidencia y límites
 
-- CI de la PR #227: Python, build de imágenes, PostgreSQL 17 y pgTAP completados con éxito en el commit fusionado.
-- Supabase: siete migraciones aplicadas; la tabla de ledger está presente y protegida con RLS.
+- CI de la PR #227 y PR #231: Python, auditoría de dependencias, secret scan, build de imágenes, PostgreSQL 17 y pgTAP completados con éxito.
+- Supabase: ocho migraciones de la capa de procedencia/importación aplicadas; la tabla de ledger está presente y protegida con RLS. Verificación posterior: 27/27 tablas públicas con RLS; RPC privado SECURITY DEFINER y wrapper público SECURITY INVOKER; `anon` sin EXECUTE.
+- El ledger sigue con 0 filas; no se han realizado escrituras comerciales de prueba en producción.
 - No se ha ejecutado una importación integral con un archivo real de un supermercado ni una conciliación comercial de ventas/inventario/precios.
 - Las pruebas automatizadas usan fixtures sintéticos; no prueban la conciliación con exportaciones reales.
 - No se debe declarar recuperación automática lista hasta cumplir todos los criterios anteriores.
 
-**Conclusión:** la capa atómica de escritura y procedencia ya está implementada para los cinco tipos. El siguiente bloque es reconciliación fiable de resultados ambiguos y recuperación con linaje/concurrencia. La protección actual de duplicados permanece activa mientras tanto.
+**Conclusión:** la capa atómica de escritura, reconciliación de RPC y registro durable de resultados rechazados/desconocidos ya está implementada para los cinco tipos. El siguiente bloque es linaje y reclamación concurrente de intentos de recuperación, además de validar exportaciones reales. La protección actual de duplicados permanece activa mientras tanto.
