@@ -170,11 +170,28 @@ def _render_bulk_editor(
 
     with st.expander("✦ Edición masiva", expanded=False):
         st.caption(
-            "Selecciona productos de esta página. Los campos vacíos no cambian; "
-            "las modificaciones se aplican por sucursal y respetan RLS."
+            "Selecciona una sucursal y modifica productos de esta página. "
+            "Los campos vacíos no cambian; la operación se ejecuta en una sola sucursal y respeta RLS."
         )
+        branch_options = sorted({
+            int(item["supermarket_id"]) for item in updatable
+        })
+        branch_labels = {
+            branch_id: branch_names.get(branch_id, f"Sucursal {branch_id}")
+            for branch_id in branch_options
+        }
+        selected_branch_id = st.selectbox(
+            "Sucursal para edición masiva",
+            options=branch_options,
+            format_func=lambda branch_id: branch_labels[branch_id],
+            key="pri_products_bulk_branch",
+        )
+        branch_products = [
+            item for item in updatable
+            if int(item["supermarket_id"]) == int(selected_branch_id)
+        ]
         label_to_product = {}
-        for item in updatable:
+        for item in branch_products:
             product_id = int(item["id"])
             label = (
                 f"{item.get('name') or 'Producto'} · "
@@ -228,24 +245,26 @@ def _render_bulk_editor(
                 st.warning("Indica al menos un cambio para aplicar.")
             else:
                 try:
-                    grouped: dict[int, list[int]] = {}
-                    for item in selected_products:
-                        branch_id = int(item["supermarket_id"])
-                        grouped.setdefault(branch_id, []).append(int(item["id"]))
-                    updated_count = 0
-                    for branch_id, product_ids in grouped.items():
-                        if not _can(principal, "products.update", branch_id):
-                            raise PermissionError("No tienes permiso para actualizar esta sucursal.")
-                        (
-                            supabase.table("products")
-                            .update(payload)
-                            .in_("id", product_ids)
-                            .eq("supermarket_id", branch_id)
-                            .execute()
+                    branch_id = int(selected_branch_id)
+                    product_ids = [int(item["id"]) for item in selected_products]
+                    if not _can(principal, "products.update", branch_id):
+                        raise PermissionError("No tienes permiso para actualizar esta sucursal.")
+                    response = (
+                        supabase.table("products")
+                        .update(payload)
+                        .in_("id", product_ids)
+                        .eq("supermarket_id", branch_id)
+                        .execute()
+                    )
+                    updated_rows = getattr(response, "data", None)
+                    if not isinstance(updated_rows, list) or len(updated_rows) != len(product_ids):
+                        st.error(
+                            "PRI no pudo confirmar que todos los productos seleccionados "
+                            "se actualizaron. Revisa el catálogo antes de repetir."
                         )
-                        updated_count += len(product_ids)
+                        st.stop()
                     st.success(
-                        f"Solicitud aplicada a {updated_count:,} productos. "
+                        f"Solicitud aplicada a {len(updated_rows):,} productos. "
                         "Actualiza el catálogo para ver los cambios."
                     )
                     st.rerun()
