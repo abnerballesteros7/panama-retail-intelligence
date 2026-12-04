@@ -85,6 +85,9 @@ SELECT ok(
 
 SET LOCAL ROLE service_role;
 
+INSERT INTO public.products (id, supermarket_id, name, sku, is_active)
+VALUES (990101, 990001, 'Ledger fixture product', 'LEDGER-990101', true);
+
 INSERT INTO public.csv_import_rows (
     import_id, supermarket_id, source_row_number, status,
     target_table, target_record_id, created_by
