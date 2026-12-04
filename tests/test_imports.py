@@ -1,5 +1,6 @@
 """Offline tests for PRI CSV import parsing and validation."""
 import unittest
+from datetime import date
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -17,6 +18,7 @@ from src.imports import (
     _write_inventory_with_provenance,
     _write_prices_with_provenance,
     _supports_import_provenance,
+    _has_valid_coverage_selection,
     _duplicate_import_result,
     _reconcile_rpc_outcome,
     normalize_headers,
@@ -587,6 +589,12 @@ class DailySalesProvenanceTests(unittest.TestCase):
 
 
 class ImportCoveragePeriodTests(unittest.TestCase):
+    def test_daily_sales_coverage_selection_requires_ready_schema_and_two_dates(self):
+        self.assertTrue(_has_valid_coverage_selection(True, (date(2026, 12, 1), date(2026, 12, 2))))
+        self.assertFalse(_has_valid_coverage_selection(False, (date(2026, 12, 1), date(2026, 12, 2))))
+        self.assertFalse(_has_valid_coverage_selection(True, (date(2026, 12, 1),)))
+        self.assertFalse(_has_valid_coverage_selection(True, None))
+
     def test_daily_sales_provenance_migration_missing_fails_closed(self):
         supabase = Mock()
 
