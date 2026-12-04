@@ -609,12 +609,14 @@ class PriAIToolsSecurityTests(unittest.TestCase):
             day = (first_day + timedelta(days=day_index)).isoformat()
             rows.extend(
                 {
+                    "supermarket_id": 11,
                     "sale_date": day,
                     "quantity_sold": 0.1,
                 }
                 for _ in range(100)
             )
         rows.append({
+            "supermarket_id": 11,
             "sale_date": "2026-11-01",
             "quantity_sold": 2,
         })
