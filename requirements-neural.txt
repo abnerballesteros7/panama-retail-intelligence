@@ -1,0 +1,3 @@
+# Optional dependencies for the isolated PRI Neural Engine training workspace.
+# Do not add this file to the production Streamlit requirements.
+torch>=2.5,<3
