@@ -211,7 +211,10 @@ class ImportValidationTests(unittest.TestCase):
         supabase.table.return_value.insert.return_value.select.return_value.single.return_value.execute.return_value = SimpleNamespace(
             data={"id": 77}
         )
-        with patch("src.imports._load_products", side_effect=OSError("database unavailable")):
+        with patch("src.imports._load_products", side_effect=OSError("database unavailable")), patch(
+            "src.imports._reconcile_import_ledger",
+            return_value={"committed": 0, "rejected": 0, "unknown": 0, "unresolved": 0},
+        ):
             with self.assertRaises(RuntimeError):
                 _execute_import(
                     supabase,
@@ -245,7 +248,10 @@ class ImportValidationTests(unittest.TestCase):
             "rows_failed": 3,
             "error": "Se bloqueó el ticket completo.",
         }]
-        with self.assertRaisesRegex(RuntimeError, "No se pudo completar"):
+        with patch(
+            "src.imports._reconcile_import_ledger",
+            return_value={"committed": 0, "rejected": 5, "unknown": 0, "unresolved": 0},
+        ), self.assertRaisesRegex(RuntimeError, "No se pudo completar"):
             _execute_import(
                 supabase, {"user_id": "test-user"}, 11, "tickets.csv",
                 "individual_sales", valid, validation_errors,
@@ -804,8 +810,11 @@ class ImportExecutionOutcomeTests(unittest.TestCase):
     @patch("src.imports._write_records", return_value=(3, []))
     @patch("src.imports._load_products", return_value={"demo-001": 101})
     @patch("src.imports._supports_file_hash", return_value=False)
+    @patch("src.imports._reconcile_import_ledger", return_value={
+        "committed": 3, "rejected": 0, "unknown": 0, "unresolved": 0,
+    })
     def test_successful_import_persists_completed_audit_summary(
-        self, supports_hash, load_products, write_records
+        self, reconcile_ledger, supports_hash, load_products, write_records
     ):
         supabase = Mock()
         supabase.table.return_value.insert.return_value.select.return_value.single.return_value.execute.return_value = SimpleNamespace(
@@ -834,8 +843,11 @@ class ImportExecutionOutcomeTests(unittest.TestCase):
     @patch("src.imports._load_products", return_value={"demo-001": 101})
     @patch("src.imports._record_import_row_outcomes", return_value=1)
     @patch("src.imports._supports_file_hash", return_value=False)
+    @patch("src.imports._reconcile_import_ledger", return_value={
+        "committed": 2, "rejected": 3, "unknown": 0, "unresolved": 0,
+    })
     def test_partial_import_counts_rejected_ticket_lines_and_persists_errors(
-        self, supports_hash, record_outcomes, load_products, write_records
+        self, reconcile_ledger, supports_hash, record_outcomes, load_products, write_records
     ):
         supabase = Mock()
         supabase.table.return_value.insert.return_value.select.return_value.single.return_value.execute.return_value = SimpleNamespace(
@@ -863,8 +875,11 @@ class ImportExecutionOutcomeTests(unittest.TestCase):
     @patch("src.imports._load_products", return_value={"demo-001": 101})
     @patch("src.imports._record_import_row_outcomes", return_value=1)
     @patch("src.imports._supports_file_hash", return_value=False)
+    @patch("src.imports._reconcile_import_ledger", return_value={
+        "committed": 0, "rejected": 1, "unknown": 0, "unresolved": 0,
+    })
     def test_import_with_no_successful_rows_is_marked_failed(
-        self, supports_hash, record_outcomes, load_products, write_records
+        self, reconcile_ledger, supports_hash, record_outcomes, load_products, write_records
     ):
         supabase = Mock()
         supabase.table.return_value.insert.return_value.select.return_value.single.return_value.execute.return_value = SimpleNamespace(
@@ -928,8 +943,11 @@ class UnresolvedImportAuditFailureTests(unittest.TestCase):
     @patch("src.imports._load_products", return_value={"demo-001": 101})
     @patch("src.imports._record_import_row_outcomes", return_value=1)
     @patch("src.imports._supports_file_hash", return_value=False)
+    @patch("src.imports._reconcile_import_ledger", return_value={
+        "committed": 0, "rejected": 0, "unknown": 1, "unresolved": 0,
+    })
     def test_audit_update_failure_does_not_reclassify_unknown_write_as_failed(
-        self, supports_hash, record_outcomes, load_products, write_records
+        self, reconcile_ledger, supports_hash, record_outcomes, load_products, write_records
     ):
         supabase = Mock()
         supabase.table.return_value.insert.return_value.select.return_value.single.return_value.execute.return_value = SimpleNamespace(
