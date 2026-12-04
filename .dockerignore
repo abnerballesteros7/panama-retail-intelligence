@@ -34,6 +34,10 @@ README.md
 
 # Keep migration sources available to the PostgreSQL test image.
 # The Dockerfile copies only the migrations required by the test database.
+# Local database backups must never enter container build context/images
+backups/
+**/backups/
+
 # Local logs and generated reports
 *.log
 reports/
