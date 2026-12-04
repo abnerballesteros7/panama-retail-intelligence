@@ -209,7 +209,7 @@ BEGIN
                )
                ORDER BY x.product_id, x.quantity, x.unit_price, coalesce(x.discount, 0)
            ),
-           sum(x.quantity * x.unit_price - coalesce(x.discount, 0))
+           round(sum(x.quantity * x.unit_price - coalesce(x.discount, 0)), 2)
       INTO v_expected_items, v_total
       FROM jsonb_to_recordset(p_items) AS x(
           product_id bigint, quantity numeric, unit_price numeric,
