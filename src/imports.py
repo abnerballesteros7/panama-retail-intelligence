@@ -1052,7 +1052,7 @@ def _execute_import(
                          "Revisa la conexión, los permisos y vuelve a intentarlo.",
             }]
         )[:100]
-        recovery_failed = max(0, len(valid) - processed + len(validation_errors))
+        recovery_failed = max(0, len(valid) - processed) + _failed_row_count(validation_errors)
         if processed == 0 and recovery_failed == 0:
             recovery_failed = 1
         try:
