@@ -87,7 +87,8 @@ BEGIN
        OR p_recovery_file_name IS NULL
        OR pg_catalog.length(pg_catalog.btrim(p_recovery_file_name)) = 0
        OR pg_catalog.length(p_recovery_file_name) > 255
-       OR p_recovery_file_name ~ '[/\\\\]'
+       OR pg_catalog.strpos(p_recovery_file_name, '/') > 0
+       OR pg_catalog.strpos(p_recovery_file_name, pg_catalog.chr(92)) > 0
     THEN
         RAISE EXCEPTION 'Invalid recovery request' USING ERRCODE = '22023';
     END IF;
