@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(15);
+SELECT plan(16);
 
 INSERT INTO auth.users (id, email)
 VALUES
@@ -38,8 +38,7 @@ INSERT INTO public.csv_imports (
     rows_processed, rows_failed
 )
 VALUES
-    (990001, 990001, auth.uid(), 'rows-a.csv', 'products', 'processing', 0, 0),
-    (990002, 990002, '99000000-0000-0000-0000-000000000002', 'rows-b.csv', 'products', 'processing', 0, 0);
+    (990001, 990001, auth.uid(), 'rows-a.csv', 'products', 'processing', 0, 0);
 
 SELECT ok(
     (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.csv_import_rows'::regclass),
@@ -171,7 +170,7 @@ SELECT throws_ok(
     $$INSERT INTO public.csv_import_rows (
         import_id, supermarket_id, source_row_number, status, created_by
     ) VALUES (
-        990002, 990001, 9, 'pending',
+        990001, 990002, 9, 'pending',
         '99000000-0000-0000-0000-000000000001'
     )$$,
     '23503', NULL,
@@ -179,15 +178,26 @@ SELECT throws_ok(
 );
 
 SELECT throws_ok(
-    $$INSERT INTO public.csv_import_rows (
+    $INSERT INTO public.csv_import_rows (
         import_id, supermarket_id, source_row_number, status,
         row_fingerprint, fingerprint_key_version, created_by
     ) VALUES (
         990001, 990001, 10, 'pending', repeat('a', 64), NULL,
         '99000000-0000-0000-0000-000000000001'
-    )$$,
+    )$,
     '23514', NULL,
     'El fingerprint requiere versión de clave'
+);
+
+SELECT throws_ok(
+    $INSERT INTO public.csv_import_rows (
+        import_id, supermarket_id, source_row_number, status, created_by
+    ) VALUES (
+        990001, 990001, 2, 'pending',
+        '99000000-0000-0000-0000-000000000001'
+    )$,
+    '23505', NULL,
+    'Una importación no puede registrar dos veces la misma fila fuente'
 );
 
 SET LOCAL ROLE authenticated;
