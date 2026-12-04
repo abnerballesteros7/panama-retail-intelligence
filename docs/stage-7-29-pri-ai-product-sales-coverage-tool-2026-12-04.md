@@ -1,6 +1,6 @@
 # Stage 7.29 — diagnóstico de cobertura de ventas por producto desde PRI AI
 
-**Estado:** implementado en una rama de trabajo; pendiente de CI, revisión e integración.
+**Estado:** integrado en `main` mediante PR #204 (commit `3418804f4f4a23a254b80ce1979d5a6dca4be095`); CI aprobada.
 
 ## Objetivo
 
@@ -35,6 +35,16 @@ La herramienta no demuestra autenticidad del POS/ERP ni integridad total de una 
 - Rechazo de sucursales fuera del alcance.
 - Validación de fechas y rechazo de argumentos adicionales (incluido SQL arbitrario).
 
-## Pendiente
+## Validación e integración
 
-CI completo, revisión del diff y eventual integración mediante el flujo normal de pull request. No se ejecutaron consultas ni escrituras en Supabase y no se modificó producción.
+- PR #204: integrada en `main`; CI de seguridad y base de datos aprobada.
+- La herramienta permanece en modo de solo lectura, con autorización `sales.read` y alcance de sucursal exacto.
+- No se ejecutaron consultas ni escrituras en Supabase durante la implementación; no se modificó producción.
+- PR #205 añadió paginación acotada al resumen de ventas: páginas de 1,000 filas, máximo de 5,000 y fallo cerrado al superar el límite.
+- PR #206 añadió `get_sales_anomalies`, que compara cada fecha con hasta 14 días históricos observados usando mediana/MAD; exige al menos 7 días de referencia y combina umbrales relativos y absolutos.
+- PR #207 endureció la validación de valores no finitos y asegura que el historial de referencia se obtenga antes del período solicitado.
+- PR #208 optimizó el recorrido histórico: consulta páginas de 250 filas y se detiene tras reunir 15 fechas distintas, para conservar completas las 14 fechas de referencia más recientes. Si el límite de 5,000 filas impide garantizar integridad, falla de forma segura.
+
+## Limitaciones
+
+Las anomalías son señales estadísticas, no explicaciones causales. No ajustan automáticamente por promociones, feriados, precios, cierres o quiebres de stock. Los días sin observaciones no se rellenan con cero. La detección no sustituye conciliación POS/ERP ni validación comercial.
