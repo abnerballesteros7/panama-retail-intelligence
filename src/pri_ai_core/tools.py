@@ -535,6 +535,88 @@ def _get_product_sales_coverage(supabase, principal: dict, arguments: dict) -> d
     )
 
 
+def _get_sales_anomalies(supabase, principal: dict, arguments: dict) -> dict:
+    """Find unusual observed daily unit totals for one authorized branch."""
+    from src.pri_intelligence.anomaly_detection import detect_sales_anomalies
+
+    _reject_unknown_arguments(arguments, {"branch_id", "start_date", "end_date"})
+    required = {"branch_id", "start_date", "end_date"}
+    missing = required - set(arguments)
+    if missing:
+        raise ToolExecutionError("Debes indicar branch_id, start_date y end_date.")
+
+    branch_id = _parse_positive_id(arguments["branch_id"], "branch_id")
+    start_date = _parse_iso_date(arguments["start_date"], "start_date")
+    end_date = _parse_iso_date(arguments["end_date"], "end_date")
+    if end_date < start_date:
+        raise ToolExecutionError("end_date no puede ser anterior a start_date.")
+    if (end_date - start_date).days > 365:
+        raise ToolExecutionError("El período máximo permitido es de 366 días.")
+
+    branch = next(
+        (
+            item for item in principal.get("branches", [])
+            if isinstance(item, dict)
+            and str(item.get("id")) == str(branch_id)
+            and item.get("is_active") is True
+        ),
+        None,
+    )
+    if branch is None:
+        raise AuthorizationError("No tienes acceso a esa sucursal o no está disponible.")
+    require_permission(principal, "sales.read", branch_id=branch_id)
+
+    try:
+        query = (
+            supabase.table("daily_sales")
+            .select("sale_date, quantity_sold")
+            .eq("supermarket_id", branch_id)
+            .gte("sale_date", start_date.isoformat())
+            .lte("sale_date", end_date.isoformat())
+            .order("sale_date")
+        )
+        rows = fetch_all_pages(query, page_size=1000, max_rows=5000)
+    except PaginationLimitExceeded as exc:
+        raise ToolExecutionError(
+            "El período supera el límite seguro de 5,000 registros. Reduce el rango de fechas."
+        ) from exc
+    except Exception as exc:
+        raise ToolExecutionError(
+            "No se pudo consultar la evidencia diaria de ventas."
+        ) from exc
+
+    daily_units: dict[str, Decimal] = {}
+    for row in rows:
+        if not isinstance(row, dict) or not row.get("sale_date"):
+            raise ToolExecutionError("La consulta devolvió un registro de ventas incompleto.")
+        day = str(row["sale_date"])
+        quantity = _decimal_value(row.get("quantity_sold"), "quantity_sold")
+        if quantity < 0:
+            raise ToolExecutionError("La consulta devolvió unidades negativas.")
+        daily_units[day] = daily_units.get(day, Decimal("0")) + quantity
+
+    result = detect_sales_anomalies([
+        {"date": day, "units_sold": float(units)}
+        for day, units in sorted(daily_units.items())
+    ])
+    return {
+        "branch": {
+            "id": branch_id,
+            "name": branch.get("name") or f"Sucursal {branch_id}",
+            "organization_id": branch.get("organization_id"),
+        },
+        "period": {
+            "start_date": start_date.isoformat(),
+            "end_date": end_date.isoformat(),
+        },
+        "source": "daily_sales",
+        "source_records_count": len(rows),
+        "observed_days_count": len(daily_units),
+        "read_only": True,
+        **result,
+    }
+
+
 MAX_CONSOLIDATED_BRANCHES = 50
 
 
@@ -832,6 +914,27 @@ _TOOL_REGISTRY: dict[str, dict[str, Any]] = {
         "business_data_read": True,
         "product_sales_coverage_read": True,
     },
+    "get_sales_anomalies": {
+        "description": (
+            "Detecta caídas o picos estadísticos en unidades vendidas por día para una sucursal "
+            "autorizada, comparando solo días observados previos. No convierte fechas ausentes "
+            "en cero ni atribuye causas. Requiere sales.read."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "branch_id": {"type": "integer", "description": "ID positivo de una sucursal autorizada."},
+                "start_date": {"type": "string", "description": "Fecha inicial inclusiva YYYY-MM-DD."},
+                "end_date": {"type": "string", "description": "Fecha final inclusiva YYYY-MM-DD."},
+            },
+            "required": ["branch_id", "start_date", "end_date"],
+            "additionalProperties": False,
+        },
+        "handler": None,
+        "permission": None,
+        "super_admin_only": False,
+        "business_data_read": True,
+    },
     "get_consolidated_sales_analysis": {
         "description": "Consolida ventas diarias del período en todas las sucursales activas visibles para las que la sesión tiene sales.read. El backend determina las sucursales; no se aceptan IDs de sucursal del modelo. Solo lectura.",
         "parameters": {
@@ -1015,6 +1118,10 @@ def execute_tool(
             result = _get_sales_summary(
                 supabase, principal, safe_arguments
             )
+        elif tool_name == "get_sales_anomalies":
+            result = _get_sales_anomalies(
+                supabase, principal, safe_arguments
+            )
         elif tool_name == "get_consolidated_sales_analysis":
             result = _get_consolidated_sales_analysis(
                 supabase, principal, safe_arguments
@@ -1056,7 +1163,7 @@ def get_tools_engine_status() -> dict:
         "mode": "scope_metadata_and_read_only_business_data",
         "registered_tools": sorted(_TOOL_REGISTRY),
         "registered_tool_count": len(_TOOL_REGISTRY),
-        "database_read_tools": 4,
+        "database_read_tools": 5,
         "database_write_tools": 0,
         "arbitrary_sql_enabled": False,
         "model_tool_calling_enabled": True,

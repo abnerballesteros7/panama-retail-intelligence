@@ -180,7 +180,7 @@ class ForecastEvaluationCapabilityTests(unittest.TestCase):
     def test_engine_status_remains_read_only(self):
         status = tools.get_tools_engine_status()
         self.assertEqual(status["database_write_tools"], 0)
-        self.assertEqual(status["database_read_tools"], 4)
+        self.assertEqual(status["database_read_tools"], 5)
         self.assertIn(
             "get_forecast_evaluation_artifacts",
             status["registered_tools"],
