@@ -27,6 +27,7 @@ COPY migrations/20261202035100_intelligence_evaluation_artifact_write_rpc.sql /d
 COPY migrations/20261202042954_csv_import_partial_status.sql /docker-entrypoint-initdb.d/zzzzzzzz-csv-import-partial-status.sql
 COPY migrations/20261203004213_exclude_platform_user_management_from_owner_defaults.sql /docker-entrypoint-initdb.d/zzzzzzzzz-exclude-platform-user-management-from-owner-defaults.sql
 COPY migrations/20261204080000_csv_import_row_ledger.sql /docker-entrypoint-initdb.d/zzzzzzzzzz-csv-import-row-ledger.sql
+COPY migrations/20261204090000_atomic_daily_sales_row_ledger.sql /docker-entrypoint-initdb.d/zzzzzzzzzzz-atomic-daily-sales-row-ledger.sql
 
 COPY tests/database/001_schema_smoke.sql /tests/001_schema_smoke.sql
 COPY tests/database/002_multi_tenant_isolation.sql /tests/002_multi_tenant_isolation.sql
