@@ -63,6 +63,17 @@ def _render_floating_panel(supabase, context: dict, module_context: str | None) 
 
     if module_context:
         st.caption(f"Módulo actual: {module_context} · contexto informativo, no autorización")
+    if not api_key:
+        st.warning("PRI AI no está configurado: falta GEMINI_API_KEY.")
+        return
+    if data_tier != "standard_paid":
+        st.warning(
+            "PRI AI está pausado para proteger los datos comerciales. "
+            "El administrador debe verificar las condiciones del nivel pagado "
+            "de Gemini antes de habilitar el envío de contexto."
+        )
+        return
+
     latest_assistant_text = next(
         (
             item["content"]
@@ -83,17 +94,6 @@ def _render_floating_panel(supabase, context: dict, module_context: str | None) 
             st.session_state[event_key] = event_id
             st.session_state["pri_floating_prompt"] = voice_event["transcript"]
             st.rerun()
-
-    if not api_key:
-        st.warning("PRI AI no está configurado: falta GEMINI_API_KEY.")
-        return
-    if data_tier != "standard_paid":
-        st.warning(
-            "PRI AI está pausado para proteger los datos comerciales. "
-            "El administrador debe verificar las condiciones del nivel pagado "
-            "de Gemini antes de habilitar el envío de contexto."
-        )
-        return
 
     quota_wait = _gemini_quota_wait_seconds()
     if quota_wait:
