@@ -1437,6 +1437,15 @@ def _execute_import(
                 "processing" if unresolved
                 else _import_status(processed, recovery_failed)
             )
+            if (
+                not _expected_import_source_rows(valid, validation_errors)
+                and processed == 0 and recovery_failed == 0
+                and not unresolved
+            ):
+                # The orchestration failed before any source rows existed; keep
+                # the operational failure visible instead of reporting success.
+                recovery_failed = 1
+                recovery_status = "failed"
         except Exception:
             # If the ledger cannot be read, preserve uncertainty explicitly.
             recovery_failed = 0
