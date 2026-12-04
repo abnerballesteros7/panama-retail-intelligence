@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(10);
+SELECT plan(11);
 
 INSERT INTO auth.users(id,email)
 VALUES ('99800000-0000-0000-0000-000000000001','recovery-lineage.owner@example.test');
@@ -81,6 +81,14 @@ SELECT is(
                WHERE original_import_id=998001)),
     NULL::text,
     'La hija no reutiliza el hash de archivo exacto del original'
+);
+
+SELECT is(
+    (SELECT count(*) FROM public.csv_import_rows
+     WHERE import_id=(SELECT recovery_import_id FROM public.csv_import_recovery_attempts
+                      WHERE original_import_id=998001)),
+    0::bigint,
+    'La reclamación no copia ni vuelve a escribir filas de negocio'
 );
 
 SELECT throws_ok(
