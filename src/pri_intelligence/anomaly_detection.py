@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
+from math import isfinite
 from statistics import median
 from typing import Any
 
@@ -53,6 +54,8 @@ def detect_sales_anomalies(
         value = item.get("units_sold")
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise SalesAnomalyInputError("units_sold debe ser numérico.")
+        if not isfinite(float(value)):
+            raise SalesAnomalyInputError("units_sold debe ser un número finito.")
         if value < 0:
             raise SalesAnomalyInputError("units_sold no puede ser negativo.")
         key = day.isoformat()

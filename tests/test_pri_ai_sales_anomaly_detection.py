@@ -64,6 +64,14 @@ class SalesAnomalyDetectionTests(unittest.TestCase):
                 {"date": "2026-11-01", "units_sold": 2},
             ])
 
+    def test_non_finite_units_are_rejected(self):
+        for value in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(value=value):
+                with self.assertRaises(SalesAnomalyInputError):
+                    detect_sales_anomalies([
+                        {"date": "2026-11-01", "units_sold": value},
+                    ])
+
     def test_negative_units_are_rejected(self):
         with self.assertRaises(SalesAnomalyInputError):
             detect_sales_anomalies([
