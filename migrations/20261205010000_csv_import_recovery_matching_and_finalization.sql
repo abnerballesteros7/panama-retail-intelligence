@@ -41,7 +41,6 @@ BEGIN
        OR p_supermarket_id IS NULL
        OR p_candidates IS NULL
        OR jsonb_typeof(p_candidates) IS DISTINCT FROM 'array'
-       OR jsonb_array_length(p_candidates) = 0
        OR jsonb_array_length(p_candidates) > 10000
        OR octet_length(p_candidates::text) > 10485760 THEN
         RAISE EXCEPTION 'Invalid recovery matching request' USING ERRCODE = '22023';
