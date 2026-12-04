@@ -16,13 +16,64 @@ from src.imports import (
     _write_products_with_provenance,
     _write_inventory_with_provenance,
     _write_prices_with_provenance,
-    _supports_daily_sales_provenance,
+    _supports_import_provenance,
     _duplicate_import_result,
     normalize_headers,
     parse_csv_bytes,
     validate_dataframe,
     validate_import_row,
 )
+
+
+class ImportProvenanceReadinessTests(unittest.TestCase):
+    def _client(self, rpc_error):
+        supabase = Mock()
+        (
+            supabase.table.return_value.select.return_value
+            .limit.return_value.execute
+        ).return_value = SimpleNamespace(data=[])
+        supabase.rpc.return_value.execute.side_effect = rpc_error
+        return supabase
+
+    def test_each_import_type_requires_a_reachable_public_rpc(self):
+        import_types = (
+            "products", "daily_sales", "inventory", "prices", "individual_sales"
+        )
+        for import_type in import_types:
+            with self.subTest(import_type=import_type):
+                error = RuntimeError("Invalid import payload")
+                error.code = "22023"
+                supabase = self._client(error)
+                self.assertTrue(_supports_import_provenance(supabase, import_type))
+                supabase.rpc.assert_called_once()
+                self.assertEqual(supabase.rpc.call_args.args[0], {
+                    "products": "pri_import_product_with_provenance",
+                    "daily_sales": "pri_import_daily_sales_observation",
+                    "inventory": "pri_import_inventory_snapshot",
+                    "prices": "pri_import_price_with_provenance",
+                    "individual_sales": "pri_import_sale_with_provenance",
+                }[import_type])
+
+    def test_missing_public_rpc_fails_closed(self):
+        error = RuntimeError("PGRST202: function not found")
+        error.code = "PGRST202"
+        supabase = self._client(error)
+        self.assertFalse(_supports_import_provenance(supabase, "inventory"))
+
+    def test_missing_row_ledger_fails_closed_without_calling_rpc(self):
+        supabase = Mock()
+        (
+            supabase.table.return_value.select.return_value
+            .limit.return_value.execute
+        ).side_effect = RuntimeError("42P01: relation csv_import_rows does not exist")
+        self.assertFalse(_supports_import_provenance(supabase, "products"))
+        supabase.rpc.assert_not_called()
+
+    def test_unknown_import_type_fails_closed(self):
+        supabase = Mock()
+        self.assertFalse(_supports_import_provenance(supabase, "unknown"))
+        supabase.table.assert_not_called()
+        supabase.rpc.assert_not_called()
 
 
 class ImportStatusTests(unittest.TestCase):
@@ -536,10 +587,20 @@ class DailySalesProvenanceTests(unittest.TestCase):
 class ImportCoveragePeriodTests(unittest.TestCase):
     def test_daily_sales_provenance_migration_missing_fails_closed(self):
         supabase = Mock()
-        supabase.table.return_value.select.return_value.limit.return_value.execute.side_effect = RuntimeError(
-            "relation daily_sales_import_observations does not exist"
-        )
-        self.assertFalse(_supports_daily_sales_provenance(supabase))
+
+        def table_query(table_name):
+            query = Mock()
+            if table_name == "daily_sales_import_observations":
+                query.select.return_value.limit.return_value.execute.side_effect = RuntimeError(
+                    "relation daily_sales_import_observations does not exist"
+                )
+            else:
+                query.select.return_value.limit.return_value.execute.return_value = SimpleNamespace(data=[])
+            return query
+
+        supabase.table.side_effect = table_query
+        self.assertFalse(_supports_import_provenance(supabase, "daily_sales"))
+        supabase.rpc.assert_not_called()
 
     def test_daily_sales_import_requires_declared_period(self):
         with self.assertRaisesRegex(ValueError, "declarar el período"):
