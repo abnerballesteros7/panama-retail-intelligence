@@ -38,8 +38,8 @@ class FakeQuery:
         self.filters.append(("lte", column, value))
         return self
 
-    def order(self, column):
-        self.filters.append(("order", column))
+    def order(self, column, **kwargs):
+        self.filters.append(("order", column, kwargs))
         return self
 
     def limit(self, value):
@@ -56,6 +56,13 @@ class FakeQuery:
 
     def execute(self):
         rows = list(self.rows)
+        for item in self.filters:
+            if item[0] == "eq":
+                rows = [row for row in rows if row.get(item[1]) == item[2]]
+            elif item[0] == "gte":
+                rows = [row for row in rows if str(row.get(item[1], "")) >= item[2]]
+            elif item[0] == "lte":
+                rows = [row for row in rows if str(row.get(item[1], "")) <= item[2]]
         if self.end is not None:
             rows = rows[self.start:self.end + 1]
         return FakeResponse(rows)
@@ -505,6 +512,32 @@ class PriAIToolsSecurityTests(unittest.TestCase):
         self.assertEqual(summary["anomalies"][0]["type"], "drop")
         self.assertEqual(summary["anomalies"][0]["date"], "2026-11-10")
         self.assertEqual(summary["anomalies"][0]["relative_change_percent"], -80.0)
+
+    def test_sales_anomaly_tool_uses_pre_period_observations_as_baseline(self):
+        from datetime import date, timedelta
+
+        rows = [
+            {
+                "sale_date": (date(2026, 10, 23) + timedelta(days=index)).isoformat(),
+                "quantity_sold": 10 if index < 8 else 2,
+            }
+            for index in range(9)
+        ]
+        result = self.run_tool(
+            FakeSupabase(rows),
+            "get_sales_anomalies",
+            {
+                "branch_id": 11,
+                "start_date": "2026-10-31",
+                "end_date": "2026-11-02",
+            },
+            principal(sales_read=True),
+        )["result"]
+
+        self.assertEqual(result["baseline_observed_days_count"], 8)
+        self.assertEqual(result["observed_days_count"], 1)
+        self.assertEqual([item["date"] for item in result["anomalies"]], ["2026-10-31"])
+        self.assertEqual(result["anomalies"][0]["type"], "drop")
 
     def test_sales_anomaly_tool_is_offered_only_with_sales_permission(self):
         denied = tools.get_tool_definitions(principal(sales_read=False))
