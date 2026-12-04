@@ -60,6 +60,8 @@ Los escritores de procedencia de productos, inventario, precios y tickets POS im
 
 La prueba `tests/database/45_public_csv_import_rpc_contract.sql` verifica que los cuatro endpoints públicos existen, que `authenticated` puede ejecutarlos, que `anon` no puede y que cada llamada llega a la validación privada. GitHub Actions ejecuta esta prueba junto con el resto de pgTAP.
 
+La interfaz también verifica, antes de habilitar el botón de procesamiento, que exista `csv_import_rows`, que estén presentes las tablas auxiliares requeridas y que el RPC público del tipo seleccionado llegue a su validación (`22023`) con un payload deliberadamente nulo. Si falta una migración, hay caché de API desactualizada o falla la comprobación, la importación queda bloqueada; la sonda no ejecuta escrituras.
+
 ## Integración en GitHub
 
 - PR [#218](https://github.com/abnerballesteros7/panama-retail-intelligence/pull/218): ledger de filas multi-tenant y escritores atómicos de ventas diarias/productos.
