@@ -7,6 +7,7 @@ import pandas as pd
 
 from src.imports import (
     _execute_import,
+    _failed_row_count,
     _import_status,
     _load_products,
     _write_records,
