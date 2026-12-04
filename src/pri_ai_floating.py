@@ -19,6 +19,7 @@ from src.pri_ai import (
 from src.pri_ai_core.orchestrator import OrchestrationError, run_cognitive_turn
 from src.pri_ai_core.security import AuthorizationError
 from src.pri_ai_core.settings import PriAISettingsError, get_global_model_settings
+from src.pri_voice_component import render_voice_controls
 from src.supabase_client import get_supabase_client
 
 
@@ -62,6 +63,27 @@ def _render_floating_panel(supabase, context: dict, module_context: str | None) 
 
     if module_context:
         st.caption(f"Módulo actual: {module_context} · contexto informativo, no autorización")
+    latest_assistant_text = next(
+        (
+            item["content"]
+            for item in reversed(history)
+            if item.get("role") == "assistant"
+        ),
+        "",
+    )
+    voice_event = render_voice_controls(
+        assistant_text=latest_assistant_text,
+        language="es-PA",
+        key="pri_floating_voice_controls",
+    )
+    if voice_event and voice_event.get("action") == "transcript":
+        sequence = voice_event.get("sequence")
+        event_key = f"pri_floating_voice_sequence_{user_id}"
+        if sequence is not None and st.session_state.get(event_key) != sequence:
+            st.session_state[event_key] = sequence
+            st.session_state["pri_floating_prompt"] = voice_event["transcript"]
+            st.rerun()
+
     if not api_key:
         st.warning("PRI AI no está configurado: falta GEMINI_API_KEY.")
         return
@@ -88,6 +110,7 @@ def _render_floating_panel(supabase, context: dict, module_context: str | None) 
             max_chars=8000,
             height=82,
             label_visibility="collapsed",
+            key="pri_floating_prompt",
         )
         submitted = st.form_submit_button(
             "Enviar a PRI AI",
