@@ -255,3 +255,16 @@ El usuario confirma que las cuatro cuentas independientes se construyeron y se u
 **Estado corregido:** ya no se considera pendiente crear estas cuentas ni realizar su primer uso/login. El uso de las cuatro cuentas queda registrado como validación manual reportada por el usuario. Este registro no inventa resultados detallados de cada permiso, pantalla, URL directa, importación CSV o intento cross-tenant: para certificar esos casos se requiere conservar una matriz PASS/FAIL/BLOCKED por acción y evidencia sin datos sensibles.
 
 Continúan pendientes por separado: confirmar el SHA realmente desplegado en Streamlit Cloud; completar la prueba integral de importaciones y conciliación; validar exportaciones auténticas POS/ERP con autorización; y preparar operación comercial (correo verificado, backups/restauración, monitoreo y soporte). No se requiere volver a crear las cuatro cuentas para continuar.
+
+
+## Actualización — 4 de diciembre de 2026: corrección de PRI AI en modo demostración
+
+- PR #211 (`fix(pri-ai): answer demo permission questions directly`) quedó fusionada en `main`.
+- Commit de integración: `658b1401d9873db3a0956ca13ebed1aae4b209fe`.
+- La corrección prioriza las preguntas sobre permisos, capacidades y acciones administrativas antes de clasificar términos de inventario/ventas. Evita que una pregunta como «¿puedes modificar precios, registrar ventas, cambiar inventarios o crear usuarios?» reciba una respuesta genérica sobre inventario.
+- Se añadieron pruebas de regresión para preguntas de permisos y capacidades.
+- Validación del commit fusionado en GitHub Actions: Branch Guard aprobado; suite Python aprobada; auditoría de dependencias aprobada; escaneo de secretos aprobado; construcción de imagen de producción aprobada; imagen PostgreSQL 17 aprobada; pruebas pgTAP aprobadas.
+- Alcance de la prueba: el modo demostración responde de forma simulada y de solo lectura. No demuestra funcionamiento conectado a Gemini ni consulta datos comerciales reales.
+- No se modificaron Supabase, secretos, facturación de Gemini ni despliegue de producción. La disponibilidad en Streamlit Cloud depende de confirmar que el commit `658b140` haya sido desplegado.
+
+**Resultado:** queda cerrada la corrección y validación automatizada de esta incidencia. No equivale a aceptación comercial ni elimina los pendientes de POS/ERP, importaciones reales, correo de invitación, restauración de backups y validación del despliegue.
