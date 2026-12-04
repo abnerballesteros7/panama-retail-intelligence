@@ -1015,7 +1015,7 @@ def execute_tool(
             result = _get_product_sales_coverage(
                 supabase, principal, safe_arguments
             )
-        if tool_name == "get_sales_summary":
+        elif tool_name == "get_sales_summary":
             result = _get_sales_summary(
                 supabase, principal, safe_arguments
             )
