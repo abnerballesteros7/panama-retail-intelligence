@@ -349,11 +349,15 @@ python -m pytest -q
 
 Las pruebas automatizadas cubren contratos y comportamientos de la aplicación, incluidos componentes de PRI AI y validación de configuración Docker. Las pruebas locales no certifican conectividad de producción, políticas RLS remotas ni el flujo real de correo de Supabase.
 
-## 📥 Importaciones CSV — integridad y procedencia (4-DIC-2026)
+## 📥 Importaciones CSV — integridad, procedencia y recuperación (5-DIC-2026)
 
-Se completó una ronda de endurecimiento del flujo de importación para productos, ventas diarias, inventario, precios y tickets POS. Incluye ledger por fila, escrituras transaccionales con procedencia, bloqueo de replay inseguro, rechazo de tickets incompletos y conteo correcto de líneas rechazadas durante recuperación.
+Se completó la base de integridad para productos, ventas diarias, inventario, precios y tickets POS: escrituras transaccionales con ledger por fila, resultados durables `rejected`/`unknown`, HMAC-SHA256 calculado en PostgreSQL con clave de Supabase Vault, y conciliación final desde el ledger (PR #237). Los contadores finales ya no dependen de los contadores en memoria; filas ausentes, desconocidas o con destino inconsistente mantienen la importación en `processing`.
 
-**Estado:** implementación y pruebas automatizadas integradas en el repositorio; no equivale a conciliación con datos POS/ERP reales. Las migraciones de esta ronda están versionadas y probadas en PostgreSQL aislado; no se aplicaron a Supabase de producción. Consulta el [informe de integridad y recuperación de importaciones](docs/csv-import-integrity-2026-12-04.md).
+**Estado de producción:** las migraciones de ledger, escrituras atómicas, resultados durables y HMAC están aplicadas y verificadas en Supabase. La migración de linaje de recuperación de PR #236 está fusionada en GitHub, pero **todavía no está aplicada en producción**. No hay replay automático habilitado ni datos comerciales de prueba escritos en producción.
+
+**Pendiente antes de habilitar recuperación:** cotejo server-side de archivos corregidos/reordenados por HMAC y ocurrencias, reclamación/finalización por fila, atomicidad de tickets POS, watermark de inventario, orquestación/UI y validación con exportaciones reales autorizadas. Consulta la [arquitectura de recuperación CSV](docs/csv-row-level-recovery-architecture-2026-12-04.md) y el [informe de integridad](docs/csv-import-integrity-2026-12-04.md).
+
+**CI posterior a PR #237:** ejecución [#47446976984](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/47446976984) completada con `success`, incluyendo Python, auditoría de dependencias, Gitleaks, imagen de producción, PostgreSQL 17 aislado, diagnóstico de esquema y pgTAP. Esto valida el código y el esquema aislado, no la recuperación con exportaciones reales.
 
 ## 🧠 PRI Intelligence + PRI AI — Etapa 7
 
