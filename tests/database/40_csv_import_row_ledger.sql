@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(17);
+SELECT plan(19);
 
 INSERT INTO auth.users (id, email)
 VALUES
@@ -132,94 +132,118 @@ SELECT is(
 );
 
 SELECT throws_ok(
-    $$INSERT INTO public.csv_import_rows (
+    $$q$INSERT INTO public.csv_import_rows (
         import_id, supermarket_id, source_row_number, status, created_by
     ) VALUES (
         990001, 990001, 1, 'pending',
         '99000000-0000-0000-0000-000000000001'
-    )$$,
+    )$$q$,
     '23514', NULL,
     'El número de fila debe incluir una fila de datos CSV'
 );
 
 SELECT throws_ok(
-    $$INSERT INTO public.csv_import_rows (
+    $$q$INSERT INTO public.csv_import_rows (
         import_id, supermarket_id, source_row_number, status,
         target_table, target_record_id, created_by
     ) VALUES (
         990001, 990001, 5, 'committed', NULL, NULL,
         '99000000-0000-0000-0000-000000000001'
-    )$$,
+    )$$q$,
     '23514', NULL,
     'Una fila committed exige destino verificable'
 );
 
 SELECT throws_ok(
-    $$INSERT INTO public.csv_import_rows (
+    $$q$INSERT INTO public.csv_import_rows (
         import_id, supermarket_id, source_row_number, status,
         error_code, created_by
     ) VALUES (
         990001, 990001, 6, 'rejected', NULL,
         '99000000-0000-0000-0000-000000000001'
-    )$$,
+    )$$q$,
     '23514', NULL,
     'Una fila rejected exige un código de error'
 );
 
 SELECT throws_ok(
-    $$INSERT INTO public.csv_import_rows (
+    $$q$INSERT INTO public.csv_import_rows (
         import_id, supermarket_id, source_row_number, status,
         error_code, created_by
     ) VALUES (
         990001, 990001, 7, 'unknown', 'Error con texto libre',
         '99000000-0000-0000-0000-000000000001'
-    )$$,
+    )$$q$,
     '23514', NULL,
     'Los códigos de error no aceptan texto libre'
 );
 
 SELECT throws_ok(
-    $$INSERT INTO public.csv_import_rows (
+    $$q$INSERT INTO public.csv_import_rows (
         import_id, supermarket_id, source_row_number, status,
         target_table, target_record_id, created_by
     ) VALUES (
         990001, 990001, 8, 'committed', 'auth.users', 1,
         '99000000-0000-0000-0000-000000000001'
-    )$$,
+    )$$q$,
     '23514', NULL,
     'La tabla destino debe pertenecer a la lista permitida'
 );
 
 SELECT throws_ok(
-    $$INSERT INTO public.csv_import_rows (
+    $$q$INSERT INTO public.csv_import_rows (
         import_id, supermarket_id, source_row_number, status, created_by
     ) VALUES (
         990001, 990002, 9, 'pending',
         '99000000-0000-0000-0000-000000000001'
-    )$$,
+    )$$q$,
     '23503', NULL,
     'La fila no puede cruzar la sucursal de su importación'
 );
 
 SELECT throws_ok(
-    $INSERT INTO public.csv_import_rows (
+    $q$INSERT INTO public.csv_import_rows (
         import_id, supermarket_id, source_row_number, status,
         row_fingerprint, fingerprint_key_version, created_by
     ) VALUES (
         990001, 990001, 10, 'pending', repeat('a', 64), NULL,
         '99000000-0000-0000-0000-000000000001'
-    )$,
+    )$q$,
     '23514', NULL,
     'El fingerprint requiere versión de clave'
 );
 
 SELECT throws_ok(
-    $INSERT INTO public.csv_import_rows (
+    $q$INSERT INTO public.csv_import_rows (
+        import_id, supermarket_id, source_row_number, status,
+        fingerprint_key_version, created_by
+    ) VALUES (
+        990001, 990001, 12, 'pending', 1,
+        '99000000-0000-0000-0000-000000000001'
+    )$q$,
+    '23514', NULL,
+    'La versión de clave no puede existir sin fingerprint'
+);
+
+SELECT throws_ok(
+    $q$INSERT INTO public.csv_import_rows (
+        import_id, supermarket_id, source_row_number, status,
+        target_table, target_record_id, created_by
+    ) VALUES (
+        990001, 990001, 13, 'committed', 'products', 0,
+        '99000000-0000-0000-0000-000000000001'
+    )$q$,
+    '23514', NULL,
+    'El ID destino committed debe ser positivo'
+);
+
+SELECT throws_ok(
+    $q$INSERT INTO public.csv_import_rows (
         import_id, supermarket_id, source_row_number, status, created_by
     ) VALUES (
         990001, 990001, 2, 'pending',
         '99000000-0000-0000-0000-000000000001'
-    )$,
+    )$q$,
     '23505', NULL,
     'Una importación no puede registrar dos veces la misma fila fuente'
 );
@@ -234,12 +258,12 @@ SELECT is(
 );
 
 SELECT throws_ok(
-    $$INSERT INTO public.csv_import_rows (
+    $$q$INSERT INTO public.csv_import_rows (
         import_id, supermarket_id, source_row_number, status, created_by
     ) VALUES (
         990001, 990001, 11, 'pending',
         '99000000-0000-0000-0000-000000000002'
-    )$$,
+    )$$q$,
     '42501', NULL,
     'Authenticated no puede insertar filas directamente'
 );
