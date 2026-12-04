@@ -1,0 +1,61 @@
+name: PRI Neural Engine CPU Tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/pri_neural_engine/**"
+      - "tests/test_pri_neural_engine_*.py"
+      - "tools/pri_neural_engine/**"
+      - "requirements-neural.txt"
+      - ".github/workflows/pri-neural-engine-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pri-neural-engine-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  neural-engine-cpu:
+    name: PyTorch CPU experiment and reproducibility
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-neural.txt
+
+      - name: Install project dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip install pytest
+
+      - name: Install isolated PyTorch CPU dependency
+        run: python -m pip install --index-url https://download.pytorch.org/whl/cpu -r requirements-neural.txt
+
+      - name: Run Neural Engine tests with PyTorch enabled
+        env:
+          OMP_NUM_THREADS: "1"
+          MKL_NUM_THREADS: "1"
+        run: |
+          python -m pytest -q tests/test_pri_neural_engine_experiments.py tests/test_pri_neural_engine_torch.py
+
+      - name: Execute reproducible PyTorch experiment
+        env:
+          OMP_NUM_THREADS: "1"
+          MKL_NUM_THREADS: "1"
+        run: |
+          python tools/pri_neural_engine/run_torch_experiment.py --days 120 --horizon 7 --epochs 250 --seed 42 --output /tmp/pri-neural-torch.json
+          python -m json.tool /tmp/pri-neural-torch.json > /dev/null
