@@ -19,6 +19,8 @@ class FakeQuery:
         self.rows = rows
         self.filters = []
         self.selected = None
+        self.start = 0
+        self.end = None
 
     def select(self, columns):
         self.selected = columns
@@ -48,8 +50,15 @@ class FakeQuery:
         self.filters.append(("in", column, values))
         return self
 
+    def range(self, start, end):
+        self.start, self.end = start, end
+        return self
+
     def execute(self):
-        return FakeResponse(self.rows)
+        rows = list(self.rows)
+        if self.end is not None:
+            rows = rows[self.start:self.end + 1]
+        return FakeResponse(rows)
 
 
 class FakePagedQuery:
@@ -260,6 +269,57 @@ class PriAIToolsSecurityTests(unittest.TestCase):
         self.assertIn(("eq", "supermarket_id", 11), supabase.query.filters)
         self.assertIn(("gte", "sale_date", "2026-11-01"), supabase.query.filters)
         self.assertIn(("lte", "sale_date", "2026-11-02"), supabase.query.filters)
+
+    def test_sales_summary_fetches_all_postgrest_pages(self):
+        supabase = FakeSupabase([
+            {
+                "sale_date": "2026-11-01",
+                "quantity_sold": 1,
+                "total_amount": 2.50,
+            }
+            for _ in range(1205)
+        ])
+
+        result = self.run_tool(
+            supabase,
+            "get_sales_summary",
+            {
+                "branch_id": 11,
+                "start_date": "2026-11-01",
+                "end_date": "2026-11-30",
+            },
+            principal(sales_read=True),
+        )
+
+        summary = result["result"]
+        self.assertEqual(summary["records_count"], 1205)
+        self.assertEqual(summary["units_sold"], 1205.0)
+        self.assertEqual(summary["sales_amount"], 3012.5)
+        self.assertEqual(summary["daily_breakdown"][0]["records"], 1205)
+
+    def test_sales_summary_fails_closed_above_safe_row_limit(self):
+        supabase = FakeSupabase([
+            {
+                "sale_date": "2026-11-01",
+                "quantity_sold": 1,
+                "total_amount": 2.50,
+            }
+            for _ in range(5001)
+        ])
+
+        with self.assertRaisesRegex(
+            tools.ToolExecutionError, "límite seguro de 5,000"
+        ):
+            self.run_tool(
+                supabase,
+                "get_sales_summary",
+                {
+                    "branch_id": 11,
+                    "start_date": "2026-11-01",
+                    "end_date": "2026-11-30",
+                },
+                principal(sales_read=True),
+            )
 
     def test_consolidated_sales_analysis_aggregates_authorized_branches(self):
         supabase = FakeSupabase([
