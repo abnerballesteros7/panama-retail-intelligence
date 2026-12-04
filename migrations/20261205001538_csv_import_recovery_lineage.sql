@@ -39,6 +39,11 @@ CREATE INDEX csv_import_recovery_attempts_recovery_branch_idx
 CREATE INDEX csv_import_recovery_attempts_branch_created_idx
     ON public.csv_import_recovery_attempts (supermarket_id, created_at DESC);
 
+-- PostgreSQL does not automatically index referencing columns for foreign keys.
+-- Keep actor lookups/deletes from scanning the recovery ledger.
+CREATE INDEX csv_import_recovery_attempts_created_by_idx
+    ON public.csv_import_recovery_attempts (created_by);
+
 CREATE UNIQUE INDEX csv_import_recovery_attempts_one_active_per_original
     ON public.csv_import_recovery_attempts (original_import_id)
     WHERE status IN ('claimed', 'processing', 'unknown');
