@@ -45,6 +45,45 @@ def _safe_history(history: object) -> list[dict[str, str]]:
     return safe
 
 
+def _demo_reply(prompt: str) -> str:
+    """Return deterministic demo copy without reading business data or calling a model."""
+    question = str(prompt or "").strip().lower()
+    # Check inventory first: "inventario" contains the substring "venta".
+    if any(term in question for term in ("inventario", "stock", "existencia")):
+        detail = (
+            "En una instalación conectada revisaría existencias, rotación, "
+            "quiebres y cobertura, siempre según los permisos de tu cuenta."
+        )
+    elif any(term in question for term in ("venta", "ventas", "factur", "ingreso")):
+        detail = (
+            "En una instalación conectada revisaría ventas por período, sucursal, "
+            "producto y variación contra el período comparable."
+        )
+    elif any(term in question for term in ("producto", "sku", "artículo")):
+        detail = (
+            "En una instalación conectada podría analizar catálogo, desempeño "
+            "por producto y cobertura de ventas cuando existan datos autorizados."
+        )
+    elif any(term in question for term in ("sucursal", "tienda", "local")):
+        detail = (
+            "En una instalación conectada compararía sucursales únicamente "
+            "cuando tu rol tenga acceso a esas ubicaciones."
+        )
+    else:
+        detail = (
+            "Puedo orientar consultas sobre ventas, inventario, productos y "
+            "operación. En modo conectado, las respuestas dependen de los datos "
+            "disponibles y de los permisos efectivos de tu cuenta."
+        )
+    return (
+        "MODO DEMOSTRACIÓN · RESPUESTA SIMULADA\n\n"
+        f"{detail}\n\n"
+        "Esta respuesta es ilustrativa: no consulté datos reales, no ejecuté "
+        "consultas a Gemini y no realicé cambios. Para análisis reales, PRI AI "
+        "requiere verificar primero el nivel Standard Paid de Gemini."
+    )
+
+
 def _render_floating_panel(supabase, context: dict, module_context: str | None) -> None:
     user_id = str(context["user_id"])
     history_key = _history_state_key(user_id)
@@ -53,26 +92,17 @@ def _render_floating_panel(supabase, context: dict, module_context: str | None) 
     provider_name = _obtener_pri_ai_provider()
     data_tier = _obtener_gemini_data_processing_tier()
 
-    try:
-        global_settings = get_global_model_settings(supabase)
-        model = global_settings["model"]
-    except PriAISettingsError as error:
-        st.error(str(error))
-        st.caption("PRI AI permanece pausado hasta verificar su configuración global.")
-        return
-
     if module_context:
         st.caption(f"Módulo actual: {module_context} · contexto informativo, no autorización")
-    if not api_key:
-        st.warning("PRI AI no está configurado: falta GEMINI_API_KEY.")
-        return
-    if data_tier != "standard_paid":
-        st.warning(
-            "PRI AI está pausado para proteger los datos comerciales. "
-            "El administrador debe verificar las condiciones del nivel pagado "
-            "de Gemini antes de habilitar el envío de contexto."
+
+    # The safe demo path is intentionally available while the paid data tier is
+    # unverified. It never loads tenant data, model settings, or invokes Gemini.
+    demo_mode = not api_key or data_tier != "standard_paid"
+    if demo_mode:
+        st.info(
+            "MODO DEMOSTRACIÓN SEGURO · respuestas simuladas. "
+            "No se consultan datos comerciales ni se conecta con Gemini."
         )
-        return
 
     latest_assistant_text = next(
         (
@@ -95,10 +125,6 @@ def _render_floating_panel(supabase, context: dict, module_context: str | None) 
             st.session_state["pri_floating_prompt"] = voice_event["transcript"]
             st.rerun()
 
-    quota_wait = _gemini_quota_wait_seconds()
-    if quota_wait:
-        st.warning(f"PRI AI está en pausa de cuota. Reintenta en aproximadamente {max(1, (quota_wait + 59) // 60)} minuto(s).")
-
     for message in history[-8:]:
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
@@ -115,7 +141,6 @@ def _render_floating_panel(supabase, context: dict, module_context: str | None) 
         submitted = st.form_submit_button(
             "Enviar a PRI AI",
             use_container_width=True,
-            disabled=bool(quota_wait),
         )
 
     if not submitted:
@@ -125,13 +150,32 @@ def _render_floating_panel(supabase, context: dict, module_context: str | None) 
         st.info("Escribe una pregunta para continuar.")
         return
 
-    history_for_turn = history[-12:]
     history.append({"role": "user", "content": prompt})
+    if demo_mode:
+        reply = _demo_reply(prompt)
+        history.append({"role": "assistant", "content": reply})
+        st.session_state[history_key] = history[-MAX_FLOATING_HISTORY:]
+        st.rerun()
+        return
+
+    try:
+        global_settings = get_global_model_settings(supabase)
+        model = global_settings["model"]
+    except PriAISettingsError as error:
+        st.error(str(error))
+        st.caption("PRI AI conectado permanece pausado hasta verificar su configuración global.")
+        return
+
+    quota_wait = _gemini_quota_wait_seconds()
+    if quota_wait:
+        st.warning(f"PRI AI está en pausa de cuota. Reintenta en aproximadamente {max(1, (quota_wait + 59) // 60)} minuto(s).")
+        return
+
     try:
         result = run_cognitive_turn(
             supabase=supabase,
             user_message=prompt,
-            history=history_for_turn,
+            history=history[-13:-1],
             api_key=api_key,
             model=model,
             fallback_model=fallback_model,
