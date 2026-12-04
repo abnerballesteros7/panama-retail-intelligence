@@ -186,6 +186,11 @@ BEGIN
                 RAISE EXCEPTION 'Previously committed sale record is missing'
                     USING ERRCODE = '55000';
             END IF;
+            IF v_sale.supermarket_id <> p_supermarket_id
+               OR v_sale.external_id IS DISTINCT FROM btrim(p_external_id) THEN
+                RAISE EXCEPTION 'Import source rows are already linked to a different ticket'
+                    USING ERRCODE = '55000';
+            END IF;
             v_existing_rows := 0;
         ELSE
             RAISE EXCEPTION 'Import ticket has incomplete or conflicting row provenance'
