@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(14);
+SELECT plan(15);
 
 INSERT INTO auth.users(id,email)
 VALUES ('99300000-0000-0000-0000-000000000001','price-row.owner@example.test');
@@ -38,7 +38,7 @@ SELECT lives_ok($$SELECT private.pri_import_price_with_provenance(993002,993001,
 SELECT is((SELECT count(*) FROM public.price_history WHERE supermarket_id=993001 AND product_id=993101),2::bigint,'El historial conserva ambas observaciones');
 
 SELECT throws_ok($$SELECT private.pri_import_price_with_provenance(993002,993001,993101,0,'CSV',3)$$,'22023',NULL,'Rechaza precio cero');
-SELECT throws_ok($$SELECT private.pri_import_price_with_provenance(993002,993001,993101,3,'CSV',4)$$,'42501',NULL,'Rechaza import ID perteneciente a otro usuario o no creado');
+SELECT throws_ok($$SELECT private.pri_import_price_with_provenance(993002,993002,993101,3,'CSV',4)$$,'42501',NULL,'Rechaza import ID perteneciente a otro usuario o no creado');
 
 SELECT * FROM finish();
 ROLLBACK;
