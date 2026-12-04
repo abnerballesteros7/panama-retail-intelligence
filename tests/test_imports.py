@@ -13,6 +13,7 @@ from src.imports import (
     _write_individual_sales,
     _write_daily_sales_with_provenance,
     _write_products_with_provenance,
+    _write_inventory_with_provenance,
     _supports_daily_sales_provenance,
     _duplicate_import_result,
     normalize_headers,
@@ -272,6 +273,51 @@ class ProductRowProvenanceTests(unittest.TestCase):
     def test_product_writer_requires_import_id(self):
         with self.assertRaisesRegex(ValueError, "identificador de procedencia"):
             _write_records(Mock(), "products", 11, [{"row_number": 2, "values": {"name": "Arroz"}}], {}, import_id=None)
+
+
+class InventoryRowProvenanceTests(unittest.TestCase):
+    def test_inventory_snapshot_uses_atomic_rpc_and_counts_duplicate_as_processed(self):
+        supabase = Mock()
+        supabase.rpc.return_value.execute.return_value = SimpleNamespace(
+            data={"accepted": True, "duplicate": True, "target_record_id": 801}
+        )
+        records = [{
+            "row_number": 9,
+            "values": {"sku": "A-1", "stock_quantity": "12", "minimum_stock": "3"},
+        }]
+        processed, errors = _write_inventory_with_provenance(
+            supabase, 72, 11, records, {"a-1": 101}
+        )
+        self.assertEqual(processed, 1)
+        self.assertEqual(errors, [])
+        name, args = supabase.rpc.call_args.args
+        self.assertEqual(name, "pri_import_inventory_snapshot")
+        self.assertEqual(args["p_import_id"], 72)
+        self.assertEqual(args["p_supermarket_id"], 11)
+        self.assertEqual(args["p_product_id"], 101)
+        self.assertEqual(args["p_stock_quantity"], "12")
+        self.assertEqual(args["p_minimum_stock"], "3")
+        self.assertEqual(args["p_source_row_number"], 9)
+        supabase.table.assert_not_called()
+
+    def test_inventory_missing_sku_is_not_sent_to_rpc(self):
+        supabase = Mock()
+        processed, errors = _write_inventory_with_provenance(
+            supabase, 72, 11,
+            [{"row_number": 2, "values": {"sku": "MISSING", "stock_quantity": "1", "minimum_stock": "0"}}],
+            {},
+        )
+        self.assertEqual(processed, 0)
+        self.assertEqual(errors[0]["row"], 2)
+        supabase.rpc.assert_not_called()
+
+    def test_inventory_writer_requires_import_id(self):
+        with self.assertRaisesRegex(ValueError, "identificador de procedencia"):
+            _write_records(
+                Mock(), "inventory", 11,
+                [{"row_number": 2, "values": {"sku": "A-1", "stock_quantity": "1", "minimum_stock": "0"}}],
+                {"a-1": 101}, import_id=None,
+            )
 
 
 class DailySalesProvenanceTests(unittest.TestCase):
