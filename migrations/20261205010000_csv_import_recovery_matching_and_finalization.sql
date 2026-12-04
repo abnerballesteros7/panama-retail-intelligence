@@ -30,6 +30,7 @@ DECLARE
     v_match_count integer;
     v_target_id bigint;
     v_target_table_count integer;
+    v_target_id_count integer;
     v_existing_count integer;
     v_existing_target_id bigint;
     v_total_rows integer := 0;
@@ -170,8 +171,9 @@ BEGIN
             v_occurrences, ARRAY[v_fingerprint], to_jsonb(v_occurrence), true
         );
 
-        SELECT count(*), min(r.target_record_id), count(DISTINCT r.target_table)
-          INTO v_match_count, v_target_id, v_target_table_count
+        SELECT count(*), min(r.target_record_id), count(DISTINCT r.target_table),
+               count(DISTINCT r.target_record_id)
+          INTO v_match_count, v_target_id, v_target_table_count, v_target_id_count
           FROM public.csv_import_rows r
          WHERE r.import_id = v_original.id
            AND r.supermarket_id = p_supermarket_id
@@ -187,6 +189,7 @@ BEGIN
 
         IF v_match_count <> cardinality(v_source_rows)
            OR v_target_table_count <> 1
+           OR v_target_id_count <> 1
            OR EXISTS (
                 SELECT 1
                   FROM public.csv_import_rows r
