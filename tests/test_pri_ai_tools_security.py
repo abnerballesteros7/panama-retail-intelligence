@@ -38,8 +38,12 @@ class FakeQuery:
         self.filters.append(("lte", column, value))
         return self
 
-    def order(self, column):
-        self.filters.append(("order", column))
+    def lt(self, column, value):
+        self.filters.append(("lt", column, value))
+        return self
+
+    def order(self, column, desc=False):
+        self.filters.append(("order", column, desc) if desc else ("order", column))
         return self
 
     def limit(self, value):
@@ -548,12 +552,13 @@ class PriAIToolsSecurityTests(unittest.TestCase):
 
         rows = [
             {
+                "supermarket_id": 11,
                 "sale_date": (date(2026, 11, 1) + timedelta(days=index)).isoformat(),
                 "quantity_sold": 10 if index < 9 else 2,
             }
             for index in range(10)
         ]
-        supabase = FakeSupabase(rows)
+        supabase = FakeFilteredSalesSupabase(rows)
         result = self.run_tool(
             supabase,
             "get_sales_anomalies",
@@ -579,13 +584,14 @@ class PriAIToolsSecurityTests(unittest.TestCase):
 
         rows = [
             {
+                "supermarket_id": 11,
                 "sale_date": (date(2026, 10, 23) + timedelta(days=index)).isoformat(),
                 "quantity_sold": 10 if index < 8 else 2,
             }
             for index in range(9)
         ]
         result = self.run_tool(
-            FakeSupabase(rows),
+            FakeFilteredSalesSupabase(rows),
             "get_sales_anomalies",
             {
                 "branch_id": 11,
