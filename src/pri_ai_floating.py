@@ -114,6 +114,7 @@ def _render_floating_panel(supabase, context: dict, module_context: str | None) 
             fallback_model=fallback_model,
             provider_name=provider_name,
             provider_data_processing_tier=data_tier,
+            module_context=module_context,
         )
         _clear_gemini_quota_guard()
         reply = str(result.get("reply") or "No se recibió una respuesta.")
