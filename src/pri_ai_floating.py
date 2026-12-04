@@ -48,15 +48,16 @@ def _safe_history(history: object) -> list[dict[str, str]]:
 def _demo_reply(prompt: str) -> str:
     """Return deterministic demo copy without reading business data or calling a model."""
     question = str(prompt or "").strip().lower()
-    if any(term in question for term in ("venta", "ventas", "factur", "ingreso")):
-        detail = (
-            "En una instalación conectada revisaría ventas por período, sucursal, "
-            "producto y variación contra el período comparable."
-        )
-    elif any(term in question for term in ("inventario", "stock", "existencia")):
+    # Check inventory first: "inventario" contains the substring "venta".
+    if any(term in question for term in ("inventario", "stock", "existencia")):
         detail = (
             "En una instalación conectada revisaría existencias, rotación, "
             "quiebres y cobertura, siempre según los permisos de tu cuenta."
+        )
+    elif any(term in question for term in ("venta", "ventas", "factur", "ingreso")):
+        detail = (
+            "En una instalación conectada revisaría ventas por período, sucursal, "
+            "producto y variación contra el período comparable."
         )
     elif any(term in question for term in ("producto", "sku", "artículo")):
         detail = (
