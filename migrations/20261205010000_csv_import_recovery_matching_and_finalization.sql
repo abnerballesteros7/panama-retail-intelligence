@@ -132,6 +132,7 @@ BEGIN
 
         IF v_source_rows IS NULL
            OR cardinality(v_source_rows) <> jsonb_array_length(v_item->'source_row_numbers')
+           OR array_position(v_source_rows, NULL) IS NOT NULL
            OR EXISTS (
                 SELECT 1 FROM unnest(v_source_rows) AS n
                  WHERE n < 2 OR n > 10001
@@ -289,6 +290,7 @@ BEGIN
        OR cardinality(ARRAY(
             SELECT DISTINCT n FROM unnest(p_expected_source_rows) AS n
        )) <> cardinality(p_expected_source_rows)
+       OR array_position(p_expected_source_rows, NULL) IS NOT NULL
        OR EXISTS (
             SELECT 1 FROM unnest(p_expected_source_rows) AS n
              WHERE n < 2 OR n > 10001
