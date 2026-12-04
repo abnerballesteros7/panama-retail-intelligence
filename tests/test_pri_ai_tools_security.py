@@ -406,7 +406,7 @@ class PriAIToolsSecurityTests(unittest.TestCase):
         status = tools.get_tools_engine_status()
         self.assertEqual(status["database_write_tools"], 0)
         self.assertFalse(status["arbitrary_sql_enabled"])
-        self.assertEqual(status["registered_tool_count"], 9)
+        self.assertEqual(status["registered_tool_count"], 10)
         self.assertEqual(status["database_read_tools"], 4)
 
 
