@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(24);
+SELECT plan(30);
 
 INSERT INTO auth.users (id, email)
 VALUES
@@ -157,13 +157,51 @@ SELECT is(
     'Immutable provenance snapshot records import, tenant, product, zero and source row'
 );
 
+SELECT is(
+    (SELECT status FROM public.csv_import_rows
+      WHERE import_id = 970001 AND supermarket_id = 970001
+        AND source_row_number = 2),
+    'committed',
+    'The source row is marked committed in the row ledger'
+);
+
+SELECT is(
+    (SELECT target_table FROM public.csv_import_rows
+      WHERE import_id = 970001 AND source_row_number = 2),
+    'daily_sales',
+    'The row ledger identifies the daily sales destination'
+);
+
+SELECT is(
+    (SELECT target_record_id FROM public.csv_import_rows
+      WHERE import_id = 970001 AND source_row_number = 2),
+    (SELECT id FROM public.daily_sales
+      WHERE supermarket_id = 970001 AND product_id = 970101
+        AND sale_date = DATE '2026-12-01'),
+    'The row ledger points to the exact committed daily sales record'
+);
+
+SELECT is(
+    (SELECT created_by FROM public.csv_import_rows
+      WHERE import_id = 970001 AND source_row_number = 2),
+    auth.uid(),
+    'The row ledger records the authenticated actor'
+);
+
 SELECT throws_ok(
-    $$SELECT public.pri_import_daily_sales_observation(
+    $SELECT public.pri_import_daily_sales_observation(
         970001, 970001, 970101, DATE '2026-12-01', 1, 1, 3
-    )$$,
+    )$,
     '23505',
     NULL,
     'Duplicate branch/product/day observation is rejected, not silently overwritten'
+);
+
+SELECT is(
+    (SELECT count(*) FROM public.csv_import_rows
+      WHERE import_id = 970001 AND source_row_number = 3),
+    0::bigint,
+    'A rejected duplicate observation leaves no committed row-ledger entry'
 );
 
 SELECT throws_ok(
