@@ -52,7 +52,7 @@ class ProductSkuResolutionTests(unittest.TestCase):
         }]
 
         processed, errors = _write_records(
-            supabase, "products", 11, records, {"abc-1": 10}
+            supabase, "products", 11, records, {"abc-1": 10}, import_id=72
         )
 
         self.assertEqual(processed, 0)
