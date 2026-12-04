@@ -587,10 +587,20 @@ class DailySalesProvenanceTests(unittest.TestCase):
 class ImportCoveragePeriodTests(unittest.TestCase):
     def test_daily_sales_provenance_migration_missing_fails_closed(self):
         supabase = Mock()
-        supabase.table.return_value.select.return_value.limit.return_value.execute.side_effect = RuntimeError(
-            "relation daily_sales_import_observations does not exist"
-        )
-        self.assertFalse(_supports_daily_sales_provenance(supabase))
+
+        def table_query(table_name):
+            query = Mock()
+            if table_name == "daily_sales_import_observations":
+                query.select.return_value.limit.return_value.execute.side_effect = RuntimeError(
+                    "relation daily_sales_import_observations does not exist"
+                )
+            else:
+                query.select.return_value.limit.return_value.execute.return_value = SimpleNamespace(data=[])
+            return query
+
+        supabase.table.side_effect = table_query
+        self.assertFalse(_supports_import_provenance(supabase, "daily_sales"))
+        supabase.rpc.assert_not_called()
 
     def test_daily_sales_import_requires_declared_period(self):
         with self.assertRaisesRegex(ValueError, "declarar el período"):
