@@ -667,6 +667,37 @@ class SyntheticImportExampleContractTests(unittest.TestCase):
         self.assertEqual(len({row["sold_at"] for row in ticket}), 1)
 
 
+class IndividualSalesTicketValidationAtomicityTests(unittest.TestCase):
+    def test_invalid_line_blocks_all_other_lines_of_the_same_ticket(self):
+        frame = pd.DataFrame([
+            {"external_id": "T-100", "sold_at": "2026-12-01T10:00:00", "sku": "A-1",
+             "quantity": "2", "unit_price": "3.00"},
+            {"external_id": "T-100", "sold_at": "2026-12-01T10:00:00", "sku": "B-1",
+             "quantity": "-1", "unit_price": "4.00"},
+            {"external_id": "T-200", "sold_at": "2026-12-01T11:00:00", "sku": "C-1",
+             "quantity": "1", "unit_price": "5.00"},
+        ])
+        valid, errors = validate_dataframe("individual_sales", frame)
+        self.assertEqual(
+            [(row["values"]["external_id"], row["values"]["sku"]) for row in valid],
+            [("T-200", "C-1")],
+        )
+        self.assertTrue(any("No se guardó ninguna línea de ese ticket" in e["error"] for e in errors))
+        self.assertEqual(_failed_row_count(errors), 2)
+
+    def test_invalid_ticket_identifier_blocks_the_entire_file(self):
+        frame = pd.DataFrame([
+            {"external_id": "T-100", "sold_at": "2026-12-01T10:00:00", "sku": "A-1",
+             "quantity": "1", "unit_price": "3.00"},
+            {"external_id": "", "sold_at": "2026-12-01T11:00:00", "sku": "B-1",
+             "quantity": "1", "unit_price": "4.00"},
+        ])
+        valid, errors = validate_dataframe("individual_sales", frame)
+        self.assertEqual(valid, [])
+        self.assertEqual(_failed_row_count(errors), 2)
+        self.assertTrue(any("archivo completo" in e["error"] for e in errors))
+
+
 class ImportExecutionOutcomeTests(unittest.TestCase):
     """Exercise the orchestration contract without connecting to a live database."""
 
