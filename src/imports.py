@@ -404,12 +404,18 @@ def _write_individual_sales(supabase, branch_id: int, records: list[dict],
 
 def _write_products_with_provenance(
     supabase, import_id: int, branch_id: int, records: list[dict],
+    product_by_sku: dict[str, int],
 ) -> tuple[int, list[dict]]:
     """Persist product rows and their import provenance atomically."""
     processed = 0
     errors: list[dict] = []
     for record in records:
         values = record["values"]
+        sku = str(values.get("sku") or "").strip()
+        if sku and sku.casefold() in product_by_sku:
+            errors.append({"row": record["row_number"],
+                "error": f"El SKU {sku} ya existe en esta sucursal; no se permiten variantes que solo difieran en mayúsculas/minúsculas."})
+            continue
         try:
             response = supabase.rpc("pri_import_product_with_provenance", {
                 "p_import_id": int(import_id), "p_supermarket_id": int(branch_id),
@@ -479,7 +485,7 @@ def _write_records(
     if import_type == "products":
         if import_id is None:
             raise ValueError("La importación de productos requiere un identificador de procedencia.")
-        return _write_products_with_provenance(supabase, import_id, branch_id, records)
+        return _write_products_with_provenance(supabase, import_id, branch_id, records, product_by_sku)
     if import_type == "daily_sales":
         if import_id is None:
             raise ValueError("La importación diaria requiere un identificador de procedencia.")
