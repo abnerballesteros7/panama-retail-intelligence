@@ -24,6 +24,11 @@ MAX_HISTORY_MESSAGE_LENGTH = 4000
 MAX_TOOL_CALLS = 5
 MAX_MODEL_ROUNDS = 3
 ALLOWED_HISTORY_ROLES = frozenset({"user", "assistant"})
+ALLOWED_MODULE_CONTEXTS = frozenset({
+    "Inicio", "Ventas", "Inventario", "Productos", "Importaciones",
+    "Precios", "Reportes", "Organización", "Personal",
+    "Evidencia operativa", "Inteligencia", "PRI AI",
+})
 
 BASE_SYSTEM_INSTRUCTIONS = """Eres PRI AI, el asistente oficial de Panama Retail Intelligence.
 Responde en español claro, profesional y práctico, salvo que el usuario pida otro idioma.
@@ -123,10 +128,16 @@ def prepare_assistant_request(
     user_message: str,
     *,
     history: list[dict] | None = None,
+    module_context: str | None = None,
 ) -> dict:
     """Authenticate and prepare provider-neutral context for one user turn."""
     message = _clean_text(user_message, max_length=MAX_USER_MESSAGE_LENGTH)
     safe_history = _sanitize_history(history)
+    safe_module_context = (
+        module_context.strip()
+        if isinstance(module_context, str) and module_context.strip() in ALLOWED_MODULE_CONTEXTS
+        else None
+    )
 
     try:
         principal = get_current_principal(supabase)
@@ -323,6 +334,7 @@ def run_cognitive_turn(
     fallback_model: str | None = None,
     provider_name: str | None = None,
     provider_data_processing_tier: str | None = None,
+    module_context: str | None = None,
 ) -> dict:
     """Prepare a secure turn and run it through the configured provider."""
     turn_started = time.perf_counter()
@@ -331,6 +343,7 @@ def run_cognitive_turn(
         supabase,
         user_message,
         history=history,
+        module_context=module_context,
     )
     preparation_ms = round((time.perf_counter() - preparation_started) * 1000)
 
