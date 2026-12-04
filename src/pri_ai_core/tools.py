@@ -567,11 +567,14 @@ def _get_sales_anomalies(supabase, principal: dict, arguments: dict) -> dict:
     require_permission(principal, "sales.read", branch_id=branch_id)
 
     try:
+        # Include bounded pre-period history, then retain the last 14 observed
+        # dates before start_date. Missing calendar dates are never synthesized.
+        history_start = date.fromordinal(max(1, start_date.toordinal() - 366))
         query = (
             supabase.table("daily_sales")
             .select("sale_date, quantity_sold")
             .eq("supermarket_id", branch_id)
-            .gte("sale_date", start_date.isoformat())
+            .gte("sale_date", history_start.isoformat())
             .lte("sale_date", end_date.isoformat())
             .order("sale_date")
         )
@@ -595,10 +598,22 @@ def _get_sales_anomalies(supabase, principal: dict, arguments: dict) -> dict:
             raise ToolExecutionError("La consulta devolvió unidades negativas.")
         daily_units[day] = daily_units.get(day, Decimal("0")) + quantity
 
+    in_period = {
+        day: units for day, units in daily_units.items()
+        if start_date.isoformat() <= day <= end_date.isoformat()
+    }
+    historical_days = sorted(
+        day for day in daily_units if day < start_date.isoformat()
+    )[-14:]
+    analysis_days = set(historical_days) | set(in_period)
     result = detect_sales_anomalies([
-        {"date": day, "units_sold": float(units)}
-        for day, units in sorted(daily_units.items())
+        {"date": day, "units_sold": float(daily_units[day])}
+        for day in sorted(analysis_days)
     ])
+    result["anomalies"] = [
+        item for item in result["anomalies"]
+        if start_date.isoformat() <= item["date"] <= end_date.isoformat()
+    ]
     return {
         "branch": {
             "id": branch_id,
@@ -610,8 +625,12 @@ def _get_sales_anomalies(supabase, principal: dict, arguments: dict) -> dict:
             "end_date": end_date.isoformat(),
         },
         "source": "daily_sales",
-        "source_records_count": len(rows),
-        "observed_days_count": len(daily_units),
+        "source_records_count": sum(
+            1 for row in rows
+            if start_date.isoformat() <= str(row.get("sale_date", "")) <= end_date.isoformat()
+        ),
+        "observed_days_count": len(in_period),
+        "baseline_observed_days_count": len(historical_days),
         "read_only": True,
         **result,
     }
