@@ -32,7 +32,8 @@ CREATE TABLE public.csv_import_rows (
             OR (
                 row_fingerprint IS NOT NULL
                 AND fingerprint_key_version IS NOT NULL
-                AND row_fingerprint ~ '^[0-9a-f]{64}
+                AND length(row_fingerprint) = 64
+                AND row_fingerprint !~ '[^0-9a-f]'
             )
         ),
     CONSTRAINT csv_import_rows_target_table_check
