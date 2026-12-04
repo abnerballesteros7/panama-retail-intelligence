@@ -85,6 +85,7 @@ DECLARE
     v_payload jsonb;
     v_fingerprint text;
     v_existing_occurrence integer;
+    v_next_occurrence integer;
 BEGIN
     IF NEW.status <> 'committed' THEN
         RETURN NEW;
@@ -226,17 +227,19 @@ BEGIN
             NEW.fingerprint_occurrence := v_existing_occurrence;
         ELSE
             SELECT COALESCE(MAX(r.fingerprint_occurrence), 0) + 1
-              INTO NEW.fingerprint_occurrence
+              INTO v_next_occurrence
               FROM public.csv_import_rows r
              WHERE r.import_id = NEW.import_id
                AND r.row_fingerprint = v_fingerprint;
+            NEW.fingerprint_occurrence := v_next_occurrence;
         END IF;
     ELSE
         SELECT COALESCE(MAX(r.fingerprint_occurrence), 0) + 1
-          INTO NEW.fingerprint_occurrence
+          INTO v_next_occurrence
           FROM public.csv_import_rows r
          WHERE r.import_id = NEW.import_id
            AND r.row_fingerprint = v_fingerprint;
+        NEW.fingerprint_occurrence := v_next_occurrence;
     END IF;
 
     RETURN NEW;
