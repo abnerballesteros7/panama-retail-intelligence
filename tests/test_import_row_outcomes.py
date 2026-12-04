@@ -128,9 +128,9 @@ class ImportLedgerReconciliationTests(unittest.TestCase):
         from src.imports import _reconcile_import_ledger
 
         client = _LedgerClient([
-            {"source_row_number": 2, "status": "committed", "target_table": "products", "target_record_id": 51},
-            {"source_row_number": 3, "status": "rejected", "target_table": None, "target_record_id": None},
-            {"source_row_number": 4, "status": "committed", "target_table": "products", "target_record_id": 52},
+            {"import_id": 9, "supermarket_id": 11, "source_row_number": 2, "status": "committed", "target_table": "products", "target_record_id": 51},
+            {"import_id": 9, "supermarket_id": 11, "source_row_number": 3, "status": "rejected", "target_table": None, "target_record_id": None},
+            {"import_id": 9, "supermarket_id": 11, "source_row_number": 4, "status": "committed", "target_table": "products", "target_record_id": 52},
         ])
         result = _reconcile_import_ledger(client, 9, 11, "products", [2, 3, 4])
         self.assertEqual(result, {"committed": 2, "rejected": 1, "unknown": 0, "unresolved": 0})
@@ -139,8 +139,8 @@ class ImportLedgerReconciliationTests(unittest.TestCase):
         from src.imports import _reconcile_import_ledger
 
         client = _LedgerClient([
-            {"source_row_number": 2, "status": "unknown", "target_table": None, "target_record_id": None},
-            {"source_row_number": 3, "status": "processing", "target_table": None, "target_record_id": None},
+            {"import_id": 9, "supermarket_id": 11, "source_row_number": 2, "status": "unknown", "target_table": None, "target_record_id": None},
+            {"import_id": 9, "supermarket_id": 11, "source_row_number": 3, "status": "processing", "target_table": None, "target_record_id": None},
         ])
         result = _reconcile_import_ledger(client, 9, 11, "daily_sales", [2, 3, 4])
         self.assertEqual(result, {"committed": 0, "rejected": 0, "unknown": 1, "unresolved": 2})
@@ -149,7 +149,7 @@ class ImportLedgerReconciliationTests(unittest.TestCase):
         from src.imports import _reconcile_import_ledger
 
         client = _LedgerClient([
-            {"source_row_number": 2, "status": "committed", "target_table": "sales", "target_record_id": 51},
+            {"import_id": 9, "supermarket_id": 11, "source_row_number": 2, "status": "committed", "target_table": "sales", "target_record_id": 51},
         ])
         result = _reconcile_import_ledger(client, 9, 11, "products", [2])
         self.assertEqual(result["committed"], 0)
