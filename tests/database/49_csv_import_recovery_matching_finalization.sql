@@ -76,6 +76,26 @@ SELECT is(
 );
 
 SELECT is(
+    (SELECT public.pri_match_csv_import_recovery_rows(
+        a.recovery_import_id,998002,
+        '[
+          {"source_row_numbers":[8],"payload":{
+            "name":"Recovery match product","sku":null,"barcode":null,
+            "brand":"Brand","category":"Food","unit":"unit"
+          }},
+          {"source_row_numbers":[9],"payload":{
+            "name":"New recovery product","sku":null,"barcode":null,
+            "brand":"Brand","category":"Food","unit":"unit"
+          }}
+        ]'::jsonb
+    )->'replay_rows'
+     FROM public.csv_import_recovery_attempts a
+     WHERE a.original_import_id=998002),
+    '[9]'::jsonb,
+    'El cotejo es idempotente y deja solo las filas nuevas para replay'
+);
+
+SELECT is(
     (SELECT count(*) FROM public.csv_import_rows r
      WHERE r.import_id=(SELECT recovery_import_id
                           FROM public.csv_import_recovery_attempts
