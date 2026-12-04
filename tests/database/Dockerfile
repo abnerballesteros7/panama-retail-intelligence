@@ -3,6 +3,7 @@ FROM postgres:17.12
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         postgresql-17-pgtap \
+        postgresql-contrib-17 \
         libtap-parser-sourcehandler-pgtap-perl \
     && rm -rf /var/lib/apt/lists/*
 
