@@ -376,6 +376,53 @@ def _chunk(items: list[dict], size: int = BATCH_SIZE):
         yield items[start:start + size]
 
 
+def _reconcile_rpc_outcome(
+    supabase, import_id: int, source_row_numbers: list[int],
+    expected_table: str,
+) -> str:
+    """Resolve an RPC response loss from committed row provenance only.
+
+    Missing/unreadable provenance is ambiguous, never proof of rollback.
+    """
+    row_numbers = sorted({int(number) for number in source_row_numbers})
+    if not row_numbers:
+        return "unknown"
+    rows: list[dict] = []
+    try:
+        for row_number in row_numbers:
+            response = (
+                supabase.table("csv_import_rows")
+                .select("source_row_number,status,target_table,target_record_id")
+                .eq("import_id", int(import_id))
+                .eq("source_row_number", row_number)
+                .execute()
+            )
+            data = getattr(response, "data", None)
+            if isinstance(data, dict):
+                data = [data]
+            matches = data if isinstance(data, list) else []
+            if len(matches) != 1 or not isinstance(matches[0], dict):
+                return "unknown"
+            rows.append(matches[0])
+    except Exception:
+        return "unknown"
+
+    if all(
+        row.get("status") == "committed"
+        and row.get("target_table") == expected_table
+        and isinstance(row.get("target_record_id"), int)
+        and row["target_record_id"] > 0
+        for row in rows
+    ):
+        if expected_table == "sales":
+            target_ids = {row["target_record_id"] for row in rows}
+            return "committed" if len(target_ids) == 1 else "unknown"
+        return "committed"
+    if all(row.get("status") == "rejected" for row in rows):
+        return "rejected"
+    return "unknown"
+
+
 def _write_individual_sales(supabase, import_id: int, branch_id: int, records: list[dict],
                             product_by_sku: dict[str, int]) -> tuple[int, list[dict]]:
     """Persist each ticket and all its lines through one atomic database RPC."""
@@ -441,11 +488,24 @@ def _write_individual_sales(supabase, import_id: int, branch_id: int, records: l
             # changed payloads are rejected by the database RPC.
             processed += len(ticket_rows)
         except Exception:
-            errors.append({
-                "row": ticket_rows[0]["row_number"],
-                "error": f"No se pudo guardar el ticket {external_id}; el ticket completo fue revertido.",
-                "rows_failed": len(ticket_rows),
-            })
+            outcome = _reconcile_rpc_outcome(
+                supabase, import_id,
+                [row["row_number"] for row in ticket_rows], "sales",
+            )
+            if outcome == "committed":
+                processed += len(ticket_rows)
+            else:
+                errors.append({
+                    "row": ticket_rows[0]["row_number"],
+                    "error": (
+                        f"No se pudo confirmar el resultado del ticket {external_id}; "
+                        "PRI lo mantiene bloqueado para conciliación."
+                        if outcome == "unknown"
+                        else f"El ticket {external_id} fue rechazado y no se confirmó su escritura."
+                    ),
+                    "rows_failed": len(ticket_rows),
+                    "outcome_unknown": outcome == "unknown",
+                })
     return processed, errors
 
 
@@ -478,8 +538,22 @@ def _write_products_with_provenance(
                 raise RuntimeError("Respuesta no válida del RPC de productos.")
             processed += 1
         except Exception:
-            errors.append({"row": record["row_number"],
-                "error": "No se pudo guardar el producto y su evidencia de importación."})
+            outcome = _reconcile_rpc_outcome(
+                supabase, import_id, [record["row_number"]], "products"
+            )
+            if outcome == "committed":
+                processed += 1
+            else:
+                errors.append({
+                    "row": record["row_number"],
+                    "error": (
+                        "No se pudo confirmar el resultado del producto; "
+                        "queda bloqueado para conciliación."
+                        if outcome == "unknown"
+                        else "El producto fue rechazado y no se confirmó su escritura."
+                    ),
+                    "outcome_unknown": outcome == "unknown",
+                })
     return processed, errors
 
 
@@ -516,10 +590,22 @@ def _write_daily_sales_with_provenance(
                 raise RuntimeError("La función de importación devolvió una respuesta no válida.")
             processed += 1
         except Exception:
-            errors.append({
-                "row": record["row_number"],
-                "error": "No se pudo guardar la venta diaria y su evidencia de importación.",
-            })
+            outcome = _reconcile_rpc_outcome(
+                supabase, import_id, [record["row_number"]], "daily_sales"
+            )
+            if outcome == "committed":
+                processed += 1
+            else:
+                errors.append({
+                    "row": record["row_number"],
+                    "error": (
+                        "No se pudo confirmar el resultado de la venta diaria; "
+                        "queda bloqueada para conciliación."
+                        if outcome == "unknown"
+                        else "La venta diaria fue rechazada y no se confirmó su escritura."
+                    ),
+                    "outcome_unknown": outcome == "unknown",
+                })
     return processed, errors
 
 
@@ -555,10 +641,22 @@ def _write_inventory_with_provenance(
                 raise RuntimeError("Respuesta no válida del RPC de inventario.")
             processed += 1
         except Exception:
-            errors.append({
-                "row": record["row_number"],
-                "error": "No se pudo guardar la existencia y su evidencia de importación.",
-            })
+            outcome = _reconcile_rpc_outcome(
+                supabase, import_id, [record["row_number"]], "inventory_movements"
+            )
+            if outcome == "committed":
+                processed += 1
+            else:
+                errors.append({
+                    "row": record["row_number"],
+                    "error": (
+                        "No se pudo confirmar el resultado del inventario; "
+                        "queda bloqueado para conciliación."
+                        if outcome == "unknown"
+                        else "El ajuste de inventario fue rechazado y no se confirmó su escritura."
+                    ),
+                    "outcome_unknown": outcome == "unknown",
+                })
     return processed, errors
 
 
@@ -594,10 +692,22 @@ def _write_prices_with_provenance(
                 raise RuntimeError("Respuesta no válida del RPC de precios.")
             processed += 1
         except Exception:
-            errors.append({
-                "row": record["row_number"],
-                "error": "No se pudo guardar el precio y su evidencia de importación.",
-            })
+            outcome = _reconcile_rpc_outcome(
+                supabase, import_id, [record["row_number"]], "price_history"
+            )
+            if outcome == "committed":
+                processed += 1
+            else:
+                errors.append({
+                    "row": record["row_number"],
+                    "error": (
+                        "No se pudo confirmar el resultado del precio; "
+                        "queda bloqueado para conciliación."
+                        if outcome == "unknown"
+                        else "El precio fue rechazado y no se confirmó su escritura."
+                    ),
+                    "outcome_unknown": outcome == "unknown",
+                })
     return processed, errors
 
 
@@ -1085,8 +1195,16 @@ def _execute_import(
             import_id=int(import_id),
         )
         all_errors = (validation_errors + write_errors)[:100]
-        failed = _failed_row_count(validation_errors + write_errors)
-        status = _import_status(processed, failed)
+        unresolved = any(
+            isinstance(item, dict) and item.get("outcome_unknown")
+            for item in write_errors
+        )
+        known_write_errors = [
+            item for item in write_errors
+            if not (isinstance(item, dict) and item.get("outcome_unknown"))
+        ]
+        failed = _failed_row_count(validation_errors + known_write_errors)
+        status = "processing" if unresolved else _import_status(processed, failed)
         (
             supabase.table("csv_imports")
             .update({
