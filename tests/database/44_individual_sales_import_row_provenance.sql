@@ -35,8 +35,6 @@ SELECT is((SELECT count(*) FROM public.sale_items si JOIN public.sales s ON s.id
 SELECT is((SELECT total_amount FROM public.sales WHERE external_id='POS-994-001'),10.00::numeric,'Calcula el total con descuentos');
 SELECT is((SELECT count(*) FROM public.csv_import_rows WHERE import_id=994001 AND status='committed'),2::bigint,'Registra procedencia para cada fila del ticket');
 SELECT is((SELECT count(*) FROM public.csv_import_rows r JOIN public.sales s ON s.id=r.target_record_id WHERE r.import_id=994001 AND r.target_table='sales' AND s.external_id='POS-994-001'),2::bigint,'Cada fila del ledger apunta al ticket correcto');
-SELECT ok((SELECT count(*)=2 AND count(DISTINCT row_fingerprint)=1
-  AND bool_and(row_fingerprint ~ '^[0-9a-f]{64}
 
 SELECT is((private.pri_import_sale_with_provenance(
   994001,994001,'POS-994-001','2026-12-01T10:00:00-05:00','csv',
@@ -68,7 +66,8 @@ SELECT throws_ok($$SELECT private.pri_import_sale_with_provenance(
   '[{"product_id":994999,"quantity":1,"unit_price":1,"source_row_number":6}]'::jsonb
 )$$,'23503',NULL,'Rechaza producto fuera de sucursal');
 
-SELECT * FROM finish();
+SELECT ok((SELECT count(*)=2 AND count(DISTINCT row_fingerprint)=1
+  AND bool_and(row_fingerprint ~ '^[0-9a-f]{64}
 ROLLBACK;
 )
   AND bool_and(fingerprint_key_version=1)
@@ -80,36 +79,6 @@ SELECT is((SELECT count(DISTINCT fingerprint_occurrence) FROM public.csv_import_
 SELECT is((SELECT count(DISTINCT row_fingerprint) FROM public.csv_import_rows
   WHERE import_id=994002 AND target_table='sales'),1::bigint,
   'Una importación posterior del mismo ticket produce la misma huella');
-
-SELECT is((private.pri_import_sale_with_provenance(
-  994001,994001,'POS-994-001','2026-12-01T10:00:00-05:00','csv',
-  '[{"product_id":994101,"quantity":2,"unit_price":3.50,"discount":1.00,"source_row_number":2},
-    {"product_id":994102,"quantity":1,"unit_price":4.00,"discount":0,"source_row_number":3}]'::jsonb
-)->>'duplicate')::boolean,true,'Reintento del mismo import se reconoce como duplicado');
-SELECT is((SELECT count(*) FROM public.sale_items si JOIN public.sales s ON s.id=si.sale_id WHERE s.external_id='POS-994-001'),2::bigint,'Reintento no duplica líneas');
-
-INSERT INTO public.csv_imports(id,supermarket_id,uploaded_by,file_name,import_type,status,rows_processed,rows_failed)
-VALUES (994002,994001,auth.uid(),'pos-retry.csv','individual_sales','processing',0,0);
-SELECT is((private.pri_import_sale_with_provenance(
-  994002,994001,'POS-994-001','2026-12-01T10:00:00-05:00','csv',
-  '[{"product_id":994101,"quantity":2,"unit_price":3.50,"discount":1.00,"source_row_number":2},
-    {"product_id":994102,"quantity":1,"unit_price":4.00,"discount":0,"source_row_number":3}]'::jsonb
-)->>'duplicate')::boolean,true,'Importación nueva reconoce ticket idéntico sin duplicarlo');
-SELECT is((SELECT count(*) FROM public.csv_import_rows WHERE import_id=994002 AND target_record_id=(SELECT id FROM public.sales WHERE external_id='POS-994-001')),2::bigint,'Importación nueva registra sus filas contra ticket existente');
-
-SELECT throws_ok($$SELECT private.pri_import_sale_with_provenance(
-  994002,994001,'POS-994-001','2026-12-01T10:00:00-05:00','csv',
-  '[{"product_id":994101,"quantity":7,"unit_price":3.50,"discount":1.00,"source_row_number":4}]'::jsonb
-)$$,'23505',NULL,'Rechaza mismo ID externo con contenido diferente');
-SELECT throws_ok($$SELECT private.pri_import_sale_with_provenance(
-  994002,994001,'POS-BAD-ROW','2026-12-01T10:00:00-05:00','csv',
-  '[{"product_id":994101,"quantity":1,"unit_price":3.50,"source_row_number":5},
-    {"product_id":994102,"quantity":1,"unit_price":4.00,"source_row_number":5}]'::jsonb
-)$$,'22023',NULL,'Rechaza números de fila repetidos');
-SELECT throws_ok($$SELECT private.pri_import_sale_with_provenance(
-  994002,994001,'POS-FOREIGN','2026-12-01T10:00:00-05:00','csv',
-  '[{"product_id":994999,"quantity":1,"unit_price":1,"source_row_number":6}]'::jsonb
-)$$,'23503',NULL,'Rechaza producto fuera de sucursal');
 
 SELECT * FROM finish();
 ROLLBACK;
