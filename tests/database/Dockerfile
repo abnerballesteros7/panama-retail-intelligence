@@ -51,3 +51,5 @@ COPY tests/database/40_csv_import_row_ledger.sql /tests/40_csv_import_row_ledger
 COPY tests/database/41_product_import_row_provenance.sql /tests/41_product_import_row_provenance.sql
 COPY migrations/20261204110000_atomic_inventory_import_row_ledger.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzz-atomic-inventory-import-row-ledger.sql
 COPY tests/database/42_inventory_import_row_provenance.sql /tests/42_inventory_import_row_provenance.sql
+COPY migrations/20261204120000_atomic_price_import_row_ledger.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzz-atomic-price-import-row-ledger.sql
+COPY tests/database/43_price_import_row_provenance.sql /tests/43_price_import_row_provenance.sql

@@ -515,6 +515,45 @@ def _write_inventory_with_provenance(
     return processed, errors
 
 
+def _write_prices_with_provenance(
+    supabase, import_id: int, branch_id: int,
+    records: list[dict], product_by_sku: dict[str, int],
+) -> tuple[int, list[dict]]:
+    """Append immutable price observations with durable source-row provenance."""
+    processed = 0
+    errors: list[dict] = []
+    for record in records:
+        values = record["values"]
+        product_id = product_by_sku.get(values["sku"].casefold())
+        if product_id is None:
+            errors.append({
+                "row": record["row_number"],
+                "error": f"SKU no encontrado en esta sucursal: {values['sku']}",
+            })
+            continue
+        try:
+            response = supabase.rpc("pri_import_price_with_provenance", {
+                "p_import_id": int(import_id),
+                "p_supermarket_id": int(branch_id),
+                "p_product_id": int(product_id),
+                "p_price": values["price"],
+                "p_source": values.get("source") or "csv",
+                "p_source_row_number": int(record["row_number"]),
+            }).execute()
+            data = getattr(response, "data", None)
+            if isinstance(data, list) and data:
+                data = data[0]
+            if not isinstance(data, dict) or data.get("accepted") is not True:
+                raise RuntimeError("Respuesta no válida del RPC de precios.")
+            processed += 1
+        except Exception:
+            errors.append({
+                "row": record["row_number"],
+                "error": "No se pudo guardar el precio y su evidencia de importación.",
+            })
+    return processed, errors
+
+
 def _write_records(
     supabase, import_type: str, branch_id: int,
     records: list[dict], product_by_sku: dict[str, int],
@@ -535,6 +574,12 @@ def _write_records(
         if import_id is None:
             raise ValueError("La importación de inventario requiere un identificador de procedencia.")
         return _write_inventory_with_provenance(
+            supabase, import_id, branch_id, records, product_by_sku
+        )
+    if import_type == "prices":
+        if import_id is None:
+            raise ValueError("La importación de precios requiere un identificador de procedencia.")
+        return _write_prices_with_provenance(
             supabase, import_id, branch_id, records, product_by_sku
         )
     table_by_type = {
