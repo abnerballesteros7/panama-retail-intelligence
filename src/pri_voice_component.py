@@ -1,0 +1,44 @@
+"""Browser voice controls for the floating PRI assistant.
+
+The component only captures speech and plays text explicitly requested by the
+user. It never sends audio to a third-party speech service.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+import streamlit.components.v1 as components
+
+
+_COMPONENT_DIR = Path(__file__).parent / "pri_voice_component"
+_voice_component = components.declare_component(
+    "pri_voice_controls",
+    path=str(_COMPONENT_DIR),
+)
+
+
+def render_voice_controls(
+    *,
+    assistant_text: str = "",
+    language: str = "es-PA",
+    key: str = "pri_voice_controls",
+) -> dict | None:
+    """Render microphone and speech controls; return a bounded UI event."""
+    event = _voice_component(
+        assistant_text=assistant_text[:6000] if isinstance(assistant_text, str) else "",
+        language=language if language in {"es-PA", "es-ES", "en-US"} else "es-PA",
+        key=key,
+        default=None,
+    )
+    if not isinstance(event, dict):
+        return None
+    action = event.get("action")
+    if action == "transcript":
+        transcript = event.get("transcript")
+        if isinstance(transcript, str):
+            transcript = transcript.strip()[:8000]
+            if transcript:
+                return {"action": "transcript", "transcript": transcript}
+    if action in {"speaking", "stopped", "unsupported", "error"}:
+        return {"action": action}
+    return None
