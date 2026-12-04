@@ -24,8 +24,8 @@ SELECT is(
   (SELECT count(*)::int FROM pg_constraint c
    JOIN pg_namespace n ON n.oid = c.connamespace
    WHERE n.nspname = 'public' AND c.contype <> 'n'),
-  188,
-  'PRI conserva las 188 restricciones distintas de NOT NULL'
+  190,
+  'PRI conserva las 190 restricciones distintas de NOT NULL'
 );
 
 SELECT is(
