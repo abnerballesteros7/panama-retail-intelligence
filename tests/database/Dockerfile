@@ -26,9 +26,9 @@ COPY migrations/20261202015210_private_daily_sales_import_rpc.sql /docker-entryp
 COPY migrations/20261202035100_intelligence_evaluation_artifact_write_rpc.sql /docker-entrypoint-initdb.d/zzzzzzz-intelligence-evaluation-artifact-write-rpc.sql
 COPY migrations/20261202042954_csv_import_partial_status.sql /docker-entrypoint-initdb.d/zzzzzzzz-csv-import-partial-status.sql
 COPY migrations/20261203004213_exclude_platform_user_management_from_owner_defaults.sql /docker-entrypoint-initdb.d/zzzzzzzzz-exclude-platform-user-management-from-owner-defaults.sql
-COPY migrations/20261204080000_csv_import_row_ledger.sql /docker-entrypoint-initdb.d/zzzzzzzzzz-csv-import-row-ledger.sql
-COPY migrations/20261204090000_atomic_daily_sales_row_ledger.sql /docker-entrypoint-initdb.d/zzzzzzzzzzz-atomic-daily-sales-row-ledger.sql
-COPY migrations/20261204100000_atomic_product_import_row_ledger.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzz-atomic-product-import-row-ledger.sql
+COPY migrations/20261204204338_csv_import_row_ledger.sql /docker-entrypoint-initdb.d/zzzzzzzzzz-csv-import-row-ledger.sql
+COPY migrations/20261204204349_atomic_daily_sales_row_ledger.sql /docker-entrypoint-initdb.d/zzzzzzzzzzz-atomic-daily-sales-row-ledger.sql
+COPY migrations/20261204204400_atomic_product_import_row_ledger.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzz-atomic-product-import-row-ledger.sql
 
 COPY tests/database/001_schema_smoke.sql /tests/001_schema_smoke.sql
 COPY tests/database/002_multi_tenant_isolation.sql /tests/002_multi_tenant_isolation.sql
@@ -49,11 +49,11 @@ COPY tests/database/38_intelligence_evaluation_artifact_write_rpc.sql /tests/38_
 COPY tests/database/39_csv_import_partial_status.sql /tests/39_csv_import_partial_status.sql
 COPY tests/database/40_csv_import_row_ledger.sql /tests/40_csv_import_row_ledger.sql
 COPY tests/database/41_product_import_row_provenance.sql /tests/41_product_import_row_provenance.sql
-COPY migrations/20261204110000_atomic_inventory_import_row_ledger.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzz-atomic-inventory-import-row-ledger.sql
+COPY migrations/20261204204414_atomic_inventory_import_row_ledger.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzz-atomic-inventory-import-row-ledger.sql
 COPY tests/database/42_inventory_import_row_provenance.sql /tests/42_inventory_import_row_provenance.sql
-COPY migrations/20261204120000_atomic_price_import_row_ledger.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzz-atomic-price-import-row-ledger.sql
+COPY migrations/20261204204424_atomic_price_import_row_ledger.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzz-atomic-price-import-row-ledger.sql
 COPY tests/database/43_price_import_row_provenance.sql /tests/43_price_import_row_provenance.sql
-COPY migrations/20261204130000_atomic_individual_sales_import_row_ledger.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzz-atomic-individual-sales-import-row-ledger.sql
+COPY migrations/20261204204450_atomic_individual_sales_import_row_ledger.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzz-atomic-individual-sales-import-row-ledger.sql
 COPY tests/database/44_individual_sales_import_row_provenance.sql /tests/44_individual_sales_import_row_provenance.sql
-COPY migrations/20261204140000_public_csv_import_rpc_wrappers.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzz-public-csv-import-rpc-wrappers.sql
+COPY migrations/20261204204501_public_csv_import_rpc_wrappers.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzz-public-csv-import-rpc-wrappers.sql
 COPY tests/database/45_public_csv_import_rpc_contract.sql /tests/45_public_csv_import_rpc_contract.sql
