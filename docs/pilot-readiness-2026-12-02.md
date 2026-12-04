@@ -268,3 +268,16 @@ Continúan pendientes por separado: confirmar el SHA realmente desplegado en Str
 - No se modificaron Supabase, secretos, facturación de Gemini ni despliegue de producción. La disponibilidad en Streamlit Cloud depende de confirmar que el commit `658b140` haya sido desplegado.
 
 **Resultado:** queda cerrada la corrección y validación automatizada de esta incidencia. No equivale a aceptación comercial ni elimina los pendientes de POS/ERP, importaciones reales, correo de invitación, restauración de backups y validación del despliegue.
+
+
+## Evidencia funcional recuperada — sesión Owner, 3-DIC-2026
+
+Se conserva el siguiente resultado reportado por el usuario para la cuenta Owner existente de laboratorio:
+
+- Organización visible: **Supermercados El Istmeño Test**.
+- Sucursal activa: **PRI Laboratorio de Pruebas (#12)**.
+- Rol mostrado: **Propietario (Owner)**.
+- Módulos visibles: Inicio, Ventas, Inventario, Productos, Importaciones, Precios, Reportes, Organización, Personal, Evidencia operativa, Inteligencia y PRI AI.
+- Estado inicial del workspace observado: **$0, 0 importaciones, 0 unidades, 0 productos y 0 alertas**.
+
+**Interpretación y límites:** esto confirma el acceso Owner y la visibilidad de esos módulos en la sesión reportada. Los contadores en cero describen el estado vacío observado, no una prueba de importación ni de conciliación. La visibilidad de módulos tampoco demuestra que cada acción de escritura, URL directa o denegación haya sido ejecutada y verificada. No se registran aquí resultados detallados de acciones para Manager, Analyst o Employee, ni se afirma una prueba cross-tenant. Las cuatro cuentas de laboratorio existentes ya fueron utilizadas; no recrearlas ni repetir sus primeros accesos. Completar únicamente la matriz de acciones/evidencias que falte, respetando el registro real y sin inventar PASS.
