@@ -4,14 +4,14 @@ SELECT plan(29);
 
 SELECT is(
   (SELECT count(*)::int FROM pg_tables WHERE schemaname = 'public'),
-  27,
-  'PRI contiene las 27 tablas esperadas'
+  28,
+  'PRI contiene las 28 tablas esperadas'
 );
 
 SELECT is(
   (SELECT count(*)::int FROM pg_policies WHERE schemaname = 'public'),
-  74,
-  'PRI conserva las 74 politicas RLS'
+  75,
+  'PRI conserva las 75 politicas RLS'
 );
 
 SELECT is(
@@ -24,8 +24,8 @@ SELECT is(
   (SELECT count(*)::int FROM pg_constraint c
    JOIN pg_namespace n ON n.oid = c.connamespace
    WHERE n.nspname = 'public' AND c.contype <> 'n'),
-  181,
-  'PRI conserva las 181 restricciones distintas de NOT NULL'
+  188,
+  'PRI conserva las 188 restricciones distintas de NOT NULL'
 );
 
 SELECT is(
@@ -38,8 +38,8 @@ SELECT is(
      AND a.attnum > 0
      AND NOT a.attisdropped
      AND a.attnotnull),
-  200,
-  'PRI conserva las 200 columnas NOT NULL'
+  208,
+  'PRI conserva las 208 columnas NOT NULL'
 );
 
 SELECT is(
@@ -47,8 +47,8 @@ SELECT is(
    WHERE relkind = 'r'
      AND relnamespace = 'public'::regnamespace
      AND relrowsecurity),
-  27,
-  'Las 27 tablas tienen RLS habilitado'
+  28,
+  'Las 28 tablas tienen RLS habilitado'
 );
 
 SELECT ok(
