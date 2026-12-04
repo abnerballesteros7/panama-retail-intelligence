@@ -838,8 +838,8 @@ class ImportExecutionOutcomeTests(unittest.TestCase):
         self.assertIsNone(audit["error_details"])
         write_records.assert_called_once()
 
-    @patch("src.imports._write_records", return_value=(2, [
-        {"row": 4, "error": "rejected", "rows_failed": 2},
+    @patch("src.imports._write_records", return_value=(1, [
+        {"row": 3, "source_rows": [3, 4], "error": "rejected ticket", "rows_failed": 2},
     ]))
     @patch("src.imports._load_products", return_value={"demo-001": 101})
     @patch("src.imports._record_import_row_outcomes", return_value=1)
@@ -857,18 +857,22 @@ class ImportExecutionOutcomeTests(unittest.TestCase):
         result = _execute_import(
             supabase, {"user_id": "test-user"}, 11, "tickets.csv",
             "individual_sales",
-            [{"row_number": 2, "values": {"sku": "DEMO-001"}}],
-            [{"row": 3, "source_rows": [3, 4], "rows_failed": 2, "error": "invalid ticket"}],
+            [
+                {"row_number": 2, "values": {"sku": "DEMO-001"}},
+                {"row_number": 3, "values": {"sku": "DEMO-002"}},
+                {"row_number": 4, "values": {"sku": "DEMO-003"}},
+            ],
+            [],
         )
         self.assertEqual(result["status"], "partial")
         self.assertEqual(result["processed"], 1)
         self.assertEqual(result["failed"], 2)
         audit = supabase.table.return_value.update.call_args.args[0]
         self.assertEqual(audit["status"], "partial")
-        self.assertEqual(audit["rows_processed"], 2)
+        self.assertEqual(audit["rows_processed"], 1)
         self.assertEqual(audit["rows_failed"], 2)
-        self.assertEqual(len(audit["error_details"]), 2)
-        self.assertEqual(audit["error_details"][1]["rows_failed"], 2)
+        self.assertEqual(len(audit["error_details"]), 1)
+        self.assertEqual(audit["error_details"][0]["rows_failed"], 2)
 
     @patch("src.imports._write_records", return_value=(0, [
         {"row": 2, "error": "write rejected"},
