@@ -1,13 +1,13 @@
 # Integridad y recuperación de importaciones CSV
 
 **Actualizado:** 2026-12-04  
-**Estado:** procedencia transaccional por fila y persistencia durable de resultados `rejected`/`unknown` implementadas para los cinco tipos. La PR #233 añade HMAC de filas desde Supabase Vault; recuperación automática completa sigue deshabilitada/no implementada.
+**Estado:** procedencia transaccional por fila y persistencia durable de resultados `rejected`/`unknown` implementadas para los cinco tipos. La PR #233 añadió HMAC de filas desde Supabase Vault; recuperación automática completa sigue deshabilitada/no implementada.
 
 ## 1. Estado verificado en `main`
 
 La PR #226 incorporó los escritores transaccionales, la PR #227 alineó los nombres locales de las siete migraciones y la PR #231 añadió el registro durable de resultados `rejected`/`unknown`. Las migraciones están aplicadas en el proyecto de producción; la PR #231 pasó Python, PostgreSQL 17 y pgTAP antes de fusionarse.
 
-La tabla `public.csv_import_rows` existe, tiene RLS y conserva metadatos de procedencia (no el contenido bruto del CSV). La clave única `(import_id, source_row_number)` impide duplicar la evidencia de una fila dentro de una misma importación. La migración `20261204213344_durable_csv_import_row_outcomes` está aplicada en producción; su RPC registra resultados rechazados y desconocidos con códigos sanitizados. `row_fingerprint` y `fingerprint_key_version` están preparados en el esquema, pero las filas históricas no se rellenan retroactivamente.
+La tabla `public.csv_import_rows` existe, tiene RLS y conserva metadatos de procedencia (no el contenido bruto del CSV). La clave única `(import_id, source_row_number)` impide duplicar la evidencia de una fila dentro de una misma importación. La migración `20261204213344_durable_csv_import_row_outcomes` está aplicada en producción; su RPC registra resultados rechazados y desconocidos con códigos sanitizados. La migración `20261204224415_import_row_hmac_fingerprints` añade la huella HMAC y ocurrencia. `row_fingerprint`, `fingerprint_key_version` y `fingerprint_occurrence` están activos; las filas históricas no se rellenan retroactivamente.
 
 Los cinco tipos tienen rutas de escritura con RPC atómico que guarda el dato de negocio y su procedencia en la misma transacción:
 
@@ -38,7 +38,7 @@ Esto ofrece idempotencia para repetir llamadas a los RPC de la misma importació
 2. **Conciliación de escrituras confirmadas:** los escritores Python reconcilian excepciones de RPC contra el ledger. Si se pierde la respuesta después de un commit, solo una procedencia comprometida con tabla e ID destino esperados cuenta como confirmada. La ausencia o ilegibilidad de evidencia se clasifica como `unknown`, nunca como rollback.
 3. **Linaje de reintentos:** falta un contrato de recuperación que cree un nuevo intento enlazado al original y reclame filas/unidades de forma transaccional.
 4. **Concurrencia entre recuperaciones:** falta bloquear la fila/unidad original y demostrar que no hay otro intento activo o comprometido.
-5. **Correspondencia de archivos:** la PR #233 implementa HMAC-SHA256 calculado en PostgreSQL con una clave aleatoria de 256 bits en Supabase Vault. El mensaje firmado incluye versión, sucursal, tipo de importación y payload canónico del registro destino; no almacena CSV bruto ni hashes SHA sin clave. Los tickets POS comparten huella de ticket completo y ocurrencia; las filas idénticas permitidas se distinguen mediante `fingerprint_occurrence`. La migración todavía requiere CI, fusión y aplicación en producción. La correspondencia de archivos corregidos/reordenados y la reclamación transaccional aún no están habilitadas.
+5. **Correspondencia de archivos:** la PR #233 implementa HMAC-SHA256 calculado en PostgreSQL con una clave aleatoria de 256 bits en Supabase Vault. El mensaje firmado incluye versión, sucursal, tipo de importación y payload canónico del registro destino; no almacena CSV bruto ni hashes SHA sin clave. Los tickets POS comparten huella de ticket completo y ocurrencia; las filas idénticas permitidas se distinguen mediante `fingerprint_occurrence`. La migración `20261204224415_import_row_hmac_fingerprints` está aplicada y verificada en producción; el trigger genera fingerprints HMAC y el acceso a Vault permanece bloqueado para clientes. La correspondencia de archivos corregidos/reordenados y la reclamación transaccional aún no están habilitadas.
 6. **Tickets POS:** la unidad de recuperación debe ser el ticket completo, nunca líneas individuales.
 7. **Inventario:** una recuperación debe comprobar el estado esperado y no aplicar un snapshot antiguo sobre movimientos posteriores.
 
@@ -58,7 +58,7 @@ Esto ofrece idempotencia para repetir llamadas a los RPC de la misma importació
 1. Añadir consultas de reconciliación por `import_id` y filas/unidades, con tests de respuesta perdida antes/después del commit.
 2. Hacer que el orquestador derive los conteos de filas confirmadas del ledger, no solo de contadores en memoria.
 3. Diseñar linaje y reclamación concurrente de intentos de recuperación. La persistencia de resultados `rejected`/`unknown` ya está implementada; no habilitar reintentos automáticos hasta probar el flujo de recuperación.
-4. Añadir fingerprint HMAC/canonización solo con gestión segura de claves y sin exponerlos a usuarios.
+4. HMAC/canonización de filas implementado con clave Vault versionada; mantener rotación de claves y pruebas de correspondencia como trabajo futuro.
 5. Implementar UI de conciliación y recuperación después de superar pruebas pgTAP de tenant, concurrencia, rollback, ticket completo e inventario cambiado.
 
 ## 6. Evidencia y límites
@@ -66,7 +66,7 @@ Esto ofrece idempotencia para repetir llamadas a los RPC de la misma importació
 - CI de la PR #227 y PR #231: Python, auditoría de dependencias, secret scan, build de imágenes, PostgreSQL 17 y pgTAP completados con éxito.
 - Supabase: ocho migraciones de la capa de procedencia/importación aplicadas; la tabla de ledger está presente y protegida con RLS. Verificación posterior: 27/27 tablas públicas con RLS; RPC privado SECURITY DEFINER y wrapper público SECURITY INVOKER; `anon` sin EXECUTE.
 - El ledger sigue con 0 filas; no se han realizado escrituras comerciales de prueba en producción.
-- PR #233 (pendiente de CI): HMAC server-side con Vault, versión 1 y contador de ocurrencia. La migración incluye un test double local de Vault; no se modifica la clave de producción hasta superar CI y revisión.
+- PR #233 fusionada: HMAC server-side con Vault, versión 1 y contador de ocurrencia. Migración `20261204224415` aplicada y verificada en producción; CI PostgreSQL 17/pgTAP aprobado. La clave nunca se expone y no se han reescrito filas históricas.
 - No se ha ejecutado una importación integral con un archivo real de un supermercado ni una conciliación comercial de ventas/inventario/precios.
 - Las pruebas automatizadas usan fixtures sintéticos; no prueban la conciliación con exportaciones reales.
 - No se debe declarar recuperación automática lista hasta cumplir todos los criterios anteriores.
