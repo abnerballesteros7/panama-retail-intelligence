@@ -251,7 +251,7 @@ class ProductRowProvenanceTests(unittest.TestCase):
         supabase = Mock()
         supabase.rpc.return_value.execute.return_value = SimpleNamespace(data={"accepted": True, "target_record_id": 901})
         records = [{"row_number": 7, "values": {"name": "Arroz", "sku": "AR-01", "barcode": None, "brand": "Marca", "category": "Abarrotes", "unit": "unidad"}}]
-        processed, errors = _write_products_with_provenance(supabase, 72, 11, records)
+        processed, errors = _write_products_with_provenance(supabase, 72, 11, records, {})
         self.assertEqual(processed, 1)
         self.assertEqual(errors, [])
         name, args = supabase.rpc.call_args.args
@@ -264,7 +264,7 @@ class ProductRowProvenanceTests(unittest.TestCase):
     def test_product_rpc_failure_is_reported_without_fallback_insert(self):
         supabase = Mock()
         supabase.rpc.return_value.execute.side_effect = RuntimeError("duplicate")
-        processed, errors = _write_products_with_provenance(supabase, 72, 11, [{"row_number": 8, "values": {"name": "Arroz", "sku": "AR-01"}}])
+        processed, errors = _write_products_with_provenance(supabase, 72, 11, [{"row_number": 8, "values": {"name": "Arroz", "sku": "AR-01"}}], {})
         self.assertEqual(processed, 0)
         self.assertEqual(errors[0]["row"], 8)
         supabase.table.assert_not_called()
