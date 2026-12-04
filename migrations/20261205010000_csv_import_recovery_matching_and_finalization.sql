@@ -41,7 +41,8 @@ BEGIN
        OR p_candidates IS NULL
        OR jsonb_typeof(p_candidates) IS DISTINCT FROM 'array'
        OR jsonb_array_length(p_candidates) = 0
-       OR jsonb_array_length(p_candidates) > 10000 THEN
+       OR jsonb_array_length(p_candidates) > 10000
+       OR octet_length(p_candidates::text) > 10485760 THEN
         RAISE EXCEPTION 'Invalid recovery matching request' USING ERRCODE = '22023';
     END IF;
 
@@ -84,6 +85,18 @@ BEGIN
        OR v_recovery.status NOT IN ('pending', 'processing')
        OR v_original.import_type IS DISTINCT FROM v_recovery.import_type THEN
         RAISE EXCEPTION 'Original and recovery imports are not eligible for matching'
+            USING ERRCODE = '55000';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+          FROM public.csv_import_rows r
+         WHERE r.import_id = v_original.id
+           AND r.supermarket_id = p_supermarket_id
+           AND r.status = 'committed'
+           AND r.fingerprint_key_version IS DISTINCT FROM 1
+    ) THEN
+        RAISE EXCEPTION 'Original import uses an unsupported fingerprint key version'
             USING ERRCODE = '55000';
     END IF;
 
