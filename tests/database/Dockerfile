@@ -63,5 +63,7 @@ COPY tests/database/46_durable_csv_import_row_outcomes.sql /tests/46_durable_csv
 COPY tests/database/47_vault_test_fixture.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzz-vault-test-fixture.sql
 COPY migrations/20261204224415_import_row_hmac_fingerprints.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzz-import-row-hmac-fingerprints.sql
 COPY migrations/20261205001538_csv_import_recovery_lineage.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzz-csv-import-recovery-lineage.sql
+COPY migrations/20261205010000_csv_import_recovery_matching_and_finalization.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzz-csv-import-recovery-matching-finalization.sql
 COPY tests/database/47_import_row_hmac_fingerprints.sql /tests/47_import_row_hmac_fingerprints.sql
 COPY tests/database/48_csv_import_recovery_lineage.sql /tests/48_csv_import_recovery_lineage.sql
+COPY tests/database/49_csv_import_recovery_matching_finalization.sql /tests/49_csv_import_recovery_matching_finalization.sql
