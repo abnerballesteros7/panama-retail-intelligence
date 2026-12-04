@@ -349,6 +349,12 @@ python -m pytest -q
 
 Las pruebas automatizadas cubren contratos y comportamientos de la aplicación, incluidos componentes de PRI AI y validación de configuración Docker. Las pruebas locales no certifican conectividad de producción, políticas RLS remotas ni el flujo real de correo de Supabase.
 
+## 📥 Importaciones CSV — integridad y procedencia (4-DIC-2026)
+
+Se completó una ronda de endurecimiento del flujo de importación para productos, ventas diarias, inventario, precios y tickets POS. Incluye ledger por fila, escrituras transaccionales con procedencia, bloqueo de replay inseguro, rechazo de tickets incompletos y conteo correcto de líneas rechazadas durante recuperación.
+
+**Estado:** implementación y pruebas automatizadas integradas en el repositorio; no equivale a conciliación con datos POS/ERP reales. Las migraciones de esta ronda están versionadas y probadas en PostgreSQL aislado; no se aplicaron a Supabase de producción. Consulta el [informe de integridad y recuperación de importaciones](docs/csv-import-integrity-2026-12-04.md).
+
 ## 🧠 PRI Intelligence + PRI AI — Etapa 7
 
 La Etapa 7 construye la capa de inteligencia analítica y conversacional de PRI. Separa el motor que calcula y valida resultados del componente de IA que interpreta solicitudes y presenta respuestas.
