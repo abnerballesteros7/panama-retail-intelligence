@@ -504,6 +504,7 @@ def render_products_page(
                 supabase.table("price_history")
                 .select("supermarket_id, product_id, price, recorded_at")
                 .in_("supermarket_id", price_readable_ids)
+                .in_("product_id", [int(item["id"]) for item in page_products])
                 .order("recorded_at", desc=True),
                 page_size=1000,
             )
