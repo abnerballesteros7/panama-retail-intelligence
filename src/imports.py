@@ -331,7 +331,7 @@ def _chunk(items: list[dict], size: int = BATCH_SIZE):
         yield items[start:start + size]
 
 
-def _write_individual_sales(supabase, branch_id: int, records: list[dict],
+def _write_individual_sales(supabase, import_id: int, branch_id: int, records: list[dict],
                             product_by_sku: dict[str, int]) -> tuple[int, list[dict]]:
     """Persist each ticket and all its lines through one atomic database RPC."""
     grouped: dict[str, list[dict]] = {}
@@ -363,6 +363,7 @@ def _write_individual_sales(supabase, branch_id: int, records: list[dict],
                 "quantity": values["quantity"],
                 "unit_price": values["unit_price"],
                 "discount": values["discount"],
+                "source_row_number": int(record["row_number"]),
             })
         if missing_skus:
             errors.append({
@@ -373,8 +374,9 @@ def _write_individual_sales(supabase, branch_id: int, records: list[dict],
             continue
 
         try:
-            response = supabase.rpc("pri_import_sale_with_items", {
-                "p_supermarket_id": branch_id,
+            response = supabase.rpc("pri_import_sale_with_provenance", {
+                "p_import_id": int(import_id),
+                "p_supermarket_id": int(branch_id),
                 "p_external_id": external_id,
                 "p_sold_at": next(iter(sold_at_values)),
                 "p_source": "csv",
@@ -383,15 +385,15 @@ def _write_individual_sales(supabase, branch_id: int, records: list[dict],
             data = getattr(response, "data", None)
             if isinstance(data, list) and data:
                 data = data[0]
-            if not isinstance(data, dict) or data.get("sale_id") is None:
+            if (
+                not isinstance(data, dict)
+                or not isinstance(data.get("sale_id"), int)
+                or data.get("sale_id") <= 0
+                or data.get("provenance_rows") != len(ticket_rows)
+            ):
                 raise RuntimeError("La función de importación devolvió una respuesta no válida.")
-            if data.get("duplicate"):
-                errors.append({
-                    "row": ticket_rows[0]["row_number"],
-                    "error": f"Ticket {external_id} ya existe en esta sucursal; se omitió para evitar duplicados.",
-                    "rows_failed": len(ticket_rows),
-                })
-                continue
+            # Identical external tickets are linked to the existing sale;
+            # changed payloads are rejected by the database RPC.
             processed += len(ticket_rows)
         except Exception:
             errors.append({
@@ -589,7 +591,11 @@ def _write_records(
         "prices": "price_history",
     }
     if import_type == "individual_sales":
-        return _write_individual_sales(supabase, branch_id, records, product_by_sku)
+        if import_id is None:
+            raise ValueError("La importación de ventas individuales requiere un identificador de procedencia.")
+        return _write_individual_sales(
+            supabase, import_id, branch_id, records, product_by_sku
+        )
     table = table_by_type[import_type]
     processed = 0
     errors: list[dict] = []
