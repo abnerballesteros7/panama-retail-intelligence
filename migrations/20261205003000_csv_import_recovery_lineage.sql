@@ -30,8 +30,14 @@ CREATE TABLE public.csv_import_recovery_attempts (
     CONSTRAINT csv_import_recovery_attempts_recovery_unique UNIQUE (recovery_import_id)
 );
 
-CREATE INDEX csv_import_recovery_attempts_branch_original_idx
-    ON public.csv_import_recovery_attempts (supermarket_id, original_import_id, created_at DESC);
+CREATE INDEX csv_import_recovery_attempts_original_branch_idx
+    ON public.csv_import_recovery_attempts (original_import_id, supermarket_id);
+
+CREATE INDEX csv_import_recovery_attempts_recovery_branch_idx
+    ON public.csv_import_recovery_attempts (recovery_import_id, supermarket_id);
+
+CREATE INDEX csv_import_recovery_attempts_branch_created_idx
+    ON public.csv_import_recovery_attempts (supermarket_id, created_at DESC);
 
 CREATE UNIQUE INDEX csv_import_recovery_attempts_one_active_per_original
     ON public.csv_import_recovery_attempts (original_import_id)
