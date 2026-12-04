@@ -351,19 +351,38 @@ class ImportCoveragePeriodTests(unittest.TestCase):
 
 
 class ImportIdempotencyTests(unittest.TestCase):
-    def test_duplicate_result_preserves_original_import_summary(self):
+    def test_completed_same_file_is_classified_as_duplicate(self):
         result = _duplicate_import_result({
-            "id": 91,
-            "status": "completed",
-            "rows_processed": 12,
-            "rows_failed": 1,
-            "created_at": "2026-11-30T06:00:00Z",
+            "id": 91, "status": "completed", "rows_processed": 12,
+            "rows_failed": 0, "created_at": "2026-11-30T06:00:00Z",
         })
         self.assertEqual(result["status"], "duplicate")
         self.assertEqual(result["import_id"], 91)
         self.assertEqual(result["processed"], 12)
-        self.assertEqual(result["failed"], 1)
+        self.assertEqual(result["failed"], 0)
         self.assertEqual(result["previous_status"], "completed")
+        self.assertTrue(result["writes_skipped"])
+
+    def test_partial_and_failed_same_file_require_reconciliation(self):
+        for previous_status in ("partial", "failed"):
+            with self.subTest(previous_status=previous_status):
+                result = _duplicate_import_result({
+                    "id": 92, "status": previous_status,
+                    "rows_processed": 4, "rows_failed": 2,
+                })
+                self.assertEqual(result["status"], "recovery_required")
+                self.assertEqual(result["previous_status"], previous_status)
+                self.assertTrue(result["writes_skipped"])
+
+    def test_processing_and_unknown_same_file_require_manual_intervention(self):
+        for previous_status in ("processing", "pending", None, "unexpected"):
+            with self.subTest(previous_status=previous_status):
+                result = _duplicate_import_result({
+                    "id": 93, "status": previous_status,
+                    "rows_processed": 1, "rows_failed": 0,
+                })
+                self.assertEqual(result["status"], "manual_intervention")
+                self.assertTrue(result["writes_skipped"])
 
     @patch("src.imports._find_import_by_hash")
     @patch("src.imports._supports_file_hash", return_value=True)
