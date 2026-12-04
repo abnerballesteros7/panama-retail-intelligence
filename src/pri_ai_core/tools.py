@@ -17,6 +17,8 @@ from typing import Any
 from src.db_pagination import fetch_all_pages
 
 from .capabilities import execute_capability
+from src.pri_intelligence.sales_evidence import load_daily_sales_coverage_evidence
+
 from .security import (
     AuthorizationError,
     get_current_principal,
@@ -493,6 +495,50 @@ def _get_sales_summary(supabase, principal: dict, arguments: dict) -> dict:
     }
 
 
+def _get_product_sales_coverage(supabase, principal: dict, arguments: dict) -> dict:
+    """Read one product's explicit sales/coverage evidence; never forecast."""
+    allowed = {"branch_id", "product_id", "start_date", "end_date"}
+    _reject_unknown_arguments(arguments, allowed)
+    required = allowed
+    missing = required - set(arguments)
+    if missing:
+        raise ToolExecutionError(
+            "Debes indicar branch_id, product_id, start_date y end_date."
+        )
+
+    branch_id = _parse_positive_id(arguments["branch_id"], "branch_id")
+    product_id = _parse_positive_id(arguments["product_id"], "product_id")
+    start_date = _parse_iso_date(arguments["start_date"], "start_date")
+    end_date = _parse_iso_date(arguments["end_date"], "end_date")
+    if end_date < start_date:
+        raise ToolExecutionError("end_date no puede ser anterior a start_date.")
+    if (end_date - start_date).days > 365:
+        raise ToolExecutionError("El período máximo permitido es de 366 días.")
+
+    branch = next(
+        (
+            item for item in principal.get("branches", [])
+            if isinstance(item, dict)
+            and str(item.get("id")) == str(branch_id)
+            and item.get("is_active") is True
+        ),
+        None,
+    )
+    if branch is None:
+        raise AuthorizationError(
+            "No tienes acceso a esa sucursal o no está disponible."
+        )
+
+    return load_daily_sales_coverage_evidence(
+        supabase,
+        principal,
+        branch_id=branch_id,
+        product_id=product_id,
+        start_date=start_date.isoformat(),
+        end_date=end_date.isoformat(),
+    )
+
+
 MAX_CONSOLIDATED_BRANCHES = 50
 
 
@@ -767,6 +813,29 @@ _TOOL_REGISTRY: dict[str, dict[str, Any]] = {
         "super_admin_only": False,
         "role_permissions_read": True,
     },
+    "get_product_sales_coverage": {
+        "description": (
+            "Consulta observaciones diarias, cobertura, calendario y evidencia operativa "
+            "de un producto en una sucursal autorizada. No genera pronósticos y no trata "
+            "días ausentes como cero. Requiere sales.read."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "branch_id": {"type": "integer", "description": "Sucursal autorizada."},
+                "product_id": {"type": "integer", "description": "Producto de esa sucursal."},
+                "start_date": {"type": "string", "description": "Fecha inicial inclusiva YYYY-MM-DD."},
+                "end_date": {"type": "string", "description": "Fecha final inclusiva YYYY-MM-DD."},
+            },
+            "required": ["branch_id", "product_id", "start_date", "end_date"],
+            "additionalProperties": False,
+        },
+        "handler": None,
+        "permission": None,
+        "super_admin_only": False,
+        "business_data_read": True,
+        "product_sales_coverage_read": True,
+    },
     "get_consolidated_sales_analysis": {
         "description": "Consolida ventas diarias del período en todas las sucursales activas visibles para las que la sesión tiene sales.read. El backend determina las sucursales; no se aceptan IDs de sucursal del modelo. Solo lectura.",
         "parameters": {
@@ -872,6 +941,16 @@ def get_tool_definitions(principal: dict) -> list[dict]:
                 if isinstance(permissions, (list, tuple, set))
             ):
                 continue
+        if spec.get("product_sales_coverage_read"):
+            if principal.get("is_super_admin") is True:
+                continue
+            branch_permissions = principal.get("permissions_by_branch", {})
+            if not any(
+                "sales.read" in permissions
+                for permissions in branch_permissions.values()
+                if isinstance(permissions, (list, tuple, set))
+            ):
+                continue
         if spec.get("evaluation_artifacts_read"):
             if principal.get("is_super_admin") is True:
                 continue
@@ -932,6 +1011,10 @@ def execute_tool(
         )
 
     try:
+        if tool_name == "get_product_sales_coverage":
+            result = _get_product_sales_coverage(
+                supabase, principal, safe_arguments
+            )
         if tool_name == "get_sales_summary":
             result = _get_sales_summary(
                 supabase, principal, safe_arguments
