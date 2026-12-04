@@ -67,9 +67,7 @@ SELECT throws_ok($$SELECT private.pri_import_sale_with_provenance(
 )$$,'23503',NULL,'Rechaza producto fuera de sucursal');
 
 SELECT ok((SELECT count(*)=2 AND count(DISTINCT row_fingerprint)=1
-  AND bool_and(row_fingerprint ~ '^[0-9a-f]{64}
-ROLLBACK;
-)
+  AND bool_and(row_fingerprint ~ '^[0-9a-f]{64}$')
   AND bool_and(fingerprint_key_version=1)
   FROM public.csv_import_rows WHERE import_id=994001 AND target_table='sales'),
   'Todas las líneas del ticket comparten un HMAC del ticket completo');
