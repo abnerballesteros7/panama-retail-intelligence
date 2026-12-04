@@ -91,3 +91,15 @@ La PR #237 deriva los contadores finales de filas `committed` y `rejected` leíd
 **Estado de CI posterior a la fusión:** run `47446976984`; Python, auditoría de dependencias, Gitleaks y suite Python completados correctamente. En la última consulta la construcción Docker seguía en ejecución y las etapas PostgreSQL 17/pgTAP estaban pendientes. No declarar el run completo hasta que termine.
 
 **Estado de producción:** no se aplicó la migración de linaje de PR #236 ni se habilitó replay. No se realizaron escrituras de negocio en producción.
+
+
+## 9. Cotejo server-side y finalización durable (PR de cierre en preparación)
+
+La migración `20261205010000_csv_import_recovery_matching_and_finalization` añade dos RPCs públicos `SECURITY INVOKER` con implementación privada `SECURITY DEFINER`:
+
+- `pri_match_csv_import_recovery_rows`: valida actor, sucursal, permisos, intento activo y linaje original/hijo; calcula HMAC dentro de PostgreSQL; compara ocurrencias con filas `committed`; crea procedencia en el import hijo para las filas ya confirmadas y devuelve únicamente números de fila coincidentes y pendientes de replay. No devuelve fingerprints ni material de Vault. Repetir la llamada para filas ya cotejadas es idempotente.
+- `pri_finalize_csv_import_recovery`: exige el conjunto completo de números de fila esperado; deriva contadores y estado de `csv_import_rows`; finaliza el intento solo cuando todas las filas tienen estado terminal `committed` o `rejected`. Filas ausentes, `unknown`, `pending` o `processing` mantienen el intento activo.
+
+**Límite deliberado:** la recuperación de inventario se rechaza con error de estado hasta contar con un watermark fiable de movimientos. No se usa `created_at` como sustituto de un watermark porque la procedencia existente no conserva el ID del movimiento original. La ruta POS exige que el candidato represente el ticket completo mediante un solo grupo de source row numbers y el payload canónico completo; el matcher no divide tickets.
+
+**Límite de integración:** estos RPCs constituyen el contrato de cotejo/finalización y tienen pgTAP previsto en test #49. No activan por sí solos la interfaz ni el replay desde Python. La recuperación automática permanece deshabilitada hasta conectar la orquestación autenticada, comprobar la canonización de los cinco tipos, implementar la guarda de inventario y ejecutar validación con exportaciones reales autorizadas. No aplicar esta migración a producción todavía.
