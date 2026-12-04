@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(17);
+SELECT plan(15);
 
 INSERT INTO auth.users(id,email)
 VALUES ('99400000-0000-0000-0000-000000000001','sales-row.owner@example.test');
