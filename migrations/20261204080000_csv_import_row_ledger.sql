@@ -30,7 +30,81 @@ CREATE TABLE public.csv_import_rows (
         CHECK (
             (row_fingerprint IS NULL AND fingerprint_key_version IS NULL)
             OR (
-                row_fingerprint ~ '^[0-9a-f]{64}$'
+                row_fingerprint IS NOT NULL
+                AND fingerprint_key_version IS NOT NULL
+                AND row_fingerprint ~ '^[0-9a-f]{64}
+            )
+        ),
+    CONSTRAINT csv_import_rows_target_table_check
+        CHECK (
+            target_table IS NULL
+            OR target_table IN (
+                'products', 'daily_sales', 'sales',
+                'inventory_movements', 'price_history'
+            )
+        ),
+    CONSTRAINT csv_import_rows_error_code_check
+        CHECK (error_code IS NULL OR error_code ~ '^[A-Z0-9_]{1,64}$'),
+    CONSTRAINT csv_import_rows_outcome_check
+        CHECK (
+            (status = 'committed'
+                AND target_table IS NOT NULL
+                AND target_record_id IS NOT NULL
+                AND error_code IS NULL)
+            OR (status = 'rejected'
+                AND target_table IS NULL
+                AND target_record_id IS NULL
+                AND error_code IS NOT NULL)
+            OR (status = 'unknown'
+                AND target_table IS NULL
+                AND target_record_id IS NULL
+                AND error_code IS NOT NULL)
+            OR (status IN ('pending', 'processing')
+                AND target_table IS NULL
+                AND target_record_id IS NULL
+                AND error_code IS NULL)
+        )
+);
+
+CREATE INDEX csv_import_rows_branch_import_status_idx
+    ON public.csv_import_rows (supermarket_id, import_id, status);
+
+-- PostgreSQL needs a matching leading-column index for every foreign key.
+CREATE INDEX csv_import_rows_import_branch_idx
+    ON public.csv_import_rows (import_id, supermarket_id);
+
+CREATE INDEX csv_import_rows_created_by_idx
+    ON public.csv_import_rows (created_by);
+
+ALTER TABLE public.csv_import_rows ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY csv_import_rows_select_authorized
+    ON public.csv_import_rows
+    FOR SELECT TO authenticated
+    USING (
+        private.can_access_supermarket(supermarket_id)
+        AND private.has_permission(supermarket_id, 'imports.read')
+    );
+
+REVOKE ALL ON TABLE public.csv_import_rows FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON TABLE public.csv_import_rows TO authenticated;
+GRANT ALL ON TABLE public.csv_import_rows TO service_role;
+
+REVOKE ALL ON SEQUENCE public.csv_import_rows_id_seq
+    FROM PUBLIC, anon, authenticated;
+GRANT USAGE, SELECT ON SEQUENCE public.csv_import_rows_id_seq TO service_role;
+
+COMMENT ON TABLE public.csv_import_rows IS
+    'Tenant-scoped metadata for each source CSV row. Stores no raw row values; write paths must atomically persist business data and committed provenance.';
+
+COMMENT ON COLUMN public.csv_import_rows.row_fingerprint IS
+    'Optional 64-character HMAC-SHA256 fingerprint. Never store an unkeyed hash of predictable row values; key material remains server-side.';
+
+COMMENT ON COLUMN public.csv_import_rows.target_record_id IS
+    'Identifier of the committed destination record; target_table is an allowlisted discriminator because destination tables have different primary keys.';
+
+COMMIT;
+
                 AND fingerprint_key_version > 0
             )
         ),
