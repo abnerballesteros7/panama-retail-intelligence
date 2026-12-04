@@ -119,6 +119,9 @@ class IndividualTicketFailureCountTests(unittest.TestCase):
         with patch("src.imports._load_products", return_value={"a-1": 101, "a-2": 102}), patch(
             "src.imports._write_records",
             return_value=(2, []),
+        ), patch(
+            "src.imports._reconcile_import_ledger",
+            return_value={"committed": 2, "rejected": 0, "unknown": 0, "unresolved": 0},
         ):
             with self.assertRaisesRegex(RuntimeError, "No se pudo completar"):
                 _execute_import(
@@ -157,7 +160,10 @@ class IndividualTicketFailureCountTests(unittest.TestCase):
         with patch("src.imports._load_products", return_value={"a-1": 101, "a-2": 102}), patch(
             "src.imports._write_records",
             return_value=(1, [{"row": 3, "error": "row rejected"}]),
-        ), patch("src.imports._record_import_row_outcomes", return_value=1):
+        ), patch("src.imports._record_import_row_outcomes", return_value=1), patch(
+            "src.imports._reconcile_import_ledger",
+            return_value={"committed": 1, "rejected": 1, "unknown": 0, "unresolved": 0},
+        ):
             with self.assertRaisesRegex(RuntimeError, "No se pudo completar"):
                 _execute_import(
                     supabase,
@@ -199,7 +205,10 @@ class IndividualTicketFailureCountTests(unittest.TestCase):
                 "error": "Ticket completo rechazado",
                 "rows_failed": 2,
             }]),
-        ), patch("src.imports._record_import_row_outcomes", return_value=1):
+        ), patch("src.imports._record_import_row_outcomes", return_value=1), patch(
+            "src.imports._reconcile_import_ledger",
+            return_value={"committed": 0, "rejected": 2, "unknown": 0, "unresolved": 0},
+        ):
             with self.assertRaisesRegex(RuntimeError, "No se pudo completar"):
                 _execute_import(
                     supabase,
