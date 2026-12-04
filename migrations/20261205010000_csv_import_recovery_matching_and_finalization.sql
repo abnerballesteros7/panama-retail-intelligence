@@ -214,9 +214,11 @@ BEGIN
         IF v_existing_count = 0 THEN
             INSERT INTO public.csv_import_rows (
                 import_id, supermarket_id, source_row_number,
+                row_fingerprint, fingerprint_key_version,
                 status, target_table, target_record_id, created_by
             )
             SELECT p_recovery_import_id, p_supermarket_id, n,
+                   v_fingerprint, 1,
                    'committed', v_expected_target, v_target_id, v_actor
               FROM unnest(v_source_rows) AS n;
         ELSIF v_existing_count <> cardinality(v_source_rows)
