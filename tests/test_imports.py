@@ -220,28 +220,30 @@ class ImportValidationTests(unittest.TestCase):
     def test_individual_sales_group_ticket_into_one_atomic_rpc(self):
         supabase = Mock()
         supabase.rpc.return_value.execute.return_value = SimpleNamespace(
-            data={"sale_id": 501, "duplicate": False, "items_inserted": 2}
+            data={"sale_id": 501, "duplicate": False, "items_inserted": 2, "provenance_rows": 2}
         )
         records = [
             {"row_number": 2, "values": {"external_id": "T-100", "sold_at": "2026-11-30T14:30:00-05:00", "sku": "A-1", "quantity": "1", "unit_price": "2.00", "discount": "0"}},
             {"row_number": 3, "values": {"external_id": "T-100", "sold_at": "2026-11-30T14:30:00-05:00", "sku": "A-2", "quantity": "2", "unit_price": "3.00", "discount": "0.50"}},
         ]
         processed, errors = _write_individual_sales(
-            supabase, 11, records, {"a-1": 101, "a-2": 102}
+            supabase, 72, 11, records, {"a-1": 101, "a-2": 102}
         )
         self.assertEqual(processed, 2)
         self.assertEqual(errors, [])
         supabase.rpc.assert_called_once()
-        args = supabase.rpc.call_args.args
-        self.assertEqual(args[0], "pri_import_sale_with_items")
-        self.assertEqual(len(args[1]["p_items"]), 2)
+        name, args = supabase.rpc.call_args.args
+        self.assertEqual(name, "pri_import_sale_with_provenance")
+        self.assertEqual(args["p_import_id"], 72)
+        self.assertEqual(len(args["p_items"]), 2)
+        self.assertEqual([item["source_row_number"] for item in args["p_items"]], [2, 3])
 
     def test_individual_ticket_with_missing_sku_is_not_sent_to_rpc(self):
         supabase = Mock()
         records = [
             {"row_number": 2, "values": {"external_id": "T-100", "sold_at": "2026-11-30T14:30:00-05:00", "sku": "MISSING", "quantity": "1", "unit_price": "2.00", "discount": "0"}},
         ]
-        processed, errors = _write_individual_sales(supabase, 11, records, {})
+        processed, errors = _write_individual_sales(supabase, 72, 11, records, {})
         self.assertEqual(processed, 0)
         self.assertEqual(len(errors), 1)
         supabase.rpc.assert_not_called()
