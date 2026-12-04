@@ -909,3 +909,36 @@ class RpcOutcomeReconciliationTests(unittest.TestCase):
             SimpleNamespace(data=[{"source_row_number": 9, "status": "committed", "target_table": "sales", "target_record_id": 502}]),
         ]
         self.assertEqual(_reconcile_rpc_outcome(supabase, 72, [8, 9], "sales"), "unknown")
+
+
+class UnresolvedImportAuditFailureTests(unittest.TestCase):
+    @patch("src.imports._write_records", return_value=(0, [
+        {"row": 2, "error": "outcome not confirmed", "outcome_unknown": True},
+    ]))
+    @patch("src.imports._load_products", return_value={"demo-001": 101})
+    @patch("src.imports._supports_file_hash", return_value=False)
+    def test_audit_update_failure_does_not_reclassify_unknown_write_as_failed(
+        self, supports_hash, load_products, write_records
+    ):
+        supabase = Mock()
+        supabase.table.return_value.insert.return_value.select.return_value.single.return_value.execute.return_value = SimpleNamespace(
+            data={"id": 504}
+        )
+        update_execute = (
+            supabase.table.return_value.update.return_value
+            .eq.return_value.eq.return_value.execute
+        )
+        update_execute.side_effect = [OSError("database unavailable"), SimpleNamespace(data=None)]
+
+        with self.assertRaisesRegex(RuntimeError, "No se pudo completar"):
+            _execute_import(
+                supabase, {"user_id": "test-user"}, 11, "inventory.csv",
+                "inventory",
+                [{"row_number": 2, "values": {"sku": "DEMO-001"}}],
+                [],
+            )
+
+        recovery_payload = supabase.table.return_value.update.call_args_list[1].args[0]
+        self.assertEqual(recovery_payload["status"], "processing")
+        self.assertEqual(recovery_payload["rows_processed"], 0)
+        self.assertEqual(recovery_payload["rows_failed"], 0)
