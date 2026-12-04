@@ -566,30 +566,83 @@ def _get_sales_anomalies(supabase, principal: dict, arguments: dict) -> dict:
         raise AuthorizationError("No tienes acceso a esa sucursal o no está disponible.")
     require_permission(principal, "sales.read", branch_id=branch_id)
 
+    max_rows = 5000
+    page_size = 250
     try:
-        # Include bounded pre-period history, then retain the last 14 observed
-        # dates before start_date. Missing calendar dates are never synthesized.
-        history_start = date.fromordinal(max(1, start_date.toordinal() - 366))
-        query = (
+        # Fetch the requested period independently so older history cannot
+        # consume its safety budget or make a short-period query fail.
+        period_query = (
             supabase.table("daily_sales")
             .select("sale_date, quantity_sold")
             .eq("supermarket_id", branch_id)
-            .gte("sale_date", history_start.isoformat())
+            .gte("sale_date", start_date.isoformat())
             .lte("sale_date", end_date.isoformat())
             .order("sale_date")
         )
-        rows = fetch_all_pages(query, page_size=1000, max_rows=5000)
+        period_rows = fetch_all_pages(
+            period_query, page_size=1000, max_rows=max_rows
+        )
+
+        # Walk backward through history in descending date order. We need the
+        # last 14 complete observed dates, not 366 calendar days. Read through
+        # the 15th distinct date as a boundary so a page cannot truncate the
+        # oldest retained date. If the 5,000-row guard is reached before that
+        # boundary is known, fail closed rather than aggregate partial dates.
+        history_query = (
+            supabase.table("daily_sales")
+            .select("sale_date, quantity_sold")
+            .eq("supermarket_id", branch_id)
+            .lt("sale_date", start_date.isoformat())
+            .order("sale_date", desc=True)
+        )
+        history_rows = []
+        history_days = set()
+        offset = 0
+        while len(history_rows) < max_rows and len(history_days) < 15:
+            requested = min(page_size, max_rows - len(history_rows))
+            response = history_query.range(
+                offset, offset + requested - 1
+            ).execute()
+            page = getattr(response, "data", None) or []
+            if not isinstance(page, list) or len(page) > requested:
+                raise ToolExecutionError(
+                    "Supabase devolvió una página histórica no válida."
+                )
+            history_rows.extend(page)
+            for row in page:
+                if not isinstance(row, dict) or not row.get("sale_date"):
+                    raise ToolExecutionError(
+                        "La consulta devolvió un registro histórico incompleto."
+                    )
+                history_days.add(str(row["sale_date"]))
+            offset += len(page)
+            if len(page) < requested:
+                break
+
+        if len(history_rows) == max_rows and len(history_days) < 15:
+            probe = history_query.range(offset, offset).execute()
+            probe_rows = getattr(probe, "data", None) or []
+            if not isinstance(probe_rows, list):
+                raise ToolExecutionError(
+                    "Supabase devolvió una comprobación histórica no válida."
+                )
+            if probe_rows:
+                raise PaginationLimitExceeded(
+                    "No se pudo completar el historial de referencia dentro del límite seguro."
+                )
     except PaginationLimitExceeded as exc:
         raise ToolExecutionError(
-            "El período supera el límite seguro de 5,000 registros. Reduce el rango de fechas."
+            "La consulta supera el límite seguro de 5,000 registros. Reduce el período o revisa la densidad de datos."
         ) from exc
+    except ToolExecutionError:
+        raise
     except Exception as exc:
         raise ToolExecutionError(
             "No se pudo consultar la evidencia diaria de ventas."
         ) from exc
 
     daily_units: dict[str, Decimal] = {}
-    for row in rows:
+    for row in [*history_rows, *period_rows]:
         if not isinstance(row, dict) or not row.get("sale_date"):
             raise ToolExecutionError("La consulta devolvió un registro de ventas incompleto.")
         day = str(row["sale_date"])
@@ -625,10 +678,7 @@ def _get_sales_anomalies(supabase, principal: dict, arguments: dict) -> dict:
             "end_date": end_date.isoformat(),
         },
         "source": "daily_sales",
-        "source_records_count": sum(
-            1 for row in rows
-            if start_date.isoformat() <= str(row.get("sale_date", "")) <= end_date.isoformat()
-        ),
+        "source_records_count": len(period_rows),
         "observed_days_count": len(in_period),
         "baseline_observed_days_count": len(historical_days),
         "read_only": True,

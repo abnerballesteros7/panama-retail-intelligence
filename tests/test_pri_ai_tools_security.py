@@ -38,8 +38,12 @@ class FakeQuery:
         self.filters.append(("lte", column, value))
         return self
 
-    def order(self, column):
-        self.filters.append(("order", column))
+    def lt(self, column, value):
+        self.filters.append(("lt", column, value))
+        return self
+
+    def order(self, column, desc=False):
+        self.filters.append(("order", column, desc) if desc else ("order", column))
         return self
 
     def limit(self, value):
@@ -106,6 +110,74 @@ class FakeRolePermissionSupabase:
     def table(self, name):
         self.queried_tables.append(name)
         return FakePagedQuery(self.tables_data.get(name, []))
+
+
+class FakeFilteredSalesQuery:
+    def __init__(self, rows):
+        self.rows = list(rows)
+        self.filters = []
+        self.start = 0
+        self.end = None
+        self.descending = False
+        self.fetched_rows = 0
+
+    def select(self, _columns):
+        return self
+
+    def eq(self, column, value):
+        self.filters.append(("eq", column, value))
+        return self
+
+    def gte(self, column, value):
+        self.filters.append(("gte", column, value))
+        return self
+
+    def lte(self, column, value):
+        self.filters.append(("lte", column, value))
+        return self
+
+    def lt(self, column, value):
+        self.filters.append(("lt", column, value))
+        return self
+
+    def order(self, column, desc=False):
+        self.order_column = column
+        self.descending = desc
+        return self
+
+    def range(self, start, end):
+        self.start, self.end = start, end
+        return self
+
+    def execute(self):
+        rows = list(self.rows)
+        for kind, column, value in self.filters:
+            if kind == "eq":
+                rows = [row for row in rows if row.get(column) == value]
+            elif kind == "gte":
+                rows = [row for row in rows if row.get(column) >= value]
+            elif kind == "lte":
+                rows = [row for row in rows if row.get(column) <= value]
+            elif kind == "lt":
+                rows = [row for row in rows if row.get(column) < value]
+        rows.sort(
+            key=lambda row: row.get(self.order_column),
+            reverse=self.descending,
+        )
+        page = rows[self.start:self.end + 1]
+        self.fetched_rows += len(page)
+        return FakeResponse(page)
+
+
+class FakeFilteredSalesSupabase:
+    def __init__(self, rows):
+        self.rows = list(rows)
+        self.queries = []
+
+    def table(self, _name):
+        query = FakeFilteredSalesQuery(self.rows)
+        self.queries.append(query)
+        return query
 
 
 class FakeSupabase:
@@ -480,12 +552,13 @@ class PriAIToolsSecurityTests(unittest.TestCase):
 
         rows = [
             {
+                "supermarket_id": 11,
                 "sale_date": (date(2026, 11, 1) + timedelta(days=index)).isoformat(),
                 "quantity_sold": 10 if index < 9 else 2,
             }
             for index in range(10)
         ]
-        supabase = FakeSupabase(rows)
+        supabase = FakeFilteredSalesSupabase(rows)
         result = self.run_tool(
             supabase,
             "get_sales_anomalies",
@@ -511,13 +584,14 @@ class PriAIToolsSecurityTests(unittest.TestCase):
 
         rows = [
             {
+                "supermarket_id": 11,
                 "sale_date": (date(2026, 10, 23) + timedelta(days=index)).isoformat(),
                 "quantity_sold": 10 if index < 8 else 2,
             }
             for index in range(9)
         ]
         result = self.run_tool(
-            FakeSupabase(rows),
+            FakeFilteredSalesSupabase(rows),
             "get_sales_anomalies",
             {
                 "branch_id": 11,
@@ -531,6 +605,48 @@ class PriAIToolsSecurityTests(unittest.TestCase):
         self.assertEqual(result["observed_days_count"], 1)
         self.assertEqual([item["date"] for item in result["anomalies"]], ["2026-10-31"])
         self.assertEqual(result["anomalies"][0]["type"], "drop")
+
+    def test_sales_anomaly_history_scan_stops_after_complete_recent_days(self):
+        from datetime import date, timedelta
+
+        rows = []
+        first_day = date(2026, 10, 12)
+        for day_index in range(20):
+            day = (first_day + timedelta(days=day_index)).isoformat()
+            rows.extend(
+                {
+                    "supermarket_id": 11,
+                    "sale_date": day,
+                    "quantity_sold": 0.1,
+                }
+                for _ in range(100)
+            )
+        rows.append({
+            "supermarket_id": 11,
+            "sale_date": "2026-11-01",
+            "quantity_sold": 2,
+        })
+        supabase = FakeFilteredSalesSupabase(rows)
+
+        result = self.run_tool(
+            supabase,
+            "get_sales_anomalies",
+            {
+                "branch_id": 11,
+                "start_date": "2026-11-01",
+                "end_date": "2026-11-02",
+            },
+            principal(sales_read=True),
+        )["result"]
+
+        history_query = supabase.queries[1]
+        self.assertEqual(result["baseline_observed_days_count"], 14)
+        self.assertEqual(result["observed_days_count"], 1)
+        self.assertEqual(result["source_records_count"], 1)
+        self.assertEqual(result["anomalies"][0]["date"], "2026-11-01")
+        self.assertEqual(result["anomalies"][0]["type"], "drop")
+        self.assertEqual(history_query.fetched_rows, 1500)
+        self.assertLess(history_query.fetched_rows, 2000)
 
     def test_sales_anomaly_tool_is_offered_only_with_sales_permission(self):
         denied = tools.get_tool_definitions(principal(sales_read=False))
