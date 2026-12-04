@@ -1420,6 +1420,8 @@ def _execute_import(
         # Re-read committed/rejected/unknown outcomes after any exception. A
         # timeout can happen after PostgreSQL committed, so in-memory counters
         # and the exception itself are not evidence of rollback.
+        processed = 0
+        recovery_failed = 0
         try:
             reconciliation = _reconcile_import_ledger(
                 supabase, int(import_id), branch_id, import_type,
