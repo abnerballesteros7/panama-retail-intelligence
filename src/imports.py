@@ -313,14 +313,59 @@ def validate_dataframe(import_type: str, frame: pd.DataFrame) -> tuple[list[dict
         raise ValueError("Faltan columnas requeridas: " + ", ".join(sorted(missing)))
     valid: list[dict] = []
     errors: list[dict] = []
+    invalid_ticket_ids: set[str] = set()
+    unidentified_invalid_ticket = False
     for index, row in frame.iterrows():
+        row_number = int(index) + 2
         try:
             valid.append({
-                "row_number": int(index) + 2,
+                "row_number": row_number,
                 "values": validate_import_row(import_type, row.to_dict()),
             })
         except ValueError as error:
-            errors.append({"row": int(index) + 2, "error": str(error)})
+            errors.append({"row": row_number, "error": str(error)})
+            if import_type == "individual_sales":
+                external_id = str(row.get("external_id", "")).strip()
+                if external_id and len(external_id) <= 160:
+                    invalid_ticket_ids.add(external_id)
+                else:
+                    # Without a trustworthy ticket key, no other row can be
+                    # proven independent of the malformed line.
+                    unidentified_invalid_ticket = True
+
+    if import_type == "individual_sales" and errors:
+        if unidentified_invalid_ticket:
+            blocked_count = len(valid)
+            valid = []
+            if blocked_count:
+                errors.append({
+                    "row": 0,
+                    "rows_failed": blocked_count,
+                    "error": (
+                        "Se bloqueó el archivo completo: una fila inválida no permite "
+                        "identificar con seguridad su ticket. Ningún ticket fue importado."
+                    ),
+                })
+        elif invalid_ticket_ids:
+            retained = []
+            blocked_by_ticket: dict[str, int] = {}
+            for record in valid:
+                ticket_id = record["values"]["external_id"]
+                if ticket_id in invalid_ticket_ids:
+                    blocked_by_ticket[ticket_id] = blocked_by_ticket.get(ticket_id, 0) + 1
+                else:
+                    retained.append(record)
+            valid = retained
+            for ticket_id, blocked_rows in blocked_by_ticket.items():
+                errors.append({
+                    "row": 0,
+                    "rows_failed": blocked_rows,
+                    "error": (
+                        f"Se bloqueó el ticket {ticket_id}: al menos una de sus líneas "
+                        "no pasó la validación. No se guardó ninguna línea de ese ticket."
+                    ),
+                })
+
     valid, duplicate_errors = _deduplicate_valid_rows(import_type, valid)
     errors.extend(duplicate_errors)
     return valid, errors
