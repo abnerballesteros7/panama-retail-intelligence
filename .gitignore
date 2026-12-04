@@ -33,6 +33,10 @@ dist/
 .DS_Store
 Thumbs.db
 
+# Local database backups (never commit customer or production data)
+backups/
+**/backups/
+
 # Logs
 *.log
 
