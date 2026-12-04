@@ -1,4 +1,6 @@
 -- Local PostgreSQL test double for Supabase Vault. Never used in production.
+CREATE SCHEMA IF NOT EXISTS extensions;
+CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
 CREATE SCHEMA IF NOT EXISTS vault;
 
 CREATE TABLE IF NOT EXISTS vault.secrets (
