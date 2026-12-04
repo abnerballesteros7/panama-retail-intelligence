@@ -18,6 +18,7 @@ PRODUCT_COLUMNS = (
     "id, supermarket_id, sku, barcode, name, brand, category, unit, "
     "is_active, created_at, updated_at"
 )
+PAGE_SIZES = (50, 100, 200)
 
 
 def validate_product_payload(values: dict[str, Any]) -> dict[str, Any]:
@@ -67,6 +68,7 @@ def _show_product_editor(
     principal: dict,
     product: dict[str, Any],
 ) -> None:
+    """Show one editor only for the product explicitly selected by the user."""
     branch_id = int(product["supermarket_id"])
     product_id = int(product["id"])
     can_update = _can(principal, "products.update", branch_id)
@@ -152,12 +154,114 @@ def _show_product_editor(
                     )
 
 
+def _render_bulk_editor(
+    supabase,
+    principal: dict,
+    page_products: list[dict[str, Any]],
+    branch_names: dict[int, str],
+) -> None:
+    """Apply safe, permission-checked changes to selected products in one request per branch."""
+    updatable = [
+        item for item in page_products
+        if _can(principal, "products.update", int(item["supermarket_id"]))
+    ]
+    if not updatable:
+        return
+
+    with st.expander("✦ Edición masiva", expanded=False):
+        st.caption(
+            "Selecciona productos de esta página. Los campos vacíos no cambian; "
+            "las modificaciones se aplican por sucursal y respetan RLS."
+        )
+        label_to_product = {}
+        for item in updatable:
+            product_id = int(item["id"])
+            label = (
+                f"{item.get('name') or 'Producto'} · "
+                f"{item.get('sku') or 'Sin SKU'} · "
+                f"#{product_id}"
+            )
+            label_to_product[label] = item
+
+        with st.form("pri_products_bulk_edit_form"):
+            selected_labels = st.multiselect(
+                "Productos seleccionados",
+                options=list(label_to_product),
+                help="La selección está limitada a los productos de la página actual.",
+            )
+            col_a, col_b = st.columns(2)
+            with col_a:
+                new_category = st.text_input("Nueva categoría", placeholder="Vacío = sin cambios")
+                new_brand = st.text_input("Nueva marca", placeholder="Vacío = sin cambios")
+            with col_b:
+                new_unit = st.text_input("Nueva unidad", placeholder="Vacío = sin cambios")
+                active_action = st.selectbox(
+                    "Estado",
+                    ["Sin cambios", "Activar seleccionados", "Desactivar seleccionados"],
+                )
+            submitted = st.form_submit_button(
+                "Aplicar cambios a seleccionados",
+                use_container_width=True,
+                type="primary",
+            )
+
+        if submitted:
+            selected_products = [label_to_product[label] for label in selected_labels]
+            payload: dict[str, Any] = {}
+            for field, value in (
+                ("category", new_category),
+                ("brand", new_brand),
+                ("unit", new_unit),
+            ):
+                clean_value = value.strip()
+                if clean_value:
+                    if len(clean_value) > 160:
+                        st.error(f"El campo {field} supera el máximo permitido.")
+                        return
+                    payload[field] = clean_value
+            if active_action != "Sin cambios":
+                payload["is_active"] = active_action == "Activar seleccionados"
+
+            if not selected_products:
+                st.warning("Selecciona al menos un producto.")
+            elif not payload:
+                st.warning("Indica al menos un cambio para aplicar.")
+            else:
+                try:
+                    grouped: dict[int, list[int]] = {}
+                    for item in selected_products:
+                        branch_id = int(item["supermarket_id"])
+                        grouped.setdefault(branch_id, []).append(int(item["id"]))
+                    updated_count = 0
+                    for branch_id, product_ids in grouped.items():
+                        if not _can(principal, "products.update", branch_id):
+                            raise PermissionError("No tienes permiso para actualizar esta sucursal.")
+                        (
+                            supabase.table("products")
+                            .update(payload)
+                            .in_("id", product_ids)
+                            .eq("supermarket_id", branch_id)
+                            .execute()
+                        )
+                        updated_count += len(product_ids)
+                    st.success(
+                        f"Solicitud aplicada a {updated_count:,} productos. "
+                        "Actualiza el catálogo para ver los cambios."
+                    )
+                    st.rerun()
+                except Exception:
+                    st.error(
+                        "No se pudieron aplicar todos los cambios. "
+                        "Verifica permisos y restricciones de datos; revisa el catálogo antes de repetir."
+                    )
+
+
 def render_products_page(
     supabase,
     principal: dict,
     selected_branches: list[dict[str, Any]],
 ) -> None:
-    """Render product catalog and actions permitted for each branch."""
+    """Render a searchable, paginated product catalog with bulk and single-item actions."""
     st.subheader("Catálogo de productos")
     branch_ids = [
         int(branch["id"])
@@ -308,6 +412,90 @@ def render_products_page(
         st.error("No se pudo cargar el catálogo de productos.")
         return
 
+    if not products:
+        st.info("Todavía no hay productos registrados en las sucursales seleccionadas.")
+        return
+
+    branch_names = {
+        int(branch["id"]): str(branch.get("name") or f"Sucursal {branch['id']}")
+        for branch in selected_branches
+        if branch.get("id") is not None
+    }
+    active_only = st.toggle(
+        "Mostrar solamente productos activos",
+        value=True,
+        key="pri_products_active_only",
+    )
+    search_text = st.text_input(
+        "Buscar productos",
+        placeholder="Nombre, SKU, código de barras o marca",
+        key="pri_products_search",
+    ).strip().casefold()
+
+    categories = sorted({
+        str(item.get("category")).strip()
+        for item in products if item.get("category")
+    }, key=str.casefold)
+    brands = sorted({
+        str(item.get("brand")).strip()
+        for item in products if item.get("brand")
+    }, key=str.casefold)
+    units = sorted({
+        str(item.get("unit")).strip()
+        for item in products if item.get("unit")
+    }, key=str.casefold)
+
+    filter_cols = st.columns(3)
+    with filter_cols[0]:
+        category_filter = st.selectbox("Categoría", ["Todas"] + categories)
+    with filter_cols[1]:
+        brand_filter = st.selectbox("Marca", ["Todas"] + brands)
+    with filter_cols[2]:
+        unit_filter = st.selectbox("Unidad", ["Todas"] + units)
+
+    filtered_products = []
+    for item in products:
+        if active_only and item.get("is_active") is not True:
+            continue
+        if category_filter != "Todas" and item.get("category") != category_filter:
+            continue
+        if brand_filter != "Todas" and item.get("brand") != brand_filter:
+            continue
+        if unit_filter != "Todas" and item.get("unit") != unit_filter:
+            continue
+        searchable = " ".join(str(item.get(field) or "") for field in (
+            "name", "sku", "barcode", "brand", "category"
+        )).casefold()
+        if search_text and search_text not in searchable:
+            continue
+        filtered_products.append(item)
+
+    total = len(filtered_products)
+    st.caption(f"{total:,} productos coinciden con los filtros.")
+    if not filtered_products:
+        st.info("No hay productos que coincidan con la búsqueda y los filtros.")
+        return
+
+    controls = st.columns([1, 2])
+    with controls[0]:
+        page_size = st.selectbox(
+            "Productos por página",
+            options=list(PAGE_SIZES),
+            index=0,
+            key="pri_products_page_size",
+        )
+    page_count = max(1, (total + page_size - 1) // page_size)
+    with controls[1]:
+        page_number = st.selectbox(
+            "Página",
+            options=list(range(1, page_count + 1)),
+            format_func=lambda value: f"{value} de {page_count}",
+            key="pri_products_page_number",
+        )
+    start = (page_number - 1) * page_size
+    page_products = filtered_products[start:start + page_size]
+    st.caption(f"Mostrando {start + 1:,}–{start + len(page_products):,} de {total:,}")
+
     latest_prices: dict[tuple[int, int], Any] = {}
     prices_loaded = True
     if price_readable_ids:
@@ -327,55 +515,50 @@ def render_products_page(
                 "Revisa el módulo Precios."
             )
 
-    if not products:
-        st.info("Todavía no hay productos registrados en las sucursales seleccionadas.")
-        return
+    display_rows = []
+    for product in page_products:
+        branch_id = int(product["supermarket_id"])
+        product_id = int(product["id"])
+        if branch_id not in price_readable_ids:
+            price_label = "Sin acceso"
+        elif not prices_loaded:
+            price_label = "No disponible"
+        else:
+            price = latest_prices.get((branch_id, product_id))
+            price_label = _format_price(price) if price is not None else "Sin precio"
+        display_rows.append({
+            "Producto": product.get("name"),
+            "SKU": product.get("sku") or "—",
+            "Código de barras": product.get("barcode") or "—",
+            "Marca": product.get("brand") or "—",
+            "Categoría": product.get("category") or "—",
+            "Unidad": product.get("unit") or "—",
+            "Precio de venta (USD)": price_label,
+            "Sucursal": branch_names.get(branch_id, f"Sucursal {branch_id}"),
+            "Estado": "Activo" if product.get("is_active") else "Inactivo",
+        })
+    st.dataframe(display_rows, use_container_width=True, hide_index=True)
 
-    active_only = st.toggle(
-        "Mostrar solamente productos activos",
-        value=True,
-        key="pri_products_active_only",
-    )
-    visible_products = [
-        product for product in products
-        if not active_only or product.get("is_active") is True
+    _render_bulk_editor(supabase, principal, page_products, branch_names)
+
+    manageable = [
+        item for item in page_products
+        if _can(principal, "products.update", int(item["supermarket_id"]))
+        or _can(principal, "products.delete", int(item["supermarket_id"]))
     ]
-    st.caption(f"{len(visible_products):,} productos visibles")
-
-    if visible_products:
-        display_rows = []
-        branch_names = {
-            int(branch["id"]): str(branch.get("name") or f"Sucursal {branch['id']}")
-            for branch in selected_branches
-            if branch.get("id") is not None
+    if manageable:
+        st.divider()
+        st.markdown("**Administración individual**")
+        label_to_product = {
+            (
+                f"{item.get('name') or 'Producto'} · "
+                f"{item.get('sku') or 'Sin SKU'} · #{int(item['id'])}"
+            ): item
+            for item in manageable
         }
-        for product in visible_products:
-            branch_id = int(product["supermarket_id"])
-            product_id = int(product["id"])
-            if branch_id not in price_readable_ids:
-                price_label = "Sin acceso"
-            elif not prices_loaded:
-                price_label = "No disponible"
-            else:
-                price = latest_prices.get((branch_id, product_id))
-                price_label = _format_price(price) if price is not None else "Sin precio"
-            display_rows.append({
-                "Producto": product.get("name"),
-                "SKU": product.get("sku") or "—",
-                "Código de barras": product.get("barcode") or "—",
-                "Marca": product.get("brand") or "—",
-                "Categoría": product.get("category") or "—",
-                "Unidad": product.get("unit") or "—",
-                "Precio de venta (USD)": price_label,
-                "Sucursal": branch_names.get(
-                    branch_id,
-                    f"Sucursal {branch_id}",
-                ),
-                "Estado": "Activo" if product.get("is_active") else "Inactivo",
-            })
-        st.dataframe(display_rows, use_container_width=True, hide_index=True)
-
-        for product in visible_products:
-            _show_product_editor(supabase, principal, product)
-    else:
-        st.info("No hay productos que coincidan con el filtro seleccionado.")
+        selected_label = st.selectbox(
+            "Selecciona un producto para administrarlo",
+            options=list(label_to_product),
+            key="pri_products_single_editor",
+        )
+        _show_product_editor(supabase, principal, label_to_product[selected_label])
