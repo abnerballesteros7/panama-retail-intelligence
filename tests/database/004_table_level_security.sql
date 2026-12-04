@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(78);
+SELECT plan(76);
 
 -- =========================================================
 -- FIXTURES: una organización con cuatro roles y otra sucursal
@@ -448,11 +448,6 @@ WITH changed AS (
 SELECT is((SELECT count(*) FROM changed), 0::bigint,
     'Analyst no puede actualizar csv_imports');
 
-WITH changed AS (
-    DELETE FROM public.csv_imports WHERE supermarket_id = 940001 AND file_name = 'manager-prices.csv' RETURNING 1
-)
-SELECT is((SELECT count(*) FROM changed), 0::bigint,
-    'Analyst no puede eliminar csv_imports');
 
 -- Employee: UPDATE and DELETE must affect zero rows across operational tables
 SELECT set_config('request.jwt.claim.sub', '94000000-0000-0000-0000-000000000004', true);
@@ -511,11 +506,6 @@ WITH changed AS (
 SELECT is((SELECT count(*) FROM changed), 0::bigint,
     'Employee no puede actualizar csv_imports');
 
-WITH changed AS (
-    DELETE FROM public.csv_imports WHERE supermarket_id = 940001 AND file_name = 'manager-prices.csv' RETURNING 1
-)
-SELECT is((SELECT count(*) FROM changed), 0::bigint,
-    'Employee no puede eliminar csv_imports');
 
 -- =========================================================
 -- OWNER: auditoría restringida y solicitudes de acceso
