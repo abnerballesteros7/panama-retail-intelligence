@@ -254,6 +254,7 @@ def _render_bulk_editor(
                         .update(payload)
                         .in_("id", product_ids)
                         .eq("supermarket_id", branch_id)
+                        .select("id")
                         .execute()
                     )
                     updated_rows = getattr(response, "data", None)
