@@ -11,7 +11,7 @@ class DurableImportRowOutcomeTests(unittest.TestCase):
         supabase = Mock()
         supabase.rpc.return_value.execute.return_value = SimpleNamespace(data={
             "accepted": True,
-            "recorded": 4,
+            "recorded": 5,
             "preserved_terminal": 0,
         })
 
