@@ -38,7 +38,7 @@ def render_voice_controls(
         if isinstance(transcript, str):
             transcript = transcript.strip()[:8000]
             if transcript:
-                return {"action": "transcript", "transcript": transcript}
+                return {"action": "transcript", "transcript": transcript, "sequence": event.get("sequence") if isinstance(event.get("sequence"), int) else None}
     if action in {"speaking", "stopped", "unsupported", "error"}:
         return {"action": action}
     return None
