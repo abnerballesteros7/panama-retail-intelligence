@@ -1180,11 +1180,11 @@ def mostrar_organizaciones(supabase):
                     )
                 })
 
-            st.dataframe(
-                datos,
-                use_container_width=True,
-                hide_index=True
-            )
+            # La tabla nativa de Streamlit usa un canvas que puede quedar
+            # en blanco en algunos navegadores/lectores. La tabla HTML mantiene
+            # las cuatro columnas legibles y no depende del canvas.
+            st.caption(f"Organizaciones encontradas: {len(datos)}")
+            st.table(datos)
 
             opciones = {
                 f'{o.get("name")} (ID: {o.get("id")})': o
