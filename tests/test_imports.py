@@ -12,6 +12,7 @@ from src.imports import (
     _write_records,
     _write_individual_sales,
     _write_daily_sales_with_provenance,
+    _write_products_with_provenance,
     _supports_daily_sales_provenance,
     _duplicate_import_result,
     normalize_headers,
@@ -243,6 +244,34 @@ class ImportValidationTests(unittest.TestCase):
         self.assertEqual(len(errors), 1)
         supabase.rpc.assert_not_called()
 
+
+
+class ProductRowProvenanceTests(unittest.TestCase):
+    def test_product_rpc_persists_product_and_source_row_atomically(self):
+        supabase = Mock()
+        supabase.rpc.return_value.execute.return_value = SimpleNamespace(data={"accepted": True, "target_record_id": 901})
+        records = [{"row_number": 7, "values": {"name": "Arroz", "sku": "AR-01", "barcode": None, "brand": "Marca", "category": "Abarrotes", "unit": "unidad"}}]
+        processed, errors = _write_products_with_provenance(supabase, 72, 11, records)
+        self.assertEqual(processed, 1)
+        self.assertEqual(errors, [])
+        name, args = supabase.rpc.call_args.args
+        self.assertEqual(name, "pri_import_product_with_provenance")
+        self.assertEqual(args["p_import_id"], 72)
+        self.assertEqual(args["p_supermarket_id"], 11)
+        self.assertEqual(args["p_source_row_number"], 7)
+        self.assertEqual(args["p_sku"], "AR-01")
+
+    def test_product_rpc_failure_is_reported_without_fallback_insert(self):
+        supabase = Mock()
+        supabase.rpc.return_value.execute.side_effect = RuntimeError("duplicate")
+        processed, errors = _write_products_with_provenance(supabase, 72, 11, [{"row_number": 8, "values": {"name": "Arroz", "sku": "AR-01"}}])
+        self.assertEqual(processed, 0)
+        self.assertEqual(errors[0]["row"], 8)
+        supabase.table.assert_not_called()
+
+    def test_product_writer_requires_import_id(self):
+        with self.assertRaisesRegex(ValueError, "identificador de procedencia"):
+            _write_records(Mock(), "products", 11, [{"row_number": 2, "values": {"name": "Arroz"}}], {}, import_id=None)
 
 
 class DailySalesProvenanceTests(unittest.TestCase):
