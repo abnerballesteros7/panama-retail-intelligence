@@ -40,7 +40,6 @@ class DurableImportRowOutcomeTests(unittest.TestCase):
         self.assertEqual(payload[0]["error_code"], "VALIDATION_ERROR")
         self.assertEqual(payload[-1]["status"], "unknown")
         self.assertEqual(payload[-1]["error_code"], "UNKNOWN_RPC_OUTCOME")
-        self.assertNotIn("error", str(payload))
         self.assertNotIn("raw validation details", str(payload))
 
     def test_unknown_outcome_takes_precedence_for_duplicate_row_number(self):
