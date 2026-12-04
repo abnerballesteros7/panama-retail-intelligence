@@ -18,6 +18,7 @@ from src.imports import (
     _write_prices_with_provenance,
     _supports_import_provenance,
     _duplicate_import_result,
+    _reconcile_rpc_outcome,
     normalize_headers,
     parse_csv_bytes,
     validate_dataframe,
@@ -351,7 +352,8 @@ class ProductRowProvenanceTests(unittest.TestCase):
         processed, errors = _write_products_with_provenance(supabase, 72, 11, [{"row_number": 8, "values": {"name": "Arroz", "sku": "AR-01"}}], {})
         self.assertEqual(processed, 0)
         self.assertEqual(errors[0]["row"], 8)
-        supabase.table.assert_not_called()
+        self.assertTrue(errors[0]["outcome_unknown"])
+        supabase.table.assert_called_with("csv_import_rows")
 
     def test_product_writer_requires_import_id(self):
         with self.assertRaisesRegex(ValueError, "identificador de procedencia"):
@@ -870,3 +872,40 @@ class ImportExecutionOutcomeTests(unittest.TestCase):
         audit = supabase.table.return_value.update.call_args.args[0]
         self.assertEqual(audit["status"], "failed")
         self.assertEqual(audit["rows_failed"], 1)
+
+
+class RpcOutcomeReconciliationTests(unittest.TestCase):
+    def test_committed_row_ledger_resolves_lost_rpc_response(self):
+        supabase = Mock()
+        supabase.table.return_value.select.return_value.eq.return_value.eq.return_value.execute.return_value = SimpleNamespace(
+            data=[{"source_row_number": 8, "status": "committed", "target_table": "products", "target_record_id": 901}]
+        )
+        self.assertEqual(_reconcile_rpc_outcome(supabase, 72, [8], "products"), "committed")
+
+    def test_missing_row_ledger_is_ambiguous_not_rollback(self):
+        supabase = Mock()
+        supabase.table.return_value.select.return_value.eq.return_value.eq.return_value.execute.return_value = SimpleNamespace(data=[])
+        self.assertEqual(_reconcile_rpc_outcome(supabase, 72, [8], "products"), "unknown")
+
+    def test_unreadable_row_ledger_is_ambiguous(self):
+        supabase = Mock()
+        supabase.table.return_value.select.return_value.eq.return_value.eq.return_value.execute.side_effect = OSError("network timeout")
+        self.assertEqual(_reconcile_rpc_outcome(supabase, 72, [8], "products"), "unknown")
+
+    def test_ticket_requires_all_rows_to_point_to_same_sale(self):
+        supabase = Mock()
+        query = supabase.table.return_value.select.return_value.eq.return_value.eq.return_value.execute
+        query.side_effect = [
+            SimpleNamespace(data=[{"source_row_number": 8, "status": "committed", "target_table": "sales", "target_record_id": 501}]),
+            SimpleNamespace(data=[{"source_row_number": 9, "status": "committed", "target_table": "sales", "target_record_id": 501}]),
+        ]
+        self.assertEqual(_reconcile_rpc_outcome(supabase, 72, [9, 8], "sales"), "committed")
+
+    def test_ticket_with_split_target_ids_remains_ambiguous(self):
+        supabase = Mock()
+        query = supabase.table.return_value.select.return_value.eq.return_value.eq.return_value.execute
+        query.side_effect = [
+            SimpleNamespace(data=[{"source_row_number": 8, "status": "committed", "target_table": "sales", "target_record_id": 501}]),
+            SimpleNamespace(data=[{"source_row_number": 9, "status": "committed", "target_table": "sales", "target_record_id": 502}]),
+        ]
+        self.assertEqual(_reconcile_rpc_outcome(supabase, 72, [8, 9], "sales"), "unknown")
