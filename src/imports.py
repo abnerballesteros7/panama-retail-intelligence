@@ -336,10 +336,12 @@ def validate_dataframe(import_type: str, frame: pd.DataFrame) -> tuple[list[dict
     if import_type == "individual_sales" and errors:
         if unidentified_invalid_ticket:
             blocked_count = len(valid)
+            blocked_source_rows = [record["row_number"] for record in valid]
             valid = []
             if blocked_count:
                 errors.append({
                     "row": 0,
+                    "source_rows": blocked_source_rows,
                     "rows_failed": blocked_count,
                     "error": (
                         "Se bloqueó el archivo completo: una fila inválida no permite "
@@ -349,16 +351,19 @@ def validate_dataframe(import_type: str, frame: pd.DataFrame) -> tuple[list[dict
         elif invalid_ticket_ids:
             retained = []
             blocked_by_ticket: dict[str, int] = {}
+            blocked_source_rows: dict[str, list[int]] = {}
             for record in valid:
                 ticket_id = record["values"]["external_id"]
                 if ticket_id in invalid_ticket_ids:
                     blocked_by_ticket[ticket_id] = blocked_by_ticket.get(ticket_id, 0) + 1
+                    blocked_source_rows.setdefault(ticket_id, []).append(record["row_number"])
                 else:
                     retained.append(record)
             valid = retained
             for ticket_id, blocked_rows in blocked_by_ticket.items():
                 errors.append({
                     "row": 0,
+                    "source_rows": blocked_source_rows.get(ticket_id, []),
                     "rows_failed": blocked_rows,
                     "error": (
                         f"Se bloqueó el ticket {ticket_id}: al menos una de sus líneas "
@@ -439,6 +444,7 @@ def _write_individual_sales(supabase, import_id: int, branch_id: int, records: l
                 "row": ticket_rows[0]["row_number"],
                 "error": f"El ticket {external_id} contiene distintas fechas u horas de venta; no se importó.",
                 "rows_failed": len(ticket_rows),
+                "source_rows": [row["row_number"] for row in ticket_rows],
             })
             continue
 
@@ -462,6 +468,7 @@ def _write_individual_sales(supabase, import_id: int, branch_id: int, records: l
                 "row": ticket_rows[0]["row_number"],
                 "error": f"Ticket {external_id} no importado; SKU no encontrado en esta sucursal: {', '.join(sorted(set(missing_skus)))}.",
                 "rows_failed": len(ticket_rows),
+                "source_rows": [row["row_number"] for row in ticket_rows],
             })
             continue
 
@@ -504,6 +511,7 @@ def _write_individual_sales(supabase, import_id: int, branch_id: int, records: l
                         else f"El ticket {external_id} fue rechazado y no se confirmó su escritura."
                     ),
                     "rows_failed": len(ticket_rows),
+                    "source_rows": [row["row_number"] for row in ticket_rows],
                     "outcome_unknown": outcome == "unknown",
                 })
     return processed, errors
@@ -1086,6 +1094,63 @@ def _duplicate_import_result(existing: dict) -> dict:
         "writes_skipped": True,
     }
 
+def _record_import_row_outcomes(
+    supabase, import_id: int, branch_id: int,
+    validation_errors: list[dict], write_errors: list[dict],
+) -> int:
+    """Persist sanitized rejected/unknown outcomes without storing raw error text."""
+    outcomes: dict[int, dict[str, Any]] = {}
+
+    def add_rows(item: dict, status: str, error_code: str) -> None:
+        source_rows = item.get("source_rows")
+        if not isinstance(source_rows, list):
+            source_rows = [item.get("row")]
+        for value in source_rows:
+            if isinstance(value, bool) or not isinstance(value, int) or not 2 <= value <= MAX_ROWS + 1:
+                continue
+            candidate = {
+                "source_row_number": value,
+                "status": status,
+                "error_code": error_code,
+            }
+            previous = outcomes.get(value)
+            if previous is None or status == "unknown":
+                outcomes[value] = candidate
+
+    for item in validation_errors:
+        if isinstance(item, dict):
+            add_rows(item, "rejected", "VALIDATION_ERROR")
+    for item in write_errors:
+        if not isinstance(item, dict):
+            continue
+        if item.get("outcome_unknown"):
+            add_rows(item, "unknown", "UNKNOWN_RPC_OUTCOME")
+        else:
+            add_rows(item, "rejected", "WRITE_REJECTED")
+
+    if not outcomes:
+        return 0
+
+    payload = [outcomes[number] for number in sorted(outcomes)]
+    response = supabase.rpc("pri_record_import_row_outcomes", {
+        "p_import_id": int(import_id),
+        "p_supermarket_id": int(branch_id),
+        "p_outcomes": payload,
+    }).execute()
+    data = getattr(response, "data", None)
+    if isinstance(data, list) and data:
+        data = data[0]
+    if not isinstance(data, dict) or data.get("accepted") is not True:
+        raise RuntimeError("No se pudo confirmar el registro durable de resultados.")
+    recorded = data.get("recorded")
+    preserved = data.get("preserved_terminal")
+    if not isinstance(recorded, int) or not isinstance(preserved, int):
+        raise RuntimeError("Respuesta no válida al registrar resultados de importación.")
+    if recorded + preserved != len(payload):
+        raise RuntimeError("El ledger no confirmó todos los resultados de importación.")
+    return len(payload)
+
+
 def _failed_row_count(errors: list[dict]) -> int:
     """Count rejected CSV rows, including every line of a rejected ticket."""
     return sum(
@@ -1184,6 +1249,7 @@ def _execute_import(
 
     processed = 0
     write_errors: list[dict] = []
+    outcome_recording_failed = False
     try:
         # Resolve the branch catalog for every import type. Besides mapping SKUs
         # to product IDs, this detects case-insensitive collisions before they can
@@ -1195,7 +1261,15 @@ def _execute_import(
             import_id=int(import_id),
         )
         all_errors = (validation_errors + write_errors)[:100]
-        unresolved = any(
+        try:
+            _record_import_row_outcomes(
+                supabase, int(import_id), branch_id,
+                validation_errors, write_errors,
+            )
+        except Exception:
+            outcome_recording_failed = True
+            raise
+        unresolved = outcome_recording_failed or any(
             isinstance(item, dict) and item.get("outcome_unknown")
             for item in write_errors
         )
@@ -1230,7 +1304,7 @@ def _execute_import(
                          "Revisa la conexión, los permisos y vuelve a intentarlo.",
             }]
         )[:100]
-        unresolved = any(
+        unresolved = outcome_recording_failed or any(
             isinstance(item, dict) and item.get("outcome_unknown")
             for item in write_errors
         )
