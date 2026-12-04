@@ -55,3 +55,5 @@ COPY migrations/20261204120000_atomic_price_import_row_ledger.sql /docker-entryp
 COPY tests/database/43_price_import_row_provenance.sql /tests/43_price_import_row_provenance.sql
 COPY migrations/20261204130000_atomic_individual_sales_import_row_ledger.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzz-atomic-individual-sales-import-row-ledger.sql
 COPY tests/database/44_individual_sales_import_row_provenance.sql /tests/44_individual_sales_import_row_provenance.sql
+COPY migrations/20261204140000_public_csv_import_rpc_wrappers.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzz-public-csv-import-rpc-wrappers.sql
+COPY tests/database/45_public_csv_import_rpc_contract.sql /tests/45_public_csv_import_rpc_contract.sql

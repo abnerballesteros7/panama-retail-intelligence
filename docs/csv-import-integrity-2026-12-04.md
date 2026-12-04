@@ -54,6 +54,12 @@ Las pruebas de aplicación se encuentran en `tests/test_imports.py` y `tests/tes
 
 Estos escenarios prueban RLS, privilegios, permisos, límites de fila, sucursal/tenant, procedencia, atomicidad, duplicados y rechazo de payloads incompatibles. Las pruebas corren contra PostgreSQL 17 aislado en GitHub Actions y revierten sus fixtures.
 
+## Contrato RPC de PostgREST
+
+Los escritores de procedencia de productos, inventario, precios y tickets POS implementan su lógica privilegiada en el esquema no expuesto `private`. La aplicación Streamlit llama `supabase.rpc(...)` mediante el esquema público predeterminado, por lo que cada escritor necesita un adaptador público `SECURITY INVOKER` que delegue en la función privada. La importación de ventas diarias ya tenía ese patrón; la migración `20261204140000_public_csv_import_rpc_wrappers.sql` completa los cuatro adaptadores restantes sin mover la lógica privilegiada al esquema expuesto.
+
+La prueba `tests/database/45_public_csv_import_rpc_contract.sql` verifica que los cuatro endpoints públicos existen, que `authenticated` puede ejecutarlos, que `anon` no puede y que cada llamada llega a la validación privada. GitHub Actions ejecuta esta prueba junto con el resto de pgTAP.
+
 ## Integración en GitHub
 
 - PR [#218](https://github.com/abnerballesteros7/panama-retail-intelligence/pull/218): ledger de filas multi-tenant y escritores atómicos de ventas diarias/productos.
