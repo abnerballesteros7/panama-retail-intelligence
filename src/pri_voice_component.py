@@ -1,7 +1,8 @@
 """Browser voice controls for the floating PRI assistant.
 
-The component only captures speech and plays text explicitly requested by the
-user. It never sends audio to a third-party speech service.
+The component captures speech through the browser SpeechRecognition API and
+plays text only after a user click. Browser speech recognition may rely on the
+browser vendor's own processing service; PRI does not send raw audio to Gemini.
 """
 from __future__ import annotations
 
