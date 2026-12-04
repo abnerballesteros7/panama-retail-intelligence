@@ -1354,6 +1354,16 @@ def _execute_import(
     }
 
 
+def _has_valid_coverage_selection(provenance_ready: bool, coverage_range: Any) -> bool:
+    """Return whether a daily-sales coverage range is available and well-formed."""
+    return (
+        provenance_ready
+        and isinstance(coverage_range, (tuple, list))
+        and len(coverage_range) == 2
+        and all(isinstance(value, date) for value in coverage_range)
+    )
+
+
 def render_imports_page(supabase, principal: dict,
                         selected_branches: list[dict[str, Any]]) -> None:
     """Render CSV upload, permission-aware processing and import history."""
@@ -1428,13 +1438,7 @@ def render_imports_page(supabase, principal: dict,
                             value=(date.today(), date.today()),
                             key=f"pri_daily_sales_coverage_{branch_id}",
                         )
-                        if (
-                            provenance_supported
-                            and isinstance(coverage_range, (tuple, list))
-                            and len(coverage_range) == 2
-                            and isinstance(coverage_range[0], date)
-                            and isinstance(coverage_range[1], date)
-                        ):
+                        if _has_valid_coverage_selection(provenance_ready, coverage_range):
                             coverage_start, coverage_end = coverage_range
                             if coverage_end < coverage_start or (coverage_end - coverage_start).days > 365:
                                 coverage_valid = False
@@ -1450,7 +1454,7 @@ def render_imports_page(supabase, principal: dict,
                                         "Hay ventas fuera del período declarado. Filas CSV: "
                                         + ", ".join(str(number) for number in outside_rows[:10])
                                     )
-                        elif provenance_supported:
+                        elif provenance_ready:
                             coverage_valid = False
                             st.info("Selecciona la fecha inicial y final del período.")
                     st.caption(
