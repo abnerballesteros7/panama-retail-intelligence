@@ -48,8 +48,39 @@ def _safe_history(history: object) -> list[dict[str, str]]:
 def _demo_reply(prompt: str) -> str:
     """Return deterministic demo copy without reading business data or calling a model."""
     question = str(prompt or "").strip().lower()
-    # Check inventory first: "inventario" contains the substring "venta".
-    if any(term in question for term in ("inventario", "stock", "existencia")):
+    # Permission/action questions must be classified before business domains:
+    # e.g. "¿puedes cambiar inventarios?" is about capabilities, not stock analysis.
+    permission_terms = (
+        "permiso", "permisos", "autoriz", "administrador", "admin",
+        "modificar", "cambiar", "editar", "registrar", "crear usuario",
+        "crear usuarios", "gestionar usuario", "gestionar usuarios",
+        "dar de alta", "escribir", "eliminar", "borrar",
+    )
+    capability_terms = (
+        "qué puedes hacer", "que puedes hacer", "tus capacidades",
+        "tus limitaciones", "cuáles son tus limitaciones",
+        "cuales son tus limitaciones", "qué operaciones", "que operaciones",
+    )
+    if any(term in question for term in permission_terms):
+        detail = (
+            "PRI AI funciona como asistente de consultas autorizadas de solo lectura. "
+            "No modifica precios ni inventarios, no registra ventas y no crea usuarios "
+            "desde el chat. Puede analizar información disponible según los permisos "
+            "efectivos de tu cuenta. La administración de usuarios y los cambios de "
+            "acceso se realizan mediante las pantallas y flujos autorizados de PRI, "
+            "con intervención del administrador que corresponda."
+        )
+    elif any(term in question for term in capability_terms):
+        detail = (
+            "Puedo orientar y, en una instalación conectada, analizar ventas, "
+            "inventario, productos y sucursales usando únicamente datos disponibles "
+            "y autorizados para tu cuenta. Mi acceso es de solo lectura: no ejecuto "
+            "cambios de precios, inventario o ventas ni administro usuarios desde "
+            "esta conversación. Las funciones administrativas dependen del rol y "
+            "de los flujos de autorización de PRI."
+        )
+    # Check inventory after permissions: "inventario" can appear in write questions. 
+    elif any(term in question for term in ("inventario", "stock", "existencia")):
         detail = (
             "En una instalación conectada revisaría existencias, rotación, "
             "quiebres y cobertura, siempre según los permisos de tu cuenta."
