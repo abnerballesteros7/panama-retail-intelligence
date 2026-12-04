@@ -24,6 +24,7 @@ DECLARE
     v_expected_items jsonb;
     v_existing_items jsonb;
     v_existing_rows integer;
+    v_duplicate boolean := false;
 BEGIN
     IF v_actor IS NULL
        OR p_import_id IS NULL
@@ -269,6 +270,7 @@ BEGIN
                 USING ERRCODE = '23505';
         END IF;
         v_sale_id := v_sale.id;
+        v_duplicate := true;
     ELSE
         INSERT INTO public.sales (
             supermarket_id, external_id, sold_at, total_amount, source
@@ -278,6 +280,7 @@ BEGIN
             coalesce(nullif(btrim(p_source), ''), 'csv')
         )
         RETURNING id INTO v_sale_id;
+        v_duplicate := false;
 
         INSERT INTO public.sale_items (
             sale_id, product_id, quantity, unit_price, discount, supermarket_id
@@ -303,12 +306,8 @@ BEGIN
 
     RETURN jsonb_build_object(
         'sale_id', v_sale_id,
-        'duplicate', v_sale_id IS NOT NULL AND EXISTS (
-            SELECT 1 FROM public.sales s
-             WHERE s.id = v_sale_id
-               AND s.created_at < now() - interval '1 second'
-        ),
-        'items_inserted', CASE WHEN v_sale.id IS NULL THEN v_item_count ELSE 0 END,
+        'duplicate', v_duplicate,
+        'items_inserted', CASE WHEN v_duplicate THEN 0 ELSE v_item_count END,
         'provenance_rows', v_item_count,
         'total_amount', v_total
     );
