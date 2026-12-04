@@ -642,7 +642,7 @@ def _write_inventory_with_provenance(
             processed += 1
         except Exception:
             outcome = _reconcile_rpc_outcome(
-                supabase, import_id, [record["row_number"]], "inventory_movements"
+                supabase, import_id, [record["row_number"]], "inventory"
             )
             if outcome == "committed":
                 processed += 1
