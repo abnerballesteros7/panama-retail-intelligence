@@ -91,8 +91,9 @@ BEGIN
         RETURN NEW;
     END IF;
 
-    IF NEW.target_table IS NULL OR NEW.target_record_id IS NULL THEN
-        RAISE EXCEPTION 'Committed import provenance requires a destination'
+    IF NEW.target_table IS NULL OR NEW.target_record_id IS NULL
+       OR NEW.target_record_id <= 0 THEN
+        RAISE EXCEPTION 'Committed import provenance requires a positive destination ID'
             USING ERRCODE = '23514';
     END IF;
 
