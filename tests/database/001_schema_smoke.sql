@@ -16,7 +16,7 @@ SELECT is(
 
 SELECT is(
   (SELECT count(*)::int FROM pg_trigger WHERE NOT tgisinternal),
-  29,
+  30,
   'PRI conserva los 30 triggers'
 );
 
@@ -24,7 +24,7 @@ SELECT is(
   (SELECT count(*)::int FROM pg_constraint c
    JOIN pg_namespace n ON n.oid = c.connamespace
    WHERE n.nspname = 'public' AND c.contype <> 'n'),
-  180,
+  181,
   'PRI conserva las 181 restricciones distintas de NOT NULL'
 );
 
@@ -38,7 +38,7 @@ SELECT is(
      AND a.attnum > 0
      AND NOT a.attisdropped
      AND a.attnotnull),
-  199,
+  200,
   'PRI conserva las 200 columnas NOT NULL'
 );
 
