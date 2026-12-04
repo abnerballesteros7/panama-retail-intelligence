@@ -5,7 +5,7 @@
 
 ## 1. Estado verificado en `main`
 
-La PR #226 incorporó los escritores transaccionales y la PR #227 alineó los nombres locales de las siete migraciones con las versiones ya registradas en Supabase. Las migraciones están aplicadas en el proyecto de producción y el pipeline posterior a la fusión de #227 terminó correctamente.
+La PR #226 incorporó los escritores transaccionales, la PR #227 alineó los nombres locales de las siete migraciones y la PR #231 añadió el registro durable de resultados `rejected`/`unknown`. Las migraciones están aplicadas en el proyecto de producción; la PR #231 pasó Python, PostgreSQL 17 y pgTAP antes de fusionarse.
 
 La tabla `public.csv_import_rows` existe, tiene RLS y conserva metadatos de procedencia (no el contenido bruto del CSV). La clave única `(import_id, source_row_number)` impide duplicar la evidencia de una fila dentro de una misma importación. La migración `20261204213344_durable_csv_import_row_outcomes` está aplicada en producción; su RPC registra resultados rechazados y desconocidos con códigos sanitizados.
 
@@ -58,8 +58,8 @@ Esto ofrece idempotencia para repetir llamadas a los RPC de la misma importació
 1. Añadir consultas de reconciliación por `import_id` y filas/unidades, con tests de respuesta perdida antes/después del commit.
 2. Hacer que el orquestador derive los conteos de filas confirmadas del ledger, no solo de contadores en memoria.
 3. Diseñar linaje y reclamación concurrente de intentos de recuperación. La persistencia de resultados `rejected`/`unknown` ya está implementada; no habilitar reintentos automáticos hasta probar el flujo de recuperación.
-5. Añadir fingerprint HMAC/canonización solo con gestión segura de claves y sin exponerlos a usuarios.
-6. Implementar UI de conciliación y recuperación después de superar pruebas pgTAP de tenant, concurrencia, rollback, ticket completo e inventario cambiado.
+4. Añadir fingerprint HMAC/canonización solo con gestión segura de claves y sin exponerlos a usuarios.
+5. Implementar UI de conciliación y recuperación después de superar pruebas pgTAP de tenant, concurrencia, rollback, ticket completo e inventario cambiado.
 
 ## 6. Evidencia y límites
 
