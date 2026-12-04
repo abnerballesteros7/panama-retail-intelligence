@@ -1238,11 +1238,18 @@ def _execute_import(
             item for item in write_errors
             if not (isinstance(item, dict) and item.get("outcome_unknown"))
         ]
-        recovery_failed = _failed_row_count(validation_errors + known_write_errors)
-        recovery_status = (
-            "processing" if unresolved
-            else _import_status(processed, recovery_failed)
-        )
+        if unresolved:
+            # Count only known failures; unknown RPC outcomes stay unresolved.
+            recovery_failed = _failed_row_count(validation_errors + known_write_errors)
+            recovery_status = "processing"
+        else:
+            # If orchestration failed before row writers returned, every valid
+            # row not confirmed processed remains a known failed attempt.
+            recovery_failed = (
+                max(0, len(valid) - processed)
+                + _failed_row_count(validation_errors)
+            )
+            recovery_status = _import_status(processed, recovery_failed)
         if not unresolved and processed == 0 and recovery_failed == 0:
             recovery_failed = 1
             recovery_status = "failed"
