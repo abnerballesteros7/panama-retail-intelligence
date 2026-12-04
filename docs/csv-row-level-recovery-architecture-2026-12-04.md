@@ -72,3 +72,12 @@ Esto ofrece idempotencia para repetir llamadas a los RPC de la misma importació
 - No se debe declarar recuperación automática lista hasta cumplir todos los criterios anteriores.
 
 **Conclusión:** la capa atómica de escritura, reconciliación de RPC y registro durable de resultados rechazados/desconocidos ya está implementada para los cinco tipos. El siguiente bloque es linaje y reclamación concurrente de intentos de recuperación, además de validar exportaciones reales. La protección actual de duplicados permanece activa mientras tanto.
+
+
+## 7. Base de linaje implementada en PR #236 (pendiente de CI/merge)
+
+La PR #236 añade la tabla `public.csv_import_recovery_attempts` y el RPC `pri_claim_csv_import_recovery` como primera capa de linaje. El RPC bloquea la importación original con `FOR UPDATE`, valida tenant, permisos, uploader, estado `partial`/`failed` y evidencia HMAC de todas las filas comprometidas. Rechaza estados `unknown`/`processing`, imports históricos sin huellas, o imports sin filas pendientes/rechazadas. La restricción parcial permite solo un intento activo `claimed`/`processing`/`unknown` por original.
+
+La función crea un registro hijo `pending` en la misma sucursal y tipo, copia únicamente el período declarado (si existe) y no copia `file_hash`. No copia filas de negocio ni ejecuta replay. La tabla tiene RLS, lectura autenticada autorizada y escrituras solo por funciones privilegiadas.
+
+**Límite importante:** esto es linaje/reclamación, no recuperación automática. Aún faltan el cotejo server-side de payloads contra HMAC (incluyendo ocurrencias duplicadas), transición/finalización durable de intentos, coordinación de tickets POS completos, guardas de inventario frente a movimientos posteriores, orquestación Python y UI de conciliación. No habilitar reintentos hasta completar y probar esas capas. La migración de esta PR no se aplica a producción antes de aprobar CI y revisar el contrato completo.
