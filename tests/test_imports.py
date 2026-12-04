@@ -827,7 +827,7 @@ class ImportExecutionOutcomeTests(unittest.TestCase):
     @patch("src.imports._record_import_row_outcomes", return_value=1)
     @patch("src.imports._supports_file_hash", return_value=False)
     def test_partial_import_counts_rejected_ticket_lines_and_persists_errors(
-        self, supports_hash, load_products, write_records
+        self, supports_hash, record_outcomes, load_products, write_records
     ):
         supabase = Mock()
         supabase.table.return_value.insert.return_value.select.return_value.single.return_value.execute.return_value = SimpleNamespace(
@@ -856,7 +856,7 @@ class ImportExecutionOutcomeTests(unittest.TestCase):
     @patch("src.imports._record_import_row_outcomes", return_value=1)
     @patch("src.imports._supports_file_hash", return_value=False)
     def test_import_with_no_successful_rows_is_marked_failed(
-        self, supports_hash, load_products, write_records
+        self, supports_hash, record_outcomes, load_products, write_records
     ):
         supabase = Mock()
         supabase.table.return_value.insert.return_value.select.return_value.single.return_value.execute.return_value = SimpleNamespace(
@@ -921,7 +921,7 @@ class UnresolvedImportAuditFailureTests(unittest.TestCase):
     @patch("src.imports._record_import_row_outcomes", return_value=1)
     @patch("src.imports._supports_file_hash", return_value=False)
     def test_audit_update_failure_does_not_reclassify_unknown_write_as_failed(
-        self, supports_hash, load_products, write_records
+        self, supports_hash, record_outcomes, load_products, write_records
     ):
         supabase = Mock()
         supabase.table.return_value.insert.return_value.select.return_value.single.return_value.execute.return_value = SimpleNamespace(
