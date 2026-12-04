@@ -711,18 +711,31 @@ def _find_import_by_hash(
 
 
 def _duplicate_import_result(existing: dict) -> dict:
-    """Build a stable result without writing any business rows."""
+    """Classify an identical prior upload without replaying uncertain business writes.
+
+    Only a completed import is a terminal duplicate. Partial/failed imports need
+    row-level reconciliation before retry, while processing/unknown states need
+    operator intervention because committed rows cannot be inferred safely.
+    """
+    previous_status = str(existing.get("status") or "").strip().lower()
+    if previous_status == "completed":
+        status = "duplicate"
+    elif previous_status in {"partial", "failed"}:
+        status = "recovery_required"
+    else:
+        status = "manual_intervention"
+
     return {
         "import_id": int(existing["id"]),
         "processed": int(existing.get("rows_processed") or 0),
         "failed": int(existing.get("rows_failed") or 0),
-        "status": "duplicate",
+        "status": status,
         "errors": [],
         "idempotency_enabled": True,
-        "previous_status": existing.get("status"),
+        "previous_status": previous_status or None,
         "created_at": existing.get("created_at"),
+        "writes_skipped": True,
     }
-
 
 def _failed_row_count(errors: list[dict]) -> int:
     """Count rejected CSV rows, including every line of a rejected ticket."""
@@ -1030,9 +1043,26 @@ def render_imports_page(supabase, principal: dict,
                             )
                             if result["status"] == "duplicate":
                                 st.warning(
-                                    f"Archivo repetido: PRI ya registró este contenido "
-                                    f"en la importación #{result['import_id']}. "
+                                    f"Archivo ya completado: PRI lo registró en la "
+                                    f"importación #{result['import_id']}. "
                                     "No se escribieron filas nuevas."
+                                )
+                            elif result["status"] == "recovery_required":
+                                st.error(
+                                    f"Este archivo ya tiene una importación "
+                                    f"{result['previous_status']} (#{result['import_id']}). "
+                                    "PRI bloqueó la repetición para evitar duplicar filas. "
+                                    "Concilia los registros guardados y prepara un archivo "
+                                    "corregido que contenga únicamente las filas pendientes "
+                                    "o rechazadas; no vuelvas a subir el archivo original."
+                                )
+                            elif result["status"] == "manual_intervention":
+                                st.error(
+                                    f"PRI encontró una importación previa en estado "
+                                    f"'{result['previous_status'] or 'desconocido'}' "
+                                    f"(#{result['import_id']}). No es posible confirmar "
+                                    "qué filas quedaron guardadas. No se reintentó el archivo; "
+                                    "requiere revisión del historial y de los datos de la sucursal."
                                 )
                             elif result["status"] == "completed":
                                 st.success(
