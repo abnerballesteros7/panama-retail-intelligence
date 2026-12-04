@@ -1,6 +1,6 @@
 # Integridad y recuperación de importaciones CSV
 
-**Actualizado:** 2026-12-04  
+**Actualizado:** 2026-12-05  
 **Estado:** procedencia transaccional por fila y persistencia durable de resultados `rejected`/`unknown` implementadas para los cinco tipos. La PR #233 añadió HMAC de filas desde Supabase Vault; recuperación automática completa sigue deshabilitada/no implementada.
 
 ## 1. Estado verificado en `main`
@@ -74,10 +74,10 @@ Esto ofrece idempotencia para repetir llamadas a los RPC de la misma importació
 **Conclusión:** la capa atómica de escritura, reconciliación de RPC y registro durable de resultados rechazados/desconocidos ya está implementada para los cinco tipos. El siguiente bloque es linaje y reclamación concurrente de intentos de recuperación, además de validar exportaciones reales. La protección actual de duplicados permanece activa mientras tanto.
 
 
-## 7. Base de linaje implementada en PR #236 (pendiente de CI/merge)
+## 7. Base de linaje implementada en PR #236 (fusionada; migración no aplicada en producción)
 
 La PR #236 añade la tabla `public.csv_import_recovery_attempts` y el RPC `pri_claim_csv_import_recovery` como primera capa de linaje. El RPC bloquea la importación original con `FOR UPDATE`, valida tenant, permisos, uploader, estado `partial`/`failed` y evidencia HMAC de todas las filas comprometidas. Rechaza estados `unknown`/`processing`, imports históricos sin huellas, o imports sin filas pendientes/rechazadas. La restricción parcial permite solo un intento activo `claimed`/`processing`/`unknown` por original.
 
 La función crea un registro hijo `pending` en la misma sucursal y tipo, copia únicamente el período declarado (si existe) y no copia `file_hash`. No copia filas de negocio ni ejecuta replay. La tabla tiene RLS, lectura autenticada autorizada y escrituras solo por funciones privilegiadas.
 
-**Límite importante:** esto es linaje/reclamación, no recuperación automática. Aún faltan el cotejo server-side de payloads contra HMAC (incluyendo ocurrencias duplicadas), transición/finalización durable de intentos, coordinación de tickets POS completos, guardas de inventario frente a movimientos posteriores, orquestación Python y UI de conciliación. No habilitar reintentos hasta completar y probar esas capas. La migración de esta PR no se aplica a producción antes de aprobar CI y revisar el contrato completo.
+**Límite importante:** esto es linaje/reclamación, no recuperación automática. Aún faltan el cotejo server-side de payloads contra HMAC (incluyendo ocurrencias duplicadas), transición/finalización durable de intentos, coordinación de tickets POS completos, guardas de inventario frente a movimientos posteriores, orquestación Python y UI de conciliación. No habilitar reintentos hasta completar y probar esas capas. La PR #236 está fusionada en `main` (commit `13b3e386ef07256cb037ba1ccf7e68428310e099`) y su CI posterior a la fusión terminó con éxito: Python, auditoría de dependencias, escaneo de secretos, build de imágenes, PostgreSQL 17 y pgTAP. La migración de linaje sigue sin aplicarse en producción; requiere completar la implementación y validación de recuperación antes de cualquier activación.
