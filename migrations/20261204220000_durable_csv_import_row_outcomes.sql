@@ -22,7 +22,6 @@ DECLARE
     v_error_code text;
     v_recorded integer := 0;
     v_preserved integer := 0;
-    v_existing_status text;
 BEGIN
     IF v_actor IS NULL THEN
         RAISE EXCEPTION 'Authentication required' USING ERRCODE = '42501';
@@ -64,7 +63,7 @@ BEGIN
            OR NOT (e.item ? 'error_code')
            OR (e.item - 'source_row_number' - 'status' - 'error_code') <> '{}'::jsonb
            OR jsonb_typeof(e.item->'source_row_number') <> 'number'
-           OR (e.item->>'source_row_number') !~ '^[0-9]+           OR jsonb_typeof(e.item->'status') <> 'string'
+           OR (e.item->>'source_row_number') !~ '^[0-9]+$'
            OR jsonb_typeof(e.item->'error_code') <> 'string'
     ) THEN
         RAISE EXCEPTION 'Invalid import outcome entry shape' USING ERRCODE = '22023';
