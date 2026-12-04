@@ -511,6 +511,7 @@ def _write_individual_sales(supabase, import_id: int, branch_id: int, records: l
                         else f"El ticket {external_id} fue rechazado y no se confirmó su escritura."
                     ),
                     "rows_failed": len(ticket_rows),
+                    "source_rows": [row["row_number"] for row in ticket_rows],
                     "outcome_unknown": outcome == "unknown",
                 })
     return processed, errors
