@@ -240,7 +240,7 @@ BEGIN
     END LOOP;
 
     UPDATE public.csv_imports
-       SET status = 'processing', updated_at = pg_catalog.now()
+       SET status = 'processing'
      WHERE id = p_recovery_import_id
        AND supermarket_id = p_supermarket_id
        AND status IN ('pending', 'processing');
@@ -407,8 +407,7 @@ BEGIN
     UPDATE public.csv_imports
        SET status = v_status,
            rows_processed = v_committed,
-           rows_failed = v_rejected,
-           updated_at = pg_catalog.now()
+           rows_failed = v_rejected
      WHERE id = p_recovery_import_id
        AND supermarket_id = p_supermarket_id;
 
