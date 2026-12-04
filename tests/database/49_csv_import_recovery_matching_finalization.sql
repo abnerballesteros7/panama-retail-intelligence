@@ -146,7 +146,7 @@ SELECT is(
      WHERE id=(SELECT recovery_import_id
                  FROM public.csv_import_recovery_attempts
                 WHERE original_import_id=998002)),
-    1::bigint,
+    1::integer,
     'El contador de guardadas procede del ledger'
 );
 
@@ -155,7 +155,7 @@ SELECT is(
      WHERE id=(SELECT recovery_import_id
                  FROM public.csv_import_recovery_attempts
                 WHERE original_import_id=998002)),
-    1::bigint,
+    1::integer,
     'El contador de rechazadas procede del ledger'
 );
 
