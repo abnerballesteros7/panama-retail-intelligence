@@ -1355,7 +1355,6 @@ def _execute_import(
 
     processed = 0
     write_errors: list[dict] = []
-    outcome_recording_failed = False
     try:
         # Resolve the branch catalog for every import type. Besides mapping SKUs
         # to product IDs, this detects case-insensitive collisions before they can
@@ -1373,7 +1372,6 @@ def _execute_import(
                 validation_errors, write_errors,
             )
         except Exception:
-            outcome_recording_failed = True
             raise
         reconciliation = _reconcile_import_ledger(
             supabase, int(import_id), branch_id, import_type,
@@ -1401,6 +1399,15 @@ def _execute_import(
         # Never intentionally leave an import marked as processing after a
         # downstream failure. The update is best-effort if the database itself
         # is unavailable; the original failure is still surfaced to the UI.
+        # Persist known validation/write failures when possible. Repeating this
+        # call is safe: the database preserves terminal ledger outcomes.
+        try:
+            _record_import_row_outcomes(
+                supabase, int(import_id), branch_id,
+                validation_errors, write_errors,
+            )
+        except Exception:
+            pass
         failure_details = (
             validation_errors
             + write_errors
