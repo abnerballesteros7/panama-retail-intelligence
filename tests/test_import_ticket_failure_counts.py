@@ -53,7 +53,7 @@ class IndividualTicketFailureCountTests(unittest.TestCase):
         records[1]["values"]["sold_at"] = "2026-12-01T10:01:00-05:00"
 
         processed, errors = _write_individual_sales(
-            Mock(), 11, records, {"a-1": 101, "a-2": 102}
+            Mock(), 72, 11, records, {"a-1": 101, "a-2": 102}
         )
 
         self.assertEqual(processed, 0)
