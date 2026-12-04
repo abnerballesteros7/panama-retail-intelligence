@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(16);
+SELECT plan(17);
 
 INSERT INTO auth.users (id, email)
 VALUES
@@ -57,6 +57,30 @@ SELECT ok(
     NOT has_table_privilege('anon', 'public.csv_import_rows', 'SELECT')
     AND NOT has_table_privilege('anon', 'public.csv_import_rows', 'INSERT'),
     'Anon no tiene acceso al ledger'
+);
+
+SELECT ok(
+    NOT EXISTS (
+        SELECT 1
+          FROM pg_constraint c
+         WHERE c.contype = 'f'
+           AND c.conrelid = 'public.csv_import_rows'::regclass
+           AND NOT EXISTS (
+               SELECT 1
+                 FROM pg_index i
+                WHERE i.indrelid = c.conrelid
+                  AND i.indisvalid
+                  AND i.indisready
+                  AND i.indpred IS NULL
+                  AND (
+                      SELECT array_agg(k.attnum ORDER BY k.ord)
+                        FROM unnest(i.indkey::smallint[])
+                             WITH ORDINALITY AS k(attnum, ord)
+                       WHERE k.ord <= cardinality(c.conkey)
+                  ) = c.conkey
+           )
+    ),
+    'Cada clave foránea del ledger tiene un índice compatible'
 );
 
 SET LOCAL ROLE service_role;
