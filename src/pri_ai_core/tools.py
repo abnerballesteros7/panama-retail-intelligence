@@ -14,7 +14,7 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from src.db_pagination import fetch_all_pages
+from src.db_pagination import PaginationLimitExceeded, fetch_all_pages
 
 from .capabilities import execute_capability
 from src.pri_intelligence.sales_evidence import load_daily_sales_coverage_evidence
@@ -413,30 +413,26 @@ def _get_sales_summary(supabase, principal: dict, arguments: dict) -> dict:
     require_permission(principal, "sales.read", branch_id=branch_id)
 
     try:
-        response = (
+        query = (
             supabase.table("daily_sales")
             .select("sale_date, quantity_sold, total_amount")
             .eq("supermarket_id", branch_id)
             .gte("sale_date", start_date.isoformat())
             .lte("sale_date", end_date.isoformat())
             .order("sale_date")
-            .limit(5001)
-            .execute()
         )
-        rows = getattr(response, "data", None)
+        # PostgREST may cap each response page below the requested limit.
+        # Fetch every page and fail closed beyond 5,000 rows so totals are
+        # never presented as complete when the query was silently truncated.
+        rows = fetch_all_pages(query, page_size=1000, max_rows=5000)
+    except PaginationLimitExceeded as exc:
+        raise ToolExecutionError(
+            "El período supera el límite seguro de 5,000 registros. Reduce el rango de fechas."
+        ) from exc
     except Exception as exc:
         raise ToolExecutionError(
             "No se pudo consultar el resumen de ventas. Verifica el acceso y vuelve a intentarlo."
         ) from exc
-
-    if not isinstance(rows, list):
-        raise ToolExecutionError(
-            "Supabase devolvió una respuesta de ventas no válida."
-        )
-    if len(rows) > 5000:
-        raise ToolExecutionError(
-            "El período contiene demasiados registros para una sola consulta. Reduce el rango de fechas."
-        )
 
     total_units = Decimal("0")
     total_revenue = Decimal("0")
