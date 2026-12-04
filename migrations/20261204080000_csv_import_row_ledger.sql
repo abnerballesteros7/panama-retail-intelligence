@@ -49,7 +49,7 @@ CREATE TABLE public.csv_import_rows (
         CHECK (
             (status = 'committed'
                 AND target_table IS NOT NULL
-                AND target_record_id IS NOT NULL
+                AND target_record_id > 0
                 AND error_code IS NULL)
             OR (status = 'rejected'
                 AND target_table IS NULL
