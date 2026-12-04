@@ -68,6 +68,13 @@ CREATE TABLE public.csv_import_rows (
 CREATE INDEX csv_import_rows_branch_import_status_idx
     ON public.csv_import_rows (supermarket_id, import_id, status);
 
+-- PostgreSQL needs a matching leading-column index for every foreign key.
+CREATE INDEX csv_import_rows_import_branch_idx
+    ON public.csv_import_rows (import_id, supermarket_id);
+
+CREATE INDEX csv_import_rows_created_by_idx
+    ON public.csv_import_rows (created_by);
+
 ALTER TABLE public.csv_import_rows ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY csv_import_rows_select_authorized
