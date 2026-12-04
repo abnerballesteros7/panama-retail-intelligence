@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(58);
+SELECT plan(76);
 
 -- =========================================================
 -- FIXTURES: una organización con cuatro roles y otra sucursal
@@ -385,6 +385,127 @@ SELECT throws_ok(
     NULL,
     'Employee no puede registrar ventas'
 );
+
+
+-- =========================================================
+-- NEGATIVE WRITE MATRIX: Analyst and Employee cannot UPDATE/DELETE
+-- =========================================================
+
+-- Analyst: UPDATE and DELETE must affect zero rows across operational tables
+SELECT set_config('request.jwt.claim.sub', '94000000-0000-0000-0000-000000000003', true);
+
+WITH changed AS (
+    UPDATE public.products SET name = name WHERE id = 940101 RETURNING 1
+)
+SELECT is((SELECT count(*) FROM changed), 0::bigint,
+    'Analyst no puede actualizar products');
+
+WITH changed AS (
+    DELETE FROM public.products WHERE id = 940101 RETURNING 1
+)
+SELECT is((SELECT count(*) FROM changed), 0::bigint,
+    'Analyst no puede eliminar products');
+
+WITH changed AS (
+    UPDATE public.sales SET total_amount = total_amount WHERE id = 940201 RETURNING 1
+)
+SELECT is((SELECT count(*) FROM changed), 0::bigint,
+    'Analyst no puede actualizar sales');
+
+WITH changed AS (
+    DELETE FROM public.sales WHERE id = 940201 RETURNING 1
+)
+SELECT is((SELECT count(*) FROM changed), 0::bigint,
+    'Analyst no puede eliminar sales');
+
+WITH changed AS (
+    UPDATE public.inventory SET stock_quantity = stock_quantity WHERE supermarket_id = 940001 AND product_id = 940101 RETURNING 1
+)
+SELECT is((SELECT count(*) FROM changed), 0::bigint,
+    'Analyst no puede actualizar inventory');
+
+WITH changed AS (
+    DELETE FROM public.inventory WHERE supermarket_id = 940001 AND product_id = 940101 RETURNING 1
+)
+SELECT is((SELECT count(*) FROM changed), 0::bigint,
+    'Analyst no puede eliminar inventory');
+
+WITH changed AS (
+    UPDATE public.price_history SET price = price WHERE supermarket_id = 940001 AND product_id = 940101 RETURNING 1
+)
+SELECT is((SELECT count(*) FROM changed), 0::bigint,
+    'Analyst no puede actualizar price_history');
+
+WITH changed AS (
+    DELETE FROM public.price_history WHERE supermarket_id = 940001 AND product_id = 940101 RETURNING 1
+)
+SELECT is((SELECT count(*) FROM changed), 0::bigint,
+    'Analyst no puede eliminar price_history');
+
+WITH changed AS (
+    UPDATE public.csv_imports SET status = status WHERE supermarket_id = 940001 AND file_name = 'manager-prices.csv' RETURNING 1
+)
+SELECT is((SELECT count(*) FROM changed), 0::bigint,
+    'Analyst no puede actualizar csv_imports');
+
+
+-- Employee: UPDATE and DELETE must affect zero rows across operational tables
+SELECT set_config('request.jwt.claim.sub', '94000000-0000-0000-0000-000000000004', true);
+
+WITH changed AS (
+    UPDATE public.products SET name = name WHERE id = 940101 RETURNING 1
+)
+SELECT is((SELECT count(*) FROM changed), 0::bigint,
+    'Employee no puede actualizar products');
+
+WITH changed AS (
+    DELETE FROM public.products WHERE id = 940101 RETURNING 1
+)
+SELECT is((SELECT count(*) FROM changed), 0::bigint,
+    'Employee no puede eliminar products');
+
+WITH changed AS (
+    UPDATE public.sales SET total_amount = total_amount WHERE id = 940201 RETURNING 1
+)
+SELECT is((SELECT count(*) FROM changed), 0::bigint,
+    'Employee no puede actualizar sales');
+
+WITH changed AS (
+    DELETE FROM public.sales WHERE id = 940201 RETURNING 1
+)
+SELECT is((SELECT count(*) FROM changed), 0::bigint,
+    'Employee no puede eliminar sales');
+
+WITH changed AS (
+    UPDATE public.inventory SET stock_quantity = stock_quantity WHERE supermarket_id = 940001 AND product_id = 940101 RETURNING 1
+)
+SELECT is((SELECT count(*) FROM changed), 0::bigint,
+    'Employee no puede actualizar inventory');
+
+WITH changed AS (
+    DELETE FROM public.inventory WHERE supermarket_id = 940001 AND product_id = 940101 RETURNING 1
+)
+SELECT is((SELECT count(*) FROM changed), 0::bigint,
+    'Employee no puede eliminar inventory');
+
+WITH changed AS (
+    UPDATE public.price_history SET price = price WHERE supermarket_id = 940001 AND product_id = 940101 RETURNING 1
+)
+SELECT is((SELECT count(*) FROM changed), 0::bigint,
+    'Employee no puede actualizar price_history');
+
+WITH changed AS (
+    DELETE FROM public.price_history WHERE supermarket_id = 940001 AND product_id = 940101 RETURNING 1
+)
+SELECT is((SELECT count(*) FROM changed), 0::bigint,
+    'Employee no puede eliminar price_history');
+
+WITH changed AS (
+    UPDATE public.csv_imports SET status = status WHERE supermarket_id = 940001 AND file_name = 'manager-prices.csv' RETURNING 1
+)
+SELECT is((SELECT count(*) FROM changed), 0::bigint,
+    'Employee no puede actualizar csv_imports');
+
 
 -- =========================================================
 -- OWNER: auditoría restringida y solicitudes de acceso
