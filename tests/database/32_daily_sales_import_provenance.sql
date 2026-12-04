@@ -189,9 +189,9 @@ SELECT is(
 );
 
 SELECT throws_ok(
-    $SELECT public.pri_import_daily_sales_observation(
+    $$SELECT public.pri_import_daily_sales_observation(
         970001, 970001, 970101, DATE '2026-12-01', 1, 1, 3
-    )$,
+    )$$,
     '23505',
     NULL,
     'Duplicate branch/product/day observation is rejected, not silently overwritten'
