@@ -25,7 +25,7 @@ COPY migrations/20261202014311_index_all_public_foreign_keys.sql /docker-entrypo
 COPY migrations/20261202015210_private_daily_sales_import_rpc.sql /docker-entrypoint-initdb.d/zzzzzz-private-daily-sales-import-rpc.sql
 COPY migrations/20261202035100_intelligence_evaluation_artifact_write_rpc.sql /docker-entrypoint-initdb.d/zzzzzzz-intelligence-evaluation-artifact-write-rpc.sql
 COPY migrations/20261202042954_csv_import_partial_status.sql /docker-entrypoint-initdb.d/zzzzzzzz-csv-import-partial-status.sql
-COPY migrations/20261203010100_exclude_platform_user_management_from_owner_defaults.sql /docker-entrypoint-initdb.d/zzzzzzzzz-exclude-platform-user-management-from-owner-defaults.sql
+COPY migrations/20261203004213_exclude_platform_user_management_from_owner_defaults.sql /docker-entrypoint-initdb.d/zzzzzzzzz-exclude-platform-user-management-from-owner-defaults.sql
 
 COPY tests/database/001_schema_smoke.sql /tests/001_schema_smoke.sql
 COPY tests/database/002_multi_tenant_isolation.sql /tests/002_multi_tenant_isolation.sql
