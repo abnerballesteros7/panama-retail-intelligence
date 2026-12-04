@@ -40,7 +40,7 @@ class IndividualTicketFailureCountTests(unittest.TestCase):
 
     def test_ticket_with_missing_sku_counts_every_line_as_failed(self):
         processed, errors = _write_individual_sales(
-            Mock(), 11, self._records(), {"a-1": 101}
+            Mock(), 72, 11, self._records(), {"a-1": 101}
         )
 
         self.assertEqual(processed, 0)
@@ -65,7 +65,7 @@ class IndividualTicketFailureCountTests(unittest.TestCase):
         supabase.rpc.return_value.execute.side_effect = RuntimeError("database error")
 
         processed, errors = _write_individual_sales(
-            supabase, 11, self._records(), {"a-1": 101, "a-2": 102}
+            supabase, 72, 11, self._records(), {"a-1": 101, "a-2": 102}
         )
 
         self.assertEqual(processed, 0)
