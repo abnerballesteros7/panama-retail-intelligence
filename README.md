@@ -94,6 +94,10 @@ La implementación actual incluye:
 - Selección central del modelo por el Super Admin.
 - Herramientas de consulta con lista permitida y validación de permisos.
 - Consultas de solo lectura sobre información autorizada.
+- Cobertura de ventas por producto y sucursal, condicionada por calendario y surtido aprobados.
+- Resúmenes de ventas con paginación y límites explícitos de volumen.
+- Detección estadística de anomalías basada en días históricos observados, con validación de datos no finitos y lectura histórica acotada.
+- Asistente flotante con dictado y lectura por voz del navegador, sujeto a compatibilidad y permisos del dispositivo.
 - Límites de mensajes, historial y ejecución de herramientas.
 
 PRI AI no debe ejecutar SQL arbitrario, código Python arbitrario ni operaciones de escritura. Cada herramienta vuelve a comprobar la identidad y los permisos antes de consultar datos. Su comportamiento y controles siguen sujetos a pruebas de seguridad y validación operativa.
