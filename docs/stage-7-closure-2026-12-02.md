@@ -119,3 +119,20 @@ El siguiente hito de PRI ya no es “más código por cerrar”: es una aceptaci
 ## 9. Actualización de estado — 3-DIC-2026
 
 El usuario confirmó que las cuatro cuentas Auth independientes de laboratorio Owner, Manager, Analyst y Employee fueron creadas y utilizadas en **Supermercados El Istmeño Test (organización 7, sucursal 12)**. Por tanto, la creación y primer uso/login ya no son puertas pendientes. La evidencia detallada por acción y rol, el recorrido completo de navegador, las importaciones CSV, la confirmación del SHA desplegado y el piloto con exportaciones POS/ERP auténticas continúan abiertos. No se requiere recrear las cuentas. Esta actualización no cambia el alcance de cierre técnico de Stage 6/7 ni autoriza operaciones en Supabase producción.
+
+
+## 10. Actualización de capacidades posteriores al cierre — 4-DIC-2026
+
+El cierre técnico de Stage 6/7 se mantiene; los siguientes cambios son mejoras incrementales integradas después de la fecha de referencia y no reabren el alcance original:
+
+- **PR #201 — Neural Engine foundation** (commit `fe791dcef7ec0f8d18c5740bbfacfec4b4834714`): harness experimental PyTorch CPU con datos sintéticos, reproducibilidad, métricas MAE/RMSE y baseline estacional. No es un pronosticador comercial ni consume ventas reales.
+- **PR #203 — asistente flotante y voz** (commit `574c0a3a5ce8f78a4b32142241e56a4307d06e00`): acceso flotante conectado al PRI AI Core y voz del navegador con alternativa de texto. La voz requiere pruebas E2E reales de micrófono/TTS; no debe describirse como validada en todos los navegadores.
+- **PR #204 — cobertura de ventas por producto** (commit `3418804f4f4a23a254b80ce1979d5a6dca4be095`): herramienta de diagnóstico de solo lectura, protegida por `sales.read` y alcance de sucursal.
+- **PR #205 — paginación de resumen de ventas** (commit `3f2f5bb61d0d690dd41ac1a7c8ed1c1ce645f875`): páginas de 1,000 filas y límite seguro de 5,000; excederlo no devuelve resultados parciales.
+- **PR #206 — detección de anomalías de ventas** (commit `19f17732f899a7ab2206983f8db8f2ceda58977f`): baseline estadístico con días observados, mediana/MAD y límites mínimos de evidencia.
+- **PR #207 — endurecimiento de anomalías** (commit `3f55b7b4daa3883681c04796e6f02857ae372b16`): rechazo de valores no finitos y uso correcto de observaciones anteriores al período solicitado.
+- **PR #208 — historial acotado** (commit `439462b08aaedf9aaa0c4523ca736e124b2d00bd`): limita la lectura histórica a las fechas completas necesarias para el baseline, manteniendo fallo seguro ante límites de volumen.
+
+Todas estas PR están integradas en `main`. Las verificaciones Python, Docker, PostgreSQL 17 y pgTAP del PR #208 terminaron en `success`. Estos cambios no ejecutaron migraciones, no modificaron datos ni configuración de Supabase y no desplegaron producción.
+
+**Límites que permanecen:** la detección de anomalías no identifica causas y no ajusta automáticamente por promociones, feriados, precios o quiebres de stock; el Neural Engine sigue experimental; la voz requiere aceptación en navegadores/dispositivos reales; y el piloto sigue dependiendo de datos POS/ERP auténticos, conciliación y evidencia E2E. El estado comercial no se eleva por integrar estas capacidades sin completar esas validaciones.
