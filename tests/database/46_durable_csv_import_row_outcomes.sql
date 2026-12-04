@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(11);
+SELECT plan(10);
 
 INSERT INTO auth.users (id, email)
 VALUES
