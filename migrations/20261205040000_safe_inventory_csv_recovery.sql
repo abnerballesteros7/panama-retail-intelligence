@@ -430,6 +430,7 @@ DECLARE
     v_child_row public.csv_import_rows%ROWTYPE;
     v_baseline private.pri_csv_import_inventory_baselines%ROWTYPE;
     v_inventory_id bigint;
+    v_current_stock numeric;
     v_current_version bigint;
     v_total_rows integer := 0;
 BEGIN
@@ -601,7 +602,8 @@ BEGIN
                 RAISE EXCEPTION 'Existing recovery row has conflicting inventory evidence'
                     USING ERRCODE = '55000';
             END IF;
-            SELECT i.id INTO v_inventory_id
+            SELECT i.id, i.stock_quantity
+              INTO v_inventory_id, v_current_stock
               FROM public.inventory i
              WHERE i.supermarket_id = p_supermarket_id
                AND i.product_id = v_product_id
@@ -629,7 +631,8 @@ BEGIN
            AND r.fingerprint_key_version = 1
            AND r.fingerprint_occurrence = v_occurrence;
 
-        SELECT i.id INTO v_inventory_id
+        SELECT i.id, i.stock_quantity
+          INTO v_inventory_id, v_current_stock
           FROM public.inventory i
          WHERE i.supermarket_id = p_supermarket_id
            AND i.product_id = v_product_id
@@ -671,6 +674,30 @@ BEGIN
                OR v_baseline.inventory_id <> v_inventory_id
                OR v_baseline.baseline_version <> v_original_row.inventory_baseline_version THEN
                 RAISE EXCEPTION 'Original inventory baseline provenance is missing or inconsistent'
+                    USING ERRCODE = '55000';
+            END IF;
+
+            IF v_original_row.inventory_movement_id IS NULL THEN
+                IF v_current_stock IS DISTINCT FROM v_baseline.baseline_stock_quantity THEN
+                    RAISE EXCEPTION 'Delta-zero inventory provenance does not match baseline stock'
+                        USING ERRCODE = '55000';
+                END IF;
+            ELSIF NOT EXISTS (
+                SELECT 1
+                  FROM public.inventory_movements m
+                 WHERE m.id = v_original_row.inventory_movement_id
+                   AND m.supermarket_id = p_supermarket_id
+                   AND m.product_id = v_product_id
+                   AND m.movement_type = 'adjustment'
+                   AND m.quantity_delta = v_current_stock - v_baseline.baseline_stock_quantity
+                   AND m.reference = pg_catalog.format(
+                       'CSV import %s row %s', v_original.id,
+                       v_original_row.source_row_number
+                   )
+                   AND m.reason = 'Ajuste de saldo mediante importación CSV'
+                   AND m.created_by = v_original_row.created_by
+            ) THEN
+                RAISE EXCEPTION 'Exact inventory movement provenance is missing or inconsistent'
                     USING ERRCODE = '55000';
             END IF;
 
