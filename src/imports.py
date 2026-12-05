@@ -1506,27 +1506,40 @@ def recover_csv_import(
         raise RuntimeError("PRI no pudo reclamar el intento de recuperación.")
     recovery_import_id = int(claim["recovery_import_id"])
 
-    # A retry after match/replay has started must never enter the writers again.
-    # Terminal retries return the durable result; in-flight/unknown retries stop
-    # fail-closed and require reconciliation rather than guessing what committed.
-    if claim.get("idempotent") is True:
-        durable_status = claim["status"]
-        if durable_status in {"unknown", "processing", "claimed"}:
-            durable_status = "processing"
+    # A lost claim response can be retried safely: the same durable child ID
+    # is returned and every row writer reconciles its immutable source-row
+    # outcome before making a write. Terminal retries never re-enter writers.
+    if claim.get("idempotent") is True and claim["status"] in {
+        "completed", "partial", "failed", "cancelled"
+    }:
         return {
             "import_id": recovery_import_id,
             "original_import_id": original_import_id,
             "processed": int(claim.get("committed") or 0),
             "failed": int(claim.get("rejected") or 0),
-            "status": durable_status,
+            "status": claim["status"],
             "matched": 0,
             "replayed": 0,
             "errors": [],
             "idempotency_enabled": True,
             "writes_skipped": True,
         }
-    if claim.get("idempotent") is not False or claim.get("status") != "processing":
-        raise RuntimeError("PRI no pudo reservar de forma exclusiva el intento de recuperación.")
+    if claim.get("status") == "unknown":
+        return {
+            "import_id": recovery_import_id,
+            "original_import_id": original_import_id,
+            "processed": int(claim.get("committed") or 0),
+            "failed": int(claim.get("rejected") or 0),
+            "status": "processing",
+            "matched": 0,
+            "replayed": 0,
+            "errors": [],
+            "idempotency_enabled": True,
+            "writes_skipped": True,
+            "reconciliation_required": True,
+        }
+    if claim.get("status") not in {"processing", "claimed"} or claim.get("idempotent") not in {True, False}:
+        raise RuntimeError("PRI no pudo reservar o reanudar el intento de recuperación.")
     match = _recovery_rpc_data(supabase.rpc("pri_match_csv_import_recovery_rows", {
         "p_recovery_import_id": recovery_import_id,
         "p_supermarket_id": branch_id,
