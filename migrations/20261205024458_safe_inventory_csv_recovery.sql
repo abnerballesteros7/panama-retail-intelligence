@@ -165,6 +165,9 @@ ALTER TABLE public.inventory_movements
     REFERENCES public.csv_imports (id, supermarket_id)
     ON DELETE RESTRICT;
 
+CREATE INDEX inventory_movements_csv_import_fk_idx
+    ON public.inventory_movements (csv_import_id, supermarket_id);
+
 CREATE UNIQUE INDEX inventory_movements_import_idempotency_key
     ON public.inventory_movements (supermarket_id, idempotency_key)
     WHERE idempotency_key IS NOT NULL;
@@ -193,6 +196,9 @@ ALTER TABLE public.csv_import_rows
     FOREIGN KEY (inventory_movement_id)
     REFERENCES public.inventory_movements (id)
     ON DELETE RESTRICT;
+
+CREATE INDEX csv_import_rows_inventory_movement_fk_idx
+    ON public.csv_import_rows (inventory_movement_id);
 
 ALTER TABLE public.csv_import_rows
     ADD CONSTRAINT csv_import_rows_inventory_provenance_check
