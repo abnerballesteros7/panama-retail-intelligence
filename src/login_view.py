@@ -265,7 +265,17 @@ def _mostrar_configuracion_password():
                 )
 
 
-def _mostrar_recuperacion_password():
+def _request_password_recovery(supabase, email, captcha_token):
+    """Send a password recovery email only with a verified CAPTCHA token."""
+    if not captcha_token:
+        raise ValueError("Completa la verificación de seguridad.")
+    supabase.auth.reset_password_for_email(
+        email,
+        options={"captcha_token": captcha_token},
+    )
+
+
+def _mostrar_recuperacion_password(captcha_token=None):
     if not st.session_state.get("pri_recovery_code_requested"):
         st.markdown("### ¿Olvidaste tu contraseña?")
         st.caption(
@@ -294,7 +304,11 @@ def _mostrar_recuperacion_password():
 
             try:
                 supabase = get_supabase_client()
-                supabase.auth.reset_password_for_email(correo_limpio)
+                _request_password_recovery(
+                    supabase,
+                    correo_limpio,
+                    captcha_token,
+                )
                 st.session_state["pri_recovery_email"] = correo_limpio
                 st.session_state["pri_recovery_code_requested"] = True
                 st.rerun()
@@ -581,7 +595,7 @@ def show_login():
                         )
 
         with st.expander("¿Olvidaste tu contraseña?"):
-            _mostrar_recuperacion_password()
+            _mostrar_recuperacion_password(captcha_token)
 
     st.markdown(
         '<div class="pri-footer">PANAMA RETAIL INTELLIGENCE<br><br>'
