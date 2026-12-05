@@ -5,11 +5,11 @@ Every database operation uses the authenticated Supabase client and RLS.
 """
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo
 from hashlib import sha256
 import re
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from io import BytesIO
 from typing import Any
 
@@ -1275,6 +1275,303 @@ def _import_status(processed: int, failed: int) -> str:
     if failed > 0:
         return "failed"
     return "completed"
+
+
+
+def _recovery_json_number(value: Decimal) -> int | float:
+    """Encode a validated Decimal as a JSON number without string coercion."""
+    if not value.is_finite():
+        raise ValueError("El candidato de recuperación contiene un número no finito.")
+    if value == value.to_integral_value():
+        return int(value)
+    return float(value)
+
+
+def _build_recovery_candidates(
+    import_type: str,
+    records: list[dict],
+    product_by_sku: dict[str, int],
+) -> list[dict]:
+    """Build the exact destination-shaped payloads used by the database HMAC.
+
+    Inventory is deliberately excluded: an absolute snapshot has no reliable
+    movement watermark and must never be replayed as if it were an append-only row.
+    """
+    if import_type == "inventory":
+        raise ValueError("La recuperación de inventario sigue bloqueada hasta verificar el watermark de movimientos.")
+    if import_type not in {"products", "daily_sales", "prices", "individual_sales"}:
+        raise ValueError("Tipo de importación no compatible con recuperación.")
+
+    candidates: list[dict] = []
+    if import_type == "individual_sales":
+        grouped: dict[str, list[dict]] = {}
+        for record in records:
+            values = record["values"]
+            grouped.setdefault(values["external_id"], []).append(record)
+
+        for external_id, ticket_rows in grouped.items():
+            sold_at_values = {row["values"]["sold_at"] for row in ticket_rows}
+            if len(sold_at_values) != 1:
+                # The ordinary writer records the entire ticket as rejected.
+                continue
+            items = []
+            missing_product = False
+            for record in ticket_rows:
+                values = record["values"]
+                product_id = product_by_sku.get(values["sku"].casefold())
+                if product_id is None:
+                    missing_product = True
+                    break
+                # Match the atomic POS RPC destination scales exactly:
+                # quantity numeric(14,3), unit_price/discount numeric(14,2).
+                quantity = Decimal(values["quantity"]).quantize(
+                    Decimal("0.001"), rounding=ROUND_HALF_UP
+                )
+                unit_price = Decimal(values["unit_price"]).quantize(
+                    Decimal("0.01"), rounding=ROUND_HALF_UP
+                )
+                discount = Decimal(values.get("discount") or "0").quantize(
+                    Decimal("0.01"), rounding=ROUND_HALF_UP
+                )
+                items.append({
+                    "product_id": int(product_id),
+                    "quantity": _recovery_json_number(quantity),
+                    "unit_price": _recovery_json_number(unit_price),
+                    "discount": _recovery_json_number(discount),
+                })
+            if missing_product:
+                # The writer will reject the indivisible ticket; never hash a partial ticket.
+                continue
+            sold_at = datetime.fromisoformat(
+                next(iter(sold_at_values)).replace("Z", "+00:00")
+            )
+            if sold_at.tzinfo is None:
+                raise ValueError("La fecha del ticket no tiene zona horaria.")
+            sold_at_utc = sold_at.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")
+            items.sort(key=lambda item: (
+                item["product_id"],
+                Decimal(str(item["quantity"])),
+                Decimal(str(item["unit_price"])),
+                Decimal(str(item["discount"])),
+            ))
+            total = sum(
+                Decimal(str(item["quantity"])) * Decimal(str(item["unit_price"]))
+                - Decimal(str(item["discount"]))
+                for item in items
+            ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            candidates.append({
+                "source_row_numbers": [int(row["row_number"]) for row in ticket_rows],
+                "payload": {
+                    "external_id": external_id,
+                    "sold_at_utc": sold_at_utc,
+                    "total_amount": _recovery_json_number(total),
+                    "items": items,
+                },
+            })
+    else:
+        for record in records:
+            values = record["values"]
+            row_number = int(record["row_number"])
+            if import_type == "products":
+                payload = {
+                    "name": values["name"],
+                    "sku": values.get("sku"),
+                    "barcode": values.get("barcode"),
+                    "brand": values.get("brand"),
+                    "category": values.get("category"),
+                    "unit": values.get("unit"),
+                }
+            else:
+                product_id = product_by_sku.get(values["sku"].casefold())
+                if product_id is None:
+                    # The regular writer will persist a rejected outcome for this row.
+                    continue
+                if import_type == "daily_sales":
+                    payload = {
+                        "product_id": int(product_id),
+                        "sale_date": values["sale_date"],
+                        # Match numeric(14,3) and numeric(14,2) destination storage.
+                        "quantity_sold": _recovery_json_number(
+                            Decimal(values["quantity_sold"]).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP)
+                        ),
+                        "total_amount": _recovery_json_number(
+                            Decimal(values["total_amount"]).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+                        ),
+                    }
+                else:
+                    payload = {
+                        "product_id": int(product_id),
+                        # price_history.price is numeric(14,2).
+                        "price": _recovery_json_number(
+                            Decimal(values["price"]).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+                        ),
+                        "source": values.get("source") or "csv",
+                    }
+            candidates.append({
+                "source_row_numbers": [row_number],
+                "payload": payload,
+            })
+
+    candidates.sort(key=lambda candidate: min(candidate["source_row_numbers"]))
+    return candidates
+
+
+def _recovery_rpc_data(response) -> dict:
+    """Normalize PostgREST scalar/table RPC response shapes."""
+    data = getattr(response, "data", None)
+    if isinstance(data, list) and data:
+        data = data[0]
+    if not isinstance(data, dict):
+        raise RuntimeError("PRI devolvió una respuesta de recuperación no válida.")
+    return data
+
+
+def recover_csv_import(
+    supabase,
+    principal: dict,
+    branch_id: int,
+    original_import_id: int,
+    recovery_file_name: str,
+    valid: list[dict],
+    validation_errors: list[dict],
+) -> dict:
+    """Safely reconcile a corrected CSV against an earlier partial/failed import.
+
+    This orchestration is intentionally not exposed in the Streamlit UI yet.
+    It claims a child import, matches committed rows server-side, replays only
+    unmatched valid rows through the existing atomic writers, records rejects,
+    and lets PostgreSQL derive the terminal state from the complete child ledger.
+    """
+    original_import_id = int(original_import_id)
+    branch_id = int(branch_id)
+    metadata_response = (
+        supabase.table("csv_imports")
+        .select("id,import_type,coverage_start,coverage_end")
+        .eq("id", original_import_id)
+        .eq("supermarket_id", branch_id)
+        .single()
+        .execute()
+    )
+    original = getattr(metadata_response, "data", None)
+    if not isinstance(original, dict):
+        raise RuntimeError("No se pudo verificar la importación original.")
+    import_type = original.get("import_type")
+    if import_type == "inventory":
+        raise ValueError("La recuperación de inventario sigue bloqueada hasta verificar el watermark de movimientos.")
+    if import_type not in {"products", "daily_sales", "prices", "individual_sales"}:
+        raise ValueError("La importación original no admite recuperación.")
+    if import_type == "daily_sales":
+        start = original.get("coverage_start")
+        end = original.get("coverage_end")
+        if not start or not end:
+            raise ValueError("La importación original no tiene un período verificable.")
+        outside = [
+            row["row_number"] for row in valid
+            if not start <= row["values"]["sale_date"] <= end
+        ]
+        if outside:
+            raise ValueError("El archivo corregido contiene fechas fuera del período original.")
+
+    expected_rows = _expected_import_source_rows(valid, validation_errors)
+    if not expected_rows:
+        raise ValueError("El archivo corregido no contiene filas válidas ni errores que conciliar.")
+
+    # Complete all local/database read-only preflight before creating a durable
+    # active attempt; a catalog lookup failure must not strand a claimed child.
+    product_by_sku = _load_products(supabase, branch_id)
+    candidates = _build_recovery_candidates(import_type, valid, product_by_sku)
+    candidate_rows = {
+        int(number)
+        for candidate in candidates
+        for number in candidate["source_row_numbers"]
+    }
+
+    claim = _recovery_rpc_data(supabase.rpc("pri_claim_csv_import_recovery", {
+        "p_original_import_id": original_import_id,
+        "p_supermarket_id": branch_id,
+        "p_recovery_file_name": recovery_file_name[:255],
+    }).execute())
+    if claim.get("accepted") is not True or not isinstance(claim.get("recovery_import_id"), int):
+        raise RuntimeError("PRI no pudo reclamar el intento de recuperación.")
+    recovery_import_id = int(claim["recovery_import_id"])
+    match = _recovery_rpc_data(supabase.rpc("pri_match_csv_import_recovery_rows", {
+        "p_recovery_import_id": recovery_import_id,
+        "p_supermarket_id": branch_id,
+        "p_candidates": candidates,
+    }).execute())
+    if match.get("accepted") is not True:
+        raise RuntimeError("PRI no pudo cotejar las filas de la importación original.")
+
+    matched_values = match.get("matched_rows")
+    replay_values = match.get("replay_rows")
+    if not isinstance(matched_values, list) or not isinstance(replay_values, list):
+        raise RuntimeError("El cotejo no devolvió los conjuntos de filas coincidentes y pendientes.")
+    matched_rows = set()
+    for number in matched_values:
+        if isinstance(number, bool) or not isinstance(number, int) or number < 2 or number > MAX_ROWS + 1:
+            raise RuntimeError("El cotejo devolvió un número de fila inválido.")
+        if number in matched_rows:
+            raise RuntimeError("El cotejo devolvió filas coincidentes duplicadas.")
+        matched_rows.add(number)
+    replay_candidate_rows = set()
+    for number in replay_values:
+        if isinstance(number, bool) or not isinstance(number, int) or number < 2 or number > MAX_ROWS + 1:
+            raise RuntimeError("El cotejo devolvió una fila pendiente inválida.")
+        if number in replay_candidate_rows:
+            raise RuntimeError("El cotejo devolvió filas pendientes duplicadas.")
+        replay_candidate_rows.add(number)
+    if matched_rows & replay_candidate_rows or matched_rows | replay_candidate_rows != candidate_rows:
+        raise RuntimeError("El cotejo no cubrió de forma consistente todas las filas candidatas.")
+
+    valid_rows = {
+        int(record["row_number"]) for record in valid
+        if isinstance(record, dict) and isinstance(record.get("row_number"), int)
+    }
+    if not matched_rows.issubset(valid_rows):
+        raise RuntimeError("El cotejo incluyó filas que no pertenecen al archivo corregido.")
+
+    # A POS ticket is indivisible: either every line was matched or none was.
+    if import_type == "individual_sales":
+        tickets: dict[str, set[int]] = {}
+        for record in valid:
+            tickets.setdefault(record["values"]["external_id"], set()).add(int(record["row_number"]))
+        if any(rows & matched_rows and not rows.issubset(matched_rows) for rows in tickets.values()):
+            raise RuntimeError("El cotejo intentó separar las líneas de un ticket POS.")
+
+    replay_records = [
+        record for record in valid if int(record["row_number"]) not in matched_rows
+    ]
+    processed, write_errors = _write_records(
+        supabase, import_type, branch_id, replay_records, product_by_sku,
+        import_id=recovery_import_id,
+    )
+
+    _record_import_row_outcomes(
+        supabase, recovery_import_id, branch_id,
+        validation_errors, write_errors,
+    )
+    finalized = _recovery_rpc_data(supabase.rpc("pri_finalize_csv_import_recovery", {
+        "p_recovery_import_id": recovery_import_id,
+        "p_supermarket_id": branch_id,
+        "p_expected_source_rows": expected_rows,
+    }).execute())
+    if finalized.get("accepted") is not True or finalized.get("status") not in {
+        "processing", "completed", "partial", "failed"
+    }:
+        raise RuntimeError("PRI no pudo finalizar la conciliación de la recuperación.")
+
+    return {
+        "import_id": recovery_import_id,
+        "original_import_id": original_import_id,
+        "processed": int(finalized.get("committed") or 0),
+        "failed": int(finalized.get("rejected") or 0),
+        "status": finalized["status"],
+        "matched": len(matched_rows),
+        "replayed": max(0, len(valid_rows) - len(matched_rows)),
+        "errors": (validation_errors + write_errors)[:100],
+        "idempotency_enabled": True,
+        "writes_skipped": finalized["status"] == "processing",
+    }
 
 
 def _execute_import(
