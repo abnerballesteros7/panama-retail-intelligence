@@ -1133,3 +1133,81 @@ class CsvRecoveryOrchestrationTests(unittest.TestCase):
             )
         supabase.rpc.assert_not_called()
 
+
+
+    def test_recovery_rejects_overlapping_match_and_replay_sets(self):
+        supabase = Mock()
+        supabase.table.return_value.select.return_value.eq.return_value.eq.return_value.single.return_value.execute.return_value = SimpleNamespace(
+            data={"id": 70, "import_type": "daily_sales",
+                  "coverage_start": "2026-12-01", "coverage_end": "2026-12-02"}
+        )
+        responses = {
+            "pri_claim_csv_import_recovery": {
+                "accepted": True, "recovery_import_id": 71, "recovery_attempt_id": 8,
+            },
+            "pri_match_csv_import_recovery_rows": {
+                "accepted": True, "matched_rows": [2], "replay_rows": [2, 3],
+            },
+        }
+        supabase.rpc.side_effect = lambda name, args: SimpleNamespace(
+            execute=lambda: SimpleNamespace(data=responses[name])
+        )
+        valid = [
+            {"row_number": 2, "values": {"sale_date": "2026-12-01"}},
+            {"row_number": 3, "values": {"sale_date": "2026-12-02"}},
+        ]
+        candidates = [
+            {"source_row_numbers": [2], "payload": {"value": "a"}},
+            {"source_row_numbers": [3], "payload": {"value": "b"}},
+        ]
+        with patch("src.imports._load_products", return_value={}), \\
+             patch("src.imports._build_recovery_candidates", return_value=candidates), \\
+             patch("src.imports._write_records") as write_records:
+            with self.assertRaisesRegex(RuntimeError, "no cubrió de forma consistente"):
+                recover_csv_import(
+                    supabase, {"user_id": "test-user"}, 11, 70,
+                    "corrected.csv", valid, [],
+                )
+        write_records.assert_not_called()
+        self.assertEqual(
+            [call.args[0] for call in supabase.rpc.call_args_list],
+            ["pri_claim_csv_import_recovery", "pri_match_csv_import_recovery_rows"],
+        )
+
+    def test_recovery_never_splits_an_individual_sales_ticket(self):
+        supabase = Mock()
+        supabase.table.return_value.select.return_value.eq.return_value.eq.return_value.single.return_value.execute.return_value = SimpleNamespace(
+            data={"id": 70, "import_type": "individual_sales"}
+        )
+        responses = {
+            "pri_claim_csv_import_recovery": {
+                "accepted": True, "recovery_import_id": 71, "recovery_attempt_id": 8,
+            },
+            "pri_match_csv_import_recovery_rows": {
+                "accepted": True, "matched_rows": [2], "replay_rows": [3],
+            },
+        }
+        supabase.rpc.side_effect = lambda name, args: SimpleNamespace(
+            execute=lambda: SimpleNamespace(data=responses[name])
+        )
+        valid = [
+            {"row_number": 2, "values": {"external_id": "TICKET-1"}},
+            {"row_number": 3, "values": {"external_id": "TICKET-1"}},
+        ]
+        candidates = [
+            {"source_row_numbers": [2], "payload": {"ticket": "TICKET-1"}},
+            {"source_row_numbers": [3], "payload": {"ticket": "TICKET-1"}},
+        ]
+        with patch("src.imports._load_products", return_value={}), \\
+             patch("src.imports._build_recovery_candidates", return_value=candidates), \\
+             patch("src.imports._write_records") as write_records:
+            with self.assertRaisesRegex(RuntimeError, "separar las líneas de un ticket POS"):
+                recover_csv_import(
+                    supabase, {"user_id": "test-user"}, 11, 70,
+                    "corrected.csv", valid, [],
+                )
+        write_records.assert_not_called()
+        self.assertEqual(
+            [call.args[0] for call in supabase.rpc.call_args_list],
+            ["pri_claim_csv_import_recovery", "pri_match_csv_import_recovery_rows"],
+        )
