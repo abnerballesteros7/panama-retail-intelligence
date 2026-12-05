@@ -33,6 +33,19 @@ CREATE UNIQUE INDEX inventory_movements_import_idempotency_key
     ON public.inventory_movements (supermarket_id, idempotency_key)
     WHERE idempotency_key IS NOT NULL;
 
+-- Authenticated users may create manual movements, but CSV provenance must
+-- only be attached by the private atomic import RPC.
+CREATE POLICY inventory_movements_csv_provenance_rpc_only
+    ON public.inventory_movements
+    AS RESTRICTIVE
+    FOR INSERT
+    TO authenticated
+    WITH CHECK (
+        csv_import_id IS NULL
+        AND csv_source_row_number IS NULL
+        AND idempotency_key IS NULL
+    );
+
 ALTER TABLE public.csv_import_rows
     ADD COLUMN IF NOT EXISTS inventory_product_id bigint,
     ADD COLUMN IF NOT EXISTS inventory_movement_id bigint,
@@ -941,3 +954,6 @@ COMMENT ON COLUMN public.inventory_movements.csv_source_row_number IS
     'Source row number in the CSV import that produced this movement.';
 COMMENT ON COLUMN public.inventory_movements.idempotency_key IS
     'Deterministic branch-scoped key csv-inventory:<import_id>:<source_row_number>, unique for imported movements.';
+
+COMMENT ON POLICY inventory_movements_csv_provenance_rpc_only ON public.inventory_movements IS
+    'Authenticated clients may insert manual movements only; import provenance is written by the private atomic inventory import RPC.';
