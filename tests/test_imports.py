@@ -1105,7 +1105,7 @@ class CsvRecoveryOrchestrationTests(unittest.TestCase):
         )
         responses = {
             "pri_claim_csv_import_recovery": {
-                "accepted": True, "recovery_import_id": 71, "recovery_attempt_id": 8,
+                "accepted": True, "status": "claimed", "recovery_import_id": 71, "recovery_attempt_id": 8,
             },
             "pri_match_csv_import_recovery_rows": {
                 "accepted": True, "matched_rows": [2], "replay_rows": [], "matched_count": 1,
@@ -1155,6 +1155,47 @@ class CsvRecoveryOrchestrationTests(unittest.TestCase):
         supabase.rpc.assert_not_called()
 
 
+    def test_recovery_retry_after_terminal_claim_returns_durable_result_without_writes(self):
+        supabase = Mock()
+        supabase.table.return_value.select.return_value.eq.return_value.eq.return_value.single.return_value.execute.return_value = SimpleNamespace(
+            data={"id": 70, "import_type": "daily_sales",
+                  "coverage_start": "2026-12-01", "coverage_end": "2026-12-02"}
+        )
+        supabase.rpc.return_value.execute.return_value = SimpleNamespace(data={
+            "accepted": True, "idempotent": True, "status": "completed",
+            "recovery_attempt_id": 8, "recovery_import_id": 71,
+            "committed": 1, "rejected": 0, "unknown": 0, "unresolved": 0,
+        })
+        valid = [{
+            "row_number": 2,
+            "values": {
+                "sku": "A-1", "sale_date": "2026-12-01",
+                "quantity_sold": "1", "total_amount": "2",
+            },
+        }]
+        with patch("src.imports._load_products", return_value={"a-1": 101}), patch("src.imports._write_records") as write_records:
+            result = recover_csv_import(
+                supabase, {"user_id": "test-user"}, 11, 70,
+                "renamed-corrected.csv", valid, [],
+            )
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["processed"], 1)
+        self.assertTrue(result["writes_skipped"])
+        write_records.assert_not_called()
+        self.assertEqual(supabase.rpc.call_args.args[0], "pri_claim_csv_import_recovery")
+        args = supabase.rpc.call_args.args[1]
+        self.assertRegex(args["p_request_key"], r"^[a-f0-9]{64}$")
+
+    def test_recovery_request_key_is_stable_for_identical_canonical_payload(self):
+        from src.imports import _recovery_request_key
+
+        candidates = [{"source_row_numbers": [2], "payload": {"sku": "A-1"}}]
+        first = _recovery_request_key(70, 11, "products", [2], candidates, [])
+        second = _recovery_request_key(70, 11, "products", [2], candidates, [])
+        self.assertEqual(first, second)
+        self.assertRegex(first, r"^[a-f0-9]{64}$")
+
+
 
     def test_recovery_rejects_overlapping_match_and_replay_sets(self):
         supabase = Mock()
@@ -1164,7 +1205,7 @@ class CsvRecoveryOrchestrationTests(unittest.TestCase):
         )
         responses = {
             "pri_claim_csv_import_recovery": {
-                "accepted": True, "recovery_import_id": 71, "recovery_attempt_id": 8,
+                "accepted": True, "status": "claimed", "recovery_import_id": 71, "recovery_attempt_id": 8,
             },
             "pri_match_csv_import_recovery_rows": {
                 "accepted": True, "matched_rows": [2], "replay_rows": [2, 3],
@@ -1202,7 +1243,7 @@ class CsvRecoveryOrchestrationTests(unittest.TestCase):
         )
         responses = {
             "pri_claim_csv_import_recovery": {
-                "accepted": True, "recovery_import_id": 71, "recovery_attempt_id": 8,
+                "accepted": True, "status": "claimed", "recovery_import_id": 71, "recovery_attempt_id": 8,
             },
             "pri_match_csv_import_recovery_rows": {
                 "accepted": True, "matched_rows": [2], "replay_rows": [3],
