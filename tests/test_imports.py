@@ -1189,6 +1189,33 @@ class CsvRecoveryOrchestrationTests(unittest.TestCase):
         self.assertEqual(args["p_request_manifest"]["expected_rows"], [2])
         self.assertEqual(args["p_request_manifest"]["candidates"][0]["source_row_numbers"], [2])
 
+    def test_recovery_retry_after_lost_claim_response_does_not_enter_writers(self):
+        supabase = Mock()
+        supabase.table.return_value.select.return_value.eq.return_value.eq.return_value.single.return_value.execute.return_value = SimpleNamespace(
+            data={"id": 70, "import_type": "daily_sales",
+                  "coverage_start": "2026-12-01", "coverage_end": "2026-12-02"}
+        )
+        supabase.rpc.return_value.execute.return_value = SimpleNamespace(data={
+            "accepted": True, "idempotent": True, "status": "processing",
+            "recovery_attempt_id": 8, "recovery_import_id": 71,
+            "committed": 0, "rejected": 0, "unknown": 0, "unresolved": 1,
+        })
+        valid = [{
+            "row_number": 2,
+            "values": {
+                "sku": "A-1", "sale_date": "2026-12-01",
+                "quantity_sold": "1", "total_amount": "2",
+            },
+        }]
+        with patch("src.imports._load_products", return_value={"a-1": 101}), patch("src.imports._write_records") as write_records:
+            result = recover_csv_import(
+                supabase, {"user_id": "test-user"}, 11, 70,
+                "corrected.csv", valid, [],
+            )
+        self.assertEqual(result["status"], "processing")
+        self.assertTrue(result["writes_skipped"])
+        write_records.assert_not_called()
+
     def test_recovery_request_manifest_is_stable_for_identical_canonical_payload(self):
         from src.imports import _recovery_request_manifest
 
