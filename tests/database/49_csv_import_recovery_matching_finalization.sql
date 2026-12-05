@@ -44,8 +44,8 @@ SELECT is(
  {"source_row_numbers":[8],"payload":{"name":"Recovery match product","sku":null,"barcode":null,"brand":"Brand","category":"Food","unit":"unit"}},
  {"source_row_numbers":[9],"payload":{"name":"New recovery product","sku":null,"barcode":null,"brand":"Brand","category":"Food","unit":"unit"}}
 ]'::jsonb,'validation_errors','[]'::jsonb))->>'status',
-    'claimed',
-    'Se reclama un intento de recuperación'
+    'processing',
+    'Se reserva un intento de recuperación de forma atómica'
 );
 
 SELECT lives_ok($$SELECT public.pri_match_csv_import_recovery_rows(
