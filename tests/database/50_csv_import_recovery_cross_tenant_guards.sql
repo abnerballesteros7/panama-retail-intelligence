@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(3);
+SELECT plan(4);
 
 -- Two independent tenants with valid Owner memberships.
 INSERT INTO auth.users(id,email)
