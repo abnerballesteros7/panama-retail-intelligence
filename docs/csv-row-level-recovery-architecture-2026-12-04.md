@@ -118,3 +118,37 @@ La migración `20261205024458_safe_inventory_csv_recovery` añade:
 - Las pruebas pgTAP #53 y #54 cubren baseline, movimiento exacto, delta cero, reintento idempotente, payload distinto bajo la misma clave, aislamiento de sucursal, coincidencia por versión, replay sin cambios y una carrera real de dos sesiones con movimiento manual entre matching y replay.
 
 **Estado tras el merge de PR #244 (2026-12-05):** la implementación está integrada en `main`. CI de PR #244 (`47477899032`) y CI post-merge (`47478565555`) completaron con éxito Python, auditoría de dependencias, escaneo de secretos, build de producción, PostgreSQL 17 y pgTAP; Branch Guard post-merge (`47478565589`) también aprobó. Los tests #53 y #54 validan baseline, movimiento exacto, delta cero, idempotencia, aislamiento de sucursal, replay bloqueado por cambios posteriores y carrera real de dos sesiones. El issue no se cierra todavía: falta la aceptación end-to-end con exportaciones reales autorizadas, más la revisión de los escenarios adversariales pendientes de respuesta perdida/reordenamiento/duplicados para los cinco tipos. Las migraciones de recuperación no están aplicadas en Supabase de producción y no se debe aplicar ninguna ni habilitar replay sin autorización explícita.
+
+
+## 11. Estado consolidado posterior a PR #245 y PR #246 (2026-12-05)
+
+Esta sección prevalece sobre los planes y límites históricos descritos en las secciones anteriores cuando exista contradicción; esas secciones documentan la evolución de la implementación.
+
+### Idempotencia durable de solicitudes
+
+La PR #245 está fusionada en `main` (commit `6b09b62572ffcf1fd40543efdd7cc2ba3f5b5d54`). El claim ahora deriva en PostgreSQL una identidad SHA-256 del manifiesto JSONB canónico, guarda la clave y hashes de candidatos/filas esperadas, y serializa las solicitudes por importación original mediante bloqueo de la fila padre.
+
+- Repetir el mismo manifiesto devuelve el mismo intento e importación hija, incluso después de finalizar.
+- El nombre del archivo no cambia la identidad del payload.
+- Un payload distinto no puede apropiarse de un intento activo.
+- Un payload corregido puede iniciar otro intento únicamente cuando los intentos anteriores son terminales.
+- Una respuesta perdida durante el claim puede recuperarse reintentando la misma solicitud.
+- Los reintentos terminales devuelven el resultado durable y no vuelven a ejecutar escritores.
+- Se valida el acceso al tenant antes de consultar la disponibilidad del intento, evitando filtrar su estado entre sucursales.
+
+La migración `20261205032000_csv_recovery_request_idempotency.sql` forma parte de `main`; no está aplicada en producción.
+
+### Prueba PostgreSQL dedicada
+
+La PR #246 está fusionada en `main` (commit `2f2508f1ce03dc0de70e2b693989a1eb9786a66e`). Añade `tests/database/55_csv_recovery_request_idempotency.sql`, una prueba transaccional con datos sintéticos y `ROLLBACK`, integrada tanto en la imagen Docker de pruebas como en el workflow CI. Sus 12 aserciones cubren claim, reintento canónico, conflicto de payload activo, conciliación de fila ya comprometida, rechazo restante, finalización, retry terminal y ausencia de duplicados.
+
+### CI posterior a la fusión
+
+- [Security and Database Tests post-merge](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/47561040404): **success**, incluyó Python, auditoría de dependencias, Gitleaks, build de producción, PostgreSQL 17 y pgTAP.
+- [Branch Guard post-merge](https://github.com/abnerballesteros7/panama-retail-intelligence/actions/runs/47561040346): **success**.
+
+### Estado operativo y límites
+
+La cobertura automatizada sintética de contratos/canonización para los cinco tipos, tickets POS como unidad indivisible, recuperación tras respuesta perdida, reintento terminal, conciliación HMAC, baseline/versionado de inventario e idempotencia SQL está integrada y pasa CI. Esto no equivale a aceptación comercial con exportaciones reales: siguen pendientes los archivos autorizados de supermercado para validar formatos, mapeos y resultados de extremo a extremo.
+
+Las migraciones de recuperación siguen sin aplicarse en Supabase de producción. La UI de recuperación y el replay continúan deshabilitados. No ejecutar migraciones ni activar estas funciones sin autorización explícita del usuario.
