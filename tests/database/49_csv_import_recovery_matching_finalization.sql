@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(15);
+SELECT plan(18);
 
 INSERT INTO auth.users(id,email)
 VALUES ('99800000-0000-0000-0000-000000000002','recovery-match.owner@example.test');
@@ -184,6 +184,46 @@ SELECT ok(
     AND NOT has_function_privilege('anon',
       'public.pri_finalize_csv_import_recovery(bigint,bigint,integer[])','EXECUTE'),
     'Solo authenticated puede usar los wrappers y anon queda excluido'
+);
+
+SELECT is(
+    public.pri_claim_csv_import_recovery(
+        998002,998002,'new-corrected-recovery.csv',
+        jsonb_build_object(
+            'original_import_id',998002,
+            'branch_id',998002,
+            'import_type','products',
+            'expected_rows',jsonb_build_array(8,9),
+            'candidates','[
+              {"source_row_numbers":[8],"payload":{
+                "name":"Recovery match product","sku":null,"barcode":null,
+                "brand":"Brand","category":"Food","unit":"unit"
+              }},
+              {"source_row_numbers":[9],"payload":{
+                "name":"Different corrected product","sku":null,"barcode":null,
+                "brand":"Brand","category":"Food","unit":"unit"
+              }}
+            ]'::jsonb,
+            'validation_errors','[]'::jsonb
+        )
+    )->>'status',
+    'processing',
+    'Un payload corregido distinto puede iniciar un intento nuevo tras el cierre terminal'
+);
+
+SELECT is(
+    (SELECT count(*) FROM public.csv_import_recovery_attempts
+     WHERE original_import_id=998002),
+    2::bigint,
+    'El nuevo payload crea un segundo intento durable sin modificar el anterior'
+);
+
+SELECT is(
+    (SELECT count(DISTINCT recovery_import_id)
+     FROM public.csv_import_recovery_attempts
+     WHERE original_import_id=998002),
+    2::bigint,
+    'Cada payload distinto tiene una importación hija independiente'
 );
 
 SELECT * FROM finish();
