@@ -180,9 +180,9 @@ AS $function$
 $function$;
 
 REVOKE ALL ON FUNCTION private.pri_capture_csv_inventory_baseline(bigint,bigint,bigint[])
-    FROM PUBLIC, anon;
+    FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.pri_capture_csv_inventory_baseline(bigint,bigint,bigint[])
-    FROM PUBLIC, anon;
+    FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION private.pri_capture_csv_inventory_baseline(bigint,bigint,bigint[])
     TO authenticated;
 GRANT EXECUTE ON FUNCTION public.pri_capture_csv_inventory_baseline(bigint,bigint,bigint[])
@@ -390,7 +390,7 @@ END;
 $function$;
 
 REVOKE ALL ON FUNCTION private.pri_import_inventory_snapshot(bigint,bigint,bigint,numeric,numeric,integer)
-    FROM PUBLIC, anon;
+    FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION private.pri_import_inventory_snapshot(bigint,bigint,bigint,numeric,numeric,integer)
     TO authenticated;
 
@@ -857,13 +857,13 @@ AS $function$
 $function$;
 
 REVOKE ALL ON FUNCTION private.pri_match_inventory_recovery_rows(bigint,bigint,jsonb)
-    FROM PUBLIC, anon;
+    FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION private.pri_match_csv_import_recovery_rows_non_inventory(bigint,bigint,jsonb)
     FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION private.pri_match_csv_import_recovery_rows(bigint,bigint,jsonb)
-    FROM PUBLIC, anon;
+    FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.pri_match_csv_import_recovery_rows(bigint,bigint,jsonb)
-    FROM PUBLIC, anon;
+    FROM PUBLIC, anon, authenticated, service_role;
 
 GRANT EXECUTE ON FUNCTION private.pri_match_inventory_recovery_rows(bigint,bigint,jsonb)
     TO authenticated;
