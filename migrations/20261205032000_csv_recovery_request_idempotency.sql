@@ -308,6 +308,19 @@ DECLARE
     v_attempt public.csv_import_recovery_attempts%ROWTYPE;
     v_candidates_hash text;
 BEGIN
+    -- Authorize the requested tenant before looking up the recovery attempt.
+    -- This keeps cross-tenant requests consistently classified as permission
+    -- failures instead of leaking attempt availability through a state error.
+    IF auth.uid() IS NULL
+       OR p_recovery_import_id IS NULL
+       OR p_supermarket_id IS NULL
+       OR NOT private.can_access_supermarket(p_supermarket_id)
+       OR NOT private.has_permission(p_supermarket_id, 'imports.read')
+       OR NOT private.has_permission(p_supermarket_id, 'imports.create') THEN
+        RAISE EXCEPTION 'Not authorized to match recovery rows for this branch'
+            USING ERRCODE = '42501';
+    END IF;
+
     SELECT a.* INTO v_attempt
       FROM public.csv_import_recovery_attempts a
      WHERE a.recovery_import_id = p_recovery_import_id
