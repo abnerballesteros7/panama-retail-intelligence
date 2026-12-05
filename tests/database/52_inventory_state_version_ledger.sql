@@ -134,13 +134,13 @@ SELECT is(
 
 SET LOCAL ROLE service_role;
 SELECT throws_ok(
-    $TRUNCATE TABLE public.inventory$,
+    $$TRUNCATE TABLE public.inventory$$,
     '42501',
     'permission denied for table inventory',
     'service_role no tiene privilegio TRUNCATE sobre inventory'
 );
 SELECT throws_ok(
-    $TRUNCATE TABLE public.inventory_movements$,
+    $$TRUNCATE TABLE public.inventory_movements$$,
     '42501',
     'permission denied for table inventory_movements',
     'service_role no tiene privilegio TRUNCATE sobre inventory_movements'
@@ -148,13 +148,13 @@ SELECT throws_ok(
 
 RESET ROLE;
 SELECT throws_ok(
-    $TRUNCATE TABLE public.inventory$,
+    $$TRUNCATE TABLE public.inventory$$,
     '42501',
     'TRUNCATE is disabled for inventory integrity',
     'El trigger también bloquea TRUNCATE inventory aunque lo ejecute el propietario'
 );
 SELECT throws_ok(
-    $TRUNCATE TABLE public.inventory_movements$,
+    $$TRUNCATE TABLE public.inventory_movements$$,
     '42501',
     'TRUNCATE is disabled for inventory integrity',
     'El trigger también bloquea TRUNCATE inventory_movements aunque lo ejecute el propietario'
