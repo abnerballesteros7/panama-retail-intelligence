@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(9);
+SELECT plan(11);
 
 INSERT INTO auth.users (id, email)
 VALUES ('98100000-0000-0000-0000-000000000001', 'inventory-version.owner@example.test');
@@ -134,18 +134,30 @@ SELECT is(
 
 SET LOCAL ROLE service_role;
 SELECT throws_ok(
-    $$TRUNCATE TABLE public.inventory$$,
+    $TRUNCATE TABLE public.inventory$,
     '42501',
-    'TRUNCATE is disabled for inventory integrity',
-    'service_role no puede saltarse el versionado con TRUNCATE inventory'
+    'permission denied for table inventory',
+    'service_role no tiene privilegio TRUNCATE sobre inventory'
 );
 SELECT throws_ok(
-    $$TRUNCATE TABLE public.inventory_movements$$,
+    $TRUNCATE TABLE public.inventory_movements$,
     '42501',
-    'TRUNCATE is disabled for inventory integrity',
-    'service_role no puede borrar el ledger con TRUNCATE inventory_movements'
+    'permission denied for table inventory_movements',
+    'service_role no tiene privilegio TRUNCATE sobre inventory_movements'
 );
 
 RESET ROLE;
+SELECT throws_ok(
+    $TRUNCATE TABLE public.inventory$,
+    '42501',
+    'TRUNCATE is disabled for inventory integrity',
+    'El trigger también bloquea TRUNCATE inventory aunque lo ejecute el propietario'
+);
+SELECT throws_ok(
+    $TRUNCATE TABLE public.inventory_movements$,
+    '42501',
+    'TRUNCATE is disabled for inventory integrity',
+    'El trigger también bloquea TRUNCATE inventory_movements aunque lo ejecute el propietario'
+);
 SELECT * FROM finish();
 ROLLBACK;
