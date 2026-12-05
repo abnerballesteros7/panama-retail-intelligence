@@ -8,6 +8,7 @@ from __future__ import annotations
 from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo
 from hashlib import sha256
+import json
 import re
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from io import BytesIO
@@ -1401,6 +1402,36 @@ def _recovery_rpc_data(response) -> dict:
     return data
 
 
+
+def _recovery_request_key(
+    original_import_id: int,
+    branch_id: int,
+    import_type: str,
+    expected_rows: list[int],
+    candidates: list[dict],
+    validation_errors: list[dict],
+) -> str:
+    """Fingerprint the complete normalized recovery request for safe retries.
+
+    The filename is deliberately excluded: renaming an identical corrected
+    export must not create a second recovery attempt. Source row numbers remain
+    part of the payload because they are the durable reconciliation coordinates.
+    """
+    canonical = {
+        "original_import_id": int(original_import_id),
+        "branch_id": int(branch_id),
+        "import_type": str(import_type),
+        "expected_rows": sorted(int(number) for number in expected_rows),
+        "candidates": candidates,
+        "validation_errors": validation_errors,
+    }
+    encoded = json.dumps(
+        canonical, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+        allow_nan=False,
+    ).encode("utf-8")
+    return sha256(encoded).hexdigest()
+
+
 def recover_csv_import(
     supabase,
     principal: dict,
@@ -1467,14 +1498,45 @@ def recover_csv_import(
         for number in candidate["source_row_numbers"]
     }
 
+    request_key = _recovery_request_key(
+        original_import_id, branch_id, import_type,
+        expected_rows, candidates, validation_errors,
+    )
     claim = _recovery_rpc_data(supabase.rpc("pri_claim_csv_import_recovery", {
         "p_original_import_id": original_import_id,
         "p_supermarket_id": branch_id,
         "p_recovery_file_name": recovery_file_name[:255],
+        "p_request_key": request_key,
     }).execute())
-    if claim.get("accepted") is not True or not isinstance(claim.get("recovery_import_id"), int):
+    if (
+        claim.get("accepted") is not True
+        or not isinstance(claim.get("recovery_import_id"), int)
+        or claim.get("status") not in {
+            "claimed", "processing", "unknown", "completed", "partial", "failed", "cancelled"
+        }
+    ):
         raise RuntimeError("PRI no pudo reclamar el intento de recuperación.")
     recovery_import_id = int(claim["recovery_import_id"])
+
+    # A retry after match/replay has started must never enter the writers again.
+    # Terminal retries return the durable result; in-flight/unknown retries stop
+    # fail-closed and require reconciliation rather than guessing what committed.
+    if claim.get("status") != "claimed":
+        durable_status = claim["status"]
+        if durable_status in {"unknown", "processing"}:
+            durable_status = "processing"
+        return {
+            "import_id": recovery_import_id,
+            "original_import_id": original_import_id,
+            "processed": int(claim.get("committed") or 0),
+            "failed": int(claim.get("rejected") or 0),
+            "status": durable_status,
+            "matched": 0,
+            "replayed": 0,
+            "errors": [],
+            "idempotency_enabled": True,
+            "writes_skipped": True,
+        }
     match = _recovery_rpc_data(supabase.rpc("pri_match_csv_import_recovery_rows", {
         "p_recovery_import_id": recovery_import_id,
         "p_supermarket_id": branch_id,
