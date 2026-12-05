@@ -139,8 +139,9 @@ SELECT throws_ok(
     'permission denied for table inventory',
     'service_role no tiene privilegio TRUNCATE sobre inventory'
 );
+-- The provenance FK rejects TRUNCATE before table triggers can run.
 SELECT throws_ok(
-    $$TRUNCATE TABLE public.inventory_movements$$,
+    $TRUNCATE TABLE public.inventory_movements$,
     '42501',
     'permission denied for table inventory_movements',
     'service_role no tiene privilegio TRUNCATE sobre inventory_movements'
