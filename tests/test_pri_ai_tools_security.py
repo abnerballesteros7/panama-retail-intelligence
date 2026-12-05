@@ -714,6 +714,84 @@ class PriAIToolsSecurityTests(unittest.TestCase):
         self.assertFalse(result["gates"]["forecast_eligible"])
         self.assertTrue(result["read_only"])
 
+    @patch(
+        "src.pri_intelligence.availability_gated_coverage.assess_approved_product_historical_coverage",
+        return_value={
+            "status": "historical_coverage_assessed_forecast_blocked",
+            "availability_evidence_ready": True,
+            "coverage": {
+                "status": "ready_for_baseline",
+                "counts": {"observed": 42, "missing_observation": 0},
+            },
+        },
+    )
+    @patch(
+        "src.pri_intelligence.sales_evidence.load_daily_sales_coverage_evidence"
+    )
+    @patch(
+        "src.pri_intelligence.product_availability_evidence.load_approved_product_availability_contract",
+        return_value={
+            "status": "availability_classified",
+            "availability_evidence_ready": True,
+            "provenance": {"batch_id": 2},
+            "classification": {"counts": {"confirmed_available": 42}},
+        },
+    )
+    @patch(
+        "src.pri_intelligence.trusted_evidence.load_approved_operational_evidence_contract"
+    )
+    def test_complete_structural_evidence_still_does_not_approve_forecast(
+        self, operational, availability, sales, assessment
+    ):
+        from datetime import date, timedelta
+
+        start = date(2026, 10, 1)
+        days = [
+            (start + timedelta(days=offset)).isoformat()
+            for offset in range(42)
+        ]
+        operational.return_value = {
+            "operational_evidence_ready": True,
+            "calendar": {"operating_dates": days},
+            "assortment": {
+                "daily": [
+                    {"date": day, "status": "assorted"} for day in days
+                ]
+            },
+            "provenance": {"calendar_batch_id": 1},
+        }
+        sales.return_value = {
+            "sales_evidence_loaded": True,
+            "observations": [
+                {"sale_date": day, "units_sold": 3.0} for day in days
+            ],
+        }
+
+        result = self.run_tool(
+            FakeSupabase(),
+            "assess_product_demand_forecast_readiness",
+            {
+                "branch_id": 11,
+                "product_id": 123,
+                "start_date": days[0],
+                "end_date": days[-1],
+            },
+            principal(
+                sales_read=True, operational_evidence_read=True
+            ),
+        )["result"]
+
+        self.assertEqual(result["status"], "forecast_readiness_assessed")
+        self.assertTrue(result["gates"]["approved_calendar_and_assortment"])
+        self.assertTrue(result["gates"]["approved_daily_availability"])
+        self.assertTrue(result["gates"]["complete_sales_coverage"])
+        self.assertFalse(result["gates"]["source_authenticity_verified"])
+        self.assertFalse(result["gates"]["model_evaluation_approved"])
+        self.assertFalse(result["gates"]["forecast_eligible"])
+        self.assertIsNone(result["forecast"])
+        self.assertTrue(result["read_only"])
+        assessment.assert_called_once()
+
     def test_forecast_readiness_rejects_missing_evidence_permission(self):
         with self.assertRaises(tools.AuthorizationError):
             self.run_tool(
