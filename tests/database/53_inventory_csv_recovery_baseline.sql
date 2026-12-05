@@ -112,7 +112,7 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','98300000-0000-0000-0000-000000000001',true);
 
 SELECT lives_ok($$SELECT public.pri_claim_csv_import_recovery(
-  983001,983001,'inventory-corrected.csv'
+  983001,983001,'inventory-corrected.csv','ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff'
 )$$,'Reclama intento hijo de inventario');
 
 SELECT lives_ok($$SELECT public.pri_match_csv_import_recovery_rows(
