@@ -127,7 +127,8 @@ BEGIN
      FOR UPDATE;
 
     IF FOUND THEN
-        IF v_existing.request_manifest IS DISTINCT FROM p_request_manifest THEN
+        IF v_existing.request_candidates_hash IS DISTINCT FROM v_candidates_hash
+           OR v_existing.request_expected_rows_hash IS DISTINCT FROM v_expected_rows_hash THEN
             RAISE EXCEPTION 'Recovery request hash collision or manifest mismatch'
                 USING ERRCODE = '55000';
         END IF;
@@ -302,6 +303,7 @@ AS $function$
 DECLARE
     v_type text;
     v_attempt public.csv_import_recovery_attempts%ROWTYPE;
+    v_candidates_hash text;
 BEGIN
     SELECT a.* INTO v_attempt
       FROM public.csv_import_recovery_attempts a
