@@ -512,7 +512,5 @@ REVOKE ALL ON FUNCTION private.pri_match_inventory_recovery_rows(bigint,bigint,j
     FROM authenticated, service_role;
 REVOKE ALL ON FUNCTION private.pri_match_csv_import_recovery_rows_non_inventory(bigint,bigint,jsonb)
     FROM authenticated;
-REVOKE ALL ON FUNCTION private.pri_match_csv_import_recovery_rows(bigint,bigint,jsonb)
-    FROM authenticated, service_role;
 
 COMMIT;
