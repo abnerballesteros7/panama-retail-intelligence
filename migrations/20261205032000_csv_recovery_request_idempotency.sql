@@ -2,28 +2,20 @@ BEGIN;
 
 ALTER TABLE public.csv_import_recovery_attempts
     ADD COLUMN request_key text,
-    ADD COLUMN request_manifest jsonb;
+    ADD COLUMN request_candidates_hash text,
+    ADD COLUMN request_expected_rows_hash text;
 
 ALTER TABLE public.csv_import_recovery_attempts
-    ADD CONSTRAINT csv_import_recovery_attempts_request_key_check
+    ADD CONSTRAINT csv_import_recovery_attempts_request_hashes_check
     CHECK (
-        (request_key IS NULL AND request_manifest IS NULL)
+        (request_key IS NULL AND request_candidates_hash IS NULL AND request_expected_rows_hash IS NULL)
         OR (
-            request_key IS NOT NULL
-            AND request_manifest IS NOT NULL
-            AND request_key ~ '^[a-f0-9]{64}$'
+            request_key ~ '^[a-f0-9]{64}$'
+            AND request_candidates_hash ~ '^[a-f0-9]{64}$'
+            AND request_expected_rows_hash ~ '^[a-f0-9]{64}$'
         )
     );
 
-ALTER TABLE public.csv_import_recovery_attempts
-    ADD CONSTRAINT csv_import_recovery_attempts_request_manifest_check
-    CHECK (
-        request_manifest IS NULL
-        OR (
-            jsonb_typeof(request_manifest) = 'object'
-            AND pg_catalog.octet_length(request_manifest::text) <= 10485760
-        )
-    );
 CREATE UNIQUE INDEX csv_import_recovery_attempts_request_key_unique
     ON public.csv_import_recovery_attempts (original_import_id, request_key)
     WHERE request_key IS NOT NULL;
@@ -54,6 +46,8 @@ DECLARE
     v_unresolved bigint;
     v_total bigint;
     v_request_key text;
+    v_candidates_hash text;
+    v_expected_rows_hash text;
 BEGIN
     IF v_actor IS NULL THEN
         RAISE EXCEPTION 'Authentication required' USING ERRCODE = '42501';
@@ -110,6 +104,14 @@ BEGIN
     -- The server, not the client, derives the durable request identity.
     v_request_key := pg_catalog.encode(
         extensions.digest(pg_catalog.convert_to(p_request_manifest::text, 'UTF8'), 'sha256'),
+        'hex'
+    );
+    v_candidates_hash := pg_catalog.encode(
+        extensions.digest(pg_catalog.convert_to((p_request_manifest->'candidates')::text, 'UTF8'), 'sha256'),
+        'hex'
+    );
+    v_expected_rows_hash := pg_catalog.encode(
+        extensions.digest(pg_catalog.convert_to((p_request_manifest->'expected_rows')::text, 'UTF8'), 'sha256'),
         'hex'
     );
 
@@ -227,11 +229,11 @@ BEGIN
 
     INSERT INTO public.csv_import_recovery_attempts (
         original_import_id, recovery_import_id, supermarket_id,
-        status, created_by, request_key, request_manifest
+        status, created_by, request_key, request_candidates_hash, request_expected_rows_hash
     )
     VALUES (
         p_original_import_id, v_recovery_import_id, p_supermarket_id,
-        'processing', v_actor, v_request_key, p_request_manifest
+        'processing', v_actor, v_request_key, v_candidates_hash, v_expected_rows_hash
     )
     RETURNING id INTO v_attempt_id;
 
@@ -276,7 +278,13 @@ GRANT EXECUTE ON FUNCTION public.pri_claim_csv_import_recovery(bigint,bigint,tex
     TO authenticated, service_role;
 
 COMMENT ON COLUMN public.csv_import_recovery_attempts.request_key IS
-    'Server-derived SHA-256 key and canonical JSONB manifest of the corrected recovery request; retries return the same durable attempt and cannot create another replay.';
+    'Server-derived SHA-256 identity of the canonical corrected recovery request.';
+
+COMMENT ON COLUMN public.csv_import_recovery_attempts.request_candidates_hash IS
+    'SHA-256 digest of the canonical candidate JSONB; raw CSV candidate values are not retained in this table.';
+
+COMMENT ON COLUMN public.csv_import_recovery_attempts.request_expected_rows_hash IS
+    'SHA-256 digest of the expected source-row array; raw request data is not retained in this table.';
 
 COMMENT ON FUNCTION private.pri_claim_csv_import_recovery(bigint,bigint,text,jsonb) IS
     'Idempotent authenticated claim: serializes by original import, returns the existing durable attempt for the same canonical request manifest, and rejects different or legacy ambiguous retries.';
@@ -308,8 +316,13 @@ BEGIN
             USING ERRCODE = '55000';
     END IF;
 
-    IF v_attempt.request_manifest IS NULL
-       OR p_candidates IS DISTINCT FROM v_attempt.request_manifest->'candidates' THEN
+    v_candidates_hash := pg_catalog.encode(
+        extensions.digest(pg_catalog.convert_to(p_candidates::text, 'UTF8'), 'sha256'),
+        'hex'
+    );
+
+    IF v_attempt.request_candidates_hash IS NULL
+       OR v_candidates_hash IS DISTINCT FROM v_attempt.request_candidates_hash THEN
         RAISE EXCEPTION 'Recovery candidates do not match the claimed request manifest'
             USING ERRCODE = '22023';
     END IF;
@@ -350,7 +363,7 @@ DECLARE
     v_unresolved bigint;
     v_total bigint;
     v_status text;
-    v_manifest_rows integer[];
+    v_expected_rows_hash text;
 BEGIN
     IF v_actor IS NULL
        OR p_recovery_import_id IS NULL
@@ -388,13 +401,16 @@ BEGIN
             USING ERRCODE = '55000';
     END IF;
 
-    SELECT pg_catalog.array_agg(source.value::integer ORDER BY source.ordinality)
-      INTO v_manifest_rows
-      FROM jsonb_array_elements_text(v_attempt.request_manifest->'expected_rows')
-           WITH ORDINALITY AS source(value, ordinality);
+    v_expected_rows_hash := pg_catalog.encode(
+        extensions.digest(
+            pg_catalog.convert_to(pg_catalog.to_jsonb(p_expected_source_rows)::text, 'UTF8'),
+            'sha256'
+        ),
+        'hex'
+    );
 
-    IF v_manifest_rows IS NULL
-       OR p_expected_source_rows IS DISTINCT FROM v_manifest_rows THEN
+    IF v_attempt.request_expected_rows_hash IS NULL
+       OR v_expected_rows_hash IS DISTINCT FROM v_attempt.request_expected_rows_hash THEN
         RAISE EXCEPTION 'Expected source rows do not match the claimed request manifest'
             USING ERRCODE = '22023';
     END IF;
