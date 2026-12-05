@@ -134,6 +134,15 @@ class ImportHeaderTests(unittest.TestCase):
             ["sku", "name", "category"],
         )
 
+    def test_normalizes_common_catalog_and_inventory_header_variants(self):
+        self.assertEqual(
+            normalize_headers([
+                "Nombre del artículo", "Código de barras", "Fecha de venta",
+                "Stock actual", "Existencia actual",
+            ]),
+            ["name", "barcode", "sale_date", "stock_quantity", "stock_quantity"],
+        )
+
     def test_rejects_duplicate_normalized_headers(self):
         with self.assertRaises(ValueError):
             normalize_headers(["SKU", "codigo"])
