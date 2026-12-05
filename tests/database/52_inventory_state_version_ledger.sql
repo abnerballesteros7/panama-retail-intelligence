@@ -154,10 +154,10 @@ SELECT throws_ok(
     'El trigger también bloquea TRUNCATE inventory aunque lo ejecute el propietario'
 );
 SELECT throws_ok(
-    $$TRUNCATE TABLE public.inventory_movements$$,
-    '42501',
-    'TRUNCATE is disabled for inventory integrity',
-    'El trigger también bloquea TRUNCATE inventory_movements aunque lo ejecute el propietario'
+    $TRUNCATE TABLE public.inventory_movements$,
+    '0A000',
+    'cannot truncate a table referenced in a foreign key constraint',
+    'La FK de procedencia impide TRUNCATE inventory_movements cuando existen filas vinculadas'
 );
 SELECT * FROM finish();
 ROLLBACK;
