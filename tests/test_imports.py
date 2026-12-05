@@ -1056,6 +1056,20 @@ class CsvRecoveryCandidateContractTests(unittest.TestCase):
             [10, 20],
         )
 
+    def test_pos_candidate_rounds_each_item_to_destination_numeric_scales(self):
+        candidates = _build_recovery_candidates("individual_sales", [{
+            "row_number": 9,
+            "values": {
+                "external_id": "T-2", "sold_at": "2026-12-01T10:00:00Z",
+                "sku": "A-1", "quantity": "1.2345",
+                "unit_price": "2.345", "discount": "0.005",
+            },
+        }], {"a-1": 10})
+        item = candidates[0]["payload"]["items"][0]
+        self.assertEqual(item["quantity"], 1.235)
+        self.assertEqual(item["unit_price"], 2.35)
+        self.assertEqual(item["discount"], 0.01)
+
     def test_inventory_recovery_fails_closed(self):
         with self.assertRaisesRegex(ValueError, "watermark"):
             _build_recovery_candidates("inventory", [], {})
