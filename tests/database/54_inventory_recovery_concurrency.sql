@@ -56,7 +56,7 @@ SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','98400000-0000-0000-0000-000000000001',false);
 
 SELECT lives_ok($$SELECT public.pri_claim_csv_import_recovery(
-  984001,984001,'inventory-concurrency-corrected.csv'
+  984001,984001,'inventory-concurrency-corrected.csv','1111111111111111111111111111111111111111111111111111111111111111'
 )$$,'Reclama el intento hijo de recuperación');
 
 SELECT lives_ok($$SELECT public.pri_match_csv_import_recovery_rows(
