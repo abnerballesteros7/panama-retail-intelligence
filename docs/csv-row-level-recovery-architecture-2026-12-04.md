@@ -1,7 +1,7 @@
 # Integridad y recuperación de importaciones CSV
 
 **Actualizado:** 2026-12-05  
-**Estado:** procedencia transaccional, resultados durables, HMAC desde Vault, linaje de intentos y conciliación final desde el ledger están implementados en `main` (PR #236 y #237 fusionadas). La recuperación automática completa sigue deshabilitada: aún falta cotejo de archivos corregidos/reordenados, finalización de intentos, guardas de POS/inventario, orquestación/UI y validación con exportaciones reales.
+**Estado:** la rama `feat/complete-safe-csv-recovery` completa la guarda de inventario con baseline y versiones, integra la orquestación de recuperación de los cinco tipos y añade pruebas pgTAP. La recuperación no debe habilitarse en producción hasta que esta PR pase CI, se apliquen las migraciones con autorización y se valide con exportaciones reales autorizadas.
 
 ## 1. Estado verificado en `main`
 
@@ -40,7 +40,7 @@ Esto ofrece idempotencia para repetir llamadas a los RPC de la misma importació
 4. **Concurrencia entre recuperaciones:** falta bloquear la fila/unidad original y demostrar que no hay otro intento activo o comprometido.
 5. **Correspondencia de archivos:** PR #233 implementó HMAC-SHA256 en PostgreSQL con clave aleatoria de 256 bits en Vault. El mensaje firmado incluye versión, sucursal, tipo y payload canónico del destino. Los tickets POS comparten huella de ticket completo y ocurrencia; filas idénticas se distinguen con `fingerprint_occurrence`. La migración está aplicada en producción y la clave no se expone. La correspondencia server-side de archivos corregidos/reordenados aún no está implementada.
 6. **Tickets POS:** la unidad de recuperación debe ser el ticket completo, nunca líneas individuales.
-7. **Inventario:** una recuperación debe comprobar el estado esperado y no aplicar un snapshot antiguo sobre movimientos posteriores.
+7. **Inventario:** PR de cierre añade baseline inmutable por producto/importación, movimiento exacto nullable para delta cero, versión inicial/posterior y replay solo si la versión actual sigue exactamente en baseline. El cotejo de filas ya comprometidas exige que la versión actual siga en la versión posterior registrada.
 
 ## 4. Reglas de seguridad no negociables
 
@@ -59,7 +59,7 @@ Esto ofrece idempotencia para repetir llamadas a los RPC de la misma importació
 2. Linaje y reclamación de un intento por original implementados en PR #236; la migración aún no está aplicada en producción.
 3. Implementar un cotejador server-side que reciba payloads canónicos, calcule HMAC en PostgreSQL y devuelva solo resultados opacos/source row mapping, sin huellas.
 4. Añadir reclamación y transición por fila/unidad, garantizando que tickets POS se reclamen completos.
-5. Añadir watermark/reconciliación de inventario para rechazar snapshots antiguos ante movimientos posteriores.
+5. Baseline/versionado de inventario implementado en la rama de cierre: snapshot inicial y replay comprueban la versión bajo bloqueo de fila; movimiento exacto y versión posterior se guardan junto al ledger en la misma transacción.
 6. Añadir orquestación Python y UI solo después de probar aislamiento, concurrencia, rollback, archivos reordenados, duplicados, tickets e inventario.
 
 ## 6. Evidencia y límites
@@ -100,6 +100,20 @@ La migración `20261205010000_csv_import_recovery_matching_and_finalization` añ
 - `pri_match_csv_import_recovery_rows`: valida actor, sucursal, permisos, intento activo y linaje original/hijo; calcula HMAC dentro de PostgreSQL; compara ocurrencias con filas `committed`; crea procedencia en el import hijo para las filas ya confirmadas y devuelve únicamente números de fila coincidentes y pendientes de replay. No devuelve fingerprints ni material de Vault. Repetir la llamada para filas ya cotejadas es idempotente.
 - `pri_finalize_csv_import_recovery`: exige el conjunto completo de números de fila esperado; deriva contadores y estado de `csv_import_rows`; finaliza el intento solo cuando todas las filas tienen estado terminal `committed` o `rejected`. Filas ausentes, `unknown`, `pending` o `processing` mantienen el intento activo.
 
-**Límite deliberado:** la recuperación de inventario se rechaza con error de estado hasta contar con un watermark fiable de movimientos. No se usa `created_at` como sustituto de un watermark porque la procedencia existente no conserva el ID del movimiento original. La ruta POS exige que el candidato represente el ticket completo mediante un solo grupo de source row numbers y el payload canónico completo; el matcher no divide tickets.
+**Límite deliberado (actualizado en la rama de cierre):** la recuperación de inventario ya no usa `created_at` ni IDs de identidad como watermark. Exige baseline capturado antes de las escrituras, ID exacto del movimiento cuando el delta no es cero, y versión duradera posterior. Delta cero se acredita con baseline/post-version aunque no exista movimiento. La ruta POS exige que el candidato represente el ticket completo mediante un solo grupo de source row numbers y el payload canónico completo; el matcher no divide tickets.
 
 **Límite de integración:** estos RPCs constituyen el contrato de cotejo/finalización y tienen pgTAP previsto en test #49. No activan por sí solos la interfaz ni el replay desde Python. La recuperación automática permanece deshabilitada hasta conectar la orquestación autenticada, comprobar la canonización de los cinco tipos, implementar la guarda de inventario y ejecutar validación con exportaciones reales autorizadas. No aplicar esta migración a producción todavía.
+
+
+## 10. Implementación de baseline y recuperación de inventario (rama de cierre)
+
+La migración `20261205040000_safe_inventory_csv_recovery` añade:
+
+- `private.pri_csv_import_inventory_baselines`: baseline inmutable por importación/sucursal/producto, con ID de fila de inventario, stock/mínimo y versión duradera inicial.
+- `pri_capture_csv_inventory_baseline`: RPC autenticada que valida actor/sucursal/permisos, crea filas de inventario ausentes como cero, bloquea filas en orden estable y registra baseline antes de cualquier snapshot.
+- `pri_import_inventory_snapshot`: solo escribe si la versión actual coincide con baseline; inserta el movimiento de ajuste y guarda en `csv_import_rows` el producto, movimiento exacto (nullable para delta cero), versión inicial y versión posterior dentro de la misma transacción.
+- El matcher de inventario coteja filas comprometidas solo si la fila destino y la versión posterior siguen intactas. Las filas no comprometidas solo pasan a replay si la versión actual coincide exactamente con el baseline original. Un cambio posterior, borrado/recreación, baseline ausente o evidencia incompleta bloquea la operación.
+- La orquestación Python captura baseline antes de escribir, canoniza payloads de inventario y usa el matcher de inventario durante la recuperación.
+- La prueba pgTAP #53 cubre baseline, movimiento exacto, delta cero, reintento idempotente, coincidencia por versión, replay sin cambios y bloqueo tras un cambio posterior.
+
+**No declarar cierre todavía:** la PR debe pasar el workflow completo PostgreSQL 17/pgTAP y pruebas Python. Además, la validación end-to-end con archivos reales autorizados de supermercado sigue siendo un criterio de aceptación externo. No aplicar migraciones ni habilitar replay en Supabase de producción sin autorización explícita.
