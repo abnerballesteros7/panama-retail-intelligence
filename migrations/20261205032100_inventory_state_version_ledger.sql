@@ -95,8 +95,7 @@ REVOKE ALL ON FUNCTION private.pri_inventory_state_version_after_write()
     FROM PUBLIC, anon, authenticated, service_role;
 
 CREATE TRIGGER inventory_state_version_after_write
-AFTER INSERT OR DELETE OR UPDATE OF
-    supermarket_id, product_id, stock_quantity, minimum_stock
+AFTER INSERT OR DELETE OR UPDATE
 ON public.inventory
 FOR EACH ROW
 EXECUTE FUNCTION private.pri_inventory_state_version_after_write();
