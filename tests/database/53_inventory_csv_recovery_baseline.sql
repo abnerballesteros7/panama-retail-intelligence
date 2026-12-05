@@ -169,9 +169,9 @@ SELECT throws_ok($$SELECT public.pri_import_inventory_snapshot(
 RESET ROLE;
 SET ROLE service_role;
 
-SELECT throws_ok($TRUNCATE TABLE public.inventory$,'42501',NULL,
+SELECT throws_ok($$TRUNCATE TABLE public.inventory$$,'42501',NULL,
  'service_role no puede truncar inventory y saltarse el versionado por fila');
-SELECT throws_ok($TRUNCATE TABLE public.inventory_movements$,'42501',NULL,
+SELECT throws_ok($$TRUNCATE TABLE public.inventory_movements$$,'42501',NULL,
  'service_role no puede truncar inventory_movements y borrar la evidencia');
 
 RESET ROLE;
