@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(18);
+SELECT plan(19);
 
 INSERT INTO auth.users(id,email)
 VALUES ('98300000-0000-0000-0000-000000000001','inventory-recovery.owner@example.test');
@@ -83,6 +83,14 @@ SELECT is((
 SELECT throws_ok($q$SELECT public.pri_import_inventory_snapshot(
   983001,983001,983101,11,0,2
 )$q$,'55000',NULL,'La misma clave de fila no acepta un payload distinto');
+
+SELECT throws_ok($q$INSERT INTO public.inventory_movements(
+  supermarket_id,product_id,movement_type,quantity_delta,reason,reference,created_by,
+  csv_import_id,csv_source_row_number,idempotency_key
+) VALUES (
+  983001,983101,'adjustment',1,'Spoofed CSV movement','spoof',auth.uid(),
+  983001,99,'csv-inventory:983001:99'
+)$q$,'42501',NULL,'Un cliente autenticado no puede falsificar procedencia CSV en movimientos manuales');
 
 SELECT is((
  SELECT count(*) FROM public.inventory_movements
