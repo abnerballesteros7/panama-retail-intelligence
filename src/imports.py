@@ -897,7 +897,7 @@ def import_history_notice(row_count: int) -> str | None:
 def _history(supabase, branch_id: int) -> list[dict]:
     query = (
         supabase.table("csv_imports")
-        .select("id, file_name, import_type, status, rows_processed, rows_failed, error_details, coverage_start, coverage_end, created_at")
+        .select("id, file_name, import_type, status, rows_processed, rows_failed, error_details, coverage_start, coverage_end, uploaded_by, created_at")
         .eq("supermarket_id", branch_id)
         .order("created_at", desc=True)
         .order("id", desc=True)
@@ -919,7 +919,7 @@ def _history(supabase, branch_id: int) -> list[dict]:
             raise
         response = (
             supabase.table("csv_imports")
-            .select("id, file_name, import_type, status, rows_processed, rows_failed, error_details, created_at")
+            .select("id, file_name, import_type, status, rows_processed, rows_failed, error_details, uploaded_by, created_at")
             .eq("supermarket_id", branch_id)
             .order("created_at", desc=True)
             .order("id", desc=True)
@@ -933,6 +933,185 @@ def _history(supabase, branch_id: int) -> list[dict]:
         item.setdefault("coverage_start", None)
         item.setdefault("coverage_end", None)
     return data
+
+
+
+def _recovery_eligible_imports(history: list[dict], principal: dict) -> list[dict]:
+    """Only offer recovery for partial/failed imports created by this actor."""
+    actor_id = str(principal.get("user_id") or "")
+    if not actor_id:
+        return []
+    return [
+        item for item in history
+        if isinstance(item, dict)
+        and str(item.get("uploaded_by") or "") == actor_id
+        and str(item.get("status") or "").lower() in {"partial", "failed"}
+        and item.get("import_type") in IMPORT_TYPES
+        and item.get("id") is not None
+    ]
+
+
+def _supports_csv_recovery(supabase) -> bool:
+    """Fail closed unless the durable recovery table and RPC contract exist."""
+    try:
+        supabase.table("csv_import_recovery_attempts").select("id").limit(1).execute()
+    except Exception:
+        return False
+
+    probes = (
+        ("pri_claim_csv_import_recovery", {
+            "p_original_import_id": None,
+            "p_supermarket_id": None,
+            "p_recovery_file_name": None,
+            "p_request_manifest": None,
+        }),
+        ("pri_match_csv_import_recovery_rows", {
+            "p_recovery_import_id": None,
+            "p_supermarket_id": None,
+            "p_candidates": None,
+        }),
+        ("pri_finalize_csv_import_recovery", {
+            "p_recovery_import_id": None,
+            "p_supermarket_id": None,
+            "p_expected_source_rows": None,
+        }),
+    )
+    for rpc_name, arguments in probes:
+        try:
+            supabase.rpc(rpc_name, arguments).execute()
+        except Exception as error:
+            code = str(getattr(error, "code", "") or "")
+            message = f"{code} {error}".lower()
+            if not any(marker in message for marker in ("22023", "42501")):
+                return False
+        else:
+            # A null-argument probe must fail validation; success would be unexpected.
+            return False
+    return True
+
+
+def _render_recovery_controls(
+    supabase,
+    principal: dict,
+    branch_id: int,
+    history: list[dict],
+) -> None:
+    """Expose corrected-file recovery only to the original uploader with domain permissions."""
+    eligible = _recovery_eligible_imports(history, principal)
+    eligible = [
+        item for item in eligible
+        if has_permission(principal, "imports.create", branch_id=branch_id)
+        and has_permission(
+            principal,
+            IMPORT_TYPES[item["import_type"]]["permission"],
+            branch_id=branch_id,
+        )
+    ]
+    if not eligible:
+        return
+
+    if not _supports_csv_recovery(supabase):
+        st.info(
+            "La conciliación de importaciones parciales aún no está disponible en esta base. "
+            "PRI mantiene bloqueada la repetición automática hasta confirmar el esquema y los RPC."
+        )
+        return
+
+    with st.expander("↻ Recuperar importaciones parciales o fallidas", expanded=False):
+        st.caption(
+            "Sube un CSV corregido para conciliar las filas ya guardadas y procesar únicamente "
+            "las pendientes. PRI no repite filas confirmadas ni divide tickets POS."
+        )
+        for item in eligible:
+            import_id = int(item["id"])
+            import_type = str(item["import_type"])
+            label = IMPORT_TYPES[import_type]["label"]
+            with st.expander(
+                f"{label} · Importación #{import_id} · {item.get('file_name') or 'CSV original'}",
+                expanded=False,
+            ):
+                st.caption(
+                    f"Estado original: {item.get('status')} · "
+                    f"Guardadas: {int(item.get('rows_processed') or 0):,} · "
+                    f"Con error: {int(item.get('rows_failed') or 0):,}"
+                )
+                uploaded = st.file_uploader(
+                    "Archivo CSV corregido",
+                    type=["csv"],
+                    max_upload_size=10,
+                    key=f"pri_recovery_file_{branch_id}_{import_id}",
+                )
+                if uploaded is None:
+                    continue
+                try:
+                    frame = parse_csv_bytes(uploaded.getvalue())
+                    valid, validation_errors = validate_dataframe(import_type, frame)
+                except ValueError as error:
+                    st.error(str(error))
+                    continue
+
+                st.caption(
+                    f"Filas detectadas: {len(frame):,} · "
+                    f"Válidas: {len(valid):,} · "
+                    f"Con errores: {len(validation_errors):,}"
+                )
+                st.dataframe(frame.head(10), use_container_width=True, hide_index=True)
+                if validation_errors:
+                    st.warning("Las filas inválidas quedarán registradas como rechazadas.")
+                    st.dataframe(
+                        pd.DataFrame(validation_errors[:20]),
+                        use_container_width=True,
+                        hide_index=True,
+                    )
+                confirmed = st.checkbox(
+                    f"Confirmo conciliar la importación #{import_id} en esta sucursal.",
+                    key=f"pri_recovery_confirm_{branch_id}_{import_id}",
+                )
+                if st.button(
+                    f"Conciliar importación #{import_id}",
+                    key=f"pri_recovery_run_{branch_id}_{import_id}",
+                    type="primary",
+                    disabled=not confirmed or not (valid or validation_errors),
+                ):
+                    try:
+                        result = recover_csv_import(
+                            supabase,
+                            principal,
+                            branch_id,
+                            import_id,
+                            uploaded.name,
+                            valid,
+                            validation_errors,
+                        )
+                        status = result.get("status")
+                        if status == "completed":
+                            st.success(
+                                f"Recuperación #{result['import_id']} completada: "
+                                f"{result['processed']:,} filas confirmadas; "
+                                f"{result.get('matched', 0):,} ya estaban guardadas."
+                            )
+                        elif status == "partial":
+                            st.warning(
+                                f"Recuperación #{result['import_id']} parcial: "
+                                f"{result['processed']:,} filas confirmadas y "
+                                f"{result['failed']:,} rechazadas."
+                            )
+                        elif status == "failed":
+                            st.error(
+                                f"Recuperación #{result['import_id']} finalizó sin filas confirmadas."
+                            )
+                        else:
+                            st.warning(
+                                f"Recuperación #{result['import_id']} sigue en conciliación. "
+                                "PRI no volverá a escribir filas confirmadas; revisa el historial "
+                                "antes de iniciar otro intento."
+                            )
+                        st.rerun()
+                    except Exception:
+                        st.error(
+                            "No se pudo completar la conciliación. PRI conservó el estado durable "
+                            "y bloqueó cualquier repetición no confirmada."
+                        )
 
 
 def _supports_import_provenance(supabase, import_type: str) -> bool:
@@ -2058,6 +2237,8 @@ def render_imports_page(supabase, principal: dict,
     if not history:
         st.info("Todavía no hay importaciones registradas para esta sucursal.")
         return
+
+    _render_recovery_controls(supabase, principal, branch_id, history)
 
     notice = import_history_notice(len(history))
     if notice:
