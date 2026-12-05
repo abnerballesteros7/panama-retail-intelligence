@@ -185,11 +185,9 @@ class ImportHeaderTests(unittest.TestCase):
             "discount": ["Descuento"],
         }
         for canonical, source_headers in aliases.items():
-            with self.subTest(canonical=canonical):
-                self.assertEqual(
-                    normalize_headers(source_headers),
-                    [canonical] * len(source_headers),
-                )
+            for source_header in source_headers:
+                with self.subTest(canonical=canonical, source_header=source_header):
+                    self.assertEqual(normalize_headers([source_header]), [canonical])
 
 
 class ImportCsvTests(unittest.TestCase):
