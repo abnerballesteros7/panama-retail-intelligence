@@ -138,10 +138,11 @@ class ImportHeaderTests(unittest.TestCase):
         self.assertEqual(
             normalize_headers([
                 "Nombre del artículo", "Código de barras", "Fecha de venta",
-                "Stock actual", "Existencia actual",
+                "Stock actual",
             ]),
-            ["name", "barcode", "sale_date", "stock_quantity", "stock_quantity"],
+            ["name", "barcode", "sale_date", "stock_quantity"],
         )
+        self.assertEqual(normalize_headers(["Existencia actual"]), ["stock_quantity"])
 
     def test_rejects_duplicate_normalized_headers(self):
         with self.assertRaises(ValueError):
