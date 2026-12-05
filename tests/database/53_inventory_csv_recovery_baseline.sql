@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(15);
+SELECT plan(17);
 
 INSERT INTO auth.users(id,email)
 VALUES ('98300000-0000-0000-0000-000000000001','inventory-recovery.owner@example.test');
@@ -59,9 +59,22 @@ SELECT is((
  WHERE supermarket_id=983001 AND product_id=983101
 ),1::bigint,'La primera escritura crea exactamente un movimiento');
 
+SELECT ok((
+ SELECT csv_import_id=983001
+    AND csv_source_row_number=2
+    AND idempotency_key='csv-inventory:983001:2'
+ FROM public.inventory_movements
+ WHERE id=(SELECT inventory_movement_id FROM public.csv_import_rows
+           WHERE import_id=983001 AND source_row_number=2)
+),'El movimiento guarda import_id, source_row_number y clave idempotente determinista');
+
 SELECT is((
  public.pri_import_inventory_snapshot(983001,983001,983101,10,0,2)->>'duplicate'
 ),'true','Reintentar tras perder respuesta devuelve la escritura original');
+
+SELECT throws_ok($SELECT public.pri_import_inventory_snapshot(
+  983001,983001,983101,11,0,2
+)$,'55000',NULL,'La misma clave de fila no acepta un payload distinto');
 
 SELECT is((
  SELECT count(*) FROM public.inventory_movements
