@@ -112,7 +112,7 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','98300000-0000-0000-0000-000000000001',true);
 
 SELECT lives_ok($$SELECT public.pri_claim_csv_import_recovery(
-  983001,983001,'inventory-corrected.csv','ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff'
+  983001,983001,'inventory-corrected.csv','{"original_import_id":983001,"branch_id":983001,"import_type":"inventory","expected_rows":[8,9,10],"candidates":[{"source_row_numbers":[8],"payload":{"product_id":983101,"stock_quantity":10,"minimum_stock":0}},{"source_row_numbers":[9],"payload":{"product_id":983103,"stock_quantity":5,"minimum_stock":0}},{"source_row_numbers":[10],"payload":{"product_id":983104,"stock_quantity":6,"minimum_stock":0}}],"validation_errors":[]}'::jsonb
 )$$,'Reclama intento hijo de inventario');
 
 SELECT lives_ok($$SELECT public.pri_match_csv_import_recovery_rows(
