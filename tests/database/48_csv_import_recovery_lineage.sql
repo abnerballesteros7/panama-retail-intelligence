@@ -120,7 +120,7 @@ SELECT ok(
     AND NOT has_table_privilege('authenticated','public.csv_import_recovery_attempts','UPDATE')
     AND NOT has_table_privilege('authenticated','public.csv_import_recovery_attempts','DELETE')
     AND NOT has_function_privilege('anon',
-      'public.pri_claim_csv_import_recovery(bigint,bigint,text)','EXECUTE'),
+      'public.pri_claim_csv_import_recovery(bigint,bigint,text,jsonb)','EXECUTE'),
     'El cliente solo puede leer su linaje autorizado y anon no puede reclamar'
 );
 
