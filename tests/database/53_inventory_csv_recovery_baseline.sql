@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(17);
+SELECT plan(18);
 
 INSERT INTO auth.users(id,email)
 VALUES ('98300000-0000-0000-0000-000000000001','inventory-recovery.owner@example.test');
@@ -11,9 +11,13 @@ INSERT INTO public.organization_members(organization_id,user_id,role_id,is_activ
 SELECT 983001,'98300000-0000-0000-0000-000000000001'::uuid,r.id,true
 FROM public.roles r WHERE r.organization_id=983001 AND r.slug='owner';
 INSERT INTO public."Supermarkets"(id,organization_id,name,slug,is_active)
-VALUES (983001,983001,'Inventory Recovery Branch','inventory-recovery-branch',true);
+VALUES
+ (983001,983001,'Inventory Recovery Branch','inventory-recovery-branch',true),
+ (983002,983001,'Inventory Recovery Other Branch','inventory-recovery-other-branch',true);
 INSERT INTO public.products(id,supermarket_id,sku,name,is_active)
 VALUES
+ (983201,983002,'IR-OTHER','Inventory Recovery Other Branch Product',true),
+
  (983101,983001,'IR-1','Inventory Recovery Product 1',true),
  (983102,983001,'IR-2','Inventory Recovery Product 2',true),
  (983103,983001,'IR-3','Inventory Recovery Product 3',true),
@@ -28,9 +32,13 @@ INSERT INTO public.csv_imports(
  983001,983001,auth.uid(),'inventory-original.csv','inventory','processing',0,0
 );
 
-SELECT lives_ok($$SELECT public.pri_capture_csv_inventory_baseline(
+SELECT lives_ok($SELECT public.pri_capture_csv_inventory_baseline(
   983001,983001,ARRAY[983101,983102,983103,983104]::bigint[]
-)$$,'Captura baseline transaccional de todos los productos antes de escribir');
+)$,'Captura baseline transaccional de todos los productos antes de escribir');
+
+SELECT throws_ok($SELECT public.pri_capture_csv_inventory_baseline(
+  983001,983001,ARRAY[983201]::bigint[]
+)$,'23503',NULL,'Rechaza productos que pertenecen a otra sucursal');
 
 SELECT lives_ok($$SELECT public.pri_import_inventory_snapshot(
   983001,983001,983101,10,0,2
