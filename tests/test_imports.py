@@ -21,6 +21,8 @@ from src.imports import (
     _has_valid_coverage_selection,
     _duplicate_import_result,
     _build_recovery_candidates,
+    _recovery_eligible_imports,
+    _supports_csv_recovery,
     recover_csv_import,
     _reconcile_rpc_outcome,
     normalize_headers,
@@ -1321,3 +1323,52 @@ class CsvRecoveryOrchestrationTests(unittest.TestCase):
             [call.args[0] for call in supabase.rpc.call_args_list],
             ["pri_claim_csv_import_recovery", "pri_match_csv_import_recovery_rows"],
         )
+
+
+class CsvRecoveryUiReadinessTests(unittest.TestCase):
+    def test_recovery_controls_only_include_partial_or_failed_imports_by_same_uploader(self):
+        history = [
+            {"id": 1, "uploaded_by": "actor-1", "status": "partial", "import_type": "products"},
+            {"id": 2, "uploaded_by": "actor-1", "status": "failed", "import_type": "inventory"},
+            {"id": 3, "uploaded_by": "actor-2", "status": "partial", "import_type": "products"},
+            {"id": 4, "uploaded_by": "actor-1", "status": "completed", "import_type": "products"},
+            {"id": 5, "uploaded_by": "actor-1", "status": "processing", "import_type": "prices"},
+            {"id": 6, "uploaded_by": "actor-1", "status": "partial", "import_type": "unknown"},
+        ]
+        eligible = _recovery_eligible_imports(history, {"user_id": "actor-1"})
+        self.assertEqual([item["id"] for item in eligible], [1, 2])
+        self.assertEqual(_recovery_eligible_imports(history, {}), [])
+
+    def test_recovery_schema_probe_fails_closed_when_table_is_missing(self):
+        supabase = Mock()
+        supabase.table.return_value.select.return_value.limit.return_value.execute.side_effect = RuntimeError(
+            "relation csv_import_recovery_attempts does not exist"
+        )
+        self.assertFalse(_supports_csv_recovery(supabase))
+        supabase.rpc.assert_not_called()
+
+    def test_recovery_schema_probe_requires_all_three_rpc_contracts(self):
+        supabase = Mock()
+        supabase.table.return_value.select.return_value.limit.return_value.execute.return_value = SimpleNamespace(data=[])
+        error = RuntimeError("Invalid recovery request")
+        error.code = "22023"
+        supabase.rpc.return_value.execute.side_effect = error
+        self.assertTrue(_supports_csv_recovery(supabase))
+        self.assertEqual(
+            [call.args[0] for call in supabase.rpc.call_args_list],
+            [
+                "pri_claim_csv_import_recovery",
+                "pri_match_csv_import_recovery_rows",
+                "pri_finalize_csv_import_recovery",
+            ],
+        )
+
+    def test_recovery_schema_probe_rejects_missing_rpc(self):
+        supabase = Mock()
+        supabase.table.return_value.select.return_value.limit.return_value.execute.return_value = SimpleNamespace(data=[])
+        first_error = RuntimeError("Invalid request")
+        first_error.code = "22023"
+        missing_rpc = RuntimeError("Could not find the function pri_match_csv_import_recovery_rows")
+        missing_rpc.code = "PGRST202"
+        supabase.rpc.return_value.execute.side_effect = [first_error, missing_rpc]
+        self.assertFalse(_supports_csv_recovery(supabase))
