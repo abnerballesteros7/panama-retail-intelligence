@@ -54,18 +54,32 @@ Crear una carpeta local protegida y ejecutar los tres dumps recomendados por Sup
 
 ```bash
 mkdir -p backups/pri
-supabase db dump --remote="$PRI_DATABASE_URL" -f backups/pri/roles.sql --role-only
-supabase db dump --remote="$PRI_DATABASE_URL" -f backups/pri/schema.sql
-supabase db dump --remote="$PRI_DATABASE_URL" -f backups/pri/data.sql --use-copy --data-only -x "storage.buckets_vectors" -x "storage.vector_indexes"
+supabase db dump --remote="$PRI_DATABASE_URL" -f backups/pri/roles.sql --role-only || { unset PRI_DATABASE_URL; exit 1; }
+supabase db dump --remote="$PRI_DATABASE_URL" -f backups/pri/schema.sql || { unset PRI_DATABASE_URL; exit 1; }
+supabase db dump --remote="$PRI_DATABASE_URL" -f backups/pri/data.sql --use-copy --data-only -x "storage.buckets_vectors" -x "storage.vector_indexes" || { unset PRI_DATABASE_URL; exit 1; }
+test -s backups/pri/roles.sql && test -s backups/pri/schema.sql && test -s backups/pri/data.sql || { unset PRI_DATABASE_URL; exit 1; }
+sha256sum backups/pri/roles.sql backups/pri/schema.sql backups/pri/data.sql
+unset PRI_DATABASE_URL
 ```
 
 En PowerShell, sustituir las continuaciones Bash por una sola línea por comando y usar `$env:PRI_DATABASE_URL`. Las exclusiones `storage.buckets_vectors` y `storage.vector_indexes` siguen la guía vigente de Supabase para el dump de datos:
 
 ```powershell
-New-Item -ItemType Directory -Force backups/pri | Out-Null
-supabase db dump --remote="$env:PRI_DATABASE_URL" -f backups/pri/roles.sql --role-only
-supabase db dump --remote="$env:PRI_DATABASE_URL" -f backups/pri/schema.sql
-supabase db dump --remote="$env:PRI_DATABASE_URL" -f backups/pri/data.sql --use-copy --data-only -x "storage.buckets_vectors" -x "storage.vector_indexes"
+try {
+  New-Item -ItemType Directory -Force backups/pri | Out-Null
+  supabase db dump --remote="$env:PRI_DATABASE_URL" -f backups/pri/roles.sql --role-only
+  if ($LASTEXITCODE -ne 0) { throw "Falló el dump de roles (código $LASTEXITCODE)" }
+  supabase db dump --remote="$env:PRI_DATABASE_URL" -f backups/pri/schema.sql
+  if ($LASTEXITCODE -ne 0) { throw "Falló el dump de esquema (código $LASTEXITCODE)" }
+  supabase db dump --remote="$env:PRI_DATABASE_URL" -f backups/pri/data.sql --use-copy --data-only -x "storage.buckets_vectors" -x "storage.vector_indexes"
+  if ($LASTEXITCODE -ne 0) { throw "Falló el dump de datos (código $LASTEXITCODE)" }
+  Get-Item backups/pri/roles.sql, backups/pri/schema.sql, backups/pri/data.sql | Select-Object Name, Length
+  Get-FileHash backups/pri/roles.sql, backups/pri/schema.sql, backups/pri/data.sql -Algorithm SHA256
+} finally {
+  Remove-Item Env:PRI_DATABASE_URL -ErrorAction SilentlyContinue
+  $secure = $null
+  [GC]::Collect()
+}
 ```
 
 La CLI excluye esquemas administrados por Supabase, como Auth y Storage, y esquemas de extensiones. Las exclusiones explícitas de las dos tablas vectoriales en el dump de datos siguen el procedimiento oficial vigente. El dump de esquema por defecto no incluye datos ni roles personalizados; por eso se generan archivos separados. Confirmar el alcance de la versión instalada de CLI antes de depender de estos archivos. En Supabase Free no hay backups automáticos diarios: la exportación manual externa es responsabilidad del operador.
@@ -74,7 +88,8 @@ La CLI excluye esquemas administrados por Supabase, como Auth y Storage, y esque
 
 Después de cada ejecución:
 
-- Confirmar que los tres archivos existen y no están vacíos.
+- Confirmar que los tres archivos existen y no están vacíos. Los comandos de ejecución anteriores abortan si falla un dump y muestran tamaño/hash para detectar archivos ausentes o vacíos; un hash no demuestra por sí solo que el contenido sea restaurable.
+- Confirmar en la salida `Target:` que el destino es el proyecto PRI esperado antes de aceptar los archivos. Si el destino no coincide exactamente, detenerse y no utilizar la copia.
 - Registrar fecha UTC, versión de CLI, versión PostgreSQL, proyecto de origen (referencia, nunca contraseña), tamaño y SHA-256 de cada archivo.
 - Guardar una copia cifrada fuera del equipo de trabajo, en una ubicación aprobada.
 - Restringir permisos de lectura a responsables autorizados.
