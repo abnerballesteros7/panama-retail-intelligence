@@ -1322,9 +1322,17 @@ def _build_recovery_candidates(
                 if product_id is None:
                     missing_product = True
                     break
-                quantity = Decimal(values["quantity"])
-                unit_price = Decimal(values["unit_price"])
-                discount = Decimal(values.get("discount") or "0")
+                # Match the atomic POS RPC destination scales exactly:
+                # quantity numeric(14,3), unit_price/discount numeric(14,2).
+                quantity = Decimal(values["quantity"]).quantize(
+                    Decimal("0.001"), rounding=ROUND_HALF_UP
+                )
+                unit_price = Decimal(values["unit_price"]).quantize(
+                    Decimal("0.01"), rounding=ROUND_HALF_UP
+                )
+                discount = Decimal(values.get("discount") or "0").quantize(
+                    Decimal("0.01"), rounding=ROUND_HALF_UP
+                )
                 items.append({
                     "product_id": int(product_id),
                     "quantity": _recovery_json_number(quantity),
