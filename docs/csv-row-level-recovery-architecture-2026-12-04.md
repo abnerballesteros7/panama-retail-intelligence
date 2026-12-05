@@ -107,7 +107,7 @@ La migración `20261205010000_csv_import_recovery_matching_and_finalization` añ
 
 ## 10. Implementación de baseline y recuperación de inventario (rama de cierre)
 
-La migración `20261205040000_safe_inventory_csv_recovery` añade:
+La migración `20261205024458_safe_inventory_csv_recovery` añade:
 
 - `private.pri_csv_import_inventory_baselines`: baseline inmutable por importación/sucursal/producto, con ID de fila de inventario, stock/mínimo y versión duradera inicial.
 - `pri_capture_csv_inventory_baseline`: RPC autenticada que valida actor/sucursal/permisos, crea filas de inventario ausentes como cero, bloquea filas en orden estable y registra baseline antes de cualquier snapshot.
