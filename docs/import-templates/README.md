@@ -37,6 +37,31 @@ En el módulo **Importaciones**, PRI muestra estos nombres para cada formato. La
 - PRI valida y muestra una vista previa; las filas inválidas se omiten y quedan en el historial de errores.
 - No vuelvas a importar el mismo archivo para la misma sucursal y tipo: PRI utiliza una huella del contenido para evitar duplicados cuando la migración de idempotencia está disponible.
 
+## Encabezados en español reconocidos
+
+PRI normaliza acentos, mayúsculas/minúsculas, espacios repetidos, guiones y guiones bajos. Además reconoce estas variantes frecuentes y las convierte al nombre técnico indicado:
+
+| Encabezado de origen | Campo PRI |
+|---|---|
+| `Producto`, `Nombre`, `Nombre del producto`, `Nombre del artículo` | `name` |
+| `Código`, `Código de producto`, `Código artículo`, `Código de barras`* | `sku` / `barcode` |
+| `Marca`, `Categoría`, `Unidad` | `brand` / `category` / `unit` |
+| `Fecha`, `Fecha de venta` | `sale_date` |
+| `Cantidad`, `Unidades`, `Unidades vendidas` | `quantity_sold` |
+| `Ventas`, `Monto`, `Importe total`, `Total` | `total_amount` |
+| `Existencia`, `Existencia actual`, `Stock actual` | `stock_quantity` |
+| `Stock mínimo` | `minimum_stock` |
+| `Precio`, `Origen` | `price` / `source` |
+| `Ticket`, `Factura`, `Número de documento`, `ID transacción` | `external_id` |
+| `Fecha y hora`, `Fecha hora venta` | `sold_at` |
+| `Cantidad vendida`, `Precio unitario`, `Descuento` | `quantity` / `unit_price` / `discount` |
+
+* `Código de barras` se asigna a `barcode`; los encabezados de código de artículo/producto se asignan a `sku`. Comprueba que el archivo use el identificador que realmente corresponde al catálogo de la sucursal.
+
+Si dos columnas terminan representando el mismo campo PRI, PRI rechaza el archivo por encabezados duplicados. Por ejemplo, no incluyas simultáneamente `Stock actual` y `Existencia actual` como dos columnas separadas: ambas se normalizan a `stock_quantity`. Esta protección evita que PRI elija silenciosamente una de las dos.
+
+El reconocimiento de encabezados facilita formatos comunes, pero no garantiza compatibilidad con cualquier exportación POS/ERP. Revisa siempre la vista previa y conserva el archivo original.
+
 ## Ejemplos sintéticos
 
 Los cinco archivos de ejemplo están en [`examples/`](examples/). Utilizan SKU `DEMO-001` y `DEMO-002` y fechas de noviembre/diciembre de 2026. Son datos inventados, no datos de clientes ni de comercios reales. Para probarlos, utiliza únicamente una sucursal de ensayo autorizada. El archivo `daily_sales.csv` cubre el período completo del 30-NOV-2026 al 01-DIC-2026; declara esas dos fechas en la interfaz al importarlo. Los tickets individuales y las ventas diarias son representaciones distintas y no deben sumarse entre sí.
