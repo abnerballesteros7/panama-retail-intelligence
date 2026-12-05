@@ -535,6 +535,230 @@ def _get_product_sales_coverage(supabase, principal: dict, arguments: dict) -> d
     )
 
 
+
+def _get_product_forecast_readiness(
+    supabase, principal: dict, arguments: dict
+) -> dict:
+    """Assess forecast gates from approved evidence; never bypass a blocked gate."""
+    allowed = {"branch_id", "product_id", "start_date", "end_date"}
+    _reject_unknown_arguments(arguments, allowed)
+    missing = allowed - set(arguments)
+    if missing:
+        raise ToolExecutionError(
+            "Debes indicar branch_id, product_id, start_date y end_date."
+        )
+
+    branch_id = _parse_positive_id(arguments["branch_id"], "branch_id")
+    product_id = _parse_positive_id(arguments["product_id"], "product_id")
+    start_date = _parse_iso_date(arguments["start_date"], "start_date")
+    end_date = _parse_iso_date(arguments["end_date"], "end_date")
+    if end_date < start_date:
+        raise ToolExecutionError("end_date no puede ser anterior a start_date.")
+    if (end_date - start_date).days > 365:
+        raise ToolExecutionError("El período máximo permitido es de 366 días.")
+
+    branch = next(
+        (
+            item for item in principal.get("branches", [])
+            if isinstance(item, dict)
+            and str(item.get("id")) == str(branch_id)
+            and item.get("is_active") is True
+        ),
+        None,
+    )
+    if branch is None:
+        raise AuthorizationError(
+            "No tienes acceso a esa sucursal o no está disponible."
+        )
+
+    require_permission(principal, "sales.read", branch_id=branch_id)
+    require_permission(
+        principal, "operational_evidence.read", branch_id=branch_id
+    )
+
+    from src.pri_intelligence.trusted_evidence import (
+        load_approved_operational_evidence_contract,
+    )
+    from src.pri_intelligence.product_availability_evidence import (
+        load_approved_product_availability_contract,
+    )
+    from src.pri_intelligence.sales_evidence import (
+        load_daily_sales_coverage_evidence,
+    )
+    from src.pri_intelligence.availability_gated_coverage import (
+        assess_approved_product_historical_coverage,
+    )
+
+    operational = load_approved_operational_evidence_contract(
+        supabase, principal, branch_id=branch_id, product_id=product_id,
+        start_date=start_date.isoformat(), end_date=end_date.isoformat(),
+    )
+    if operational.get("operational_evidence_ready") is not True:
+        return {
+            "status": "not_forecastable",
+            "branch_id": branch_id,
+            "product_id": product_id,
+            "period": {
+                "start_date": start_date.isoformat(),
+                "end_date": end_date.isoformat(),
+            },
+            "forecast": None,
+            "gates": {
+                "approved_calendar_and_assortment": False,
+                "approved_daily_availability": False,
+                "complete_sales_coverage": False,
+                "source_authenticity_verified": False,
+                "model_evaluation_approved": False,
+                "forecast_eligible": False,
+            },
+            "blockers": [
+                operational.get("reason")
+                or "Falta evidencia aprobada de calendario y surtido."
+            ],
+            "read_only": True,
+        }
+
+    calendar = operational.get("calendar")
+    assortment = operational.get("assortment")
+    if not isinstance(calendar, dict) or not isinstance(assortment, dict):
+        raise ToolExecutionError(
+            "La evidencia aprobada no contiene calendario y surtido válidos."
+        )
+    calendar_dates = calendar.get("operating_dates")
+    daily_assortment = assortment.get("daily")
+    if not isinstance(calendar_dates, list) or not isinstance(daily_assortment, list):
+        raise ToolExecutionError(
+            "La evidencia aprobada no contiene cobertura diaria válida."
+        )
+    assortment_dates = [
+        item["date"] for item in daily_assortment
+        if isinstance(item, dict) and item.get("status") == "assorted"
+    ]
+
+    availability = load_approved_product_availability_contract(
+        supabase, principal, branch_id=branch_id, product_id=product_id,
+        start_date=start_date.isoformat(), end_date=end_date.isoformat(),
+        calendar_dates=calendar_dates, assortment_dates=assortment_dates,
+    )
+    sales = load_daily_sales_coverage_evidence(
+        supabase, principal, branch_id=branch_id, product_id=product_id,
+        start_date=start_date.isoformat(), end_date=end_date.isoformat(),
+    )
+    if sales.get("sales_evidence_loaded") is not True:
+        return {
+            "status": "not_forecastable",
+            "branch_id": branch_id,
+            "product_id": product_id,
+            "period": {
+                "start_date": start_date.isoformat(),
+                "end_date": end_date.isoformat(),
+            },
+            "operational_evidence": operational.get("provenance"),
+            "availability_evidence": {
+                "status": availability.get("status"),
+                "ready": availability.get("availability_evidence_ready") is True,
+                "provenance": availability.get("provenance"),
+            },
+            "sales_evidence": sales,
+            "forecast": None,
+            "gates": {
+                "approved_calendar_and_assortment": True,
+                "approved_daily_availability": availability.get("availability_evidence_ready") is True,
+                "complete_sales_coverage": False,
+                "source_authenticity_verified": False,
+                "model_evaluation_approved": False,
+                "forecast_eligible": False,
+            },
+            "blockers": [
+                sales.get("reason")
+                or "No se pudo verificar la cobertura de ventas diaria."
+            ],
+            "read_only": True,
+        }
+
+    observations = sales.get("observations", [])
+    rows = [
+        {"sale_date": item["sale_date"], "units_sold": item["units_sold"]}
+        for item in observations
+        if isinstance(item, dict)
+        and "sale_date" in item and "units_sold" in item
+    ]
+    assessment = assess_approved_product_historical_coverage(
+        rows, organization_id=branch.get("organization_id"),
+        branch_id=branch_id, product_id=product_id,
+        calendar_dates=calendar_dates, assortment_dates=assortment_dates,
+        availability_contract=availability, minimum_observations=42,
+    )
+    coverage = assessment.get("coverage")
+    sales_coverage_complete = (
+        isinstance(coverage, dict)
+        and coverage.get("status") == "ready_for_baseline"
+    )
+    availability_ready = assessment.get("availability_evidence_ready") is True
+    # Human review and SHA-256 do not authenticate the external POS/ERP.
+    # The commercial model-approval gate is also separate and remains closed.
+    gates = {
+        "approved_calendar_and_assortment": True,
+        "approved_daily_availability": availability_ready,
+        "complete_sales_coverage": sales_coverage_complete,
+        "source_authenticity_verified": False,
+        "model_evaluation_approved": False,
+        "forecast_eligible": False,
+    }
+    blockers = []
+    if not availability_ready:
+        blockers.append(
+            "Falta evidencia aprobada que confirme disponibilidad diaria completa."
+        )
+    if not sales_coverage_complete:
+        blockers.append(
+            "La cobertura diaria de ventas es incompleta o no alcanza el mínimo de 42 observaciones."
+        )
+    blockers.extend([
+        "La autenticidad del origen POS/ERP todavía no está verificada.",
+        "El modelo todavía no cuenta con aprobación de evaluación para uso comercial.",
+    ])
+    return {
+        "status": "forecast_readiness_assessed",
+        "branch": {
+            "id": branch_id, "name": branch.get("name"),
+            "organization_id": branch.get("organization_id"),
+        },
+        "product_id": product_id,
+        "period": {
+            "start_date": start_date.isoformat(),
+            "end_date": end_date.isoformat(),
+        },
+        "operational_evidence": operational.get("provenance"),
+        "availability_evidence": {
+            "status": availability.get("status"),
+            "ready": availability_ready,
+            "provenance": availability.get("provenance"),
+            "counts": (
+                availability.get("classification", {}).get("counts")
+                if isinstance(availability.get("classification"), dict)
+                else None
+            ),
+        },
+        "sales_coverage": {
+            "status": coverage.get("status") if isinstance(coverage, dict) else assessment.get("status"),
+            "counts": coverage.get("counts") if isinstance(coverage, dict) else None,
+            "observations": len(rows),
+            "source": "daily_sales",
+        },
+        "gates": gates,
+        "blockers": blockers,
+        "forecast": None,
+        "read_only": True,
+        "limitations": [
+            "La consulta evalúa preparación; no genera ni guarda un pronóstico.",
+            "No se mezclan daily_sales con sales/sale_items.",
+            "Una fila ausente nunca se interpreta como cero ventas.",
+            "La aprobación y el SHA-256 no autentican por sí solos el POS/ERP.",
+        ],
+    }
+
+
 def _get_sales_anomalies(supabase, principal: dict, arguments: dict) -> dict:
     """Find unusual observed daily unit totals for one authorized branch."""
     from src.pri_intelligence.anomaly_detection import detect_sales_anomalies
@@ -960,6 +1184,29 @@ _TOOL_REGISTRY: dict[str, dict[str, Any]] = {
         "super_admin_only": False,
         "role_permissions_read": True,
     },
+    "assess_product_demand_forecast_readiness": {
+        "description": (
+            "Evalúa si existe evidencia aprobada y cobertura suficiente para un pronóstico experimental "
+            "de un producto en una sucursal. Comprueba calendario, surtido, disponibilidad y ventas; "
+            "no genera pronóstico mientras la autenticidad POS/ERP o la aprobación del modelo estén pendientes. "
+            "Requiere sales.read y operational_evidence.read. Solo lectura."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "branch_id": {"type": "integer", "description": "Sucursal autorizada."},
+                "product_id": {"type": "integer", "description": "Producto de esa sucursal."},
+                "start_date": {"type": "string", "description": "Fecha inicial inclusiva YYYY-MM-DD."},
+                "end_date": {"type": "string", "description": "Fecha final inclusiva YYYY-MM-DD."},
+            },
+            "required": ["branch_id", "product_id", "start_date", "end_date"],
+            "additionalProperties": False,
+        },
+        "handler": None,
+        "permission": None,
+        "super_admin_only": False,
+        "forecast_readiness_read": True,
+    },
     "get_product_sales_coverage": {
         "description": (
             "Consulta observaciones diarias, cobertura, calendario y evidencia operativa "
@@ -1119,6 +1366,17 @@ def get_tool_definitions(principal: dict) -> list[dict]:
                 if isinstance(permissions, (list, tuple, set))
             ):
                 continue
+        if spec.get("forecast_readiness_read"):
+            if principal.get("is_super_admin") is True:
+                continue
+            branch_permissions = principal.get("permissions_by_branch", {})
+            if not any(
+                "sales.read" in permissions
+                and "operational_evidence.read" in permissions
+                for permissions in branch_permissions.values()
+                if isinstance(permissions, (list, tuple, set))
+            ):
+                continue
         if spec.get("evaluation_artifacts_read"):
             if principal.get("is_super_admin") is True:
                 continue
@@ -1179,7 +1437,11 @@ def execute_tool(
         )
 
     try:
-        if tool_name == "get_product_sales_coverage":
+        if tool_name == "assess_product_demand_forecast_readiness":
+            result = _get_product_forecast_readiness(
+                supabase, principal, safe_arguments
+            )
+        elif tool_name == "get_product_sales_coverage":
             result = _get_product_sales_coverage(
                 supabase, principal, safe_arguments
             )
