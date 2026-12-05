@@ -8,7 +8,6 @@ from __future__ import annotations
 from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo
 from hashlib import sha256
-import json
 import re
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from io import BytesIO
@@ -1403,21 +1402,16 @@ def _recovery_rpc_data(response) -> dict:
 
 
 
-def _recovery_request_key(
+def _recovery_request_manifest(
     original_import_id: int,
     branch_id: int,
     import_type: str,
     expected_rows: list[int],
     candidates: list[dict],
     validation_errors: list[dict],
-) -> str:
-    """Fingerprint the complete normalized recovery request for safe retries.
-
-    The filename is deliberately excluded: renaming an identical corrected
-    export must not create a second recovery attempt. Source row numbers remain
-    part of the payload because they are the durable reconciliation coordinates.
-    """
-    canonical = {
+) -> dict:
+    """Build the canonical request manifest persisted and hashed by PostgreSQL."""
+    return {
         "original_import_id": int(original_import_id),
         "branch_id": int(branch_id),
         "import_type": str(import_type),
@@ -1425,12 +1419,6 @@ def _recovery_request_key(
         "candidates": candidates,
         "validation_errors": validation_errors,
     }
-    encoded = json.dumps(
-        canonical, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
-        allow_nan=False,
-    ).encode("utf-8")
-    return sha256(encoded).hexdigest()
-
 
 def recover_csv_import(
     supabase,
@@ -1498,7 +1486,7 @@ def recover_csv_import(
         for number in candidate["source_row_numbers"]
     }
 
-    request_key = _recovery_request_key(
+    request_manifest = _recovery_request_manifest(
         original_import_id, branch_id, import_type,
         expected_rows, candidates, validation_errors,
     )
@@ -1506,7 +1494,7 @@ def recover_csv_import(
         "p_original_import_id": original_import_id,
         "p_supermarket_id": branch_id,
         "p_recovery_file_name": recovery_file_name[:255],
-        "p_request_key": request_key,
+        "p_request_manifest": request_manifest,
     }).execute())
     if (
         claim.get("accepted") is not True
