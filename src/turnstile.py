@@ -144,7 +144,7 @@ def show_turnstile():
         data={"site_key": site_key},
         default={"token": ""},
         on_token_change=lambda: None,
-        key="pri_turnstile"
+        key=f"pri_turnstile_{int(st.session_state.get('pri_turnstile_reset', 0))}"
     )
 
     return result.token

@@ -265,7 +265,24 @@ def _mostrar_configuracion_password():
                 )
 
 
-def _mostrar_recuperacion_password():
+def _reset_turnstile_after_attempt():
+    """Force a fresh one-time Turnstile challenge on the next Streamlit run."""
+    st.session_state["pri_turnstile_reset"] = (
+        int(st.session_state.get("pri_turnstile_reset", 0)) + 1
+    )
+
+
+def _request_password_recovery(supabase, email, captcha_token):
+    """Send a password recovery email only with a verified CAPTCHA token."""
+    if not captcha_token:
+        raise ValueError("Completa la verificación de seguridad.")
+    supabase.auth.reset_password_for_email(
+        email,
+        options={"captcha_token": captcha_token},
+    )
+
+
+def _mostrar_recuperacion_password(captcha_token=None):
     if not st.session_state.get("pri_recovery_code_requested"):
         st.markdown("### ¿Olvidaste tu contraseña?")
         st.caption(
@@ -292,20 +309,33 @@ def _mostrar_recuperacion_password():
                 st.warning("Introduce un correo electrónico válido.")
                 return
 
+            if not captcha_token:
+                st.warning(
+                    "Completa la verificación de seguridad antes de solicitar el código."
+                )
+                return
+
             try:
                 supabase = get_supabase_client()
-                supabase.auth.reset_password_for_email(correo_limpio)
+                _request_password_recovery(
+                    supabase,
+                    correo_limpio,
+                    captcha_token,
+                )
                 st.session_state["pri_recovery_email"] = correo_limpio
                 st.session_state["pri_recovery_code_requested"] = True
+                _reset_turnstile_after_attempt()
                 st.rerun()
             except Exception as error:
                 print(
                     f"Error al solicitar código de recuperación PRI: {error}"
                 )
-                st.error(
+                st.session_state["pri_recovery_feedback"] = (
                     "No se pudo solicitar el código en este momento. "
                     "Espera un momento e inténtalo nuevamente."
                 )
+                _reset_turnstile_after_attempt()
+                st.rerun()
         return
 
     correo_guardado = st.session_state.get("pri_recovery_email", "")
@@ -539,6 +569,16 @@ def show_login():
         )
         captcha_token = show_turnstile()
 
+        recovery_feedback = st.session_state.pop(
+            "pri_recovery_feedback", None
+        )
+        if recovery_feedback:
+            st.error(recovery_feedback)
+
+        login_feedback = st.session_state.pop("pri_login_feedback", None)
+        if login_feedback:
+            st.error(login_feedback)
+
         with st.form("login_form"):
             st.markdown(
                 '<div class="login-overline">ACCESO A LA PLATAFORMA</div>',
@@ -575,13 +615,15 @@ def show_login():
                         st.rerun()
                     except Exception as error:
                         print(f"Error de autenticación PRI: {error}")
-                        st.error(
+                        st.session_state["pri_login_feedback"] = (
                             "No se pudo iniciar sesión. Verifica tus credenciales "
                             "o el estado de tu cuenta."
                         )
+                        _reset_turnstile_after_attempt()
+                        st.rerun()
 
         with st.expander("¿Olvidaste tu contraseña?"):
-            _mostrar_recuperacion_password()
+            _mostrar_recuperacion_password(captcha_token)
 
     st.markdown(
         '<div class="pri-footer">PANAMA RETAIL INTELLIGENCE<br><br>'
