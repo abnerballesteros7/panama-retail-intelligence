@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(14);
+SELECT plan(15);
 
 INSERT INTO auth.users(id,email)
 VALUES ('99800000-0000-0000-0000-000000000002','recovery-match.owner@example.test');
@@ -40,7 +40,7 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','99800000-0000-0000-0000-000000000002',true);
 
 SELECT is(
-    public.pri_claim_csv_import_recovery(998002,998002,'recovery.csv')->>'status',
+    public.pri_claim_csv_import_recovery(998002,998002,'recovery.csv','cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc')->>'status',
     'claimed',
     'Se reclama un intento de recuperación'
 );
@@ -139,6 +139,15 @@ SELECT is(
      WHERE original_import_id=998002),
     'partial',
     'El intento de recuperación se finaliza de forma durable'
+);
+
+SELECT is(
+    public.pri_claim_csv_import_recovery(
+        998002,998002,'recovery-retry.csv',
+        'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc'
+    )->>'status',
+    'partial',
+    'Una respuesta perdida tras finalizar devuelve el resultado terminal durable'
 );
 
 SELECT is(
