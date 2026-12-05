@@ -210,11 +210,11 @@ class ImportCsvTests(unittest.TestCase):
 
     def test_rejects_exact_duplicate_source_headers_before_pandas_renames_them(self):
         with self.assertRaisesRegex(ValueError, "columnas duplicadas"):
-            parse_csv_bytes(b"sku,sku\\nA-1,B-2\\n")
+            parse_csv_bytes(b"sku,sku\nA-1,B-2\n")
 
     def test_rejects_alias_duplicate_source_headers_before_parsing_rows(self):
         with self.assertRaisesRegex(ValueError, "columnas duplicadas"):
-            parse_csv_bytes("SKU,Código\\nA-1,A-2\\n".encode("utf-8"))
+            parse_csv_bytes("SKU,Código\nA-1,A-2\n".encode("utf-8"))
 
 
 class ImportValidationTests(unittest.TestCase):
