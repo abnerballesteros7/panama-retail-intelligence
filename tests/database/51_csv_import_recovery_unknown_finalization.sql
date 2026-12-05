@@ -39,7 +39,7 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','99700000-0000-0000-0000-000000000051',true);
 
 SELECT lives_ok($$SELECT public.pri_claim_csv_import_recovery(
-    997051,997051,'recovery.csv','eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee'
+    997051,997051,'recovery.csv','{"original_import_id":997051,"branch_id":997051,"import_type":"products","expected_rows":[2,3],"candidates":[{"source_row_numbers":[2],"payload":{"name":"Committed source product","sku":null,"barcode":null,"brand":"Brand","category":"Food","unit":"unit"}}],"validation_errors":[]}'::jsonb
 )$$,'Claims child recovery attempt');
 
 SELECT lives_ok($$SELECT public.pri_match_csv_import_recovery_rows(
