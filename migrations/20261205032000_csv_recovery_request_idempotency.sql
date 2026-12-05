@@ -19,7 +19,7 @@ CREATE OR REPLACE FUNCTION private.pri_claim_csv_import_recovery(
     p_original_import_id bigint,
     p_supermarket_id bigint,
     p_recovery_file_name text,
-    p_request_manifest text
+    p_request_manifest jsonb
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -124,7 +124,8 @@ BEGIN
                 USING ERRCODE = '55000';
         END IF;
 
-        IF v_existing.request_key IS DISTINCT FROM v_request_key THEN
+        IF v_existing.request_key IS DISTINCT FROM v_request_key
+           OR v_existing.request_manifest IS DISTINCT FROM p_request_manifest THEN
             RAISE EXCEPTION 'A different recovery request already owns this original import'
                 USING ERRCODE = '55000';
         END IF;
@@ -237,7 +238,7 @@ CREATE OR REPLACE FUNCTION public.pri_claim_csv_import_recovery(
     p_original_import_id bigint,
     p_supermarket_id bigint,
     p_recovery_file_name text,
-    p_request_manifest text
+    p_request_manifest jsonb
 )
 RETURNS jsonb
 LANGUAGE sql
@@ -251,18 +252,18 @@ $function$;
 
 REVOKE ALL ON FUNCTION private.pri_claim_csv_import_recovery(bigint,bigint,text,jsonb)
     FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.pri_claim_csv_import_recovery(bigint,bigint,text,text)
+REVOKE ALL ON FUNCTION public.pri_claim_csv_import_recovery(bigint,bigint,text,jsonb)
     FROM PUBLIC, anon;
 
-GRANT EXECUTE ON FUNCTION private.pri_claim_csv_import_recovery(bigint,bigint,text,text)
+GRANT EXECUTE ON FUNCTION private.pri_claim_csv_import_recovery(bigint,bigint,text,jsonb)
     TO authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.pri_claim_csv_import_recovery(bigint,bigint,text,text)
+GRANT EXECUTE ON FUNCTION public.pri_claim_csv_import_recovery(bigint,bigint,text,jsonb)
     TO authenticated, service_role;
 
 COMMENT ON COLUMN public.csv_import_recovery_attempts.request_key IS
     'Server-derived SHA-256 key and canonical JSONB manifest of the corrected recovery request; retries return the same durable attempt and cannot create another replay.';
 
-COMMENT ON FUNCTION private.pri_claim_csv_import_recovery(bigint,bigint,text,text) IS
+COMMENT ON FUNCTION private.pri_claim_csv_import_recovery(bigint,bigint,text,jsonb) IS
     'Idempotent authenticated claim: serializes by original import, returns the existing durable attempt for the same canonical request manifest, and rejects different or legacy ambiguous retries.';
 
 
@@ -740,7 +741,7 @@ CREATE OR REPLACE FUNCTION private.pri_claim_csv_import_recovery(
     p_original_import_id bigint,
     p_supermarket_id bigint,
     p_recovery_file_name text,
-    p_request_manifest text
+    p_request_manifest jsonb
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -911,11 +912,11 @@ BEGIN
 
     INSERT INTO public.csv_import_recovery_attempts (
         original_import_id, recovery_import_id, supermarket_id,
-        status, created_by, request_key
+        status, created_by, request_key, request_manifest
     )
     VALUES (
         p_original_import_id, v_recovery_import_id, p_supermarket_id,
-        'claimed', v_actor, p_request_manifest
+        'claimed', v_actor, v_request_key, p_request_manifest
     )
     RETURNING id INTO v_attempt_id;
 
@@ -937,7 +938,7 @@ CREATE OR REPLACE FUNCTION public.pri_claim_csv_import_recovery(
     p_original_import_id bigint,
     p_supermarket_id bigint,
     p_recovery_file_name text,
-    p_request_manifest text
+    p_request_manifest jsonb
 )
 RETURNS jsonb
 LANGUAGE sql
@@ -949,20 +950,20 @@ AS $function$
     );
 $function$;
 
-REVOKE ALL ON FUNCTION private.pri_claim_csv_import_recovery(bigint,bigint,text,text)
+REVOKE ALL ON FUNCTION private.pri_claim_csv_import_recovery(bigint,bigint,text,jsonb)
     FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.pri_claim_csv_import_recovery(bigint,bigint,text,text)
+REVOKE ALL ON FUNCTION public.pri_claim_csv_import_recovery(bigint,bigint,text,jsonb)
     FROM PUBLIC, anon;
 
-GRANT EXECUTE ON FUNCTION private.pri_claim_csv_import_recovery(bigint,bigint,text,text)
+GRANT EXECUTE ON FUNCTION private.pri_claim_csv_import_recovery(bigint,bigint,text,jsonb)
     TO authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.pri_claim_csv_import_recovery(bigint,bigint,text,text)
+GRANT EXECUTE ON FUNCTION public.pri_claim_csv_import_recovery(bigint,bigint,text,jsonb)
     TO authenticated, service_role;
 
 COMMENT ON COLUMN public.csv_import_recovery_attempts.request_key IS
     'SHA-256 key of the canonical corrected recovery payload; retries return the same durable attempt and cannot create another replay.';
 
-COMMENT ON FUNCTION private.pri_claim_csv_import_recovery(bigint,bigint,text,text) IS
-    'Idempotent authenticated claim: serializes by original import, returns the existing durable attempt for the same request key, and rejects different or legacy ambiguous retries.';
+COMMENT ON FUNCTION private.pri_claim_csv_import_recovery(bigint,bigint,text,jsonb) IS
+    'Idempotent authenticated claim: serializes by original import, returns the existing durable attempt for the same canonical request manifest, and rejects different or legacy ambiguous retries.';
 
 COMMIT;
