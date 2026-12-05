@@ -151,7 +151,7 @@ class ImportHeaderTests(unittest.TestCase):
 class ImportCsvTests(unittest.TestCase):
     def test_normalizes_headers_with_accents_unicode_and_irregular_spacing(self):
         self.assertEqual(
-            normalize_headers(["  CÓDIGO   ARTÍCULO  ", "UNIDADES\\tVENDIDAS", "Importe-Total"]),
+            normalize_headers(["  CÓDIGO   ARTÍCULO  ", "UNIDADES\tVENDIDAS", "Importe-Total"]),
             ["sku", "quantity_sold", "total_amount"],
         )
 
