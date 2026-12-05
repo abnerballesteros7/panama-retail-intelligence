@@ -281,3 +281,19 @@ Se conserva el siguiente resultado reportado por el usuario para la cuenta Owner
 - Estado inicial del workspace observado: **$0, 0 importaciones, 0 unidades, 0 productos y 0 alertas**.
 
 **Interpretación y límites:** esto confirma el acceso Owner y la visibilidad de esos módulos en la sesión reportada. Los contadores en cero describen el estado vacío observado, no una prueba de importación ni de conciliación. La visibilidad de módulos tampoco demuestra que cada acción de escritura, URL directa o denegación haya sido ejecutada y verificada. No se registran aquí resultados detallados de acciones para Manager, Analyst o Employee, ni se afirma una prueba cross-tenant. Las cuatro cuentas de laboratorio existentes ya fueron utilizadas; no recrearlas ni repetir sus primeros accesos. Completar únicamente la matriz de acciones/evidencias que falte, respetando el registro real y sin inventar PASS.
+
+
+## 12. PRI AI — consulta de preparación de pronósticos
+
+La capacidad `assess_product_demand_forecast_readiness` está integrada en PRI AI Core como consulta autenticada de solo lectura. Requiere `sales.read` y `operational_evidence.read` en la sucursal solicitada y vuelve a validar el alcance de la sucursal antes de consultar.
+
+La consulta informa por separado:
+- evidencia aprobada de calendario y surtido;
+- clasificación diaria de disponibilidad;
+- cobertura estructural de observaciones `daily_sales`;
+- autenticidad del origen POS/ERP;
+- aprobación de evaluación del modelo.
+
+La consulta no genera ni persiste pronósticos. Aunque calendario, surtido, disponibilidad y cobertura estructural resulten completos, los gates de autenticidad POS/ERP y aprobación del modelo permanecen cerrados hasta contar con evidencia independiente y aprobación documentada. Los CSV manuales, las revisiones internas, SHA-256, fixtures sintéticos y resultados de CI no sustituyen esas pruebas.
+
+La suite de seguridad incluye una prueba que garantiza que incluso una serie estructuralmente completa no habilita un pronóstico si faltan autenticidad de fuente y aprobación del modelo. La prueba de integración debe permanecer en CI; no requiere migración ni escritura en Supabase alojado.
