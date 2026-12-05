@@ -1160,8 +1160,8 @@ class CsvRecoveryOrchestrationTests(unittest.TestCase):
             {"source_row_numbers": [2], "payload": {"value": "a"}},
             {"source_row_numbers": [3], "payload": {"value": "b"}},
         ]
-        with patch("src.imports._load_products", return_value={}), \\
-             patch("src.imports._build_recovery_candidates", return_value=candidates), \\
+        with patch("src.imports._load_products", return_value={}), \
+             patch("src.imports._build_recovery_candidates", return_value=candidates), \
              patch("src.imports._write_records") as write_records:
             with self.assertRaisesRegex(RuntimeError, "no cubrió de forma consistente"):
                 recover_csv_import(
@@ -1198,8 +1198,8 @@ class CsvRecoveryOrchestrationTests(unittest.TestCase):
             {"source_row_numbers": [2], "payload": {"ticket": "TICKET-1"}},
             {"source_row_numbers": [3], "payload": {"ticket": "TICKET-1"}},
         ]
-        with patch("src.imports._load_products", return_value={}), \\
-             patch("src.imports._build_recovery_candidates", return_value=candidates), \\
+        with patch("src.imports._load_products", return_value={}), \
+             patch("src.imports._build_recovery_candidates", return_value=candidates), \
              patch("src.imports._write_records") as write_records:
             with self.assertRaisesRegex(RuntimeError, "separar las líneas de un ticket POS"):
                 recover_csv_import(
