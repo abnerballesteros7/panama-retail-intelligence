@@ -1010,6 +1010,17 @@ class CsvRecoveryCandidateContractTests(unittest.TestCase):
             "quantity_sold": 2.5, "total_amount": 3.75,
         })
 
+    def test_daily_sales_candidate_rounds_to_destination_numeric_scales(self):
+        candidates = _build_recovery_candidates("daily_sales", [{
+            "row_number": 8,
+            "values": {
+                "sku": "A-1", "sale_date": "2026-12-01",
+                "quantity_sold": "1.2345", "total_amount": "2.345",
+            },
+        }], {"a-1": 91})
+        self.assertEqual(candidates[0]["payload"]["quantity_sold"], 1.235)
+        self.assertEqual(candidates[0]["payload"]["total_amount"], 2.35)
+
     def test_price_candidate_uses_destination_source_default(self):
         candidates = _build_recovery_candidates("prices", [{
             "row_number": 3,
@@ -1018,6 +1029,13 @@ class CsvRecoveryCandidateContractTests(unittest.TestCase):
         self.assertEqual(candidates[0]["payload"], {
             "product_id": 91, "price": 1.25, "source": "csv",
         })
+
+    def test_price_candidate_rounds_to_numeric_two_decimal_destination(self):
+        candidates = _build_recovery_candidates("prices", [{
+            "row_number": 5,
+            "values": {"sku": "A-1", "price": "1.005", "source": "csv"},
+        }], {"a-1": 91})
+        self.assertEqual(candidates[0]["payload"]["price"], 1.01)
 
     def test_pos_candidate_is_one_utc_normalized_ticket_with_sorted_lines(self):
         candidates = _build_recovery_candidates("individual_sales", [
