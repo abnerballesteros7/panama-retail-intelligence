@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(6);
+SELECT plan(9);
 
 INSERT INTO auth.users(id,email)
 VALUES ('99700000-0000-0000-0000-000000000051','recovery-finalize.owner@example.test');
