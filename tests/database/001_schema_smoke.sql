@@ -16,8 +16,8 @@ SELECT is(
 
 SELECT is(
   (SELECT count(*)::int FROM pg_trigger WHERE NOT tgisinternal),
-  30,
-  'PRI conserva los 30 triggers'
+  33,
+  'PRI conserva los 33 triggers, incluidos los tres nuevos de integridad de inventario'
 );
 
 SELECT is(
