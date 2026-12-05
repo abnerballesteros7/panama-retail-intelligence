@@ -697,7 +697,13 @@ BEGIN
             USING ERRCODE = '55000';
     END IF;
 
-    FOR v_item IN SELECT value FROM pg_catalog.jsonb_array_elements(p_candidates)
+    -- Acquire inventory row locks in product order so overlapping imports
+    -- cannot deadlock by presenting different CSV row orders.
+    FOR v_item IN
+        SELECT value
+          FROM pg_catalog.jsonb_array_elements(p_candidates)
+         ORDER BY (value->'payload'->>'product_id')::bigint,
+                  (value->'source_row_numbers'->>0)::integer
     LOOP
         IF pg_catalog.jsonb_typeof(v_item) IS DISTINCT FROM 'object'
            OR (v_item - ARRAY['source_row_numbers', 'payload']::text[]) <> '{}'::jsonb
