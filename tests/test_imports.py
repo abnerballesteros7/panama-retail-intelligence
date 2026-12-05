@@ -149,6 +149,12 @@ class ImportHeaderTests(unittest.TestCase):
 
 
 class ImportCsvTests(unittest.TestCase):
+    def test_normalizes_headers_with_accents_unicode_and_irregular_spacing(self):
+        self.assertEqual(
+            normalize_headers(["  CÓDIGO   ARTÍCULO  ", "UNIDADES\\tVENDIDAS", "Importe-Total"]),
+            ["sku", "quantity_sold", "total_amount"],
+        )
+
     def test_parses_semicolon_csv_and_bom(self):
         frame = parse_csv_bytes(
             "\ufeffCódigo;Fecha;Cantidad;Total\nA-1;2026-11-30;2;5.00\n".encode("utf-8")
