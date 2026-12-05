@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(11);
+SELECT plan(13);
 
 INSERT INTO auth.users(id,email)
 VALUES ('99800000-0000-0000-0000-000000000001','recovery-lineage.owner@example.test');
@@ -39,16 +39,32 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','99800000-0000-0000-0000-000000000001',true);
 
 SELECT is(
-    public.pri_claim_csv_import_recovery(998001,998001,'recovery.csv')->>'status',
-    'claimed',
+    public.pri_claim_csv_import_recovery(998001::bigint,998001::bigint,'recovery.csv','{"original_import_id":998001,"branch_id":998001,"import_type":"products","expected_rows":[2,3],"candidates":[],"validation_errors":[]}'::jsonb)->>'status',
+    'processing',
     'La reclamación crea un intento durable solo para importación parcial verificable'
 );
 
 SELECT is(
     (SELECT status FROM public.csv_import_recovery_attempts
      WHERE original_import_id=998001),
-    'claimed',
-    'El linaje conserva el estado claimed'
+    'processing',
+    'El intento queda reservado antes de iniciar el procesamiento'
+);
+
+SELECT is(
+    public.pri_claim_csv_import_recovery(998001::bigint,998001::bigint,'renamed-recovery.csv',
+        '{"original_import_id":998001,"branch_id":998001,"import_type":"products","expected_rows":[2,3],"candidates":[],"validation_errors":[]}'::jsonb
+    )->>'recovery_import_id',
+    (SELECT recovery_import_id::text FROM public.csv_import_recovery_attempts
+     WHERE original_import_id=998001),
+    'La misma clave devuelve el mismo intento aunque cambie el nombre del archivo'
+);
+
+SELECT is(
+    (SELECT count(*) FROM public.csv_import_recovery_attempts
+     WHERE original_import_id=998001),
+    1::bigint,
+    'Los reintentos idénticos no crean otro intento ni otra importación hija'
 );
 
 SELECT is(
@@ -92,7 +108,7 @@ SELECT is(
 );
 
 SELECT throws_ok(
-    $$SELECT public.pri_claim_csv_import_recovery(998001,998001,'second-recovery.csv')$$,
+    $$SELECT public.pri_claim_csv_import_recovery(998001::bigint,998001::bigint,'second-recovery.csv','{"original_import_id":998001,"branch_id":998001,"import_type":"products","expected_rows":[2,4],"candidates":[],"validation_errors":[]}'::jsonb)$$,
     '55000', NULL,
     'Una segunda reclamación simultánea del mismo original se bloquea'
 );
@@ -103,7 +119,7 @@ SELECT ok(
     AND NOT has_table_privilege('authenticated','public.csv_import_recovery_attempts','UPDATE')
     AND NOT has_table_privilege('authenticated','public.csv_import_recovery_attempts','DELETE')
     AND NOT has_function_privilege('anon',
-      'public.pri_claim_csv_import_recovery(bigint,bigint,text)','EXECUTE'),
+      'public.pri_claim_csv_import_recovery(bigint,bigint,text,jsonb)','EXECUTE'),
     'El cliente solo puede leer su linaje autorizado y anon no puede reclamar'
 );
 

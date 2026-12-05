@@ -1401,6 +1401,25 @@ def _recovery_rpc_data(response) -> dict:
     return data
 
 
+
+def _recovery_request_manifest(
+    original_import_id: int,
+    branch_id: int,
+    import_type: str,
+    expected_rows: list[int],
+    candidates: list[dict],
+    validation_errors: list[dict],
+) -> dict:
+    """Build the canonical request manifest persisted and hashed by PostgreSQL."""
+    return {
+        "original_import_id": int(original_import_id),
+        "branch_id": int(branch_id),
+        "import_type": str(import_type),
+        "expected_rows": sorted(int(number) for number in expected_rows),
+        "candidates": candidates,
+        "validation_errors": validation_errors,
+    }
+
 def recover_csv_import(
     supabase,
     principal: dict,
@@ -1467,14 +1486,60 @@ def recover_csv_import(
         for number in candidate["source_row_numbers"]
     }
 
+    request_manifest = _recovery_request_manifest(
+        original_import_id, branch_id, import_type,
+        expected_rows, candidates, validation_errors,
+    )
     claim = _recovery_rpc_data(supabase.rpc("pri_claim_csv_import_recovery", {
         "p_original_import_id": original_import_id,
         "p_supermarket_id": branch_id,
         "p_recovery_file_name": recovery_file_name[:255],
+        "p_request_manifest": request_manifest,
     }).execute())
-    if claim.get("accepted") is not True or not isinstance(claim.get("recovery_import_id"), int):
+    if (
+        claim.get("accepted") is not True
+        or not isinstance(claim.get("recovery_import_id"), int)
+        or claim.get("status") not in {
+            "claimed", "processing", "unknown", "completed", "partial", "failed", "cancelled"
+        }
+    ):
         raise RuntimeError("PRI no pudo reclamar el intento de recuperación.")
     recovery_import_id = int(claim["recovery_import_id"])
+
+    # A lost claim response can be retried safely: the same durable child ID
+    # is returned and every row writer reconciles its immutable source-row
+    # outcome before making a write. Terminal retries never re-enter writers.
+    if claim.get("idempotent") is True and claim["status"] in {
+        "completed", "partial", "failed", "cancelled"
+    }:
+        return {
+            "import_id": recovery_import_id,
+            "original_import_id": original_import_id,
+            "processed": int(claim.get("committed") or 0),
+            "failed": int(claim.get("rejected") or 0),
+            "status": claim["status"],
+            "matched": 0,
+            "replayed": 0,
+            "errors": [],
+            "idempotency_enabled": True,
+            "writes_skipped": True,
+        }
+    if claim.get("status") == "unknown":
+        return {
+            "import_id": recovery_import_id,
+            "original_import_id": original_import_id,
+            "processed": int(claim.get("committed") or 0),
+            "failed": int(claim.get("rejected") or 0),
+            "status": "processing",
+            "matched": 0,
+            "replayed": 0,
+            "errors": [],
+            "idempotency_enabled": True,
+            "writes_skipped": True,
+            "reconciliation_required": True,
+        }
+    if claim.get("status") not in {"processing", "claimed"} or claim.get("idempotent") not in {True, False}:
+        raise RuntimeError("PRI no pudo reservar o reanudar el intento de recuperación.")
     match = _recovery_rpc_data(supabase.rpc("pri_match_csv_import_recovery_rows", {
         "p_recovery_import_id": recovery_import_id,
         "p_supermarket_id": branch_id,
