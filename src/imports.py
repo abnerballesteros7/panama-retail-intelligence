@@ -1382,13 +1382,21 @@ def _build_recovery_candidates(
                     payload = {
                         "product_id": int(product_id),
                         "sale_date": values["sale_date"],
-                        "quantity_sold": _recovery_json_number(Decimal(values["quantity_sold"])),
-                        "total_amount": _recovery_json_number(Decimal(values["total_amount"])),
+                        # Match numeric(14,3) and numeric(14,2) destination storage.
+                        "quantity_sold": _recovery_json_number(
+                            Decimal(values["quantity_sold"]).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP)
+                        ),
+                        "total_amount": _recovery_json_number(
+                            Decimal(values["total_amount"]).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+                        ),
                     }
                 else:
                     payload = {
                         "product_id": int(product_id),
-                        "price": _recovery_json_number(Decimal(values["price"])),
+                        # price_history.price is numeric(14,2).
+                        "price": _recovery_json_number(
+                            Decimal(values["price"]).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+                        ),
                         "source": values.get("source") or "csv",
                     }
             candidates.append({
