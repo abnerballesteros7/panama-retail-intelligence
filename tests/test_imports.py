@@ -50,14 +50,19 @@ class ImportProvenanceReadinessTests(unittest.TestCase):
                 error.code = "22023"
                 supabase = self._client(error)
                 self.assertTrue(_supports_import_provenance(supabase, import_type))
-                supabase.rpc.assert_called_once()
-                self.assertEqual(supabase.rpc.call_args.args[0], {
+                expected_names = [{
                     "products": "pri_import_product_with_provenance",
                     "daily_sales": "pri_import_daily_sales_observation",
                     "inventory": "pri_import_inventory_snapshot",
                     "prices": "pri_import_price_with_provenance",
                     "individual_sales": "pri_import_sale_with_provenance",
-                }[import_type])
+                }[import_type]]
+                if import_type == "inventory":
+                    expected_names.append("pri_capture_csv_inventory_baseline")
+                self.assertEqual(
+                    [call.args[0] for call in supabase.rpc.call_args_list],
+                    expected_names,
+                )
 
     def test_missing_public_rpc_fails_closed(self):
         error = RuntimeError("PGRST202: function not found")
