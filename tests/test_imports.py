@@ -1070,9 +1070,22 @@ class CsvRecoveryCandidateContractTests(unittest.TestCase):
         self.assertEqual(item["unit_price"], 2.35)
         self.assertEqual(item["discount"], 0.01)
 
-    def test_inventory_recovery_fails_closed(self):
-        with self.assertRaisesRegex(ValueError, "watermark"):
-            _build_recovery_candidates("inventory", [], {})
+    def test_inventory_candidate_uses_product_and_destination_quantities(self):
+        candidates = _build_recovery_candidates("inventory", [{
+            "row_number": 12,
+            "values": {
+                "sku": "A-1", "stock_quantity": "4.5678",
+                "minimum_stock": "1.2345",
+            },
+        }], {"a-1": 91})
+        self.assertEqual(candidates, [{
+            "source_row_numbers": [12],
+            "payload": {
+                "product_id": 91,
+                "stock_quantity": 4.568,
+                "minimum_stock": 1.235,
+            },
+        }])
 
 
 class CsvRecoveryOrchestrationTests(unittest.TestCase):
@@ -1121,12 +1134,12 @@ class CsvRecoveryOrchestrationTests(unittest.TestCase):
             "pri_finalize_csv_import_recovery",
         )
 
-    def test_inventory_recovery_is_rejected_before_claiming(self):
+    def test_inventory_recovery_requires_rows_before_claiming(self):
         supabase = Mock()
         supabase.table.return_value.select.return_value.eq.return_value.eq.return_value.single.return_value.execute.return_value = SimpleNamespace(
             data={"id": 70, "import_type": "inventory"}
         )
-        with self.assertRaisesRegex(ValueError, "watermark"):
+        with self.assertRaisesRegex(ValueError, "no contiene filas"):
             recover_csv_import(
                 supabase, {"user_id": "test-user"}, 11, 70,
                 "corrected.csv", [], [],
