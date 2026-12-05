@@ -815,6 +815,7 @@ class IndividualSalesTicketValidationAtomicityTests(unittest.TestCase):
 class ImportExecutionOutcomeTests(unittest.TestCase):
     """Exercise the orchestration contract without connecting to a live database."""
 
+    @patch("src.imports._capture_inventory_import_baseline")
     @patch("src.imports._write_records", return_value=(3, []))
     @patch("src.imports._load_products", return_value={"demo-001": 101})
     @patch("src.imports._supports_file_hash", return_value=False)
@@ -822,7 +823,7 @@ class ImportExecutionOutcomeTests(unittest.TestCase):
         "committed": 1, "rejected": 0, "unknown": 0, "unresolved": 0,
     })
     def test_successful_import_persists_completed_audit_summary(
-        self, reconcile_ledger, supports_hash, load_products, write_records
+        self, reconcile_ledger, supports_hash, load_products, write_records, capture_baseline
     ):
         supabase = Mock()
         supabase.table.return_value.insert.return_value.select.return_value.single.return_value.execute.return_value = SimpleNamespace(
@@ -881,6 +882,7 @@ class ImportExecutionOutcomeTests(unittest.TestCase):
         self.assertEqual(len(audit["error_details"]), 1)
         self.assertEqual(audit["error_details"][0]["rows_failed"], 2)
 
+    @patch("src.imports._capture_inventory_import_baseline")
     @patch("src.imports._write_records", return_value=(0, [
         {"row": 2, "error": "write rejected"},
     ]))
@@ -891,7 +893,7 @@ class ImportExecutionOutcomeTests(unittest.TestCase):
         "committed": 0, "rejected": 1, "unknown": 0, "unresolved": 0,
     })
     def test_import_with_no_successful_rows_is_marked_failed(
-        self, reconcile_ledger, supports_hash, record_outcomes, load_products, write_records
+        self, reconcile_ledger, supports_hash, record_outcomes, load_products, write_records, capture_baseline
     ):
         supabase = Mock()
         supabase.table.return_value.insert.return_value.select.return_value.single.return_value.execute.return_value = SimpleNamespace(
@@ -949,6 +951,7 @@ class RpcOutcomeReconciliationTests(unittest.TestCase):
 
 
 class UnresolvedImportAuditFailureTests(unittest.TestCase):
+    @patch("src.imports._capture_inventory_import_baseline")
     @patch("src.imports._write_records", return_value=(0, [
         {"row": 2, "error": "outcome not confirmed", "outcome_unknown": True},
     ]))
@@ -959,7 +962,7 @@ class UnresolvedImportAuditFailureTests(unittest.TestCase):
         "committed": 0, "rejected": 0, "unknown": 1, "unresolved": 0,
     })
     def test_audit_update_failure_does_not_reclassify_unknown_write_as_failed(
-        self, reconcile_ledger, supports_hash, record_outcomes, load_products, write_records
+        self, reconcile_ledger, supports_hash, record_outcomes, load_products, write_records, capture_baseline
     ):
         supabase = Mock()
         supabase.table.return_value.insert.return_value.select.return_value.single.return_value.execute.return_value = SimpleNamespace(
