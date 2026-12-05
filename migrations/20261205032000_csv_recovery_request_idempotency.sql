@@ -225,14 +225,14 @@ BEGIN
     )
     VALUES (
         p_original_import_id, v_recovery_import_id, p_supermarket_id,
-        'claimed', v_actor, v_request_key, p_request_manifest
+        'processing', v_actor, v_request_key, p_request_manifest
     )
     RETURNING id INTO v_attempt_id;
 
     RETURN pg_catalog.jsonb_build_object(
         'accepted', true,
         'idempotent', false,
-        'status', 'claimed',
+        'status', 'processing',
         'recovery_attempt_id', v_attempt_id,
         'recovery_import_id', v_recovery_import_id,
         'committed', 0,
