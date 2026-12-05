@@ -716,7 +716,7 @@ BEGIN
            OR pg_catalog.jsonb_typeof(v_item->'source_row_numbers') IS DISTINCT FROM 'array'
            OR pg_catalog.jsonb_array_length(v_item->'source_row_numbers') <> 1
            OR pg_catalog.jsonb_typeof(v_item->'payload') IS DISTINCT FROM 'object'
-           OR (v_item->'payload' - ARRAY['product_id','stock_quantity','minimum_stock']::text[]) <> '{}'::jsonb
+           OR ((v_item->'payload') - ARRAY['product_id','stock_quantity','minimum_stock']::text[]) <> '{}'::jsonb
            OR NOT (v_item->'payload' ? 'product_id')
            OR NOT (v_item->'payload' ? 'stock_quantity')
            OR NOT (v_item->'payload' ? 'minimum_stock') THEN
