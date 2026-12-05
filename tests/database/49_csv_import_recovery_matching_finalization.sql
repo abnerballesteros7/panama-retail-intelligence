@@ -67,10 +67,16 @@ SELECT lives_ok($$SELECT public.pri_match_csv_import_recovery_rows(
 SELECT is(
     (SELECT public.pri_match_csv_import_recovery_rows(
         a.recovery_import_id,998002,
-        '[{"source_row_numbers":[8],"payload":{
-          "name":"Recovery match product","sku":null,"barcode":null,
-          "brand":"Brand","category":"Food","unit":"unit"
-        }}]'::jsonb
+        '[
+          {"source_row_numbers":[8],"payload":{
+            "name":"Recovery match product","sku":null,"barcode":null,
+            "brand":"Brand","category":"Food","unit":"unit"
+          }},
+          {"source_row_numbers":[9],"payload":{
+            "name":"New recovery product","sku":null,"barcode":null,
+            "brand":"Brand","category":"Food","unit":"unit"
+          }}
+        ]'::jsonb
     )->'matched_rows'
      FROM public.csv_import_recovery_attempts a
      WHERE a.original_import_id=998002),
