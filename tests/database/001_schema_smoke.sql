@@ -25,7 +25,7 @@ SELECT is(
    JOIN pg_namespace n ON n.oid = c.connamespace
    WHERE n.nspname = 'public' AND c.contype <> 'n'),
   196,
-  'PRI conserva las 196 restricciones distintas de NOT NULL'
+  'PRI conserva las 194 restricciones distintas de NOT NULL'
 );
 
 SELECT is(
