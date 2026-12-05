@@ -1366,11 +1366,9 @@ class CsvRecoveryUiReadinessTests(unittest.TestCase):
     def test_recovery_schema_probe_rejects_missing_rpc(self):
         supabase = Mock()
         supabase.table.return_value.select.return_value.limit.return_value.execute.return_value = SimpleNamespace(data=[])
-        error = RuntimeError("Could not find the function pri_match_csv_import_recovery_rows")
-        error.code = "PGRST202"
-        supabase.rpc.return_value.execute.side_effect = [
-            RuntimeError("Invalid request") ,
-            error,
-        ]
-        supabase.rpc.return_value.execute.side_effect[0].code = "22023"
+        first_error = RuntimeError("Invalid request")
+        first_error.code = "22023"
+        missing_rpc = RuntimeError("Could not find the function pri_match_csv_import_recovery_rows")
+        missing_rpc.code = "PGRST202"
+        supabase.rpc.return_value.execute.side_effect = [first_error, missing_rpc]
         self.assertFalse(_supports_csv_recovery(supabase))
