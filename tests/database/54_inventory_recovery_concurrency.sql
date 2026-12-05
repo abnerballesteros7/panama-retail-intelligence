@@ -76,10 +76,10 @@ SELECT is((
 
 RESET ROLE;
 
-SELECT lives_ok($SELECT dblink_connect(
+SELECT lives_ok($q$SELECT dblink_connect(
   'pri_inventory_concurrency',
   'dbname=' || current_database() || ' user=postgres'
-)$$,'Abre una segunda sesión PostgreSQL independiente');
+)$q$,'Abre una segunda sesión PostgreSQL independiente');
 
 SELECT lives_ok($$SELECT dblink_exec(
   'pri_inventory_concurrency',
