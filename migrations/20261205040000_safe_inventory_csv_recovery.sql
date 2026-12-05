@@ -416,6 +416,7 @@ DECLARE
     v_product_id bigint;
     v_match_count integer;
     v_original_row public.csv_import_rows%ROWTYPE;
+    v_child_row public.csv_import_rows%ROWTYPE;
     v_baseline private.pri_csv_import_inventory_baselines%ROWTYPE;
     v_inventory_id bigint;
     v_current_version bigint;
@@ -556,6 +557,40 @@ BEGIN
             v_occurrences, ARRAY[v_fingerprint], pg_catalog.to_jsonb(v_occurrence), true
         );
 
+        SELECT * INTO v_child_row
+          FROM public.csv_import_rows r
+         WHERE r.import_id = p_recovery_import_id
+           AND r.supermarket_id = p_supermarket_id
+           AND r.source_row_number = v_source_rows[1];
+
+        IF FOUND THEN
+            IF v_child_row.status <> 'committed'
+               OR v_child_row.target_table <> 'inventory'
+               OR v_child_row.row_fingerprint IS DISTINCT FROM v_fingerprint
+               OR v_child_row.inventory_product_id IS DISTINCT FROM v_product_id
+               OR v_child_row.inventory_post_version IS NULL THEN
+                RAISE EXCEPTION 'Existing recovery row has conflicting inventory evidence'
+                    USING ERRCODE = '55000';
+            END IF;
+            SELECT i.id INTO v_inventory_id
+              FROM public.inventory i
+             WHERE i.supermarket_id = p_supermarket_id
+               AND i.product_id = v_product_id
+             FOR UPDATE;
+            SELECT COALESCE(v.version, 0) INTO v_current_version
+              FROM private.pri_inventory_state_versions v
+             WHERE v.supermarket_id = p_supermarket_id
+               AND v.product_id = v_product_id;
+            v_current_version := COALESCE(v_current_version, 0);
+            IF v_inventory_id IS DISTINCT FROM v_child_row.target_record_id
+               OR v_current_version <> v_child_row.inventory_post_version THEN
+                RAISE EXCEPTION 'Inventory changed after the recovery row was committed'
+                    USING ERRCODE = '55000';
+            END IF;
+            v_matched_rows := v_matched_rows || v_source_rows;
+            CONTINUE;
+        END IF;
+
         SELECT count(*) INTO v_match_count
           FROM public.csv_import_rows r
          WHERE r.import_id = v_original.id
@@ -598,16 +633,27 @@ BEGIN
                     USING ERRCODE = '55000';
             END IF;
 
+            SELECT * INTO v_baseline
+              FROM private.pri_csv_import_inventory_baselines b
+             WHERE b.import_id = v_original.id
+               AND b.supermarket_id = p_supermarket_id
+               AND b.product_id = v_product_id;
+            IF NOT FOUND
+               OR v_baseline.inventory_id <> v_inventory_id
+               OR v_baseline.baseline_version <> v_original_row.inventory_baseline_version THEN
+                RAISE EXCEPTION 'Original inventory baseline provenance is missing or inconsistent'
+                    USING ERRCODE = '55000';
+            END IF;
+
             INSERT INTO private.pri_csv_import_inventory_baselines (
                 import_id, supermarket_id, product_id, inventory_id,
                 baseline_version, baseline_stock_quantity, baseline_minimum_stock
             )
-            SELECT p_recovery_import_id, p_supermarket_id, b.product_id, b.inventory_id,
-                   b.baseline_version, b.baseline_stock_quantity, b.baseline_minimum_stock
-              FROM private.pri_csv_import_inventory_baselines b
-             WHERE b.import_id = v_original.id
-               AND b.supermarket_id = p_supermarket_id
-               AND b.product_id = v_product_id
+            VALUES (
+                p_recovery_import_id, p_supermarket_id, v_baseline.product_id,
+                v_baseline.inventory_id, v_baseline.baseline_version,
+                v_baseline.baseline_stock_quantity, v_baseline.baseline_minimum_stock
+            )
             ON CONFLICT (import_id, supermarket_id, product_id) DO NOTHING;
 
             INSERT INTO public.csv_import_rows (
