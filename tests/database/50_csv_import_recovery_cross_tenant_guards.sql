@@ -46,7 +46,7 @@ SELECT is(
 );
 
 SELECT throws_ok(
-    $$SELECT public.pri_claim_csv_import_recovery(998003,998003,'cross-tenant.csv')$$,
+    $$SELECT public.pri_claim_csv_import_recovery(998003,998003,'cross-tenant.csv','dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd')$$,
     '42501', NULL,
     'Tenant B cannot claim a recovery in Tenant A'
 );
