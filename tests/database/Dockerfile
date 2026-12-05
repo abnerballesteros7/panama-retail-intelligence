@@ -74,3 +74,4 @@ COPY migrations/20261205024458_safe_inventory_csv_recovery.sql /docker-entrypoin
 COPY tests/database/53_inventory_csv_recovery_baseline.sql /tests/53_inventory_csv_recovery_baseline.sql
 COPY tests/database/54_inventory_recovery_concurrency.sql /tests/54_inventory_recovery_concurrency.sql
 COPY migrations/20261205032000_csv_recovery_request_idempotency.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-csv-recovery-request-idempotency.sql
+COPY tests/database/55_csv_recovery_request_idempotency.sql /tests/55_csv_recovery_request_idempotency.sql

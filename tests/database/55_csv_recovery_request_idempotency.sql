@@ -1,0 +1,32 @@
+BEGIN;
+SELECT plan(12);
+INSERT INTO auth.users(id,email) VALUES ('98500000-0000-0000-0000-000000000001','recovery-idempotency.owner@example.test');
+INSERT INTO public.organizations(id,name,slug,is_active,subscription_plan) VALUES (985001,'Recovery Idempotency Tenant','recovery-idempotency-tenant',true,'free');
+INSERT INTO public.profiles(id,full_name,role,is_active) VALUES ('98500000-0000-0000-0000-000000000001','Recovery Idempotency Owner','owner',true);
+INSERT INTO public.organization_members(organization_id,user_id,role_id,is_active)
+SELECT 985001,'98500000-0000-0000-0000-000000000001'::uuid,r.id,true FROM public.roles r WHERE r.organization_id=985001 AND r.slug='owner';
+INSERT INTO public."Supermarkets"(id,organization_id,name,slug,is_active) VALUES (985001,985001,'Recovery Idempotency Branch','recovery-idempotency-branch',true);
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','98500000-0000-0000-0000-000000000001',true);
+INSERT INTO public.csv_imports(id,supermarket_id,uploaded_by,file_name,import_type,status,rows_processed,rows_failed)
+VALUES (985001,985001,auth.uid(),'original.csv','products','processing',0,0);
+SELECT lives_ok($$SELECT private.pri_import_product_with_provenance(985001,985001,2,'Idempotency product','IDEMP-1',NULL,'PRI','Test','unit')$$,'Original import commits one product with durable row provenance');
+SELECT lives_ok($$SELECT public.pri_record_import_row_outcomes(985001,985001,'[{"source_row_number":3,"status":"rejected","error_code":"VALIDATION_ERROR"}]'::jsonb)$$,'Original import records a rejected row');
+RESET ROLE;
+SET LOCAL ROLE service_role;
+UPDATE public.csv_imports SET status='partial' WHERE id=985001 AND supermarket_id=985001;
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','98500000-0000-0000-0000-000000000001',true);
+SELECT lives_ok($$SELECT public.pri_claim_csv_import_recovery(985001::bigint,985001::bigint,'corrected.csv','{"original_import_id":985001,"branch_id":985001,"import_type":"products","expected_rows":[2,3],"candidates":[{"source_row_numbers":[2],"payload":{"name":"Idempotency product","sku":"IDEMP-1","barcode":null,"brand":"PRI","category":"Test","unit":"unit"}}],"validation_errors":[]}'::jsonb)$$,'First canonical request claims one durable child attempt');
+SELECT is((public.pri_claim_csv_import_recovery(985001::bigint,985001::bigint,'renamed.csv','{"original_import_id":985001,"branch_id":985001,"import_type":"products","expected_rows":[2,3],"candidates":[{"source_row_numbers":[2],"payload":{"name":"Idempotency product","sku":"IDEMP-1","barcode":null,"brand":"PRI","category":"Test","unit":"unit"}}],"validation_errors":[]}'::jsonb)->>'recovery_import_id')::bigint,(SELECT recovery_import_id FROM public.csv_import_recovery_attempts WHERE original_import_id=985001),'Identical request returns the same child even when filename changes');
+SELECT throws_ok($$SELECT public.pri_claim_csv_import_recovery(985001::bigint,985001::bigint,'different.csv','{"original_import_id":985001,"branch_id":985001,"import_type":"products","expected_rows":[2,3],"candidates":[{"source_row_numbers":[2],"payload":{"name":"Different product","sku":"IDEMP-1","barcode":null,"brand":"PRI","category":"Test","unit":"unit"}}],"validation_errors":[]}'::jsonb)$$,'55000',NULL,'Different payload cannot take over an active attempt');
+SELECT lives_ok($$SELECT public.pri_match_csv_import_recovery_rows((SELECT recovery_import_id FROM public.csv_import_recovery_attempts WHERE original_import_id=985001),985001,'[{"source_row_numbers":[2],"payload":{"name":"Idempotency product","sku":"IDEMP-1","barcode":null,"brand":"PRI","category":"Test","unit":"unit"}}]'::jsonb)$$,'Matching reconciles committed product without replay');
+SELECT lives_ok($$SELECT public.pri_record_import_row_outcomes((SELECT recovery_import_id FROM public.csv_import_recovery_attempts WHERE original_import_id=985001),985001,'[{"source_row_number":3,"status":"rejected","error_code":"VALIDATION_ERROR"}]'::jsonb)$$,'Child ledger records remaining rejected source row');
+SELECT is(public.pri_finalize_csv_import_recovery((SELECT recovery_import_id FROM public.csv_import_recovery_attempts WHERE original_import_id=985001),985001,ARRAY[2,3])->>'status','partial','Finalization derives durable terminal partial result');
+SELECT is((public.pri_claim_csv_import_recovery(985001::bigint,985001::bigint,'retry.csv','{"original_import_id":985001,"branch_id":985001,"import_type":"products","expected_rows":[2,3],"candidates":[{"source_row_numbers":[2],"payload":{"name":"Idempotency product","sku":"IDEMP-1","barcode":null,"brand":"PRI","category":"Test","unit":"unit"}}],"validation_errors":[]}'::jsonb)->>'recovery_import_id')::bigint,(SELECT recovery_import_id FROM public.csv_import_recovery_attempts WHERE original_import_id=985001),'Retry after terminal finalization returns original child ID');
+SELECT is(public.pri_claim_csv_import_recovery(985001::bigint,985001::bigint,'retry.csv','{"original_import_id":985001,"branch_id":985001,"import_type":"products","expected_rows":[2,3],"candidates":[{"source_row_numbers":[2],"payload":{"name":"Idempotency product","sku":"IDEMP-1","barcode":null,"brand":"PRI","category":"Test","unit":"unit"}}],"validation_errors":[]}'::jsonb)->>'status','partial','Terminal retry returns durable outcome without reopening processing');
+SELECT is((SELECT count(*) FROM public.csv_import_recovery_attempts WHERE original_import_id=985001),1::bigint,'Repeated claims create exactly one recovery attempt');
+SELECT is((SELECT count(*) FROM public.products WHERE supermarket_id=985001 AND sku='IDEMP-1'),1::bigint,'Matching and terminal retries do not duplicate committed product');
+SELECT * FROM finish();
+ROLLBACK;
