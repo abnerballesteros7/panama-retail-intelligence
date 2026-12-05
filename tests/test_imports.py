@@ -157,6 +157,12 @@ class ImportHeaderTests(unittest.TestCase):
             ["sku", "quantity_sold", "total_amount", "external_id", "sold_at"],
         )
 
+    def test_normalizes_documented_de_preposition_header_variants(self):
+        self.assertEqual(
+            normalize_headers(["Código de producto", "Número de documento"]),
+            ["sku", "external_id"],
+        )
+
 
 class ImportCsvTests(unittest.TestCase):
     def test_normalizes_headers_with_accents_unicode_and_irregular_spacing(self):
