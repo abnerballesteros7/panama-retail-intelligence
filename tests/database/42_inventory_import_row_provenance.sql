@@ -19,6 +19,7 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','99200000-0000-0000-0000-000000000001',true);
 INSERT INTO public.csv_imports(id,supermarket_id,uploaded_by,file_name,import_type,status,rows_processed,rows_failed)
 VALUES (992001,992001,auth.uid(),'inventory.csv','inventory','processing',0,0);
+SELECT public.pri_capture_csv_inventory_baseline(992001,992001,ARRAY[992101]::bigint[]);
 
 SELECT ok(has_function_privilege('authenticated','private.pri_import_inventory_snapshot(bigint,bigint,bigint,numeric,numeric,integer)','EXECUTE'),'Authenticated puede ejecutar RPC');
 SELECT ok(NOT has_function_privilege('anon','private.pri_import_inventory_snapshot(bigint,bigint,bigint,numeric,numeric,integer)','EXECUTE'),'Anon no puede ejecutar RPC');
@@ -35,6 +36,7 @@ SELECT is((SELECT count(*) FROM public.inventory_movements WHERE supermarket_id=
 
 INSERT INTO public.csv_imports(id,supermarket_id,uploaded_by,file_name,import_type,status,rows_processed,rows_failed)
 VALUES (992002,992001,auth.uid(),'inventory-2.csv','inventory','processing',0,0);
+SELECT public.pri_capture_csv_inventory_baseline(992002,992001,ARRAY[992101]::bigint[]);
 SELECT lives_ok($$SELECT private.pri_import_inventory_snapshot(992002,992001,992101,8,2,2)$$,'Importa snapshot posterior como ajuste');
 SELECT is((SELECT stock_quantity FROM public.inventory WHERE supermarket_id=992001 AND product_id=992101),8::numeric,'Ajusta existencia al nuevo snapshot');
 SELECT is((SELECT quantity_delta FROM public.inventory_movements WHERE supermarket_id=992001 AND product_id=992101 ORDER BY id DESC LIMIT 1),-4::numeric,'Registra delta contra saldo bloqueado');
