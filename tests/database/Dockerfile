@@ -73,3 +73,4 @@ COPY migrations/20261205032100_inventory_state_version_ledger.sql /docker-entryp
 COPY tests/database/52_inventory_state_version_ledger.sql /tests/52_inventory_state_version_ledger.sql
 COPY migrations/20261205040000_safe_inventory_csv_recovery.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-safe-inventory-csv-recovery.sql
 COPY tests/database/53_inventory_csv_recovery_baseline.sql /tests/53_inventory_csv_recovery_baseline.sql
+COPY tests/database/54_inventory_recovery_concurrency.sql /tests/54_inventory_recovery_concurrency.sql
