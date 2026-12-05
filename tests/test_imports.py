@@ -20,6 +20,8 @@ from src.imports import (
     _supports_import_provenance,
     _has_valid_coverage_selection,
     _duplicate_import_result,
+    _build_recovery_candidates,
+    recover_csv_import,
     _reconcile_rpc_outcome,
     normalize_headers,
     parse_csv_bytes,
@@ -976,3 +978,126 @@ class UnresolvedImportAuditFailureTests(unittest.TestCase):
         self.assertEqual(recovery_payload["status"], "processing")
         self.assertEqual(recovery_payload["rows_processed"], 0)
         self.assertEqual(recovery_payload["rows_failed"], 0)
+
+
+class CsvRecoveryCandidateContractTests(unittest.TestCase):
+    def test_product_candidate_uses_exact_destination_fields_and_nulls(self):
+        candidates = _build_recovery_candidates("products", [{
+            "row_number": 2,
+            "values": {
+                "name": "Arroz", "sku": "A-1", "barcode": None,
+                "brand": None, "category": "Granos", "unit": "kg",
+            },
+        }], {})
+        self.assertEqual(candidates, [{
+            "source_row_numbers": [2],
+            "payload": {
+                "name": "Arroz", "sku": "A-1", "barcode": None,
+                "brand": None, "category": "Granos", "unit": "kg",
+            },
+        }])
+
+    def test_daily_sales_candidate_resolves_sku_to_branch_product_id(self):
+        candidates = _build_recovery_candidates("daily_sales", [{
+            "row_number": 7,
+            "values": {
+                "sku": "A-1", "sale_date": "2026-12-01",
+                "quantity_sold": "2.500", "total_amount": "3.75",
+            },
+        }], {"a-1": 91})
+        self.assertEqual(candidates[0]["payload"], {
+            "product_id": 91, "sale_date": "2026-12-01",
+            "quantity_sold": 2.5, "total_amount": 3.75,
+        })
+
+    def test_price_candidate_uses_destination_source_default(self):
+        candidates = _build_recovery_candidates("prices", [{
+            "row_number": 3,
+            "values": {"sku": "A-1", "price": "1.25", "source": "csv"},
+        }], {"a-1": 91})
+        self.assertEqual(candidates[0]["payload"], {
+            "product_id": 91, "price": 1.25, "source": "csv",
+        })
+
+    def test_pos_candidate_is_one_utc_normalized_ticket_with_sorted_lines(self):
+        candidates = _build_recovery_candidates("individual_sales", [
+            {"row_number": 4, "values": {
+                "external_id": "T-1", "sold_at": "2026-12-01T10:00:00-05:00",
+                "sku": "B-1", "quantity": "1.000", "unit_price": "2.00", "discount": "0",
+            }},
+            {"row_number": 2, "values": {
+                "external_id": "T-1", "sold_at": "2026-12-01T10:00:00-05:00",
+                "sku": "A-1", "quantity": "2", "unit_price": "3.00", "discount": "1.00",
+            }},
+        ], {"a-1": 10, "b-1": 20})
+        self.assertEqual(candidates[0]["source_row_numbers"], [4, 2])
+        self.assertEqual(candidates[0]["payload"]["sold_at_utc"], "2026-12-01T15:00:00.000000")
+        self.assertEqual(candidates[0]["payload"]["total_amount"], 6)
+        self.assertEqual(
+            [item["product_id"] for item in candidates[0]["payload"]["items"]],
+            [10, 20],
+        )
+
+    def test_inventory_recovery_fails_closed(self):
+        with self.assertRaisesRegex(ValueError, "watermark"):
+            _build_recovery_candidates("inventory", [], {})
+
+
+class CsvRecoveryOrchestrationTests(unittest.TestCase):
+    def test_recovery_matches_committed_rows_and_finalizes_child_import(self):
+        supabase = Mock()
+        supabase.table.return_value.select.return_value.eq.return_value.eq.return_value.single.return_value.execute.return_value = SimpleNamespace(
+            data={"id": 70, "import_type": "daily_sales",
+                  "coverage_start": "2026-12-01", "coverage_end": "2026-12-02"}
+        )
+        responses = {
+            "pri_claim_csv_import_recovery": {
+                "accepted": True, "recovery_import_id": 71, "recovery_attempt_id": 8,
+            },
+            "pri_match_csv_import_recovery_rows": {
+                "accepted": True, "matched_rows": [2], "replay_rows": [], "matched_count": 1,
+            },
+            "pri_finalize_csv_import_recovery": {
+                "accepted": True, "status": "completed", "committed": 1,
+                "rejected": 0, "unknown": 0, "unresolved": 0,
+            },
+        }
+        supabase.rpc.side_effect = lambda name, args: SimpleNamespace(
+            execute=lambda: SimpleNamespace(data=responses[name])
+        )
+        valid = [{
+            "row_number": 2,
+            "values": {
+                "sku": "A-1", "sale_date": "2026-12-01",
+                "quantity_sold": "1", "total_amount": "2",
+            },
+        }]
+        with patch("src.imports._load_products", return_value={"a-1": 101}), \
+             patch("src.imports._record_import_row_outcomes", return_value=0), \
+             patch("src.imports._write_records") as write_records:
+            result = recover_csv_import(
+                supabase, {"user_id": "test-user"}, 11, 70,
+                "corrected.csv", valid, [],
+            )
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["matched"], 1)
+        self.assertEqual(result["replayed"], 0)
+        write_records.assert_called_once()
+        self.assertEqual(write_records.call_args.args[3], [])
+        self.assertEqual(
+            supabase.rpc.call_args_list[-1].args[0],
+            "pri_finalize_csv_import_recovery",
+        )
+
+    def test_inventory_recovery_is_rejected_before_claiming(self):
+        supabase = Mock()
+        supabase.table.return_value.select.return_value.eq.return_value.eq.return_value.single.return_value.execute.return_value = SimpleNamespace(
+            data={"id": 70, "import_type": "inventory"}
+        )
+        with self.assertRaisesRegex(ValueError, "watermark"):
+            recover_csv_import(
+                supabase, {"user_id": "test-user"}, 11, 70,
+                "corrected.csv", [], [],
+            )
+        supabase.rpc.assert_not_called()
+
