@@ -44,7 +44,8 @@ PRI normaliza acentos, mayúsculas/minúsculas, espacios repetidos, guiones y gu
 | Encabezado de origen | Campo PRI |
 |---|---|
 | `Producto`, `Nombre`, `Nombre del producto`, `Nombre del artículo` | `name` |
-| `Código`, `Código de producto`, `Código artículo`, `Código de barras`* | `sku` / `barcode` |
+| `Código`, `Código de producto`, `Código artículo` | `sku` |
+| `Código de barras` | `barcode` |
 | `Marca`, `Categoría`, `Unidad` | `brand` / `category` / `unit` |
 | `Fecha`, `Fecha de venta` | `sale_date` |
 | `Cantidad`, `Unidades`, `Unidades vendidas` | `quantity_sold` |
@@ -56,7 +57,7 @@ PRI normaliza acentos, mayúsculas/minúsculas, espacios repetidos, guiones y gu
 | `Fecha y hora`, `Fecha hora venta` | `sold_at` |
 | `Cantidad vendida`, `Precio unitario`, `Descuento` | `quantity` / `unit_price` / `discount` |
 
-* `Código de barras` se asigna a `barcode`; los encabezados de código de artículo/producto se asignan a `sku`. Comprueba que el archivo use el identificador que realmente corresponde al catálogo de la sucursal.
+Comprueba que el archivo use el identificador que realmente corresponde al catálogo de la sucursal: el SKU debe coincidir con el SKU del producto; el código de barras se conserva como identificador separado.
 
 Si dos columnas terminan representando el mismo campo PRI, PRI rechaza el archivo por encabezados duplicados. Por ejemplo, no incluyas simultáneamente `Stock actual` y `Existencia actual` como dos columnas separadas: ambas se normalizan a `stock_quantity`. Esta protección evita que PRI elija silenciosamente una de las dos.
 
