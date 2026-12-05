@@ -1,0 +1,54 @@
+name: Generate official Supabase migration filename
+
+on:
+  push:
+    branches:
+      - feat/complete-safe-csv-recovery
+    paths:
+      - .github/workflows/generate-official-supabase-migration.yml
+
+permissions:
+  contents: write
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout recovery branch
+        uses: actions/checkout@v4
+        with:
+          ref: feat/complete-safe-csv-recovery
+          persist-credentials: true
+
+      - name: Install official Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+
+      - name: Generate migration name with Supabase CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          temp_dir="$(mktemp -d)"
+          (
+            cd "$temp_dir"
+            supabase migration new safe_inventory_csv_recovery
+          )
+          generated="$(find "$temp_dir/supabase/migrations" -maxdepth 1 -type f -name '*_safe_inventory_csv_recovery.sql' -print -quit)"
+          test -n "$generated"
+          official_name="$(basename "$generated")"
+          source_file="migrations/20261205040000_safe_inventory_csv_recovery.sql"
+          test -f "$source_file"
+          cp "$source_file" "migrations/$official_name"
+          rm "$source_file"
+          echo "Generated official migration: $official_name"
+
+      - name: Commit official migration filename
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add migrations
+          git commit -m "chore(db): use Supabase CLI generated migration timestamp"
+          git push origin HEAD:feat/complete-safe-csv-recovery
