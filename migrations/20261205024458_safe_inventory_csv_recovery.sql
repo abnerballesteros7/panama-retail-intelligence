@@ -1081,8 +1081,6 @@ COMMENT ON FUNCTION private.pri_import_inventory_snapshot(bigint,bigint,bigint,n
     'Applies an inventory snapshot only against its captured baseline and atomically records exact movement ID plus baseline/post state versions in the row ledger.';
 COMMENT ON FUNCTION private.pri_match_inventory_recovery_rows(bigint,bigint,jsonb) IS
     'Matches inventory rows only when exact movement/version provenance is intact; unmatched rows replay only at the unchanged original baseline version.';
-COMMIT;
-
 COMMENT ON COLUMN public.inventory_movements.csv_import_id IS
     'Original CSV import that produced this inventory movement; null for manual movements.';
 COMMENT ON COLUMN public.inventory_movements.csv_source_row_number IS
