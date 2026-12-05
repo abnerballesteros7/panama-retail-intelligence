@@ -136,7 +136,7 @@ La PR #245 está fusionada en `main` (commit `6b09b62572ffcf1fd40543efdd7cc2ba3f
 - Los reintentos terminales devuelven el resultado durable y no vuelven a ejecutar escritores.
 - Se valida el acceso al tenant antes de consultar la disponibilidad del intento, evitando filtrar su estado entre sucursales.
 
-La migración `20261205032000_csv_recovery_request_idempotency.sql` forma parte de `main`; no está aplicada en producción.
+La migración `20261205195624_csv_recovery_request_idempotency.sql` forma parte de `main`; no está aplicada en producción.
 
 ### Prueba PostgreSQL dedicada
 
@@ -152,3 +152,10 @@ La PR #246 está fusionada en `main` (commit `2f2508f1ce03dc0de70e2b693989a1eb97
 La cobertura automatizada sintética de contratos/canonización para los cinco tipos, tickets POS como unidad indivisible, recuperación tras respuesta perdida, reintento terminal, conciliación HMAC, baseline/versionado de inventario e idempotencia SQL está integrada y pasa CI. Esto no equivale a aceptación comercial con exportaciones reales: siguen pendientes los archivos autorizados de supermercado para validar formatos, mapeos y resultados de extremo a extremo.
 
 Las migraciones de recuperación siguen sin aplicarse en Supabase de producción. La UI de recuperación y el replay continúan deshabilitados. No ejecutar migraciones ni activar estas funciones sin autorización explícita del usuario.
+
+
+## Estado de producción actualizado (2026-12-05)
+
+Las cuatro migraciones de recuperación están aplicadas en Supabase de producción y verificadas. Los IDs generados por Supabase son los que se reflejan en los nombres locales de los archivos SQL. La tabla de intentos tiene RLS y política activa; las funciones privilegiadas permanecen en `private` con `search_path` vacío; los wrappers públicos son `SECURITY INVOKER`; `anon` no tiene EXECUTE. Los triggers de versionado de inventario y bloqueo de `TRUNCATE` están activos.
+
+La PR #248 integró en Streamlit controles de recuperación para importaciones `partial`/`failed` del mismo uploader, con permisos de dominio y comprobación fail-closed de los RPC. En la base actual no hay importaciones parciales/fallidas elegibles; existen dos importaciones de productos completadas y no hay filas en el ledger. La aceptación end-to-end con exportaciones reales autorizadas de los cinco tipos sigue pendiente.
