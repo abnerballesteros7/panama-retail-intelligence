@@ -39,7 +39,7 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','99800000-0000-0000-0000-000000000001',true);
 
 SELECT is(
-    public.pri_claim_csv_import_recovery(998001,998001,'recovery.csv','{"original_import_id":998001,"branch_id":998001,"import_type":"products","expected_rows":[2,3],"candidates":[],"validation_errors":[]}'::jsonb)->>'status',
+    public.pri_claim_csv_import_recovery(998001::bigint,998001::bigint,'recovery.csv','{"original_import_id":998001,"branch_id":998001,"import_type":"products","expected_rows":[2,3],"candidates":[],"validation_errors":[]}'::jsonb)->>'status',
     'processing',
     'La reclamación crea un intento durable solo para importación parcial verificable'
 );
@@ -52,8 +52,7 @@ SELECT is(
 );
 
 SELECT is(
-    public.pri_claim_csv_import_recovery(
-        998001,998001,'renamed-recovery.csv',
+    public.pri_claim_csv_import_recovery(998001::bigint,998001::bigint,'renamed-recovery.csv',
         '{"original_import_id":998001,"branch_id":998001,"import_type":"products","expected_rows":[2,3],"candidates":[],"validation_errors":[]}'::jsonb
     )->>'recovery_import_id',
     (SELECT recovery_import_id::text FROM public.csv_import_recovery_attempts
@@ -109,7 +108,7 @@ SELECT is(
 );
 
 SELECT throws_ok(
-    $$SELECT public.pri_claim_csv_import_recovery(998001,998001,'second-recovery.csv','{"original_import_id":998001,"branch_id":998001,"import_type":"products","expected_rows":[2,4],"candidates":[],"validation_errors":[]}'::jsonb)$$,
+    $$SELECT public.pri_claim_csv_import_recovery(998001::bigint,998001::bigint,'second-recovery.csv','{"original_import_id":998001,"branch_id":998001,"import_type":"products","expected_rows":[2,4],"candidates":[],"validation_errors":[]}'::jsonb)$$,
     '55000', NULL,
     'Una segunda reclamación simultánea del mismo original se bloquea'
 );
