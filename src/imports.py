@@ -1456,10 +1456,19 @@ def recover_csv_import(
         if outside:
             raise ValueError("El archivo corregido contiene fechas fuera del período original.")
 
+    expected_rows = _expected_import_source_rows(valid, validation_errors)
+    if not expected_rows:
+        raise ValueError("El archivo corregido no contiene filas válidas ni errores que conciliar.")
+
     # Complete all local/database read-only preflight before creating a durable
     # active attempt; a catalog lookup failure must not strand a claimed child.
     product_by_sku = _load_products(supabase, branch_id)
     candidates = _build_recovery_candidates(import_type, valid, product_by_sku)
+    candidate_rows = {
+        int(number)
+        for candidate in candidates
+        for number in candidate["source_row_numbers"]
+    }
 
     claim = _recovery_rpc_data(supabase.rpc("pri_claim_csv_import_recovery", {
         "p_original_import_id": original_import_id,
@@ -1478,8 +1487,9 @@ def recover_csv_import(
         raise RuntimeError("PRI no pudo cotejar las filas de la importación original.")
 
     matched_values = match.get("matched_rows")
-    if not isinstance(matched_values, list):
-        raise RuntimeError("El cotejo no devolvió las filas coincidentes.")
+    replay_values = match.get("replay_rows")
+    if not isinstance(matched_values, list) or not isinstance(replay_values, list):
+        raise RuntimeError("El cotejo no devolvió los conjuntos de filas coincidentes y pendientes.")
     matched_rows = set()
     for number in matched_values:
         if isinstance(number, bool) or not isinstance(number, int) or number < 2 or number > MAX_ROWS + 1:
@@ -1487,6 +1497,15 @@ def recover_csv_import(
         if number in matched_rows:
             raise RuntimeError("El cotejo devolvió filas coincidentes duplicadas.")
         matched_rows.add(number)
+    replay_candidate_rows = set()
+    for number in replay_values:
+        if isinstance(number, bool) or not isinstance(number, int) or number < 2 or number > MAX_ROWS + 1:
+            raise RuntimeError("El cotejo devolvió una fila pendiente inválida.")
+        if number in replay_candidate_rows:
+            raise RuntimeError("El cotejo devolvió filas pendientes duplicadas.")
+        replay_candidate_rows.add(number)
+    if matched_rows & replay_candidate_rows or matched_rows | replay_candidate_rows != candidate_rows:
+        raise RuntimeError("El cotejo no cubrió de forma consistente todas las filas candidatas.")
 
     valid_rows = {
         int(record["row_number"]) for record in valid
@@ -1515,10 +1534,6 @@ def recover_csv_import(
         supabase, recovery_import_id, branch_id,
         validation_errors, write_errors,
     )
-    expected_rows = _expected_import_source_rows(valid, validation_errors)
-    if not expected_rows:
-        raise ValueError("El archivo corregido no contiene filas válidas ni errores que conciliar.")
-
     finalized = _recovery_rpc_data(supabase.rpc("pri_finalize_csv_import_recovery", {
         "p_recovery_import_id": recovery_import_id,
         "p_supermarket_id": branch_id,
