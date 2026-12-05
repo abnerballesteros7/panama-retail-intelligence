@@ -109,7 +109,7 @@ SELECT is(
 );
 
 SELECT throws_ok(
-    $SELECT public.pri_claim_csv_import_recovery(998001,998001,'second-recovery.csv','{"original_import_id":998001,"branch_id":998001,"import_type":"products","expected_rows":[2,4],"candidates":[],"validation_errors":[]}'::jsonb)$,
+    $$SELECT public.pri_claim_csv_import_recovery(998001,998001,'second-recovery.csv','{"original_import_id":998001,"branch_id":998001,"import_type":"products","expected_rows":[2,4],"candidates":[],"validation_errors":[]}'::jsonb)$$,
     '55000', NULL,
     'Una segunda reclamación simultánea del mismo original se bloquea'
 );
