@@ -1509,9 +1509,9 @@ def recover_csv_import(
     # A retry after match/replay has started must never enter the writers again.
     # Terminal retries return the durable result; in-flight/unknown retries stop
     # fail-closed and require reconciliation rather than guessing what committed.
-    if claim.get("status") != "claimed":
+    if claim.get("idempotent") is True:
         durable_status = claim["status"]
-        if durable_status in {"unknown", "processing"}:
+        if durable_status in {"unknown", "processing", "claimed"}:
             durable_status = "processing"
         return {
             "import_id": recovery_import_id,
@@ -1525,6 +1525,8 @@ def recover_csv_import(
             "idempotency_enabled": True,
             "writes_skipped": True,
         }
+    if claim.get("idempotent") is not False or claim.get("status") != "processing":
+        raise RuntimeError("PRI no pudo reservar de forma exclusiva el intento de recuperación.")
     match = _recovery_rpc_data(supabase.rpc("pri_match_csv_import_recovery_rows", {
         "p_recovery_import_id": recovery_import_id,
         "p_supermarket_id": branch_id,
