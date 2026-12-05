@@ -1,7 +1,7 @@
 # Integridad y recuperación de importaciones CSV
 
 **Actualizado:** 2026-12-05  
-**Estado:** la rama `feat/complete-safe-csv-recovery` completa la guarda de inventario con baseline y versiones, integra la orquestación de recuperación de los cinco tipos y añade pruebas pgTAP. La recuperación no debe habilitarse en producción hasta que esta PR pase CI, se apliquen las migraciones con autorización y se valide con exportaciones reales autorizadas.
+**Estado verificado al 2026-12-05:** PR #244 está fusionada en `main` (commit `e93f389c499ea43b8480b97dc33c807a1d35c01e`). CI de la cabeza y CI post-merge aprobaron Python, auditoría de dependencias, escaneo de secretos, build de producción, PostgreSQL 17 aislado y pgTAP, incluidas las pruebas de baseline, replay seguro y concurrencia de dos sesiones. La recuperación sigue sin habilitarse en producción: las migraciones de recuperación aún requieren autorización explícita y falta validar con exportaciones reales autorizadas de supermercado.
 
 ## 1. Estado verificado en `main`
 
@@ -117,4 +117,4 @@ La migración `20261205024458_safe_inventory_csv_recovery` añade:
 - `inventory_movements` guarda `csv_import_id`, `csv_source_row_number` y una clave idempotente determinista única por sucursal; una política RLS restrictiva impide que clientes autenticados falsifiquen esos campos en movimientos manuales.
 - Las pruebas pgTAP #53 y #54 cubren baseline, movimiento exacto, delta cero, reintento idempotente, payload distinto bajo la misma clave, aislamiento de sucursal, coincidencia por versión, replay sin cambios y una carrera real de dos sesiones con movimiento manual entre matching y replay.
 
-**No declarar cierre todavía:** la PR debe pasar el workflow completo PostgreSQL 17/pgTAP y pruebas Python. Además, la validación end-to-end con archivos reales autorizados de supermercado sigue siendo un criterio de aceptación externo. No aplicar migraciones ni habilitar replay en Supabase de producción sin autorización explícita.
+**Estado tras el merge de PR #244 (2026-12-05):** la implementación está integrada en `main`. CI de PR #244 (`47477899032`) y CI post-merge (`47478565555`) completaron con éxito Python, auditoría de dependencias, escaneo de secretos, build de producción, PostgreSQL 17 y pgTAP; Branch Guard post-merge (`47478565589`) también aprobó. Los tests #53 y #54 validan baseline, movimiento exacto, delta cero, idempotencia, aislamiento de sucursal, replay bloqueado por cambios posteriores y carrera real de dos sesiones. El issue no se cierra todavía: falta la aceptación end-to-end con exportaciones reales autorizadas, más la revisión de los escenarios adversariales pendientes de respuesta perdida/reordenamiento/duplicados para los cinco tipos. Las migraciones de recuperación no están aplicadas en Supabase de producción y no se debe aplicar ninguna ni habilitar replay sin autorización explícita.
