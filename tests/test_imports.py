@@ -1105,7 +1105,7 @@ class CsvRecoveryOrchestrationTests(unittest.TestCase):
         )
         responses = {
             "pri_claim_csv_import_recovery": {
-                "accepted": True, "status": "claimed", "recovery_import_id": 71, "recovery_attempt_id": 8,
+                "accepted": True, "idempotent": False, "status": "processing", "recovery_import_id": 71, "recovery_attempt_id": 8,
             },
             "pri_match_csv_import_recovery_rows": {
                 "accepted": True, "matched_rows": [2], "replay_rows": [], "matched_count": 1,
@@ -1209,7 +1209,7 @@ class CsvRecoveryOrchestrationTests(unittest.TestCase):
         )
         responses = {
             "pri_claim_csv_import_recovery": {
-                "accepted": True, "status": "claimed", "recovery_import_id": 71, "recovery_attempt_id": 8,
+                "accepted": True, "idempotent": False, "status": "processing", "recovery_import_id": 71, "recovery_attempt_id": 8,
             },
             "pri_match_csv_import_recovery_rows": {
                 "accepted": True, "matched_rows": [2], "replay_rows": [2, 3],
@@ -1247,7 +1247,7 @@ class CsvRecoveryOrchestrationTests(unittest.TestCase):
         )
         responses = {
             "pri_claim_csv_import_recovery": {
-                "accepted": True, "status": "claimed", "recovery_import_id": 71, "recovery_attempt_id": 8,
+                "accepted": True, "idempotent": False, "status": "processing", "recovery_import_id": 71, "recovery_attempt_id": 8,
             },
             "pri_match_csv_import_recovery_rows": {
                 "accepted": True, "matched_rows": [2], "replay_rows": [3],
