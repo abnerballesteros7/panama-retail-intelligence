@@ -1555,6 +1555,26 @@ def recover_csv_import(
     }
 
 
+
+def _capture_inventory_import_baseline(
+    supabase, import_id: int, branch_id: int, product_ids: list[int],
+) -> None:
+    """Persist the inventory state baseline before any snapshot writer runs."""
+    normalized_ids = sorted({int(product_id) for product_id in product_ids})
+    if not normalized_ids:
+        return
+    response = supabase.rpc("pri_capture_csv_inventory_baseline", {
+        "p_import_id": int(import_id),
+        "p_supermarket_id": int(branch_id),
+        "p_product_ids": normalized_ids,
+    }).execute()
+    data = getattr(response, "data", None)
+    if isinstance(data, list) and data:
+        data = data[0]
+    if not isinstance(data, dict) or data.get("accepted") is not True:
+        raise RuntimeError("PRI no pudo confirmar el baseline del inventario.")
+
+
 def _execute_import(
     supabase, principal: dict, branch_id: int,
     file_name: str, import_type: str, valid: list[dict],
@@ -1640,22 +1660,14 @@ def _execute_import(
         product_by_sku = _load_products(supabase, branch_id)
 
         if import_type == "inventory":
-            product_ids = sorted({
+            product_ids = [
                 int(product_by_sku[record["values"]["sku"].casefold()])
                 for record in valid
                 if record["values"]["sku"].casefold() in product_by_sku
-            })
-            if product_ids:
-                baseline_response = supabase.rpc("pri_capture_csv_inventory_baseline", {
-                    "p_import_id": int(import_id),
-                    "p_supermarket_id": int(branch_id),
-                    "p_product_ids": product_ids,
-                }).execute()
-                baseline_data = getattr(baseline_response, "data", None)
-                if isinstance(baseline_data, list) and baseline_data:
-                    baseline_data = baseline_data[0]
-                if not isinstance(baseline_data, dict) or baseline_data.get("accepted") is not True:
-                    raise RuntimeError("PRI no pudo confirmar el baseline del inventario.")
+            ]
+            _capture_inventory_import_baseline(
+                supabase, int(import_id), int(branch_id), product_ids
+            )
 
         processed, write_errors = _write_records(
             supabase, import_type, branch_id, valid, product_by_sku,
