@@ -114,7 +114,7 @@ def normalize_headers(columns: list[Any]) -> list[str]:
     for column in columns:
         value = unicodedata.normalize("NFKD", str(column).strip().casefold())
         value = "".join(char for char in value if not unicodedata.combining(char))
-        value = re.sub(r"[\\s-]+", "_", value)
+        value = re.sub(r"[\s-]+", "_", value)
         value = re.sub(r"_+", "_", value).strip("_")
         normalized.append(HEADER_ALIASES.get(value, value))
     if len(normalized) != len(set(normalized)):
