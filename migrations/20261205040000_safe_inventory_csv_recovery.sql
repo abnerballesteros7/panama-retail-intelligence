@@ -1,10 +1,49 @@
 BEGIN;
 
+ALTER TABLE public.inventory_movements
+    ADD COLUMN IF NOT EXISTS csv_import_id bigint,
+    ADD COLUMN IF NOT EXISTS csv_source_row_number integer,
+    ADD COLUMN IF NOT EXISTS idempotency_key text;
+
+ALTER TABLE public.inventory_movements
+    ADD CONSTRAINT inventory_movements_csv_provenance_check
+    CHECK (
+        (
+            csv_import_id IS NULL
+            AND csv_source_row_number IS NULL
+            AND idempotency_key IS NULL
+        )
+        OR (
+            csv_import_id IS NOT NULL
+            AND csv_source_row_number BETWEEN 2 AND 10001
+            AND idempotency_key IS NOT NULL
+            AND idempotency_key = pg_catalog.format(
+                'csv-inventory:%s:%s', csv_import_id, csv_source_row_number
+            )
+        )
+    );
+
+ALTER TABLE public.inventory_movements
+    ADD CONSTRAINT inventory_movements_csv_import_fk
+    FOREIGN KEY (csv_import_id, supermarket_id)
+    REFERENCES public.csv_imports (id, supermarket_id)
+    ON DELETE RESTRICT;
+
+CREATE UNIQUE INDEX inventory_movements_import_idempotency_key
+    ON public.inventory_movements (supermarket_id, idempotency_key)
+    WHERE idempotency_key IS NOT NULL;
+
 ALTER TABLE public.csv_import_rows
     ADD COLUMN IF NOT EXISTS inventory_product_id bigint,
     ADD COLUMN IF NOT EXISTS inventory_movement_id bigint,
     ADD COLUMN IF NOT EXISTS inventory_baseline_version bigint,
     ADD COLUMN IF NOT EXISTS inventory_post_version bigint;
+
+ALTER TABLE public.csv_import_rows
+    ADD CONSTRAINT csv_import_rows_inventory_movement_fk
+    FOREIGN KEY (inventory_movement_id)
+    REFERENCES public.inventory_movements (id)
+    ON DELETE RESTRICT;
 
 ALTER TABLE public.csv_import_rows
     ADD CONSTRAINT csv_import_rows_inventory_provenance_check
@@ -339,13 +378,16 @@ BEGIN
     IF v_delta <> 0 THEN
         INSERT INTO public.inventory_movements (
             supermarket_id, product_id, movement_type, quantity_delta,
-            reason, reference, created_by
+            reason, reference, created_by,
+            csv_import_id, csv_source_row_number, idempotency_key
         )
         VALUES (
             p_supermarket_id, p_product_id, 'adjustment', v_delta,
             'Ajuste de saldo mediante importación CSV',
             pg_catalog.format('CSV import %s row %s', p_import_id, p_source_row_number),
-            v_actor
+            v_actor,
+            p_import_id, p_source_row_number,
+            pg_catalog.format('csv-inventory:%s:%s', p_import_id, p_source_row_number)
         )
         RETURNING id INTO v_movement_id;
     END IF;
@@ -638,6 +680,11 @@ BEGIN
                    AND m.product_id = v_product_id
                    AND m.movement_type = 'adjustment'
                    AND m.quantity_delta = v_current_stock - v_baseline.baseline_stock_quantity
+                   AND m.csv_import_id IN (v_attempt.original_import_id, p_recovery_import_id)
+                   AND m.csv_source_row_number BETWEEN 2 AND 10001
+                   AND m.idempotency_key = pg_catalog.format(
+                       'csv-inventory:%s:%s', m.csv_import_id, m.csv_source_row_number
+                   )
                    AND m.reason = 'Ajuste de saldo mediante importación CSV'
                    AND m.created_by = v_child_row.created_by
             ) THEN
@@ -716,6 +763,12 @@ BEGIN
                    AND m.product_id = v_product_id
                    AND m.movement_type = 'adjustment'
                    AND m.quantity_delta = v_current_stock - v_baseline.baseline_stock_quantity
+                   AND m.csv_import_id = v_original.id
+                   AND m.csv_source_row_number = v_original_row.source_row_number
+                   AND m.idempotency_key = pg_catalog.format(
+                       'csv-inventory:%s:%s', v_original.id,
+                       v_original_row.source_row_number
+                   )
                    AND m.reference = pg_catalog.format(
                        'CSV import %s row %s', v_original.id,
                        v_original_row.source_row_number
@@ -881,3 +934,10 @@ COMMENT ON FUNCTION private.pri_import_inventory_snapshot(bigint,bigint,bigint,n
 COMMENT ON FUNCTION private.pri_match_inventory_recovery_rows(bigint,bigint,jsonb) IS
     'Matches inventory rows only when exact movement/version provenance is intact; unmatched rows replay only at the unchanged original baseline version.';
 COMMIT;
+
+COMMENT ON COLUMN public.inventory_movements.csv_import_id IS
+    'Original CSV import that produced this inventory movement; null for manual movements.';
+COMMENT ON COLUMN public.inventory_movements.csv_source_row_number IS
+    'Source row number in the CSV import that produced this movement.';
+COMMENT ON COLUMN public.inventory_movements.idempotency_key IS
+    'Deterministic branch-scoped key csv-inventory:<import_id>:<source_row_number>, unique for imported movements.';
