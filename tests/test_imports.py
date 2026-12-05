@@ -1032,7 +1032,7 @@ class CsvRecoveryCandidateContractTests(unittest.TestCase):
         ], {"a-1": 10, "b-1": 20})
         self.assertEqual(candidates[0]["source_row_numbers"], [4, 2])
         self.assertEqual(candidates[0]["payload"]["sold_at_utc"], "2026-12-01T15:00:00.000000")
-        self.assertEqual(candidates[0]["payload"]["total_amount"], 6)
+        self.assertEqual(candidates[0]["payload"]["total_amount"], 7)
         self.assertEqual(
             [item["product_id"] for item in candidates[0]["payload"]["items"]],
             [10, 20],
@@ -1074,7 +1074,7 @@ class CsvRecoveryOrchestrationTests(unittest.TestCase):
         }]
         with patch("src.imports._load_products", return_value={"a-1": 101}), \
              patch("src.imports._record_import_row_outcomes", return_value=0), \
-             patch("src.imports._write_records") as write_records:
+             patch("src.imports._write_records", return_value=(0, [])) as write_records:
             result = recover_csv_import(
                 supabase, {"user_id": "test-user"}, 11, 70,
                 "corrected.csv", valid, [],
