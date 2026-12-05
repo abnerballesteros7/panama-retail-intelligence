@@ -191,8 +191,12 @@ class FakeSupabase:
         return self.query
 
 
-def principal(*, sales_read=False, super_admin=False):
+def principal(
+    *, sales_read=False, super_admin=False, operational_evidence_read=False
+):
     permissions = ["sales.read"] if sales_read else []
+    if operational_evidence_read:
+        permissions.append("operational_evidence.read")
     return {
         "user_id": "test-user",
         "platform_role": "super_admin" if super_admin else "employee",
@@ -660,12 +664,76 @@ class PriAIToolsSecurityTests(unittest.TestCase):
             {item["function"]["name"] for item in allowed},
         )
 
+    def test_forecast_readiness_tool_requires_sales_and_evidence_permissions(self):
+        sales_only = tools.get_tool_definitions(principal(sales_read=True))
+        both = tools.get_tool_definitions(principal(
+            sales_read=True, operational_evidence_read=True
+        ))
+        sales_only_names = {
+            item["function"]["name"] for item in sales_only
+        }
+        both_names = {item["function"]["name"] for item in both}
+        self.assertNotIn(
+            "assess_product_demand_forecast_readiness", sales_only_names
+        )
+        self.assertIn(
+            "assess_product_demand_forecast_readiness", both_names
+        )
+
+    @patch(
+        "src.pri_intelligence.trusted_evidence.load_approved_operational_evidence_contract",
+        return_value={
+            "status": "incomplete_evidence",
+            "operational_evidence_ready": False,
+            "forecast_eligible": False,
+            "reason": "Falta un lote aprobado de calendario.",
+        },
+    )
+    def test_forecast_readiness_fails_closed_without_approved_calendar(
+        self, load_operational
+    ):
+        current = principal(
+            sales_read=True, operational_evidence_read=True
+        )
+        result = self.run_tool(
+            FakeSupabase(),
+            "assess_product_demand_forecast_readiness",
+            {
+                "branch_id": 11,
+                "product_id": 123,
+                "start_date": "2026-10-01",
+                "end_date": "2026-11-30",
+            },
+            current,
+        )["result"]
+
+        load_operational.assert_called_once()
+        self.assertEqual(result["status"], "not_forecastable")
+        self.assertIsNone(result["forecast"])
+        self.assertFalse(result["gates"]["approved_calendar_and_assortment"])
+        self.assertFalse(result["gates"]["forecast_eligible"])
+        self.assertTrue(result["read_only"])
+
+    def test_forecast_readiness_rejects_missing_evidence_permission(self):
+        with self.assertRaises(tools.AuthorizationError):
+            self.run_tool(
+                FakeSupabase(),
+                "assess_product_demand_forecast_readiness",
+                {
+                    "branch_id": 11,
+                    "product_id": 123,
+                    "start_date": "2026-10-01",
+                    "end_date": "2026-11-30",
+                },
+                principal(sales_read=True),
+            )
+
     def test_engine_has_no_write_tools_or_arbitrary_sql(self):
         status = tools.get_tools_engine_status()
         self.assertEqual(status["database_write_tools"], 0)
         self.assertFalse(status["arbitrary_sql_enabled"])
-        self.assertEqual(status["registered_tool_count"], 11)
-        self.assertEqual(status["database_read_tools"], 5)
+        self.assertEqual(status["registered_tool_count"], 12)
+        self.assertEqual(status["database_read_tools"], 6)
 
 
 if __name__ == "__main__":
