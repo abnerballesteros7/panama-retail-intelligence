@@ -46,7 +46,7 @@ SELECT is(
 );
 
 SELECT throws_ok(
-    $$SELECT public.pri_claim_csv_import_recovery(998003,998003,'cross-tenant.csv','{"original_import_id":998003,"branch_id":998003,"import_type":"products","expected_rows":[2],"candidates":[],"validation_errors":[]}'::jsonb)$$,
+    $$SELECT public.pri_claim_csv_import_recovery(998003::bigint,998003::bigint,'cross-tenant.csv','{"original_import_id":998003,"branch_id":998003,"import_type":"products","expected_rows":[2],"candidates":[],"validation_errors":[]}'::jsonb)$$,
     '42501', NULL,
     'Tenant B cannot claim a recovery in Tenant A'
 );
