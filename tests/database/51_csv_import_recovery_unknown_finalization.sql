@@ -56,7 +56,7 @@ SELECT lives_ok($$SELECT public.pri_record_import_row_outcomes(
     (SELECT recovery_import_id FROM public.csv_import_recovery_attempts
       WHERE original_import_id=997051),
     997051,
-    '[{"source_row_number":3,"status":"unknown","error_code":"WRITE_RESULT_UNKNOWN"}]'::jsonb
+    '[{"source_row_number":3,"status":"unknown","error_code":"UNKNOWN_RPC_OUTCOME"}]'::jsonb
 )$$,'Persists unknown outcome in child recovery ledger');
 
 SELECT is(
