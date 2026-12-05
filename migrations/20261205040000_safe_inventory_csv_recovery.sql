@@ -212,6 +212,7 @@ DECLARE
     v_movement_id bigint;
     v_current_version bigint;
     v_post_version bigint;
+    v_expected_fingerprint text;
 BEGIN
     IF v_actor IS NULL
        OR p_import_id IS NULL
@@ -261,9 +262,19 @@ BEGIN
        AND r.source_row_number = p_source_row_number;
 
     IF FOUND THEN
+        v_expected_fingerprint := private.pri_import_row_hmac(
+            p_supermarket_id,
+            'inventory',
+            pg_catalog.jsonb_build_object(
+                'product_id', p_product_id,
+                'stock_quantity', p_stock_quantity::numeric(14,3),
+                'minimum_stock', p_minimum_stock::numeric(14,3)
+            )
+        );
         IF v_existing.status = 'committed'
            AND v_existing.target_table = 'inventory'
            AND v_existing.inventory_product_id = p_product_id
+           AND v_existing.row_fingerprint IS NOT DISTINCT FROM v_expected_fingerprint
            AND v_existing.inventory_baseline_version IS NOT NULL
            AND v_existing.inventory_post_version IS NOT NULL THEN
             RETURN pg_catalog.jsonb_build_object(
@@ -549,8 +560,26 @@ BEGIN
                 USING ERRCODE = '22023';
         END IF;
 
+        IF pg_catalog.jsonb_typeof(v_item->'payload'->'stock_quantity') IS DISTINCT FROM 'number'
+           OR pg_catalog.jsonb_typeof(v_item->'payload'->'minimum_stock') IS DISTINCT FROM 'number'
+           OR (v_item->'payload'->>'stock_quantity')::numeric < 0
+           OR (v_item->'payload'->>'minimum_stock')::numeric < 0
+           OR (v_item->'payload'->>'stock_quantity')::numeric > 99999999999.999
+           OR (v_item->'payload'->>'minimum_stock')::numeric > 99999999999.999 THEN
+            RAISE EXCEPTION 'Invalid inventory candidate quantities'
+                USING ERRCODE = '22023';
+        END IF;
+
+        -- Canonicalize to the destination column scale before HMAC. JSONB
+        -- numbers retain decimal scale, so 10 and 10.000 must hash identically
+        -- to the numeric(14,3) inventory columns.
+        v_payload := pg_catalog.jsonb_build_object(
+            'product_id', v_product_id,
+            'stock_quantity', (v_item->'payload'->>'stock_quantity')::numeric(14,3),
+            'minimum_stock', (v_item->'payload'->>'minimum_stock')::numeric(14,3)
+        );
         v_fingerprint := private.pri_import_row_hmac(
-            p_supermarket_id, 'inventory', v_item->'payload'
+            p_supermarket_id, 'inventory', v_payload
         );
         v_occurrence := COALESCE((v_occurrences->>v_fingerprint)::integer, 0) + 1;
         v_occurrences := pg_catalog.jsonb_set(
@@ -776,6 +805,8 @@ $function$;
 
 REVOKE ALL ON FUNCTION private.pri_match_inventory_recovery_rows(bigint,bigint,jsonb)
     FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION private.pri_match_csv_import_recovery_rows_non_inventory(bigint,bigint,jsonb)
+    FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION private.pri_match_csv_import_recovery_rows(bigint,bigint,jsonb)
     FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.pri_match_csv_import_recovery_rows(bigint,bigint,jsonb)
