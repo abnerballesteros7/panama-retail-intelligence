@@ -39,7 +39,7 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','99700000-0000-0000-0000-000000000051',true);
 
 SELECT lives_ok($$SELECT public.pri_claim_csv_import_recovery(
-    997051,997051,'recovery.csv'
+    997051,997051,'recovery.csv','eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee'
 )$$,'Claims child recovery attempt');
 
 SELECT lives_ok($$SELECT public.pri_match_csv_import_recovery_rows(
