@@ -55,8 +55,7 @@ RESET ROLE;
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','98400000-0000-0000-0000-000000000001',false);
 
-SELECT lives_ok($$SELECT public.pri_claim_csv_import_recovery(
-  984001,984001,'inventory-concurrency-corrected.csv','{"original_import_id":984001,"branch_id":984001,"import_type":"inventory","expected_rows":[8,9],"candidates":[{"source_row_numbers":[8],"payload":{"product_id":984101,"stock_quantity":10,"minimum_stock":0}},{"source_row_numbers":[9],"payload":{"product_id":984102,"stock_quantity":5,"minimum_stock":0}}],"validation_errors":[]}'::jsonb
+SELECT lives_ok($$SELECT public.pri_claim_csv_import_recovery(984001::bigint,984001::bigint,'inventory-concurrency-corrected.csv','{"original_import_id":984001,"branch_id":984001,"import_type":"inventory","expected_rows":[8,9],"candidates":[{"source_row_numbers":[8],"payload":{"product_id":984101,"stock_quantity":10,"minimum_stock":0}},{"source_row_numbers":[9],"payload":{"product_id":984102,"stock_quantity":5,"minimum_stock":0}}],"validation_errors":[]}'::jsonb
 )$$,'Reclama el intento hijo de recuperación');
 
 SELECT lives_ok($$SELECT public.pri_match_csv_import_recovery_rows(
