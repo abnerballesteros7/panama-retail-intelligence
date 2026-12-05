@@ -50,14 +50,19 @@ class ImportProvenanceReadinessTests(unittest.TestCase):
                 error.code = "22023"
                 supabase = self._client(error)
                 self.assertTrue(_supports_import_provenance(supabase, import_type))
-                supabase.rpc.assert_called_once()
-                self.assertEqual(supabase.rpc.call_args.args[0], {
+                expected_names = [{
                     "products": "pri_import_product_with_provenance",
                     "daily_sales": "pri_import_daily_sales_observation",
                     "inventory": "pri_import_inventory_snapshot",
                     "prices": "pri_import_price_with_provenance",
                     "individual_sales": "pri_import_sale_with_provenance",
-                }[import_type])
+                }[import_type]]
+                if import_type == "inventory":
+                    expected_names.append("pri_capture_csv_inventory_baseline")
+                self.assertEqual(
+                    [call.args[0] for call in supabase.rpc.call_args_list],
+                    expected_names,
+                )
 
     def test_missing_public_rpc_fails_closed(self):
         error = RuntimeError("PGRST202: function not found")
@@ -810,6 +815,7 @@ class IndividualSalesTicketValidationAtomicityTests(unittest.TestCase):
 class ImportExecutionOutcomeTests(unittest.TestCase):
     """Exercise the orchestration contract without connecting to a live database."""
 
+    @patch("src.imports._capture_inventory_import_baseline")
     @patch("src.imports._write_records", return_value=(3, []))
     @patch("src.imports._load_products", return_value={"demo-001": 101})
     @patch("src.imports._supports_file_hash", return_value=False)
@@ -817,7 +823,7 @@ class ImportExecutionOutcomeTests(unittest.TestCase):
         "committed": 1, "rejected": 0, "unknown": 0, "unresolved": 0,
     })
     def test_successful_import_persists_completed_audit_summary(
-        self, reconcile_ledger, supports_hash, load_products, write_records
+        self, reconcile_ledger, supports_hash, load_products, write_records, capture_baseline
     ):
         supabase = Mock()
         supabase.table.return_value.insert.return_value.select.return_value.single.return_value.execute.return_value = SimpleNamespace(
@@ -876,6 +882,7 @@ class ImportExecutionOutcomeTests(unittest.TestCase):
         self.assertEqual(len(audit["error_details"]), 1)
         self.assertEqual(audit["error_details"][0]["rows_failed"], 2)
 
+    @patch("src.imports._capture_inventory_import_baseline")
     @patch("src.imports._write_records", return_value=(0, [
         {"row": 2, "error": "write rejected"},
     ]))
@@ -886,7 +893,7 @@ class ImportExecutionOutcomeTests(unittest.TestCase):
         "committed": 0, "rejected": 1, "unknown": 0, "unresolved": 0,
     })
     def test_import_with_no_successful_rows_is_marked_failed(
-        self, reconcile_ledger, supports_hash, record_outcomes, load_products, write_records
+        self, reconcile_ledger, supports_hash, record_outcomes, load_products, write_records, capture_baseline
     ):
         supabase = Mock()
         supabase.table.return_value.insert.return_value.select.return_value.single.return_value.execute.return_value = SimpleNamespace(
@@ -944,6 +951,7 @@ class RpcOutcomeReconciliationTests(unittest.TestCase):
 
 
 class UnresolvedImportAuditFailureTests(unittest.TestCase):
+    @patch("src.imports._capture_inventory_import_baseline")
     @patch("src.imports._write_records", return_value=(0, [
         {"row": 2, "error": "outcome not confirmed", "outcome_unknown": True},
     ]))
@@ -954,7 +962,7 @@ class UnresolvedImportAuditFailureTests(unittest.TestCase):
         "committed": 0, "rejected": 0, "unknown": 1, "unresolved": 0,
     })
     def test_audit_update_failure_does_not_reclassify_unknown_write_as_failed(
-        self, reconcile_ledger, supports_hash, record_outcomes, load_products, write_records
+        self, reconcile_ledger, supports_hash, record_outcomes, load_products, write_records, capture_baseline
     ):
         supabase = Mock()
         supabase.table.return_value.insert.return_value.select.return_value.single.return_value.execute.return_value = SimpleNamespace(
@@ -1070,9 +1078,22 @@ class CsvRecoveryCandidateContractTests(unittest.TestCase):
         self.assertEqual(item["unit_price"], 2.35)
         self.assertEqual(item["discount"], 0.01)
 
-    def test_inventory_recovery_fails_closed(self):
-        with self.assertRaisesRegex(ValueError, "watermark"):
-            _build_recovery_candidates("inventory", [], {})
+    def test_inventory_candidate_uses_product_and_destination_quantities(self):
+        candidates = _build_recovery_candidates("inventory", [{
+            "row_number": 12,
+            "values": {
+                "sku": "A-1", "stock_quantity": "4.5678",
+                "minimum_stock": "1.2345",
+            },
+        }], {"a-1": 91})
+        self.assertEqual(candidates, [{
+            "source_row_numbers": [12],
+            "payload": {
+                "product_id": 91,
+                "stock_quantity": 4.568,
+                "minimum_stock": 1.235,
+            },
+        }])
 
 
 class CsvRecoveryOrchestrationTests(unittest.TestCase):
@@ -1121,12 +1142,12 @@ class CsvRecoveryOrchestrationTests(unittest.TestCase):
             "pri_finalize_csv_import_recovery",
         )
 
-    def test_inventory_recovery_is_rejected_before_claiming(self):
+    def test_inventory_recovery_requires_rows_before_claiming(self):
         supabase = Mock()
         supabase.table.return_value.select.return_value.eq.return_value.eq.return_value.single.return_value.execute.return_value = SimpleNamespace(
             data={"id": 70, "import_type": "inventory"}
         )
-        with self.assertRaisesRegex(ValueError, "watermark"):
+        with self.assertRaisesRegex(ValueError, "no contiene filas"):
             recover_csv_import(
                 supabase, {"user_id": "test-user"}, 11, 70,
                 "corrected.csv", [], [],

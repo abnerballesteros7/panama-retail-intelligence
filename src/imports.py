@@ -936,94 +936,65 @@ def _history(supabase, branch_id: int) -> list[dict]:
 
 
 def _supports_import_provenance(supabase, import_type: str) -> bool:
-    """Fail closed unless the row ledger and the selected public RPC are ready.
-
-    The RPC probe deliberately supplies NULL arguments. Each writer validates
-    its payload before any database write, so SQLSTATE 22023 proves that the
-    public PostgREST endpoint and its private implementation are reachable.
-    """
+    """Fail closed unless the ledger and all required RPCs are reachable."""
     rpc_contracts = {
-        "products": (
-            "pri_import_product_with_provenance",
-            {
-                "p_import_id": None, "p_supermarket_id": None,
-                "p_source_row_number": None, "p_name": None,
-                "p_sku": None, "p_barcode": None, "p_brand": None,
-                "p_category": None, "p_unit": None,
-            },
-        ),
-        "daily_sales": (
-            "pri_import_daily_sales_observation",
-            {
-                "p_import_id": None, "p_supermarket_id": None,
-                "p_product_id": None, "p_sale_date": None,
-                "p_quantity_sold": None, "p_total_amount": None,
-                "p_source_row_number": None,
-            },
-        ),
-        "inventory": (
-            "pri_import_inventory_snapshot",
-            {
-                "p_import_id": None, "p_supermarket_id": None,
-                "p_product_id": None, "p_stock_quantity": None,
-                "p_minimum_stock": None, "p_source_row_number": None,
-            },
-        ),
-        "prices": (
-            "pri_import_price_with_provenance",
-            {
-                "p_import_id": None, "p_supermarket_id": None,
-                "p_product_id": None, "p_price": None,
-                "p_source": None, "p_source_row_number": None,
-            },
-        ),
-        "individual_sales": (
-            "pri_import_sale_with_provenance",
-            {
-                "p_import_id": None, "p_supermarket_id": None,
-                "p_external_id": None, "p_sold_at": None,
-                "p_source": None, "p_items": None,
-            },
-        ),
+        "products": ("pri_import_product_with_provenance", {
+            "p_import_id": None, "p_supermarket_id": None,
+            "p_source_row_number": None, "p_name": None,
+            "p_sku": None, "p_barcode": None, "p_brand": None,
+            "p_category": None, "p_unit": None,
+        }),
+        "daily_sales": ("pri_import_daily_sales_observation", {
+            "p_import_id": None, "p_supermarket_id": None,
+            "p_product_id": None, "p_sale_date": None,
+            "p_quantity_sold": None, "p_total_amount": None,
+            "p_source_row_number": None,
+        }),
+        "inventory": ("pri_import_inventory_snapshot", {
+            "p_import_id": None, "p_supermarket_id": None,
+            "p_product_id": None, "p_stock_quantity": None,
+            "p_minimum_stock": None, "p_source_row_number": None,
+        }),
+        "prices": ("pri_import_price_with_provenance", {
+            "p_import_id": None, "p_supermarket_id": None,
+            "p_product_id": None, "p_price": None,
+            "p_source": None, "p_source_row_number": None,
+        }),
+        "individual_sales": ("pri_import_sale_with_provenance", {
+            "p_import_id": None, "p_supermarket_id": None,
+            "p_external_id": None, "p_sold_at": None,
+            "p_source": None, "p_items": None,
+        }),
     }
     contract = rpc_contracts.get(import_type)
     if contract is None:
         return False
 
     try:
-        (
-            supabase.table("csv_import_rows")
-            .select("id")
-            .limit(1)
-            .execute()
-        )
+        supabase.table("csv_import_rows").select("id").limit(1).execute()
         if import_type == "daily_sales":
-            (
-                supabase.table("daily_sales_import_observations")
-                .select("id")
-                .limit(1)
-                .execute()
-            )
-            (
-                supabase.table("csv_imports")
-                .select("coverage_start, coverage_end")
-                .limit(1)
-                .execute()
-            )
-
-        rpc_name, arguments = contract
-        supabase.rpc(rpc_name, arguments).execute()
-    except Exception as error:
-        # The private writer rejects NULL payloads before touching any table.
-        # Any other error (missing function/table, stale schema cache, denied
-        # schema usage, or transient API failure) means the import must stay off.
-        if str(getattr(error, "code", "")) == "22023" or "22023" in str(error):
-            return True
+            supabase.table("daily_sales_import_observations").select("id").limit(1).execute()
+            supabase.table("csv_imports").select("coverage_start, coverage_end").limit(1).execute()
+    except Exception:
         return False
 
-    # A successful NULL-payload call would violate the writer contract.
-    return False
+    def validates_null_call(name: str, arguments: dict) -> bool:
+        try:
+            supabase.rpc(name, arguments).execute()
+        except Exception as error:
+            return str(getattr(error, "code", "")) == "22023" or "22023" in str(error)
+        return False
 
+    rpc_name, arguments = contract
+    if not validates_null_call(rpc_name, arguments):
+        return False
+    if import_type == "inventory":
+        return validates_null_call("pri_capture_csv_inventory_baseline", {
+            "p_import_id": None,
+            "p_supermarket_id": None,
+            "p_product_ids": None,
+        })
+    return True
 
 def _supports_file_hash(supabase) -> bool:
     """Detect whether the csv_imports fingerprint migration is available."""
@@ -1292,14 +1263,8 @@ def _build_recovery_candidates(
     records: list[dict],
     product_by_sku: dict[str, int],
 ) -> list[dict]:
-    """Build the exact destination-shaped payloads used by the database HMAC.
-
-    Inventory is deliberately excluded: an absolute snapshot has no reliable
-    movement watermark and must never be replayed as if it were an append-only row.
-    """
-    if import_type == "inventory":
-        raise ValueError("La recuperación de inventario sigue bloqueada hasta verificar el watermark de movimientos.")
-    if import_type not in {"products", "daily_sales", "prices", "individual_sales"}:
+    """Build exact destination-shaped payloads used by the database HMAC."""
+    if import_type not in {"products", "daily_sales", "prices", "inventory", "individual_sales"}:
         raise ValueError("Tipo de importación no compatible con recuperación.")
 
     candidates: list[dict] = []
@@ -1386,7 +1351,17 @@ def _build_recovery_candidates(
                 if product_id is None:
                     # The regular writer will persist a rejected outcome for this row.
                     continue
-                if import_type == "daily_sales":
+                if import_type == "inventory":
+                    payload = {
+                        "product_id": int(product_id),
+                        "stock_quantity": _recovery_json_number(
+                            Decimal(values["stock_quantity"]).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP)
+                        ),
+                        "minimum_stock": _recovery_json_number(
+                            Decimal(values.get("minimum_stock") or "0").quantize(Decimal("0.001"), rounding=ROUND_HALF_UP)
+                        ),
+                    }
+                elif import_type == "daily_sales":
                     payload = {
                         "product_id": int(product_id),
                         "sale_date": values["sale_date"],
@@ -1456,9 +1431,7 @@ def recover_csv_import(
     if not isinstance(original, dict):
         raise RuntimeError("No se pudo verificar la importación original.")
     import_type = original.get("import_type")
-    if import_type == "inventory":
-        raise ValueError("La recuperación de inventario sigue bloqueada hasta verificar el watermark de movimientos.")
-    if import_type not in {"products", "daily_sales", "prices", "individual_sales"}:
+    if import_type not in {"products", "daily_sales", "prices", "inventory", "individual_sales"}:
         raise ValueError("La importación original no admite recuperación.")
     if import_type == "daily_sales":
         start = original.get("coverage_start")
@@ -1480,6 +1453,14 @@ def recover_csv_import(
     # active attempt; a catalog lookup failure must not strand a claimed child.
     product_by_sku = _load_products(supabase, branch_id)
     candidates = _build_recovery_candidates(import_type, valid, product_by_sku)
+    if import_type == "inventory":
+        candidate_products = [
+            candidate["payload"]["product_id"] for candidate in candidates
+        ]
+        if len(candidate_products) != len(set(candidate_products)):
+            raise ValueError(
+                "El archivo de inventario corregido contiene más de una fila para el mismo producto."
+            )
     candidate_rows = {
         int(number)
         for candidate in candidates
@@ -1574,6 +1555,26 @@ def recover_csv_import(
     }
 
 
+
+def _capture_inventory_import_baseline(
+    supabase, import_id: int, branch_id: int, product_ids: list[int],
+) -> None:
+    """Persist the inventory state baseline before any snapshot writer runs."""
+    normalized_ids = sorted({int(product_id) for product_id in product_ids})
+    if not normalized_ids:
+        return
+    response = supabase.rpc("pri_capture_csv_inventory_baseline", {
+        "p_import_id": int(import_id),
+        "p_supermarket_id": int(branch_id),
+        "p_product_ids": normalized_ids,
+    }).execute()
+    data = getattr(response, "data", None)
+    if isinstance(data, list) and data:
+        data = data[0]
+    if not isinstance(data, dict) or data.get("accepted") is not True:
+        raise RuntimeError("PRI no pudo confirmar el baseline del inventario.")
+
+
 def _execute_import(
     supabase, principal: dict, branch_id: int,
     file_name: str, import_type: str, valid: list[dict],
@@ -1657,6 +1658,16 @@ def _execute_import(
         # to product IDs, this detects case-insensitive collisions before they can
         # make a later sales/inventory import resolve to an arbitrary product.
         product_by_sku = _load_products(supabase, branch_id)
+
+        if import_type == "inventory":
+            product_ids = [
+                int(product_by_sku[record["values"]["sku"].casefold()])
+                for record in valid
+                if record["values"]["sku"].casefold() in product_by_sku
+            ]
+            _capture_inventory_import_baseline(
+                supabase, int(import_id), int(branch_id), product_ids
+            )
 
         processed, write_errors = _write_records(
             supabase, import_type, branch_id, valid, product_by_sku,
