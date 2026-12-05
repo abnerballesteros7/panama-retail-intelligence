@@ -936,106 +936,65 @@ def _history(supabase, branch_id: int) -> list[dict]:
 
 
 def _supports_import_provenance(supabase, import_type: str) -> bool:
-    """Fail closed unless the row ledger and the selected public RPC are ready.
-
-    The RPC probe deliberately supplies NULL arguments. Each writer validates
-    its payload before any database write, so SQLSTATE 22023 proves that the
-    public PostgREST endpoint and its private implementation are reachable.
-    """
+    """Fail closed unless the ledger and all required RPCs are reachable."""
     rpc_contracts = {
-        "products": (
-            "pri_import_product_with_provenance",
-            {
-                "p_import_id": None, "p_supermarket_id": None,
-                "p_source_row_number": None, "p_name": None,
-                "p_sku": None, "p_barcode": None, "p_brand": None,
-                "p_category": None, "p_unit": None,
-            },
-        ),
-        "daily_sales": (
-            "pri_import_daily_sales_observation",
-            {
-                "p_import_id": None, "p_supermarket_id": None,
-                "p_product_id": None, "p_sale_date": None,
-                "p_quantity_sold": None, "p_total_amount": None,
-                "p_source_row_number": None,
-            },
-        ),
-        "inventory": (
-            "pri_import_inventory_snapshot",
-            {
-                "p_import_id": None, "p_supermarket_id": None,
-                "p_product_id": None, "p_stock_quantity": None,
-                "p_minimum_stock": None, "p_source_row_number": None,
-            },
-        ),
-        "prices": (
-            "pri_import_price_with_provenance",
-            {
-                "p_import_id": None, "p_supermarket_id": None,
-                "p_product_id": None, "p_price": None,
-                "p_source": None, "p_source_row_number": None,
-            },
-        ),
-        "individual_sales": (
-            "pri_import_sale_with_provenance",
-            {
-                "p_import_id": None, "p_supermarket_id": None,
-                "p_external_id": None, "p_sold_at": None,
-                "p_source": None, "p_items": None,
-            },
-        ),
+        "products": ("pri_import_product_with_provenance", {
+            "p_import_id": None, "p_supermarket_id": None,
+            "p_source_row_number": None, "p_name": None,
+            "p_sku": None, "p_barcode": None, "p_brand": None,
+            "p_category": None, "p_unit": None,
+        }),
+        "daily_sales": ("pri_import_daily_sales_observation", {
+            "p_import_id": None, "p_supermarket_id": None,
+            "p_product_id": None, "p_sale_date": None,
+            "p_quantity_sold": None, "p_total_amount": None,
+            "p_source_row_number": None,
+        }),
+        "inventory": ("pri_import_inventory_snapshot", {
+            "p_import_id": None, "p_supermarket_id": None,
+            "p_product_id": None, "p_stock_quantity": None,
+            "p_minimum_stock": None, "p_source_row_number": None,
+        }),
+        "prices": ("pri_import_price_with_provenance", {
+            "p_import_id": None, "p_supermarket_id": None,
+            "p_product_id": None, "p_price": None,
+            "p_source": None, "p_source_row_number": None,
+        }),
+        "individual_sales": ("pri_import_sale_with_provenance", {
+            "p_import_id": None, "p_supermarket_id": None,
+            "p_external_id": None, "p_sold_at": None,
+            "p_source": None, "p_items": None,
+        }),
     }
     contract = rpc_contracts.get(import_type)
     if contract is None:
         return False
 
     try:
-        (
-            supabase.table("csv_import_rows")
-            .select("id")
-            .limit(1)
-            .execute()
-        )
+        supabase.table("csv_import_rows").select("id").limit(1).execute()
         if import_type == "daily_sales":
-            (
-                supabase.table("daily_sales_import_observations")
-                .select("id")
-                .limit(1)
-                .execute()
-            )
-            (
-                supabase.table("csv_imports")
-                .select("coverage_start, coverage_end")
-                .limit(1)
-                .execute()
-            )
-
-        rpc_name, arguments = contract
-        supabase.rpc(rpc_name, arguments).execute()
-        if import_type == "inventory":
-            try:
-                supabase.rpc("pri_capture_csv_inventory_baseline", {
-                    "p_import_id": None,
-                    "p_supermarket_id": None,
-                    "p_product_ids": None,
-                }).execute()
-            except Exception as baseline_error:
-                if str(getattr(baseline_error, "code", "")) != "22023" and "22023" not in str(baseline_error):
-                    return False
-            else:
-                return False
-    except Exception as error:
-        # The private writer rejects NULL payloads before touching any table.
-        # Any other error (missing function/table, stale schema cache, denied
-        # schema usage, or transient API failure) means the import must stay off.
-        if str(getattr(error, "code", "")) == "22023" or "22023" in str(error):
-            return True
+            supabase.table("daily_sales_import_observations").select("id").limit(1).execute()
+            supabase.table("csv_imports").select("coverage_start, coverage_end").limit(1).execute()
+    except Exception:
         return False
 
-    # A successful NULL-payload call would violate the writer contract.
-    return False
+    def validates_null_call(name: str, arguments: dict) -> bool:
+        try:
+            supabase.rpc(name, arguments).execute()
+        except Exception as error:
+            return str(getattr(error, "code", "")) == "22023" or "22023" in str(error)
+        return False
 
+    rpc_name, arguments = contract
+    if not validates_null_call(rpc_name, arguments):
+        return False
+    if import_type == "inventory":
+        return validates_null_call("pri_capture_csv_inventory_baseline", {
+            "p_import_id": None,
+            "p_supermarket_id": None,
+            "p_product_ids": None,
+        })
+    return True
 
 def _supports_file_hash(supabase) -> bool:
     """Detect whether the csv_imports fingerprint migration is available."""
