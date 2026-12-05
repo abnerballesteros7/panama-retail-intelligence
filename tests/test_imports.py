@@ -1307,14 +1307,18 @@ class CsvRecoveryOrchestrationTests(unittest.TestCase):
         write_records.assert_not_called()
         self.assertEqual(supabase.rpc.call_args.args[0], "pri_claim_csv_import_recovery")
         args = supabase.rpc.call_args.args[1]
-        self.assertRegex(args["p_request_key"], r"^[a-f0-9]{64}$")
+        manifest = args["p_request_manifest"]
+        self.assertEqual(manifest["original_import_id"], 70)
+        self.assertEqual(manifest["branch_id"], 11)
+        self.assertEqual(manifest["expected_rows"], [2])
+        self.assertEqual(manifest["candidates"][0]["source_row_numbers"], [2])
 
-    def test_recovery_request_key_is_stable_for_identical_canonical_payload(self):
-        from src.imports import _recovery_request_key
+    def test_recovery_request_manifest_is_stable_for_identical_canonical_payload(self):
+        from src.imports import _recovery_request_manifest
 
         candidates = [{"source_row_numbers": [2], "payload": {"sku": "A-1"}}]
-        first = _recovery_request_key(70, 11, "products", [2], candidates, [])
-        second = _recovery_request_key(70, 11, "products", [2], candidates, [])
+        first = _recovery_request_manifest(70, 11, "products", [2], candidates, [])
+        second = _recovery_request_manifest(70, 11, "products", [2], candidates, [])
         self.assertEqual(first, second)
-        self.assertRegex(first, r"^[a-f0-9]{64}$")
-
+        self.assertEqual(first["expected_rows"], [2])
+        self.assertEqual(first["candidates"], candidates)
