@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(19);
+SELECT plan(21);
 
 INSERT INTO auth.users(id,email)
 VALUES ('98300000-0000-0000-0000-000000000001','inventory-recovery.owner@example.test');
@@ -151,7 +151,7 @@ SELECT is((
  WHERE a.original_import_id=983001
 ),'[9, 10]'::jsonb,'Solo productos sin escritura previa y con baseline intacto quedan para replay');
 
-UPDATE public.inventory SET stock_quantity=1
+UPDATE public.inventory SET minimum_stock=1
  WHERE supermarket_id=983001 AND product_id=983104;
 
 SELECT lives_ok($$SELECT public.pri_import_inventory_snapshot(
@@ -164,7 +164,17 @@ SELECT throws_ok($$SELECT public.pri_import_inventory_snapshot(
   (SELECT recovery_import_id FROM public.csv_import_recovery_attempts
     WHERE original_import_id=983001),
   983001,983104,6,0,10
-)$$,'55000',NULL,'Bloquea replay cuando hubo un movimiento posterior al baseline');
+)$$,'55000',NULL,'Bloquea replay cuando cambia minimum_stock después del baseline');
 
+RESET ROLE;
+SET ROLE service_role;
+
+SELECT throws_ok($TRUNCATE TABLE public.inventory$,'42501',NULL,
+ 'service_role no puede truncar inventory y saltarse el versionado por fila');
+SELECT throws_ok($TRUNCATE TABLE public.inventory_movements$,'42501',NULL,
+ 'service_role no puede truncar inventory_movements y borrar la evidencia');
+
+RESET ROLE;
+SET ROLE authenticated;
 SELECT * FROM finish();
 ROLLBACK;
