@@ -1456,6 +1456,11 @@ def recover_csv_import(
         if outside:
             raise ValueError("El archivo corregido contiene fechas fuera del período original.")
 
+    # Complete all local/database read-only preflight before creating a durable
+    # active attempt; a catalog lookup failure must not strand a claimed child.
+    product_by_sku = _load_products(supabase, branch_id)
+    candidates = _build_recovery_candidates(import_type, valid, product_by_sku)
+
     claim = _recovery_rpc_data(supabase.rpc("pri_claim_csv_import_recovery", {
         "p_original_import_id": original_import_id,
         "p_supermarket_id": branch_id,
@@ -1464,9 +1469,6 @@ def recover_csv_import(
     if claim.get("accepted") is not True or not isinstance(claim.get("recovery_import_id"), int):
         raise RuntimeError("PRI no pudo reclamar el intento de recuperación.")
     recovery_import_id = int(claim["recovery_import_id"])
-
-    product_by_sku = _load_products(supabase, branch_id)
-    candidates = _build_recovery_candidates(import_type, valid, product_by_sku)
     match = _recovery_rpc_data(supabase.rpc("pri_match_csv_import_recovery_rows", {
         "p_recovery_import_id": recovery_import_id,
         "p_supermarket_id": branch_id,
