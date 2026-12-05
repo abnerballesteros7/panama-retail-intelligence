@@ -236,8 +236,8 @@ jobs:
             pg_prove -U postgres -d pri_security_rebuild \
             /tests/50_csv_import_recovery_cross_tenant_guards.sql
 
-          docker exec pri-db-tests \\
-            pg_prove -U postgres -d pri_security_rebuild \\
+          docker exec pri-db-tests \
+            pg_prove -U postgres -d pri_security_rebuild \
             /tests/51_csv_import_recovery_unknown_finalization.sql
 
       - name: Remove database test container
