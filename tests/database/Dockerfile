@@ -69,8 +69,7 @@ COPY tests/database/48_csv_import_recovery_lineage.sql /tests/48_csv_import_reco
 COPY tests/database/49_csv_import_recovery_matching_finalization.sql /tests/49_csv_import_recovery_matching_finalization.sql
 COPY tests/database/50_csv_import_recovery_cross_tenant_guards.sql /tests/50_csv_import_recovery_cross_tenant_guards.sql
 COPY tests/database/51_csv_import_recovery_unknown_finalization.sql /tests/51_csv_import_recovery_unknown_finalization.sql
-COPY migrations/20261205032100_inventory_state_version_ledger.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzz-inventory-state-version-ledger.sql
 COPY tests/database/52_inventory_state_version_ledger.sql /tests/52_inventory_state_version_ledger.sql
-COPY migrations/20261205040000_safe_inventory_csv_recovery.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-safe-inventory-csv-recovery.sql
+COPY migrations/20261205024458_safe_inventory_csv_recovery.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-safe-inventory-csv-recovery.sql
 COPY tests/database/53_inventory_csv_recovery_baseline.sql /tests/53_inventory_csv_recovery_baseline.sql
 COPY tests/database/54_inventory_recovery_concurrency.sql /tests/54_inventory_recovery_concurrency.sql
