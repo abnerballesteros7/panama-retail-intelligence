@@ -40,7 +40,10 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','99800000-0000-0000-0000-000000000002',true);
 
 SELECT is(
-    public.pri_claim_csv_import_recovery(998002,998002,'recovery.csv','cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc')->>'status',
+    public.pri_claim_csv_import_recovery(998002,998002,'recovery.csv',jsonb_build_object('original_import_id',998002,'branch_id',998002,'import_type','products','expected_rows',jsonb_build_array(8,9),'candidates','[
+ {"source_row_numbers":[8],"payload":{"name":"Recovery match product","sku":null,"barcode":null,"brand":"Brand","category":"Food","unit":"unit"}},
+ {"source_row_numbers":[9],"payload":{"name":"New recovery product","sku":null,"barcode":null,"brand":"Brand","category":"Food","unit":"unit"}}
+]'::jsonb,'validation_errors','[]'::jsonb))->>'status',
     'claimed',
     'Se reclama un intento de recuperación'
 );
@@ -144,7 +147,10 @@ SELECT is(
 SELECT is(
     public.pri_claim_csv_import_recovery(
         998002,998002,'recovery-retry.csv',
-        'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc'
+        jsonb_build_object('original_import_id',998002,'branch_id',998002,'import_type','products','expected_rows',jsonb_build_array(8,9),'candidates','[
+ {"source_row_numbers":[8],"payload":{"name":"Recovery match product","sku":null,"barcode":null,"brand":"Brand","category":"Food","unit":"unit"}},
+ {"source_row_numbers":[9],"payload":{"name":"New recovery product","sku":null,"barcode":null,"brand":"Brand","category":"Food","unit":"unit"}}
+]'::jsonb,'validation_errors','[]'::jsonb)
     )->>'status',
     'partial',
     'Una respuesta perdida tras finalizar devuelve el resultado terminal durable'
