@@ -163,6 +163,34 @@ class ImportHeaderTests(unittest.TestCase):
             ["sku", "external_id"],
         )
 
+    def test_every_documented_spanish_alias_matches_the_csv_contract(self):
+        aliases = {
+            "name": ["Producto", "Nombre", "Nombre del producto", "Nombre del artículo"],
+            "sku": ["Código", "Código de producto", "Código artículo"],
+            "barcode": ["Código de barras"],
+            "brand": ["Marca"],
+            "category": ["Categoría"],
+            "unit": ["Unidad"],
+            "sale_date": ["Fecha", "Fecha de venta"],
+            "quantity_sold": ["Cantidad", "Unidades", "Unidades vendidas"],
+            "total_amount": ["Ventas", "Monto", "Importe total", "Total"],
+            "stock_quantity": ["Existencia", "Existencia actual", "Stock actual"],
+            "minimum_stock": ["Stock mínimo"],
+            "price": ["Precio"],
+            "source": ["Origen"],
+            "external_id": ["Ticket", "Factura", "Número de documento", "ID transacción"],
+            "sold_at": ["Fecha y hora", "Fecha hora venta"],
+            "quantity": ["Cantidad vendida"],
+            "unit_price": ["Precio unitario"],
+            "discount": ["Descuento"],
+        }
+        for canonical, source_headers in aliases.items():
+            with self.subTest(canonical=canonical):
+                self.assertEqual(
+                    normalize_headers(source_headers),
+                    [canonical] * len(source_headers),
+                )
+
 
 class ImportCsvTests(unittest.TestCase):
     def test_normalizes_headers_with_accents_unicode_and_irregular_spacing(self):
