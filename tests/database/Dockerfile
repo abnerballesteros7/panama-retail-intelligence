@@ -68,3 +68,4 @@ COPY tests/database/47_import_row_hmac_fingerprints.sql /tests/47_import_row_hma
 COPY tests/database/48_csv_import_recovery_lineage.sql /tests/48_csv_import_recovery_lineage.sql
 COPY tests/database/49_csv_import_recovery_matching_finalization.sql /tests/49_csv_import_recovery_matching_finalization.sql
 COPY tests/database/50_csv_import_recovery_cross_tenant_guards.sql /tests/50_csv_import_recovery_cross_tenant_guards.sql
+COPY tests/database/51_csv_import_recovery_unknown_finalization.sql /tests/51_csv_import_recovery_unknown_finalization.sql
