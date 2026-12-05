@@ -16,6 +16,8 @@ VALUES
  (984101,984001,'IC-1','Inventory Concurrency Product 1',true),
  (984102,984001,'IC-2','Inventory Concurrency Product 2',true);
 
+SELECT plan(13);
+
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','98400000-0000-0000-0000-000000000001',false);
 INSERT INTO public.csv_imports(
@@ -23,8 +25,6 @@ INSERT INTO public.csv_imports(
 ) VALUES (
  984001,984001,auth.uid(),'inventory-concurrency-original.csv','inventory','processing',1,1
 );
-
-SELECT plan(13);
 
 SELECT lives_ok($$SELECT public.pri_capture_csv_inventory_baseline(
   984001,984001,ARRAY[984101,984102]::bigint[]
@@ -74,7 +74,9 @@ SELECT is((
  WHERE a.original_import_id=984001
 ),'[9]'::jsonb,'El producto 2 queda pendiente para replay antes de la carrera');
 
-SELECT lives_ok($$SELECT dblink_connect(
+RESET ROLE;
+
+SELECT lives_ok($SELECT dblink_connect(
   'pri_inventory_concurrency',
   'dbname=' || current_database() || ' user=postgres'
 )$$,'Abre una segunda sesión PostgreSQL independiente');
