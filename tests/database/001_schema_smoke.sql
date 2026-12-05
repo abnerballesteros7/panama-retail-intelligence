@@ -10,8 +10,8 @@ SELECT is(
 
 SELECT is(
   (SELECT count(*)::int FROM pg_policies WHERE schemaname = 'public'),
-  75,
-  'PRI conserva las 75 politicas RLS'
+  76,
+  'PRI conserva las 76 politicas RLS'
 );
 
 SELECT is(
@@ -24,8 +24,8 @@ SELECT is(
   (SELECT count(*)::int FROM pg_constraint c
    JOIN pg_namespace n ON n.oid = c.connamespace
    WHERE n.nspname = 'public' AND c.contype <> 'n'),
-  190,
-  'PRI conserva las 190 restricciones distintas de NOT NULL'
+  194,
+  'PRI conserva las 194 restricciones distintas de NOT NULL'
 );
 
 SELECT is(
