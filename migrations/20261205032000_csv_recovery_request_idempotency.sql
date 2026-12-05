@@ -6,8 +6,17 @@ ALTER TABLE public.csv_import_recovery_attempts
 
 ALTER TABLE public.csv_import_recovery_attempts
     ADD CONSTRAINT csv_import_recovery_attempts_request_key_check
-    CHECK (request_key IS NULL OR request_key ~ '^[a-f0-9]{64}
+    CHECK (request_key IS NULL OR request_key ~ '^[a-f0-9]{64}$');
 
+ALTER TABLE public.csv_import_recovery_attempts
+    ADD CONSTRAINT csv_import_recovery_attempts_request_manifest_check
+    CHECK (
+        request_manifest IS NULL
+        OR (
+            jsonb_typeof(request_manifest) = 'object'
+            AND pg_catalog.octet_length(request_manifest::text) <= 10485760
+        )
+    );
 CREATE UNIQUE INDEX csv_import_recovery_attempts_request_key_unique
     ON public.csv_import_recovery_attempts (original_import_id, request_key)
     WHERE request_key IS NOT NULL;
