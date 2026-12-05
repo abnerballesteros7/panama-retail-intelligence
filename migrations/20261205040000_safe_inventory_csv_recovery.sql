@@ -613,9 +613,35 @@ BEGIN
              WHERE v.supermarket_id = p_supermarket_id
                AND v.product_id = v_product_id;
             v_current_version := COALESCE(v_current_version, 0);
+            SELECT * INTO v_baseline
+              FROM private.pri_csv_import_inventory_baselines b
+             WHERE b.import_id = p_recovery_import_id
+               AND b.supermarket_id = p_supermarket_id
+               AND b.product_id = v_product_id;
             IF v_inventory_id IS DISTINCT FROM v_child_row.target_record_id
-               OR v_current_version <> v_child_row.inventory_post_version THEN
+               OR v_current_version <> v_child_row.inventory_post_version
+               OR NOT FOUND
+               OR v_baseline.baseline_version <> v_child_row.inventory_baseline_version THEN
                 RAISE EXCEPTION 'Inventory changed after the recovery row was committed'
+                    USING ERRCODE = '55000';
+            END IF;
+            IF v_child_row.inventory_movement_id IS NULL THEN
+                IF v_current_stock IS DISTINCT FROM v_baseline.baseline_stock_quantity THEN
+                    RAISE EXCEPTION 'Delta-zero recovery movement evidence is inconsistent'
+                        USING ERRCODE = '55000';
+                END IF;
+            ELSIF NOT EXISTS (
+                SELECT 1
+                  FROM public.inventory_movements m
+                 WHERE m.id = v_child_row.inventory_movement_id
+                   AND m.supermarket_id = p_supermarket_id
+                   AND m.product_id = v_product_id
+                   AND m.movement_type = 'adjustment'
+                   AND m.quantity_delta = v_current_stock - v_baseline.baseline_stock_quantity
+                   AND m.reason = 'Ajuste de saldo mediante importación CSV'
+                   AND m.created_by = v_child_row.created_by
+            ) THEN
+                RAISE EXCEPTION 'Committed recovery movement evidence is missing or inconsistent'
                     USING ERRCODE = '55000';
             END IF;
             v_matched_rows := v_matched_rows || v_source_rows;
