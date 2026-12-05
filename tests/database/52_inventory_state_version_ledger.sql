@@ -141,7 +141,7 @@ SELECT throws_ok(
 );
 -- The provenance FK rejects TRUNCATE before table triggers can run.
 SELECT throws_ok(
-    $TRUNCATE TABLE public.inventory_movements$,
+    $$TRUNCATE TABLE public.inventory_movements$$,
     '42501',
     'permission denied for table inventory_movements',
     'service_role no tiene privilegio TRUNCATE sobre inventory_movements'
@@ -155,7 +155,7 @@ SELECT throws_ok(
     'El trigger también bloquea TRUNCATE inventory aunque lo ejecute el propietario'
 );
 SELECT throws_ok(
-    $TRUNCATE TABLE public.inventory_movements$,
+    $$TRUNCATE TABLE public.inventory_movements$$,
     '0A000',
     'cannot truncate a table referenced in a foreign key constraint',
     'La FK de procedencia impide TRUNCATE inventory_movements cuando existen filas vinculadas'
