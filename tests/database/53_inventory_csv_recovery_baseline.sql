@@ -32,13 +32,13 @@ INSERT INTO public.csv_imports(
  983001,983001,auth.uid(),'inventory-original.csv','inventory','processing',0,0
 );
 
-SELECT lives_ok($SELECT public.pri_capture_csv_inventory_baseline(
+SELECT lives_ok($q$SELECT public.pri_capture_csv_inventory_baseline(
   983001,983001,ARRAY[983101,983102,983103,983104]::bigint[]
-)$,'Captura baseline transaccional de todos los productos antes de escribir');
+)$q$,'Captura baseline transaccional de todos los productos antes de escribir');
 
-SELECT throws_ok($SELECT public.pri_capture_csv_inventory_baseline(
+SELECT throws_ok($q$SELECT public.pri_capture_csv_inventory_baseline(
   983001,983001,ARRAY[983201]::bigint[]
-)$,'23503',NULL,'Rechaza productos que pertenecen a otra sucursal');
+)$q$,'23503',NULL,'Rechaza productos que pertenecen a otra sucursal');
 
 SELECT lives_ok($$SELECT public.pri_import_inventory_snapshot(
   983001,983001,983101,10,0,2
@@ -80,9 +80,9 @@ SELECT is((
  public.pri_import_inventory_snapshot(983001,983001,983101,10,0,2)->>'duplicate'
 ),'true','Reintentar tras perder respuesta devuelve la escritura original');
 
-SELECT throws_ok($SELECT public.pri_import_inventory_snapshot(
+SELECT throws_ok($q$SELECT public.pri_import_inventory_snapshot(
   983001,983001,983101,11,0,2
-)$,'55000',NULL,'La misma clave de fila no acepta un payload distinto');
+)$q$,'55000',NULL,'La misma clave de fila no acepta un payload distinto');
 
 SELECT is((
  SELECT count(*) FROM public.inventory_movements
