@@ -1494,7 +1494,7 @@ def get_tools_engine_status() -> dict:
         "mode": "scope_metadata_and_read_only_business_data",
         "registered_tools": sorted(_TOOL_REGISTRY),
         "registered_tool_count": len(_TOOL_REGISTRY),
-        "database_read_tools": 5,
+        "database_read_tools": 6,
         "database_write_tools": 0,
         "arbitrary_sql_enabled": False,
         "model_tool_calling_enabled": True,
