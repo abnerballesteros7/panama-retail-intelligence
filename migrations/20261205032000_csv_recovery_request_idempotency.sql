@@ -13,7 +13,10 @@ ALTER TABLE public.csv_import_recovery_attempts
             request_key IS NOT NULL
             AND request_candidates_hash IS NOT NULL
             AND request_expected_rows_hash IS NOT NULL
-            AND request_key ~ '^[a-f0-9]{64}
+            AND request_key ~ '^[a-f0-9]{64}$'
+            AND request_candidates_hash ~ '^[a-f0-9]{64}$'
+            AND request_expected_rows_hash ~ '^[a-f0-9]{64}$'
+        )
     );
 
 CREATE UNIQUE INDEX csv_import_recovery_attempts_request_key_unique
