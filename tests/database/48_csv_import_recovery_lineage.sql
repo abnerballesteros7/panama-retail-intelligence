@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(11);
+SELECT plan(13);
 
 INSERT INTO auth.users(id,email)
 VALUES ('99800000-0000-0000-0000-000000000001','recovery-lineage.owner@example.test');
@@ -39,7 +39,7 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','99800000-0000-0000-0000-000000000001',true);
 
 SELECT is(
-    public.pri_claim_csv_import_recovery(998001,998001,'recovery.csv')->>'status',
+    public.pri_claim_csv_import_recovery(998001,998001,'recovery.csv','aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')->>'status',
     'claimed',
     'La reclamación crea un intento durable solo para importación parcial verificable'
 );
@@ -49,6 +49,23 @@ SELECT is(
      WHERE original_import_id=998001),
     'claimed',
     'El linaje conserva el estado claimed'
+);
+
+SELECT is(
+    public.pri_claim_csv_import_recovery(
+        998001,998001,'renamed-recovery.csv',
+        'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+    )->>'recovery_import_id',
+    (SELECT recovery_import_id::text FROM public.csv_import_recovery_attempts
+     WHERE original_import_id=998001),
+    'La misma clave devuelve el mismo intento aunque cambie el nombre del archivo'
+);
+
+SELECT is(
+    (SELECT count(*) FROM public.csv_import_recovery_attempts
+     WHERE original_import_id=998001),
+    1::bigint,
+    'Los reintentos idénticos no crean otro intento ni otra importación hija'
 );
 
 SELECT is(
@@ -92,7 +109,7 @@ SELECT is(
 );
 
 SELECT throws_ok(
-    $$SELECT public.pri_claim_csv_import_recovery(998001,998001,'second-recovery.csv')$$,
+    $SELECT public.pri_claim_csv_import_recovery(998001,998001,'second-recovery.csv','bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb')$,
     '55000', NULL,
     'Una segunda reclamación simultánea del mismo original se bloquea'
 );
