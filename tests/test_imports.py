@@ -138,6 +138,15 @@ class ImportHeaderTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             normalize_headers(["SKU", "codigo"])
 
+    def test_normalizes_common_vendor_neutral_spanish_export_headers(self):
+        self.assertEqual(
+            normalize_headers([
+                "Código artículo", "Unidades vendidas", "Importe total",
+                "Número documento", "Fecha hora venta",
+            ]),
+            ["sku", "quantity_sold", "total_amount", "external_id", "sold_at"],
+        )
+
 
 class ImportCsvTests(unittest.TestCase):
     def test_parses_semicolon_csv_and_bom(self):
