@@ -9,6 +9,7 @@ from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo
 from hashlib import sha256
 import re
+import unicodedata
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from io import BytesIO
 from typing import Any
@@ -111,10 +112,10 @@ def normalize_headers(columns: list[Any]) -> list[str]:
     """Normalize Spanish/common CSV headers to the canonical PRI names."""
     normalized = []
     for column in columns:
-        value = str(column).strip().lower()
-        value = value.replace(" ", "_").replace("-", "_")
-        value = value.replace("á", "a").replace("é", "e")
-        value = value.replace("í", "i").replace("ó", "o").replace("ú", "u")
+        value = unicodedata.normalize("NFKD", str(column).strip().casefold())
+        value = "".join(char for char in value if not unicodedata.combining(char))
+        value = re.sub(r"[\\s-]+", "_", value)
+        value = re.sub(r"_+", "_", value).strip("_")
         normalized.append(HEADER_ALIASES.get(value, value))
     if len(normalized) != len(set(normalized)):
         raise ValueError("El archivo contiene columnas duplicadas después de normalizar encabezados.")
