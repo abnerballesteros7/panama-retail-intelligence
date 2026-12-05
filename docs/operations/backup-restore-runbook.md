@@ -56,19 +56,19 @@ Crear una carpeta local protegida y ejecutar los tres dumps recomendados por Sup
 mkdir -p backups/pri
 supabase db dump --remote="$PRI_DATABASE_URL" -f backups/pri/roles.sql --role-only
 supabase db dump --remote="$PRI_DATABASE_URL" -f backups/pri/schema.sql
-supabase db dump --remote="$PRI_DATABASE_URL" -f backups/pri/data.sql --use-copy --data-only
+supabase db dump --remote="$PRI_DATABASE_URL" -f backups/pri/data.sql --use-copy --data-only -x "storage.buckets_vectors" -x "storage.vector_indexes"
 ```
 
-En PowerShell, sustituir las continuaciones Bash por una sola línea por comando y usar `$env:PRI_DATABASE_URL`:
+En PowerShell, sustituir las continuaciones Bash por una sola línea por comando y usar `$env:PRI_DATABASE_URL`. Las exclusiones `storage.buckets_vectors` y `storage.vector_indexes` siguen la guía vigente de Supabase para el dump de datos:
 
 ```powershell
 New-Item -ItemType Directory -Force backups/pri | Out-Null
 supabase db dump --remote="$env:PRI_DATABASE_URL" -f backups/pri/roles.sql --role-only
 supabase db dump --remote="$env:PRI_DATABASE_URL" -f backups/pri/schema.sql
-supabase db dump --remote="$env:PRI_DATABASE_URL" -f backups/pri/data.sql --use-copy --data-only
+supabase db dump --remote="$env:PRI_DATABASE_URL" -f backups/pri/data.sql --use-copy --data-only -x "storage.buckets_vectors" -x "storage.vector_indexes"
 ```
 
-La CLI excluye esquemas administrados por Supabase, como Auth y Storage, y esquemas de extensiones. El dump de esquema por defecto no incluye datos ni roles personalizados; por eso se generan archivos separados. Confirmar el alcance de la versión instalada de CLI antes de depender de estos archivos.
+La CLI excluye esquemas administrados por Supabase, como Auth y Storage, y esquemas de extensiones. Las exclusiones explícitas de las dos tablas vectoriales en el dump de datos siguen el procedimiento oficial vigente. El dump de esquema por defecto no incluye datos ni roles personalizados; por eso se generan archivos separados. Confirmar el alcance de la versión instalada de CLI antes de depender de estos archivos. En Supabase Free no hay backups automáticos diarios: la exportación manual externa es responsabilidad del operador.
 
 ## 4. Verificación y custodia
 
@@ -102,7 +102,7 @@ No ejecutar esta sección contra el proyecto productivo.
 1. Obtener autorización para crear o utilizar un proyecto Supabase de ensayo.
 2. Crear el proyecto de destino y anotar su referencia.
 3. Comparar la versión de PostgreSQL y habilitar previamente las extensiones requeridas.
-4. Revisar los SQL exportados y las instrucciones de privilegios predeterminados de Supabase para el proyecto de destino. No aplicar revocaciones o grants a ciegas.
+4. Revisar los SQL exportados y las instrucciones de privilegios predeterminados de Supabase para el proyecto de destino. La base destino puede conceder privilegios predeterminados más amplios que los del dump; revisar y, cuando corresponda, revocar privilegios predeterminados de tablas, funciones y secuencias para `anon` y `authenticated` antes de restaurar. No aplicar revocaciones o grants a ciegas: comparar primero con las políticas y grants esperados de PRI.
 5. Restaurar roles, esquema y datos en el destino aislado siguiendo el procedimiento vigente de Supabase CLI/psql para la versión instalada.
 6. Revisar errores y detenerse ante cualquier error de roles, propietarios, extensiones, funciones o permisos.
 7. Verificar tablas, conteos, restricciones, índices, funciones, triggers, RLS, políticas y grants.
