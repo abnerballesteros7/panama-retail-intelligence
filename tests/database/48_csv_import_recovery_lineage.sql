@@ -40,15 +40,15 @@ SELECT set_config('request.jwt.claim.sub','99800000-0000-0000-0000-000000000001'
 
 SELECT is(
     public.pri_claim_csv_import_recovery(998001,998001,'recovery.csv','{"original_import_id":998001,"branch_id":998001,"import_type":"products","expected_rows":[2,3],"candidates":[],"validation_errors":[]}'::jsonb)->>'status',
-    'claimed',
+    'processing',
     'La reclamación crea un intento durable solo para importación parcial verificable'
 );
 
 SELECT is(
     (SELECT status FROM public.csv_import_recovery_attempts
      WHERE original_import_id=998001),
-    'claimed',
-    'El linaje conserva el estado claimed'
+    'processing',
+    'El intento queda reservado antes de iniciar el procesamiento'
 );
 
 SELECT is(
