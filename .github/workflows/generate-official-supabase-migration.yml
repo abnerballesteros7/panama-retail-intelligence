@@ -37,11 +37,16 @@ jobs:
           generated="$(find "$temp_dir/supabase/migrations" -maxdepth 1 -type f -name '*_safe_inventory_csv_recovery.sql' -print -quit)"
           test -n "$generated"
           official_name="$(basename "$generated")"
-          source_file="migrations/20261205040000_safe_inventory_csv_recovery.sql"
-          test -f "$source_file"
+          latest_existing="$(find migrations -maxdepth 1 -type f -name '*.sql' -printf '%f\\n' | sort | tail -n 1)"
+          if [[ -n "$latest_existing" && ! "$official_name" > "$latest_existing" ]]; then
+            echo "Supabase CLI timestamp $official_name is not newer than $latest_existing; refusing to create an out-of-order migration."
+            exit 1
+          fi
+          source_file="$(find migrations -maxdepth 1 -type f -name '*_safe_inventory_csv_recovery.sql' -print -quit)"
+          test -n "$source_file"
           cp "$source_file" "migrations/$official_name"
           rm "$source_file"
-          echo "Generated official migration: $official_name"
+          echo "Generated official migration: $official_name (after $latest_existing)"
 
       - name: Commit official migration filename
         shell: bash
