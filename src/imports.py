@@ -8,10 +8,11 @@ from __future__ import annotations
 from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo
 from hashlib import sha256
+import csv
 import re
 import unicodedata
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
-from io import BytesIO
+from io import BytesIO, StringIO
 from typing import Any
 
 import pandas as pd
@@ -130,32 +131,44 @@ def normalize_headers(columns: list[Any]) -> list[str]:
 
 
 def parse_csv_bytes(content: bytes) -> pd.DataFrame:
-    """Parse a bounded CSV payload, accepting UTF-8 BOM and common delimiters."""
+    """Parse a bounded CSV payload and reject duplicate source headers before pandas mangles them."""
     if not isinstance(content, bytes) or not content:
         raise ValueError("El archivo está vacío.")
     if len(content) > MAX_FILE_BYTES:
         raise ValueError("El archivo supera el límite de 10 MB.")
+
     try:
+        text = content.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        try:
+            text = content.decode("latin-1")
+        except Exception as error:
+            raise ValueError("No se pudo interpretar el archivo CSV.") from error
+
+    try:
+        # Inspect the original header first. pandas renames exact duplicate CSV
+        # headers (for example, sku,sku -> sku,sku.1), which would otherwise hide
+        # a source ambiguity from normalize_headers().
+        try:
+            dialect = csv.Sniffer().sniff(text[:8192], delimiters=",;\\t")
+        except csv.Error:
+            dialect = csv.excel
+        raw_headers = next(csv.reader(StringIO(text), dialect))
+        normalize_headers(raw_headers)
+
         frame = pd.read_csv(
-            BytesIO(content),
-            sep=None,
+            StringIO(text),
+            sep=dialect.delimiter,
             engine="python",
-            encoding="utf-8-sig",
+            quotechar=dialect.quotechar,
+            escapechar=dialect.escapechar,
+            doublequote=dialect.doublequote,
+            skipinitialspace=dialect.skipinitialspace,
             dtype=str,
             keep_default_na=False,
         )
-    except UnicodeDecodeError:
-        try:
-            frame = pd.read_csv(
-                BytesIO(content),
-                sep=None,
-                engine="python",
-                encoding="latin-1",
-                dtype=str,
-                keep_default_na=False,
-            )
-        except Exception as error:
-            raise ValueError("No se pudo interpretar el archivo CSV.") from error
+    except ValueError:
+        raise
     except Exception as error:
         raise ValueError("No se pudo interpretar el archivo CSV.") from error
 
