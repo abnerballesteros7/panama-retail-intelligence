@@ -302,6 +302,12 @@ def _mostrar_recuperacion_password(captcha_token=None):
                 st.warning("Introduce un correo electrónico válido.")
                 return
 
+            if not captcha_token:
+                st.warning(
+                    "Completa la verificación de seguridad antes de solicitar el código."
+                )
+                return
+
             try:
                 supabase = get_supabase_client()
                 _request_password_recovery(
