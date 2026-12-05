@@ -1,5 +1,12 @@
 CREATE EXTENSION IF NOT EXISTS dblink;
 
+-- The test runs as authenticated after setup. Keep these grants confined to
+-- the disposable CI database so the concurrency harness can use dblink.
+GRANT EXECUTE ON FUNCTION dblink_send_query(text, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION dblink_is_busy(text) TO authenticated;
+GRANT EXECUTE ON FUNCTION dblink_get_result(text, boolean) TO authenticated;
+GRANT EXECUTE ON FUNCTION dblink_disconnect(text) TO authenticated;
+
 INSERT INTO auth.users(id,email)
 VALUES ('98400000-0000-0000-0000-000000000001','inventory-concurrency.owner@example.test');
 INSERT INTO public.organizations(id,name,slug,is_active,subscription_plan)
