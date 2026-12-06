@@ -178,3 +178,72 @@ END;
 $function$;
 REVOKE ALL ON FUNCTION public.reopen_super_admin_nomination_if_no_auth_user(bigint) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.reopen_super_admin_nomination_if_no_auth_user(bigint) TO service_role;
+
+
+CREATE OR REPLACE FUNCTION public.finalize_super_admin_nomination(
+  p_nomination_id bigint,
+  p_candidate_id uuid,
+  p_reviewed_by uuid,
+  p_create_profile boolean,
+  p_full_name text
+)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+AS $function$
+DECLARE
+  v_status text;
+BEGIN
+  IF COALESCE((SELECT auth.jwt() ->> 'role'), '') <> 'service_role' THEN
+    RAISE EXCEPTION 'Only the privileged review workflow may finalize nominations.' USING ERRCODE='42501';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.profiles p
+    WHERE p.id = p_reviewed_by AND p.role = 'super_admin' AND p.is_active IS TRUE
+  ) THEN
+    RAISE EXCEPTION 'An active Super Admin reviewer is required.' USING ERRCODE='42501';
+  END IF;
+  SELECT status INTO v_status
+  FROM public.super_admin_nominations
+  WHERE id = p_nomination_id
+  FOR UPDATE;
+  IF v_status IS DISTINCT FROM 'processing' THEN
+    RAISE EXCEPTION 'The nomination is not in processing state.';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM auth.users u WHERE u.id = p_candidate_id) THEN
+    RAISE EXCEPTION 'The candidate Auth account does not exist.';
+  END IF;
+
+  IF p_create_profile IS TRUE THEN
+    IF EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = p_candidate_id) THEN
+      RAISE EXCEPTION 'The candidate already has a PRI profile; manual review is required.';
+    END IF;
+    INSERT INTO public.profiles (id, full_name, role, is_active)
+    VALUES (p_candidate_id, btrim(p_full_name), 'super_admin', TRUE);
+  ELSE
+    UPDATE public.profiles
+       SET role = 'super_admin'
+     WHERE id = p_candidate_id
+       AND is_active IS TRUE
+       AND role <> 'super_admin';
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'The existing PRI profile is inactive, missing, or already Super Admin.';
+    END IF;
+  END IF;
+
+  UPDATE public.super_admin_nominations
+     SET status = 'approved',
+         reviewed_by = p_reviewed_by,
+         reviewed_at = now(),
+         processed_auth_user_id = p_candidate_id,
+         review_note = CASE
+           WHEN p_create_profile THEN 'Nombramiento aprobado. Invitación enviada.'
+           ELSE 'Nombramiento aprobado para una cuenta PRI existente.'
+         END
+   WHERE id = p_nomination_id AND status = 'processing';
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'The nomination could not be finalized.';
+  END IF;
+  RETURN TRUE;
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.finalize_super_admin_nomination(bigint,uuid,uuid,boolean,text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.finalize_super_admin_nomination(bigint,uuid,uuid,boolean,text) TO service_role;
