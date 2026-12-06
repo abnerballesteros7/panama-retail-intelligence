@@ -197,6 +197,15 @@ class ImportCsvTests(unittest.TestCase):
             ["sku", "quantity_sold", "total_amount"],
         )
 
+    def test_parses_tab_delimited_catalog_csv(self):
+        frame = parse_csv_bytes(
+            "Código\tNombre del producto\tCategoría\nA-1\tArroz\tAbarrotes\n".encode("utf-8")
+        )
+        self.assertEqual(list(frame.columns), ["sku", "name", "category"])
+        self.assertEqual(frame.iloc[0].to_dict(), {
+            "sku": "A-1", "name": "Arroz", "category": "Abarrotes",
+        })
+
     def test_parses_semicolon_csv_and_bom(self):
         frame = parse_csv_bytes(
             "\ufeffCódigo;Fecha;Cantidad;Total\nA-1;2026-11-30;2;5.00\n".encode("utf-8")
