@@ -8,6 +8,7 @@ on:
       - "tests/test_pri_neural_engine_*.py"
       - "tools/pri_neural_engine/**"
       - "requirements-neural.txt"
+      - "docs/pri-neural-engine-demand-training-v0.2.md"
       - ".github/workflows/pri-neural-engine-tests.yml"
   workflow_dispatch:
 
