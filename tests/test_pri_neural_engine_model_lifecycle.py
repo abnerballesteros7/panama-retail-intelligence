@@ -50,24 +50,25 @@ class PriNeuralEngineModelLifecycleTests(unittest.TestCase):
         self.assertFalse(record["decision"]["promotion_eligible"])
         self.assertTrue(any("simulados" in reason for reason in record["decision"]["reasons"]))
 
-    def test_verified_real_data_can_only_wait_for_human_approval(self):
+    def test_local_registry_rejects_self_declared_authorization(self):
         experiment = fake_experiment()
         experiment["experiment"]["customer_data_authorization_verified"] = True
-        record = build_candidate_record(
-            experiment, data_classification="verified_authorized_real"
-        )
-        self.assertEqual(record["decision"]["status"], "awaiting_human_approval")
-        self.assertTrue(record["decision"]["promotion_eligible"])
-        self.assertFalse(record["decision"]["activation_approved"])
-        self.assertFalse(record["decision"]["activation_performed"])
+        with self.assertRaisesRegex(ValueError, "flujo backend confiable"):
+            build_candidate_record(
+                experiment, data_classification="verified_authorized_real"
+            )
 
     def test_baseline_failure_blocks_candidate(self):
         experiment = fake_experiment()
         experiment["evaluation"]["validation"]["neural_mlp"]["mae"] = 4.0
-        record = build_candidate_record(
-            experiment, data_classification="verified_authorized_real"
-        )
+        record = build_candidate_record(experiment)
         self.assertFalse(record["decision"]["promotion_eligible"])
+
+    def test_non_finite_metrics_are_rejected(self):
+        experiment = fake_experiment()
+        experiment["evaluation"]["validation"]["neural_mlp"]["mae"] = float("nan")
+        with self.assertRaisesRegex(ValueError, "finitas"):
+            build_candidate_record(experiment)
 
     def test_local_registry_is_append_only_and_idempotent_by_candidate_id(self):
         record = build_candidate_record(fake_experiment())
