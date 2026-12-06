@@ -5,9 +5,14 @@ import argparse
 import csv
 import json
 from pathlib import Path
+import sys
 from typing import Any
 
-from src.pri_neural_engine.demand_training import run_demand_model_experiment
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from src.pri_neural_engine.demand_training import run_demand_model_experiment  # noqa: E402
 
 
 MAX_INPUT_BYTES = 2 * 1024 * 1024
