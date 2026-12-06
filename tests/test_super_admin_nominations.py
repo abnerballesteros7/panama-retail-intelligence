@@ -65,7 +65,7 @@ class SuperAdminNominationHelperTests(unittest.TestCase):
     @patch("src.super_admin_nominations._reviewer_id", return_value="reviewer-1")
     def test_new_candidate_is_invited_then_finalized_atomically(self, _reviewer):
         admin = MagicMock()
-        admin.rpc.side_effect = [SimpleNamespace(data=True), SimpleNamespace(data=True)]
+        admin.rpc.side_effect = [_rpc_result(True), _rpc_result(True)]
         admin.auth.admin.invite_user_by_email.return_value = SimpleNamespace(user=SimpleNamespace(id="candidate-new"))
 
         result = _approve_super_admin_nomination(
@@ -76,7 +76,7 @@ class SuperAdminNominationHelperTests(unittest.TestCase):
 
         self.assertEqual(result, "candidate-new")
         admin.auth.admin.invite_user_by_email.assert_called_once()
-        self.assertTrue(admin.rpc.call_args_list[1].args[1]["p_create_profile"])
+        self.assertTrue(admin.rpc.call_args_list[1][0][1]["p_create_profile"])
 
     @patch("src.super_admin_nominations._reviewer_id", return_value="reviewer-1")
     def test_failed_atomic_claim_does_not_invite_candidate(self, _reviewer):
