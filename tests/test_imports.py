@@ -96,6 +96,45 @@ class ImportStatusTests(unittest.TestCase):
         self.assertEqual(_import_status(0, 0), "completed")
 
 
+class ProductBarcodeUniquenessTests(unittest.TestCase):
+    def test_product_rows_reject_duplicate_barcodes_case_and_whitespace_insensitive(self):
+        valid = [
+            {"row_number": 2, "values": {"name": "A", "sku": "A-1", "barcode": " 0123 456 "}},
+            {"row_number": 3, "values": {"name": "B", "sku": "B-1", "barcode": "0123456"}},
+            {"row_number": 4, "values": {"name": "C", "sku": "C-1", "barcode": None}},
+        ]
+        unique, errors = _deduplicate_valid_rows("products", valid)
+        self.assertEqual([row["row_number"] for row in unique], [2, 4])
+        self.assertEqual(errors[0]["row"], 3)
+        self.assertIn("Código de barras duplicado", errors[0]["error"])
+
+    def test_empty_barcodes_remain_allowed_for_multiple_products(self):
+        valid = [
+            {"row_number": 2, "values": {"name": "A", "sku": "A-1", "barcode": None}},
+            {"row_number": 3, "values": {"name": "B", "sku": "B-1", "barcode": ""},
+        ]
+        unique, errors = _deduplicate_valid_rows("products", valid)
+        self.assertEqual(len(unique), 2)
+        self.assertEqual(errors, [])
+
+    def test_load_product_barcodes_is_branch_scoped_and_normalized(self):
+        supabase = Mock()
+        (
+            supabase.table.return_value.select.return_value.eq.return_value
+            .order.return_value.range.return_value.execute
+        ).return_value = SimpleNamespace(data=[
+            {"id": 1, "barcode": " 0123 456 "},
+            {"id": 2, "barcode": None},
+            {"id": 3, "barcode": "ABC-9"},
+        ])
+        self.assertEqual(_load_product_barcodes(supabase, 11), {"0123456", "abc-9"})
+        supabase.table.assert_called_once_with("products")
+        supabase.table.return_value.select.assert_called_once_with("id, barcode")
+        supabase.table.return_value.select.return_value.eq.assert_called_once_with(
+            "supermarket_id", 11
+        )
+
+
 class ProductSkuResolutionTests(unittest.TestCase):
     def test_load_products_rejects_case_insensitive_sku_collisions(self):
         supabase = Mock()
