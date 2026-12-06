@@ -77,3 +77,6 @@ COPY migrations/20261205195624_csv_recovery_request_idempotency.sql /docker-entr
 COPY migrations/20261206100000_enforce_branch_product_barcode_uniqueness.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-enforce-branch-product-barcode-uniqueness.sql
 COPY tests/database/55_csv_recovery_request_idempotency.sql /tests/55_csv_recovery_request_idempotency.sql
 COPY tests/database/56_branch_product_barcode_uniqueness.sql /tests/56_branch_product_barcode_uniqueness.sql
+
+COPY migrations/20261207010000_owner_super_admin_nominations.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-owner-super-admin-nominations.sql
+COPY tests/database/57_super_admin_nominations.sql /tests/57_super_admin_nominations.sql
