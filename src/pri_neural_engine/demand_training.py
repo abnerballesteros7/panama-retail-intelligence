@@ -1,0 +1,265 @@
+"""Offline supervised demand-model training for PRI Neural Engine.
+
+The trainer accepts one already-authorized product/branch daily series. It
+never reads files, queries services, persists artifacts, or authenticates a
+caller. The caller must establish data authorization and provenance.
+"""
+from __future__ import annotations
+
+from datetime import date, timedelta
+from hashlib import sha256
+import base64
+import io
+import json
+import math
+from typing import Any
+
+from .torch_experiments import _torch_modules
+
+
+MINIMUM_TRAINING_DAYS = 84
+MAXIMUM_TRAINING_DAYS = 366
+LAG_WINDOW_DAYS = 7
+MODEL_VERSION = "pri_demand_mlp_v1"
+
+
+def _canonical_fingerprint(payload: Any) -> str:
+    encoded = json.dumps(
+        payload, ensure_ascii=True, sort_keys=True,
+        separators=(",", ":"), allow_nan=False,
+    ).encode("utf-8")
+    return sha256(encoded).hexdigest()
+
+
+def _normalize_rows(rows: Any) -> tuple[int, int, list[tuple[date, float]]]:
+    if not isinstance(rows, list) or not MINIMUM_TRAINING_DAYS <= len(rows) <= MAXIMUM_TRAINING_DAYS:
+        raise ValueError(
+            f"Se requieren entre {MINIMUM_TRAINING_DAYS} y "
+            f"{MAXIMUM_TRAINING_DAYS} observaciones diarias."
+        )
+    normalized = []
+    branches, products, seen = set(), set(), set()
+    for index, row in enumerate(rows):
+        if not isinstance(row, dict):
+            raise ValueError(f"La fila {index + 1} no es válida.")
+        branch, product = row.get("branch_id"), row.get("product_id")
+        if isinstance(branch, bool) or not isinstance(branch, int) or branch <= 0:
+            raise ValueError("branch_id debe ser un entero positivo.")
+        if isinstance(product, bool) or not isinstance(product, int) or product <= 0:
+            raise ValueError("product_id debe ser un entero positivo.")
+        raw_day = row.get("sale_date")
+        try:
+            day = date.fromisoformat(raw_day)
+        except (TypeError, ValueError):
+            raise ValueError("sale_date debe usar YYYY-MM-DD.") from None
+        if day.isoformat() != raw_day:
+            raise ValueError("sale_date debe usar YYYY-MM-DD.")
+        raw_units = row.get("units_sold")
+        if isinstance(raw_units, bool):
+            raise ValueError("units_sold debe ser finito y no negativo.")
+        try:
+            units = float(raw_units)
+        except (TypeError, ValueError, OverflowError):
+            raise ValueError("units_sold debe ser finito y no negativo.") from None
+        if not math.isfinite(units) or units < 0:
+            raise ValueError("units_sold debe ser finito y no negativo.")
+        if day in seen:
+            raise ValueError("La serie contiene fechas duplicadas.")
+        seen.add(day)
+        branches.add(branch)
+        products.add(product)
+        normalized.append((day, units))
+    if len(branches) != 1 or len(products) != 1:
+        raise ValueError("La serie debe pertenecer a una sola sucursal y producto.")
+    normalized.sort(key=lambda item: item[0])
+    if any(
+        current[0] - previous[0] != timedelta(days=1)
+        for previous, current in zip(normalized, normalized[1:])
+    ):
+        raise ValueError("La serie tiene fechas faltantes; no se asumirán como cero.")
+    return next(iter(branches)), next(iter(products)), normalized
+
+
+def _metrics(actual: list[float], predicted: list[float]) -> dict[str, float | None]:
+    errors = [observed - estimate for observed, estimate in zip(actual, predicted)]
+    mae = sum(abs(error) for error in errors) / len(errors)
+    rmse = math.sqrt(sum(error * error for error in errors) / len(errors))
+    total = sum(actual)
+    return {
+        "mae": round(mae, 6),
+        "rmse": round(rmse, 6),
+        "wape": round(sum(abs(error) for error in errors) / total, 6) if total else None,
+        "bias_units_per_day": round(sum(errors) / len(errors), 6),
+    }
+
+
+def run_demand_model_experiment(
+    rows: list[dict[str, Any]],
+    *,
+    horizon_days: int = 7,
+    epochs: int = 250,
+    seed: int = 42,
+) -> dict[str, Any]:
+    """Train an MLP on a chronological prefix and compare it with weekly naive.
+
+    The holdout is never used for gradient updates. Holdout evaluation is
+    rolling one-step-ahead (using only observations available before each
+    target day); future forecasts are recursive. This is an offline candidate
+    experiment, not an autonomous production retraining or deployment system.
+    """
+    if isinstance(horizon_days, bool) or not isinstance(horizon_days, int) or horizon_days not in (7, 14):
+        raise ValueError("horizon_days debe ser 7 o 14.")
+    if isinstance(epochs, bool) or not isinstance(epochs, int) or not 20 <= epochs <= 1000:
+        raise ValueError("epochs debe estar entre 20 y 1000.")
+    if isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
+        raise ValueError("seed debe ser un entero no negativo.")
+
+    branch_id, product_id, normalized = _normalize_rows(rows)
+    values = [units for _, units in normalized]
+    split = int(len(values) * 0.8)
+    train_x = [values[i-LAG_WINDOW_DAYS:i] for i in range(LAG_WINDOW_DAYS, split)]
+    train_y = [values[i] for i in range(LAG_WINDOW_DAYS, split)]
+    holdout_x = [values[i-LAG_WINDOW_DAYS:i] for i in range(split, len(values))]
+    holdout_y = values[split:]
+    if len(train_x) < 20 or len(holdout_y) < horizon_days:
+        raise ValueError("La separación temporal no deja suficientes filas de entrenamiento y evaluación.")
+
+    torch, nn = _torch_modules()
+    torch.manual_seed(seed)
+    torch.set_num_threads(1)
+    try:
+        torch.use_deterministic_algorithms(True)
+    except Exception:
+        pass
+
+    mean = sum(train_y) / len(train_y)
+    variance = sum((value - mean) ** 2 for value in train_y) / len(train_y)
+    scale = max(math.sqrt(variance), 1.0)
+    x_tensor = torch.tensor(
+        [[(value - mean) / scale for value in window] for window in train_x],
+        dtype=torch.float32,
+    )
+    y_tensor = torch.tensor(
+        [[(value - mean) / scale] for value in train_y], dtype=torch.float32
+    )
+    holdout_tensor = torch.tensor(
+        [[(value - mean) / scale for value in window] for window in holdout_x],
+        dtype=torch.float32,
+    )
+
+    class DemandMLP(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.layers = nn.Sequential(
+                nn.Linear(LAG_WINDOW_DAYS, 16), nn.ReLU(),
+                nn.Linear(16, 8), nn.ReLU(), nn.Linear(8, 1),
+            )
+
+        def forward(self, tensor):
+            return self.layers(tensor)
+
+    model = DemandMLP()
+    optimizer = torch.optim.Adam(model.parameters(), lr=0.01)
+    loss_fn = nn.MSELoss()
+    model.train()
+    for _ in range(epochs):
+        optimizer.zero_grad()
+        loss = loss_fn(model(x_tensor), y_tensor)
+        loss.backward()
+        optimizer.step()
+
+    model.eval()
+    with torch.no_grad():
+        normalized_predictions = model(holdout_tensor).reshape(-1).tolist()
+    mlp_holdout = [max(0.0, float(value) * scale + mean) for value in normalized_predictions]
+    seasonal_holdout = [values[index - LAG_WINDOW_DAYS] for index in range(split, len(values))]
+    mlp_metrics = _metrics(holdout_y, mlp_holdout)
+    seasonal_metrics = _metrics(holdout_y, seasonal_holdout)
+    selected_model = (
+        MODEL_VERSION
+        if mlp_metrics["mae"] < seasonal_metrics["mae"]
+        else "seasonal_naive_7"
+    )
+
+    future_values = list(values)
+    mlp_forecast = []
+    with torch.no_grad():
+        for _ in range(horizon_days):
+            features = torch.tensor(
+                [[(value - mean) / scale for value in future_values[-LAG_WINDOW_DAYS:]]],
+                dtype=torch.float32,
+            )
+            next_value = max(0.0, float(model(features).item()) * scale + mean)
+            mlp_forecast.append(round(next_value, 3))
+            future_values.append(next_value)
+    seasonal_forecast = [
+        round(values[-LAG_WINDOW_DAYS + (index % LAG_WINDOW_DAYS)], 3)
+        for index in range(horizon_days)
+    ]
+    selected_forecast = mlp_forecast if selected_model == MODEL_VERSION else seasonal_forecast
+
+    buffer = io.BytesIO()
+    torch.save(model.state_dict(), buffer)
+    artifact_bytes = buffer.getvalue()
+    dataset_fingerprint = _canonical_fingerprint({
+        "schema": "pri_neural_engine_daily_series_v1",
+        "branch_id": branch_id,
+        "product_id": product_id,
+        "records": [
+            {"sale_date": day.isoformat(), "units_sold": units}
+            for day, units in normalized
+        ],
+    })
+    return {
+        "experiment": {
+            "engine_id": "pri_neural_engine_demand_training",
+            "engine_version": "0.2.0",
+            "model_version": MODEL_VERSION,
+            "framework": f"pytorch-{torch.__version__}",
+            "device": "cpu",
+            "seed": seed,
+            "epochs": epochs,
+            "training_mode": "offline",
+            "data_classification": "caller_supplied_unverified",
+            "customer_data_authorization_verified": False,
+            "database_writes": False,
+            "network_calls": False,
+        },
+        "scope": {"branch_id": branch_id, "product_id": product_id},
+        "dataset": {
+            "rows": len(normalized),
+            "train_rows": len(train_x),
+            "holdout_rows": len(holdout_y),
+            "start_date": normalized[0][0].isoformat(),
+            "end_date": normalized[-1][0].isoformat(),
+            "split_date": normalized[split][0].isoformat(),
+            "fingerprint": {"algorithm": "sha256", "value": dataset_fingerprint},
+        },
+        "evaluation": {
+            "method": "chronological_80_20_rolling_one_step_holdout",
+            "neural_mlp": mlp_metrics,
+            "seasonal_naive_7": seasonal_metrics,
+            "selected_model": selected_model,
+            "mlp_improved_over_baseline": selected_model == MODEL_VERSION,
+        },
+        "forecast": {
+            "horizon_days": horizon_days,
+            "selected_model": selected_model,
+            "units": selected_forecast,
+            "candidate_mlp_units": mlp_forecast,
+            "baseline_units": seasonal_forecast,
+        },
+        "model_artifact": {
+            "format": "pytorch_state_dict_base64",
+            "architecture": "MLP(7-16-8-1)",
+            "sha256": sha256(artifact_bytes).hexdigest(),
+            "content_base64": base64.b64encode(artifact_bytes).decode("ascii"),
+        },
+        "limitations": [
+            "El llamador debe verificar autorización, tenant y procedencia antes de entregar datos.",
+            "El conjunto de holdout se usa solo para evaluación, no para actualizar pesos.",
+            "El artefacto es un candidato offline; no se guarda ni despliega automáticamente.",
+            "El resultado no certifica precisión comercial ni reemplaza baselines.",
+            "No se incluyen promociones, precios, festivos, devoluciones ni quiebres de stock.",
+        ],
+    }
