@@ -100,8 +100,8 @@ INSERT INTO public.profiles(id,full_name,role,is_active) VALUES
  ('97000000-0000-0000-0000-000000000001','Nomination Owner A','owner',true),
  ('97000000-0000-0000-0000-000000000002','Nomination Employee A','employee',true),
  ('97000000-0000-0000-0000-000000000003','Nomination Owner B','owner',true);
-INSERT INTO public.organization_members(organization_id,user_id,role_id,is_active)
-SELECT v.organization_id,v.user_id,r.id,true
+INSERT INTO public.organization_members(organization_id,user_id,role,role_id,is_active)
+SELECT v.organization_id,v.user_id,v.slug,r.id,true
 FROM (VALUES
  (970001::bigint,'97000000-0000-0000-0000-000000000001'::uuid,'owner'::text),
  (970001::bigint,'97000000-0000-0000-0000-000000000002'::uuid,'employee'::text),
