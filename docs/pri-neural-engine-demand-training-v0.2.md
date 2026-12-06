@@ -72,6 +72,20 @@ El módulo no consulta Supabase, no llama a servicios externos y no escribe dato
 - El entrenamiento con fixtures sintéticos demuestra funcionamiento técnico, no precisión comercial.
 - Este módulo no implementa reentrenamiento programado, monitoreo de deriva ni despliegue automático.
 
+
+## Integración con PRI AI Core (contrato, no activación)
+
+`src/pri_neural_engine/analytical_adapter.py` convierte un experimento offline en un `AnalyticalResult` inmutable de `src.pri_ai_core.contracts`. El resultado conserva alcance de organización/sucursal/producto, horizonte y fechas, métricas de validation/holdout, huellas SHA-256 y clasificación de procedencia.
+
+El adaptador:
+- marca el resultado como `experimental`;
+- conserva `synthetic` o `caller_supplied_not_verified` según la clasificación de entrada;
+- requiere que el identificador de organización lo entregue un llamador backend confiable;
+- no expone el contenido serializado/base64 del artefacto;
+- no consulta datos, no autentica, no autoriza, no persiste y no activa modelos.
+
+Este puente hace interoperables los resultados del Neural Engine con el contrato analítico común. No registra todavía una herramienta invocable por Gemini ni una capacidad de producción: la autorización y la lectura de datos deben implementarse en un handler confiable separado.
+
 ## Dependencias y CI
 
 PyTorch permanece en `requirements-neural.txt`, fuera de las dependencias de Streamlit. Las pruebas se ejecutan mediante el workflow CPU existente `.github/workflows/pri-neural-engine-tests.yml`.
