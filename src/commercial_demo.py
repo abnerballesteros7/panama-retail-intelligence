@@ -123,7 +123,17 @@ def _apply_visual_theme() -> None:
             border-right: 1px solid var(--pri-border);
         }
         [data-testid="stSidebar"] > div { background: transparent; }
-        .block-container { padding-top: 2.2rem; padding-bottom: 3rem; max-width: 1500px; }
+        .main .block-container,
+        [data-testid="stMainBlockContainer"] {
+            width: 100% !important;
+            max-width: none !important;
+            margin-left: 0 !important;
+            margin-right: 0 !important;
+            box-sizing: border-box !important;
+        }
+        .main .block-container {
+            padding: 2.2rem clamp(1rem, 2vw, 1.65rem) 3rem !important;
+        }
         h1, h2, h3 { letter-spacing: -.035em; }
         h2 { font-size: 1.35rem !important; font-weight: 700 !important; }
         [data-testid="stCaptionContainer"] p { color: var(--pri-muted); }
