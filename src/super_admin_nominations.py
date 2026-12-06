@@ -253,7 +253,6 @@ def render_admin_super_admin_nominations(admin, supabase, auth_users: list[Any],
         return
     if not nominations:
         st.success("No hay propuestas pendientes.")
-        return
     for item in nominations:
         nomination_id = int(item["id"])
         with st.container(border=True):
@@ -305,3 +304,30 @@ def render_admin_super_admin_nominations(admin, supabase, auth_users: list[Any],
                         st.warning("La propuesta ya no está pendiente.")
                     except Exception as error:
                         show_error(error, "No se pudo rechazar la propuesta")
+
+    st.divider()
+    st.subheader("Historial de auditoría")
+    try:
+        events = fetch_all_pages(
+            admin.table("super_admin_nomination_events")
+            .select("id,nomination_id,actor_id,event_type,old_status,new_status,details,created_at")
+            .order("created_at", desc=True),
+            page_size=200,
+        )
+        if events:
+            event_labels = {
+                "submitted": "Propuesta enviada",
+                "approved": "Nombramiento aprobado",
+                "rejected": "Propuesta rechazada",
+            }
+            st.dataframe([{
+                "Fecha": str(event.get("created_at") or "")[:16].replace("T", " "),
+                "Propuesta": event.get("nomination_id"),
+                "Evento": event_labels.get(event.get("event_type"), event.get("event_type")),
+                "Actor": event.get("actor_id") or "—",
+                "Detalle": event.get("details") or "—",
+            } for event in events], use_container_width=True, hide_index=True)
+        else:
+            st.info("Todavía no hay eventos de auditoría.")
+    except Exception as error:
+        show_error(error, "No se pudo cargar el historial de auditoría")
