@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(16);
+SELECT plan(17);
 
 SELECT has_table(
   'public', 'super_admin_nominations',
@@ -122,6 +122,12 @@ SELECT is(
      AND status='pending'),
   1::bigint,
   'La propuesta queda asociada al Owner y permanece pendiente'
+);
+SELECT is(
+  (SELECT requested_by::text FROM public.super_admin_nominations
+   WHERE email='candidate-a@example.test'),
+  '97000000-0000-0000-0000-000000000001',
+  'El trigger asigna requested_by desde auth.uid()'
 );
 
 SELECT set_config('request.jwt.claim.sub','97000000-0000-0000-0000-000000000002',true);
