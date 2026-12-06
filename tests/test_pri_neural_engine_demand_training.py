@@ -60,6 +60,16 @@ class PriNeuralEngineDemandTrainingTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             run_demand_model_experiment(mixed)
 
+    def test_rejects_non_finite_and_negative_units(self):
+        invalid = series()
+        invalid[10]["units_sold"] = float("nan")
+        with self.assertRaises(ValueError):
+            run_demand_model_experiment(invalid)
+        invalid = series()
+        invalid[10]["units_sold"] = -1
+        with self.assertRaises(ValueError):
+            run_demand_model_experiment(invalid)
+
     def test_rejects_invalid_horizon_and_training_parameters(self):
         with self.assertRaises(ValueError):
             run_demand_model_experiment(series(), horizon_days=5)
