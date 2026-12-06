@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from hashlib import sha256
+import math
 import json
 from pathlib import Path
 from typing import Any
@@ -27,7 +28,12 @@ def build_candidate_record(
     classification = data_classification or experiment.get("experiment", {}).get(
         "data_classification", "caller_supplied_unverified"
     )
-    allowed = {"verified_authorized_real", "synthetic_demo", "caller_supplied_unverified"}
+    allowed = {"synthetic_demo", "caller_supplied_unverified"}
+    if classification == "verified_authorized_real":
+        raise ValueError(
+            "La verificación de autorización requiere un flujo backend confiable; "
+            "el registro local no puede certificarla."
+        )
     if classification not in allowed:
         raise ValueError("Clasificación de datos no reconocida.")
 
@@ -39,12 +45,22 @@ def build_candidate_record(
     artifact = experiment.get("model_artifact", {})
     fingerprint = dataset.get("fingerprint", {}).get("value")
     required_metrics = (neural.get("mae"), baseline.get("mae"))
-    if not fingerprint or len(str(fingerprint)) != 64:
+    if not isinstance(fingerprint, str) or len(fingerprint) != 64 or any(
+        character not in "0123456789abcdef" for character in fingerprint.lower()
+    ):
         raise ValueError("Falta una huella SHA-256 válida del dataset.")
-    if not artifact.get("sha256") or len(str(artifact["sha256"])) != 64:
+    artifact_hash = artifact.get("sha256")
+    if not isinstance(artifact_hash, str) or len(artifact_hash) != 64 or any(
+        character not in "0123456789abcdef" for character in artifact_hash.lower()
+    ):
         raise ValueError("Falta una huella SHA-256 válida del artefacto.")
-    if any(isinstance(value, bool) or not isinstance(value, (int, float)) for value in required_metrics):
-        raise ValueError("Faltan métricas MAE válidas para la comparación.")
+    if any(
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not math.isfinite(value)
+        for value in required_metrics
+    ):
+        raise ValueError("Faltan métricas MAE finitas y válidas para la comparación.")
     if any(value < 0 for value in required_metrics):
         raise ValueError("Las métricas MAE no pueden ser negativas.")
 
@@ -53,10 +69,9 @@ def build_candidate_record(
         (baseline_mae - neural_mae) / baseline_mae if baseline_mae > 0
         else (1.0 if neural_mae == 0 else 0.0)
     )
-    verified = (
-        classification == "verified_authorized_real"
-        and experiment.get("experiment", {}).get("customer_data_authorization_verified") is True
-    )
+    # This local registry has no authenticated authorization verifier. A
+    # caller-provided label or boolean must never make a candidate eligible.
+    verified = False
     enough_history = dataset.get("rows", 0) >= 84
     quality_gate = (
         neural_mae < baseline_mae
@@ -125,6 +140,9 @@ def _decision_reasons(
         reasons.append("El MLP no supera el umbral de mejora en validation.")
     if classification == "synthetic_demo":
         reasons.append("Los datos simulados solo permiten demostrar el flujo técnico.")
+    reasons.append(
+        "La autorización debe verificarse fuera del registro local mediante un flujo backend confiable."
+    )
     return reasons
 
 
