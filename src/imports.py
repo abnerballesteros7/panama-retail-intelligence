@@ -150,7 +150,7 @@ def parse_csv_bytes(content: bytes) -> pd.DataFrame:
         # headers (for example, sku,sku -> sku,sku.1), which would otherwise hide
         # a source ambiguity from normalize_headers().
         try:
-            dialect = csv.Sniffer().sniff(text[:8192], delimiters=",;\\t")
+            dialect = csv.Sniffer().sniff(text[:8192], delimiters=",;\t")
         except csv.Error:
             dialect = csv.excel
         raw_headers = next(csv.reader(StringIO(text), dialect))
