@@ -111,7 +111,7 @@ class ProductBarcodeUniquenessTests(unittest.TestCase):
     def test_empty_barcodes_remain_allowed_for_multiple_products(self):
         valid = [
             {"row_number": 2, "values": {"name": "A", "sku": "A-1", "barcode": None}},
-            {"row_number": 3, "values": {"name": "B", "sku": "B-1", "barcode": ""},
+            {"row_number": 3, "values": {"name": "B", "sku": "B-1", "barcode": ""}},
         ]
         unique, errors = _deduplicate_valid_rows("products", valid)
         self.assertEqual(len(unique), 2)
