@@ -759,6 +759,162 @@ def _get_product_forecast_readiness(
     }
 
 
+
+def _get_product_sales_anomalies(supabase, principal: dict, arguments: dict) -> dict:
+    """Detect anomalies for one product using authenticated, branch-scoped daily_sales."""
+    allowed = {"branch_id", "product_id", "start_date", "end_date"}
+    _reject_unknown_arguments(arguments, allowed)
+    if set(arguments) != allowed:
+        raise ToolExecutionError(
+            "Debes indicar branch_id, product_id, start_date y end_date."
+        )
+
+    branch_id = _parse_positive_id(arguments["branch_id"], "branch_id")
+    product_id = _parse_positive_id(arguments["product_id"], "product_id")
+    start_date = _parse_iso_date(arguments["start_date"], "start_date")
+    end_date = _parse_iso_date(arguments["end_date"], "end_date")
+    if end_date < start_date:
+        raise ToolExecutionError("end_date no puede ser anterior a start_date.")
+    if (end_date - start_date).days > 365:
+        raise ToolExecutionError("El período máximo permitido es de 366 días.")
+
+    branch = next(
+        (
+            item for item in principal.get("branches", [])
+            if isinstance(item, dict)
+            and str(item.get("id")) == str(branch_id)
+            and item.get("is_active") is True
+        ),
+        None,
+    )
+    if branch is None:
+        raise AuthorizationError(
+            "No tienes acceso a esa sucursal o no está disponible."
+        )
+    require_permission(principal, "sales.read", branch_id=branch_id)
+
+    max_rows = 5000
+    page_size = 250
+    try:
+        base_query = (
+            supabase.table("daily_sales")
+            .select("supermarket_id, product_id, sale_date, quantity_sold")
+            .eq("supermarket_id", branch_id)
+            .eq("product_id", product_id)
+        )
+        period_rows = fetch_all_pages(
+            base_query
+            .gte("sale_date", start_date.isoformat())
+            .lte("sale_date", end_date.isoformat())
+            .order("sale_date"),
+            page_size=1000,
+            max_rows=max_rows,
+        )
+
+        history_query = (
+            supabase.table("daily_sales")
+            .select("supermarket_id, product_id, sale_date, quantity_sold")
+            .eq("supermarket_id", branch_id)
+            .eq("product_id", product_id)
+            .lt("sale_date", start_date.isoformat())
+            .order("sale_date", desc=True)
+        )
+        history_rows = []
+        history_days = set()
+        offset = 0
+        while len(history_rows) < max_rows and len(history_days) < 15:
+            requested = min(page_size, max_rows - len(history_rows))
+            response = history_query.range(
+                offset, offset + requested - 1
+            ).execute()
+            page = getattr(response, "data", None) or []
+            if not isinstance(page, list) or len(page) > requested:
+                raise ToolExecutionError(
+                    "Supabase devolvió una página histórica no válida."
+                )
+            history_rows.extend(page)
+            for row in page:
+                if not isinstance(row, dict) or not row.get("sale_date"):
+                    raise ToolExecutionError(
+                        "La consulta devolvió un registro histórico incompleto."
+                    )
+                history_days.add(str(row["sale_date"]))
+            offset += len(page)
+            if len(page) < requested:
+                break
+        if len(history_rows) == max_rows and len(history_days) < 15:
+            probe = history_query.range(offset, offset).execute()
+            probe_rows = getattr(probe, "data", None) or []
+            if probe_rows:
+                raise PaginationLimitExceeded(
+                    "No se pudo completar el historial de referencia dentro del límite seguro."
+                )
+    except PaginationLimitExceeded as exc:
+        raise ToolExecutionError(
+            "La consulta supera el límite seguro de 5,000 registros. Reduce el período."
+        ) from exc
+    except ToolExecutionError:
+        raise
+    except Exception as exc:
+        raise ToolExecutionError(
+            "No se pudo consultar la evidencia diaria del producto."
+        ) from exc
+
+    daily_units: dict[str, Decimal] = {}
+    for row in [*history_rows, *period_rows]:
+        if not isinstance(row, dict) or not row.get("sale_date"):
+            raise ToolExecutionError(
+                "La consulta devolvió un registro de ventas incompleto."
+            )
+        if (
+            _parse_positive_id(row.get("supermarket_id"), "supermarket_id") != branch_id
+            or _parse_positive_id(row.get("product_id"), "product_id") != product_id
+        ):
+            raise ToolExecutionError(
+                "La consulta devolvió datos fuera del alcance solicitado."
+            )
+        day = _parse_iso_date(str(row["sale_date"]), "sale_date").isoformat()
+        quantity = _decimal_value(row.get("quantity_sold"), "quantity_sold")
+        if quantity < 0:
+            raise ToolExecutionError("La consulta devolvió unidades negativas.")
+        daily_units[day] = daily_units.get(day, Decimal("0")) + quantity
+
+    from src.pri_intelligence.anomaly_detection import detect_sales_anomalies
+
+    analysis = detect_sales_anomalies([
+        {"date": day, "units_sold": float(daily_units[day])}
+        for day in sorted(daily_units)
+    ])
+    analysis["anomalies"] = [
+        item for item in analysis["anomalies"]
+        if start_date.isoformat() <= item["date"] <= end_date.isoformat()
+    ]
+    return {
+        "branch": {
+            "id": branch_id,
+            "name": branch.get("name") or f"Sucursal {branch_id}",
+            "organization_id": branch.get("organization_id"),
+        },
+        "product_id": product_id,
+        "period": {
+            "start_date": start_date.isoformat(),
+            "end_date": end_date.isoformat(),
+        },
+        "source": "daily_sales",
+        "source_records_count": len(period_rows),
+        "observed_days_count": len({
+            str(row["sale_date"]) for row in period_rows
+        }),
+        "baseline_observed_days_count": len({
+            str(row["sale_date"]) for row in history_rows
+        }),
+        "read_only": True,
+        "forecast_generated": False,
+        **analysis,
+    }
+
+
+
 def _get_sales_anomalies(supabase, principal: dict, arguments: dict) -> dict:
     """Find unusual observed daily unit totals for one authorized branch."""
     from src.pri_intelligence.anomaly_detection import detect_sales_anomalies
@@ -1230,6 +1386,28 @@ _TOOL_REGISTRY: dict[str, dict[str, Any]] = {
         "business_data_read": True,
         "product_sales_coverage_read": True,
     },
+    "get_product_sales_anomalies": {
+        "description": (
+            "Detecta picos o caídas estadísticas de unidades vendidas para un producto "
+            "en una sucursal autorizada, usando solo días observados previos. No rellena "
+            "fechas ausentes, no atribuye causas y no genera pronósticos. Requiere sales.read."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "branch_id": {"type": "integer", "description": "Sucursal autorizada."},
+                "product_id": {"type": "integer", "description": "Producto de esa sucursal."},
+                "start_date": {"type": "string", "description": "Fecha inicial inclusiva YYYY-MM-DD."},
+                "end_date": {"type": "string", "description": "Fecha final inclusiva YYYY-MM-DD."},
+            },
+            "required": ["branch_id", "product_id", "start_date", "end_date"],
+            "additionalProperties": False,
+        },
+        "handler": None,
+        "permission": None,
+        "super_admin_only": False,
+        "business_data_read": True,
+    },
     "get_sales_anomalies": {
         "description": (
             "Detecta caídas o picos estadísticos en unidades vendidas por día para una sucursal "
@@ -1451,6 +1629,10 @@ def execute_tool(
             )
         elif tool_name == "get_sales_anomalies":
             result = _get_sales_anomalies(
+                supabase, principal, safe_arguments
+            )
+        elif tool_name == "get_product_sales_anomalies":
+            result = _get_product_sales_anomalies(
                 supabase, principal, safe_arguments
             )
         elif tool_name == "get_consolidated_sales_analysis":
