@@ -5,7 +5,6 @@ active Super Admin review flow is the only path that can approve a nomination.
 """
 from __future__ import annotations
 
-import re
 from datetime import datetime, timezone
 from typing import Any
 
@@ -17,6 +16,8 @@ from src.user_access_requests import _reviewer_id, _auth_user_id, valid_email
 
 def render_owner_super_admin_nominations(supabase, principal: dict[str, Any]) -> None:
     """Let an Owner nominate a candidate from an organization they manage."""
+    if str(principal.get("platform_role") or "").strip().lower() != "owner":
+        return
     organizations = [
         org for org in principal.get("organizations", [])
         if isinstance(org, dict) and org.get("is_active") is True
