@@ -7,7 +7,7 @@ CREATE TABLE public.super_admin_nominations (
     requested_by uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
     full_name text NOT NULL CHECK (char_length(btrim(full_name)) BETWEEN 2 AND 120),
     email text NOT NULL CHECK (email = lower(btrim(email)))
-        CHECK (email ~* '^[A-Z0-9._%+-]+@[A-Z0-9.-]+[.][A-Z]{2,}
+        CHECK (email ~* '^[A-Z0-9._%+-]+@[A-Z0-9.-]+[.][A-Z]{2,}$'),
     status text NOT NULL DEFAULT 'pending'
         CHECK (status IN ('pending','processing','approved','rejected')),
     reviewed_by uuid REFERENCES auth.users(id) ON DELETE RESTRICT,
