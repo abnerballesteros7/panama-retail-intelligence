@@ -21,7 +21,7 @@ La meta del piloto es demostrar que una organización puede operar sus sucursale
 | PostgreSQL/RLS | Validado en pruebas alojadas y CI | No sustituye login real ni recorrido visual |
 | Paginación de seguridad | Implementada en auth, PRI AI y Centro de Control | No sustituye paginación visual ni pruebas de volumen con datos de supermercado |
 | Interfaz Streamlit | Validación manual de cuatro roles reportada por el usuario | Las cuatro cuentas de laboratorio fueron creadas y utilizadas; falta consolidar evidencia detallada por acción y validar el despliegue/flujo completo de importación |
-| POS/ERP | Pendiente | No hay proveedor piloto ni export auténtico validado |
+| POS/ERP | Sistema de referencia identificado; validación pendiente | ICG FrontRetail 2022 + CSP Conectividad reportados para el entorno piloto; faltan exportaciones auténticas, mapeo y conciliación |
 | Correo de invitación | Pendiente para producción | Resend continúa en modo de prueba; requiere dominio verificado o SMTP |
 | Dominio propio | Pendiente | No comprado ni configurado |
 | Hosting alternativo | Pendiente de decisión | La imagen Docker se construye; no hay proveedor cloud alternativo desplegado |
@@ -297,3 +297,10 @@ La consulta informa por separado:
 La consulta no genera ni persiste pronósticos. Aunque calendario, surtido, disponibilidad y cobertura estructural resulten completos, los gates de autenticidad POS/ERP y aprobación del modelo permanecen cerrados hasta contar con evidencia independiente y aprobación documentada. Los CSV manuales, las revisiones internas, SHA-256, fixtures sintéticos y resultados de CI no sustituyen esas pruebas.
 
 La suite de seguridad incluye una prueba que garantiza que incluso una serie estructuralmente completa no habilita un pronóstico si faltan autenticidad de fuente y aprobación del modelo. La prueba de integración debe permanecer en CI; no requiere migración ni escritura en Supabase alojado.
+
+
+## 11. Actualización de estado — 6-DIC-2026
+
+- **POS/ERP:** se identificó como sistema de referencia reportado por el usuario **ICG FrontRetail 2022 junto con CSP Conectividad**. La identificación no demuestra integración ni compatibilidad. Siguen pendientes exportaciones auténticas autorizadas, confirmación de formatos/campos, mapeo, conciliación de totales y pruebas representativas de los cinco tipos de importación.
+- **Backup y restore:** se completó un ensayo local desde un respaldo cifrado AES-256. Se verificaron integridad SHA-256, restauración de esquema y datos, paridad de conteos en las 28 tablas públicas y controles de claves foráneas, secuencias, triggers y permisos RPC. La evidencia está en `docs/backup-and-restore-validation-2026-12-06.md` cuando se integre a `main`.
+- **Límites:** el ensayo fue local; no valida restauración en infraestructura externa ni fija RPO/RTO. Tampoco sustituye la aceptación E2E, la importación con datos auténticos ni la aceptación comercial de un supermercado.
