@@ -6,9 +6,9 @@ BEGIN
     IF EXISTS (
         SELECT 1
         FROM public.products
-        WHERE nullif(regexp_replace(lower(btrim(barcode)), '\s+', '', 'g'), '') IS NOT NULL
+        WHERE nullif(regexp_replace(lower(btrim(barcode)), '[[:space:]]+', '', 'g'), '') IS NOT NULL
         GROUP BY supermarket_id,
-                 regexp_replace(lower(btrim(barcode)), '\s+', '', 'g')
+                 regexp_replace(lower(btrim(barcode)), '[[:space:]]+', '', 'g')
         HAVING count(*) > 1
     ) THEN
         RAISE EXCEPTION
@@ -20,9 +20,9 @@ $$;
 CREATE UNIQUE INDEX IF NOT EXISTS products_branch_barcode_normalized_uidx
 ON public.products (
     supermarket_id,
-    (regexp_replace(lower(btrim(barcode)), '\s+', '', 'g'))
+    (regexp_replace(lower(btrim(barcode)), '[[:space:]]+', '', 'g'))
 )
-WHERE nullif(regexp_replace(lower(btrim(barcode)), '\s+', '', 'g'), '') IS NOT NULL;
+WHERE nullif(regexp_replace(lower(btrim(barcode)), '[[:space:]]+', '', 'g'), '') IS NOT NULL;
 
 CREATE OR REPLACE FUNCTION private.pri_import_product_with_provenance(
  p_import_id bigint, p_supermarket_id bigint, p_source_row_number integer,
@@ -58,7 +58,7 @@ BEGIN
  END IF;
  IF v_sku IS NOT NULL THEN
   PERFORM pg_catalog.pg_advisory_xact_lock(
-   pg_catalog.hashtextextended(p_supermarket_id::text || ':sku:' || lower(v_sku), 0)
+   pg_catalog.hashtextextended(p_supermarket_id::text || ':' || lower(v_sku), 0)
   );
   IF EXISTS (
    SELECT 1 FROM public.products p
@@ -69,7 +69,7 @@ BEGIN
   END IF;
  END IF;
  IF v_barcode IS NOT NULL THEN
-  v_barcode_key := regexp_replace(lower(btrim(v_barcode)), '\s+', '', 'g');
+  v_barcode_key := regexp_replace(lower(btrim(v_barcode)), '[[:space:]]+', '', 'g');
   IF v_barcode_key <> '' THEN
    PERFORM pg_catalog.pg_advisory_xact_lock(
     pg_catalog.hashtextextended(p_supermarket_id::text || ':barcode:' || v_barcode_key, 0)
@@ -77,7 +77,7 @@ BEGIN
    IF EXISTS (
     SELECT 1 FROM public.products p
     WHERE p.supermarket_id = p_supermarket_id
-      AND nullif(regexp_replace(lower(btrim(p.barcode)), '\s+', '', 'g'), '') = v_barcode_key
+      AND nullif(regexp_replace(lower(btrim(p.barcode)), '[[:space:]]+', '', 'g'), '') = v_barcode_key
    ) THEN
     RAISE EXCEPTION 'Product barcode already exists in this branch' USING ERRCODE = '23505';
    END IF;
