@@ -1936,9 +1936,10 @@ def mostrar_usuarios(supabase):
             "que todavía no han confirmado su correo."
         )
         st.divider()
-        tab_invitar, tab_solicitudes, tab_cuentas = st.tabs([
+        tab_invitar, tab_solicitudes, tab_nombramientos, tab_cuentas = st.tabs([
             "＋ Invitar usuario",
             "Solicitudes de acceso",
+            "Nombramientos Super Admin",
             "Cuentas registradas"
         ])
 
@@ -2082,6 +2083,16 @@ def mostrar_usuarios(supabase):
         with tab_solicitudes:
             from src.user_access_requests import render_admin_access_requests
             render_admin_access_requests(
+                admin=admin,
+                supabase=supabase,
+                auth_users=auth_users,
+                redirect_url=obtener_url_pri(),
+                show_error=mostrar_error,
+            )
+
+        with tab_nombramientos:
+            from src.super_admin_nominations import render_admin_super_admin_nominations
+            render_admin_super_admin_nominations(
                 admin=admin,
                 supabase=supabase,
                 auth_users=auth_users,
