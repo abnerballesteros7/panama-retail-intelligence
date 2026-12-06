@@ -148,3 +148,33 @@ END;
 $function$;
 REVOKE ALL ON FUNCTION public.claim_super_admin_nomination(bigint) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.claim_super_admin_nomination(bigint) TO service_role;
+
+
+CREATE OR REPLACE FUNCTION public.reopen_super_admin_nomination_if_no_auth_user(p_nomination_id bigint)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+AS $function$
+DECLARE
+  v_email text;
+BEGIN
+  IF COALESCE((SELECT auth.jwt() ->> 'role'), '') <> 'service_role' THEN
+    RAISE EXCEPTION 'Only the privileged review workflow may recover nominations.' USING ERRCODE='42501';
+  END IF;
+  SELECT lower(btrim(email)) INTO v_email
+  FROM public.super_admin_nominations
+  WHERE id = p_nomination_id AND status = 'processing'
+  FOR UPDATE;
+  IF v_email IS NULL THEN
+    RETURN false;
+  END IF;
+  IF EXISTS (SELECT 1 FROM auth.users u WHERE lower(u.email) = v_email) THEN
+    RETURN false;
+  END IF;
+  UPDATE public.super_admin_nominations
+     SET status = 'pending',
+         review_note = 'Recuperada tras verificar que no existe una cuenta Auth con ese correo.'
+   WHERE id = p_nomination_id AND status = 'processing';
+  RETURN FOUND;
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.reopen_super_admin_nomination_if_no_auth_user(bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.reopen_super_admin_nomination_if_no_auth_user(bigint) TO service_role;
