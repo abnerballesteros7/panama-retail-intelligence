@@ -247,7 +247,29 @@ def render_admin_super_admin_nominations(admin, supabase, auth_users: list[Any],
             st.markdown(f"**{item.get('full_name') or 'Candidato'}** · {item.get('email') or ''}")
             st.caption(f"Propuesta #{nomination_id} · Organización #{item.get('organization_id')} · {item.get('created_at') or ''}")
             if item.get("status") == "processing":
-                st.warning("Esta propuesta está en proceso. Verifica manualmente Auth y el perfil antes de actuar; no vuelvas a enviar una invitación.")
+                st.warning(
+                    "Esta propuesta quedó en proceso. PRI puede comprobar si Supabase Auth "
+                    "creó la cuenta; solo la devuelve a pendientes si confirma que no existe."
+                )
+                if st.button(
+                    "Verificar y recuperar propuesta",
+                    key=f"pri_sa_nom_recover_{nomination_id}",
+                    use_container_width=True,
+                ):
+                    try:
+                        recovered = admin.rpc(
+                            "reopen_super_admin_nomination_if_no_auth_user",
+                            {"p_nomination_id": nomination_id},
+                        ).execute()
+                        if getattr(recovered, "data", None) is True:
+                            st.success("Verificación completada. La propuesta volvió a pendientes.")
+                            st.rerun()
+                        st.warning(
+                            "Supabase Auth ya tiene una cuenta con ese correo, o la propuesta "
+                            "cambió de estado. No se reenvió ninguna invitación."
+                        )
+                    except Exception as error:
+                        show_error(error, "No se pudo verificar la recuperación")
                 continue
             left, right = st.columns(2)
             with left:
