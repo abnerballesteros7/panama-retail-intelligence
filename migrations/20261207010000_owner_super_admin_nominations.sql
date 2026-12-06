@@ -118,9 +118,10 @@ BEGIN
     VALUES (NEW.id, v_actor, v_event, NULL, NEW.status);
     RETURN NEW;
   END IF;
-  IF OLD.status IS DISTINCT FROM NEW.status THEN
+  IF OLD.status IS DISTINCT FROM NEW.status
+     AND NEW.status IN ('approved', 'rejected') THEN
     v_actor := COALESCE(NEW.reviewed_by, NEW.requested_by);
-    v_event := CASE NEW.status WHEN 'approved' THEN 'approved' WHEN 'rejected' THEN 'rejected' ELSE 'submitted' END;
+    v_event := NEW.status;
     INSERT INTO public.super_admin_nomination_events
       (nomination_id, actor_id, event_type, old_status, new_status, details)
     VALUES (NEW.id, v_actor, v_event, OLD.status, NEW.status, NEW.review_note);
