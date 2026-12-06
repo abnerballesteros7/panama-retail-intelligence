@@ -32,7 +32,7 @@ class PriNeuralEngineDemandTrainingTests(unittest.TestCase):
         self.assertFalse(first["experiment"]["database_writes"])
         self.assertFalse(first["experiment"]["network_calls"])
         self.assertEqual(first["dataset"]["rows"], 120)
-        self.assertEqual(first["dataset"]["train_rows"] + 7, first["dataset"]["train_rows"] + 7)
+        self.assertEqual(\n            first["dataset"]["train_rows"] + first["dataset"]["holdout_rows"],\n            first["dataset"]["rows"] - 7,\n        )
         self.assertEqual(first["evaluation"]["method"], "chronological_80_20_rolling_one_step_holdout")
         self.assertIn("mae", first["evaluation"]["neural_mlp"])
         self.assertIn("mae", first["evaluation"]["seasonal_naive_7"])
