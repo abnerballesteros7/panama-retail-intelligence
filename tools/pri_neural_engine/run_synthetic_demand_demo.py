@@ -7,6 +7,11 @@ import json
 import math
 from pathlib import Path
 import random
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 from src.pri_neural_engine.demand_training import run_demand_model_experiment
 from src.pri_neural_engine.model_lifecycle import (
