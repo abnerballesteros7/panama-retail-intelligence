@@ -126,7 +126,6 @@ def _approve_super_admin_nomination(admin, supabase, nomination: dict[str, Any],
 
     auth_user = _find_auth_user(auth_users, email)
     existing_candidate_id = ""
-    previous_role = ""
     if auth_user is not None:
         existing_candidate_id = str(
             auth_user.get("id") if isinstance(auth_user, dict)
@@ -139,8 +138,7 @@ def _approve_super_admin_nomination(admin, supabase, nomination: dict[str, Any],
         ).eq("id", existing_candidate_id).limit(1).execute().data or []
         if not existing_profiles or existing_profiles[0].get("is_active") is not True:
             raise ValueError("La cuenta existente no tiene un perfil activo en PRI.")
-        previous_role = str(existing_profiles[0].get("role") or "")
-        if previous_role == "super_admin":
+        if existing_profiles[0].get("role") == "super_admin":
             raise ValueError("Esta persona ya tiene el rol Super Admin.")
 
     claim = admin.rpc(
@@ -150,9 +148,10 @@ def _approve_super_admin_nomination(admin, supabase, nomination: dict[str, Any],
         raise ValueError("La propuesta ya fue reclamada o procesada por otra sesión.")
 
     created_auth_id = ""
-    existing_promoted = False
-    try:
-        if auth_user is None:
+    candidate_id = existing_candidate_id
+    create_profile = auth_user is None
+    if create_profile:
+        try:
             invitation = admin.auth.admin.invite_user_by_email(
                 email,
                 options={"data": {"full_name": full_name}, "redirect_to": redirect_url},
@@ -160,54 +159,62 @@ def _approve_super_admin_nomination(admin, supabase, nomination: dict[str, Any],
             created_auth_id = _auth_user_id(invitation)
             if not created_auth_id:
                 raise RuntimeError("Supabase Auth no devolvió el ID de la cuenta invitada.")
-            existing_profile = admin.table("profiles").select("id").eq("id", created_auth_id).limit(1).execute().data or []
-            if existing_profile:
-                raise RuntimeError("La cuenta invitada ya tiene un perfil; requiere revisión manual.")
-            admin.table("profiles").insert({
-                "id": created_auth_id,
-                "full_name": full_name,
-                "role": "super_admin",
-                "is_active": True,
-            }).execute()
             candidate_id = created_auth_id
-        else:
-            candidate_id = existing_candidate_id
-            updated_profile = admin.table("profiles").update({
-                "role": "super_admin",
-            }).eq("id", candidate_id).eq("role", previous_role).eq("is_active", True).select("id").execute().data or []
-            if not updated_profile:
-                raise RuntimeError("No se pudo confirmar la asignación del rol global.")
-            existing_promoted = True
+        except Exception as error:
+            # Auth may have created the account even when the network response
+            # was lost. Keep the nomination locked for explicit reconciliation.
+            raise RuntimeError(
+                "No se pudo confirmar el resultado de la invitación. La propuesta "
+                "permanece en proceso para evitar duplicados; verifica Supabase Auth "
+                "antes de recuperarla."
+            ) from error
 
-        updated = admin.table("super_admin_nominations").update({
-            "status": "approved",
-            "reviewed_by": reviewer_id,
-            "reviewed_at": datetime.now(timezone.utc).isoformat(),
-            "processed_auth_user_id": candidate_id,
-            "review_note": (
-                "Nombramiento aprobado. Invitación enviada."
-                if created_auth_id else "Nombramiento aprobado para una cuenta PRI existente."
-            ),
-        }).eq("id", nomination_id).eq("status", "processing").select("id").execute().data or []
-        if not updated:
-            raise RuntimeError("No se pudo finalizar la propuesta; requiere reconciliación.")
+    try:
+        finalized = admin.rpc(
+            "finalize_super_admin_nomination",
+            {
+                "p_nomination_id": nomination_id,
+                "p_candidate_id": candidate_id,
+                "p_reviewed_by": reviewer_id,
+                "p_create_profile": create_profile,
+                "p_full_name": full_name,
+            },
+        ).execute()
+        if getattr(finalized, "data", None) is not True:
+            raise RuntimeError("La base de datos no confirmó el nombramiento.")
         return candidate_id
-    except Exception:
-        if existing_promoted:
-            try:
-                admin.table("profiles").update({
-                    "role": previous_role,
-                }).eq("id", existing_candidate_id).eq("role", "super_admin").execute()
-            except Exception:
-                pass
-        # Compensate only an Auth identity created by this approval attempt.
+    except Exception as error:
+        # Resolve a lost response by reading the durable decision before any
+        # compensation. The database RPC changes profile + nomination atomically.
+        try:
+            state = admin.table("super_admin_nominations").select(
+                "status,processed_auth_user_id"
+            ).eq("id", nomination_id).limit(1).execute().data or []
+        except Exception as lookup_error:
+            raise RuntimeError(
+                "No se pudo confirmar el resultado final. No se eliminó la cuenta "
+                "ni se reenvió la invitación; requiere reconciliación manual."
+            ) from lookup_error
+
+        if (
+            state
+            and state[0].get("status") == "approved"
+            and str(state[0].get("processed_auth_user_id") or "") == candidate_id
+        ):
+            return candidate_id
+
         if created_auth_id:
             try:
-                admin.table("profiles").delete().eq("id", created_auth_id).execute()
                 admin.auth.admin.delete_user(created_auth_id)
-            except Exception:
-                pass
-        raise
+            except Exception as cleanup_error:
+                raise RuntimeError(
+                    "La aprobación no se confirmó y no se pudo limpiar la cuenta "
+                    "Auth creada. La propuesta requiere reconciliación manual."
+                ) from cleanup_error
+        raise RuntimeError(
+            "No se pudo finalizar el nombramiento. No se concedieron permisos "
+            "en PRI y la propuesta requiere revisión."
+        ) from error
 
 
 def _reject_super_admin_nomination(admin, supabase, nomination_id: int, note: str = "") -> bool:
