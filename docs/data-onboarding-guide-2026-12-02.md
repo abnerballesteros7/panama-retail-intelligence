@@ -206,3 +206,8 @@ No marcar un piloto como listo hasta confirmar:
 - Las limitaciones de autenticidad y completitud están registradas.
 
 **Estado:** guía operativa de preparación. La ejecución del piloto requiere archivos reales autorizados y un proveedor POS/ERP identificado; no se han creado ni cargado datos ficticios en Supabase de producción.
+
+
+## Actualización de origen POS/ERP — 6-DIC-2026
+
+El sistema de referencia reportado para el entorno piloto es **ICG FrontRetail 2022 junto con CSP Conectividad**. Esta identificación no confirma que exista un conector ni que los CSV exportados sean compatibles. Antes de declarar compatibilidad se requieren archivos auténticos autorizados, diccionario de campos, reglas de negocio y totales de control para conciliar. No compartir credenciales del POS/ERP ni datos personales de compradores.
