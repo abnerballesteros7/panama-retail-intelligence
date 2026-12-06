@@ -126,6 +126,7 @@ def _approve_super_admin_nomination(admin, supabase, nomination: dict[str, Any],
 
     auth_user = _find_auth_user(auth_users, email)
     existing_candidate_id = ""
+    existing_profile_needs_creation = False
     if auth_user is not None:
         existing_candidate_id = str(
             auth_user.get("id") if isinstance(auth_user, dict)
@@ -136,9 +137,13 @@ def _approve_super_admin_nomination(admin, supabase, nomination: dict[str, Any],
         existing_profiles = admin.table("profiles").select(
             "id,role,is_active"
         ).eq("id", existing_candidate_id).limit(1).execute().data or []
-        if not existing_profiles or existing_profiles[0].get("is_active") is not True:
-            raise ValueError("La cuenta existente no tiene un perfil activo en PRI.")
-        if existing_profiles[0].get("role") == "super_admin":
+        if not existing_profiles:
+            # The Auth identity may be a previously invited candidate whose
+            # profile was never created; approval can safely create it now.
+            existing_profile_needs_creation = True
+        elif existing_profiles[0].get("is_active") is not True:
+            raise ValueError("La cuenta existente tiene un perfil inactivo en PRI.")
+        elif existing_profiles[0].get("role") == "super_admin":
             raise ValueError("Esta persona ya tiene el rol Super Admin.")
 
     claim = admin.rpc(
@@ -149,8 +154,8 @@ def _approve_super_admin_nomination(admin, supabase, nomination: dict[str, Any],
 
     created_auth_id = ""
     candidate_id = existing_candidate_id
-    create_profile = auth_user is None
-    if create_profile:
+    create_profile = auth_user is None or existing_profile_needs_creation
+    if auth_user is None:
         try:
             invitation = admin.auth.admin.invite_user_by_email(
                 email,
