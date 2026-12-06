@@ -232,13 +232,19 @@ def aplicar_diseno_pri():
         z-index: 10051 !important;
     }
 
-    .main .block-container {
-        width: 100%;
-        max-width: 100%;
-        padding: .55rem clamp(1rem, 2vw, 1.65rem) 2rem;
-    }
+    /* Expand the actual Streamlit content root, not only its wrapper.
+       This keeps Super Admin aligned with the organization workspaces. */
+    .main .block-container,
+    [data-testid="stAppViewBlockContainer"],
     [data-testid="stMainBlockContainer"] {
-        max-width: 100% !important;
+        width: 100% !important;
+        max-width: none !important;
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+        box-sizing: border-box !important;
+    }
+    .main .block-container {
+        padding: .55rem clamp(1rem, 2vw, 1.65rem) 2rem !important;
     }
 
     /* SIDEBAR */
