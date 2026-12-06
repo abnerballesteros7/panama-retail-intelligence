@@ -166,12 +166,19 @@ BEGIN
   IF v_email IS NULL THEN
     RETURN false;
   END IF;
-  IF EXISTS (SELECT 1 FROM auth.users u WHERE lower(u.email) = v_email) THEN
+  IF EXISTS (
+    SELECT 1
+    FROM auth.users u
+    JOIN public.profiles p ON p.id = u.id
+    WHERE lower(u.email) = v_email
+      AND p.role = 'super_admin'
+      AND p.is_active IS TRUE
+  ) THEN
     RETURN false;
   END IF;
   UPDATE public.super_admin_nominations
      SET status = 'pending',
-         review_note = 'Recuperada tras verificar que no existe una cuenta Auth con ese correo.'
+         review_note = 'Recuperada tras verificar que no existe un nombramiento global activo para ese correo.'
    WHERE id = p_nomination_id AND status = 'processing';
   RETURN FOUND;
 END;
