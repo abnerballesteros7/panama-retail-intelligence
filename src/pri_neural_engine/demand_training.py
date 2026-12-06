@@ -271,9 +271,10 @@ def run_demand_model_experiment(
         "scope": {"branch_id": branch_id, "product_id": product_id},
         "dataset": {
             "rows": len(normalized),
-            "train_rows": train_rows,
+            "train_rows": selection_train_rows,
             "validation_rows": len(validation_y),
             "holdout_rows": len(holdout_y),
+            "final_fit_rows": train_rows,
             "start_date": normalized[0][0].isoformat(),
             "end_date": normalized[-1][0].isoformat(),
             "validation_start_date": normalized[train_end][0].isoformat(),
