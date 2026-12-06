@@ -217,19 +217,23 @@ def _render_header(role: str, organization_names: list[str]) -> None:
             height: 0 !important;
             background: transparent !important;
         }
+        /* Use the complete content viewport on every organization role.
+           Streamlit 1.67 constrains the inner main block independently of
+           .block-container, so width and max-width must both be explicit. */
         .main .block-container,
-        [data-testid="stAppViewBlockContainer"] {
-            width: 100%;
-            max-width: 100%;
+        [data-testid="stAppViewBlockContainer"],
+        [data-testid="stMainBlockContainer"] {
+            width: 100% !important;
+            max-width: none !important;
+            margin-left: 0 !important;
+            margin-right: 0 !important;
+            box-sizing: border-box !important;
             padding-top: .55rem !important;
         }
         .main .block-container {
-            padding-right: clamp(1rem, 2vw, 1.65rem);
-            padding-bottom: 2rem;
-            padding-left: clamp(1rem, 2vw, 1.65rem);
-        }
-        [data-testid="stMainBlockContainer"] {
-            max-width: 100% !important;
+            padding-right: clamp(1rem, 2vw, 1.65rem) !important;
+            padding-bottom: 2rem !important;
+            padding-left: clamp(1rem, 2vw, 1.65rem) !important;
         }
         .pri-workspace-subtitle {
             margin-top: .4rem;
