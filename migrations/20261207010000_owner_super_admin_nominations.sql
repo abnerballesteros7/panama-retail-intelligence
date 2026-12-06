@@ -168,13 +168,13 @@ BEGIN
   IF v_email IS NULL THEN
     RETURN false;
   END IF;
+  -- Never reopen when an Auth identity already exists. It may be an
+  -- invitation whose response was lost; sending another invite risks a
+  -- duplicate/ambiguous account. Reconcile that identity explicitly.
   IF EXISTS (
     SELECT 1
     FROM auth.users u
-    JOIN public.profiles p ON p.id = u.id
     WHERE lower(u.email) = v_email
-      AND p.role = 'super_admin'
-      AND p.is_active IS TRUE
   ) THEN
     RETURN false;
   END IF;
