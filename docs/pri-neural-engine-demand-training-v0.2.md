@@ -44,7 +44,26 @@ result = run_demand_model_experiment(
 )
 ```
 
-El módulo no consulta Supabase, no llama a servicios externos y no escribe datos. Devuelve métricas de validación y holdout, pronóstico seleccionado, huella del dataset y artefacto PyTorch serializado en memoria. La persistencia, versionado y despliegue del artefacto requieren un flujo posterior con controles tenant-safe.
+También existe un CLI local para un CSV preparado con las cuatro columnas exactas:
+
+```csv
+branch_id,product_id,sale_date,units_sold
+12,99,2026-01-01,3
+12,99,2026-01-02,5
+```
+
+Ejecutar desde la raíz del repositorio:
+
+```bash
+python tools/pri_neural_engine/train_demand_from_csv.py \\
+  --input ./datos/serie_diaria.csv \\
+  --output ./resultados/experimento.json \\
+  --horizon 7 --epochs 250 --seed 42
+```
+
+El CLI acepta un CSV UTF-8 de hasta 2 MB y máximo 366 filas; el entrenador exige entre 84 y 366 días consecutivos.
+
+El módulo no consulta Supabase, no llama a servicios externos y no escribe datos comerciales. El CLI solo lee el CSV local y escribe el informe JSON solicitado. Devuelve métricas de validación y holdout, pronóstico seleccionado, huella del dataset y artefacto PyTorch serializado en memoria. La persistencia, versionado y despliegue del artefacto requieren un flujo posterior con controles tenant-safe.
 
 ## Interpretación y límites
 
