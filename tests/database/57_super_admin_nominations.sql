@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(12);
+SELECT plan(16);
 
 SELECT has_table(
   'public', 'super_admin_nominations',
@@ -87,6 +87,59 @@ SELECT ok(
   AND NOT has_table_privilege('authenticated', 'public.super_admin_nominations', 'DELETE'),
   'Authenticated solo tiene SELECT e INSERT directos'
 );
+
+-- Runtime tenant and role checks for Owner nomination.
+INSERT INTO auth.users(id, email) VALUES
+ ('97000000-0000-0000-0000-000000000001','nom-owner-a@example.test'),
+ ('97000000-0000-0000-0000-000000000002','nom-employee-a@example.test'),
+ ('97000000-0000-0000-0000-000000000003','nom-owner-b@example.test');
+INSERT INTO public.organizations(id,name,slug,is_active,subscription_plan) VALUES
+ (970001,'Nomination Tenant A','nomination-tenant-a',true,'free'),
+ (970002,'Nomination Tenant B','nomination-tenant-b',true,'free');
+INSERT INTO public.profiles(id,full_name,role,is_active) VALUES
+ ('97000000-0000-0000-0000-000000000001','Nomination Owner A','owner',true),
+ ('97000000-0000-0000-0000-000000000002','Nomination Employee A','employee',true),
+ ('97000000-0000-0000-0000-000000000003','Nomination Owner B','owner',true);
+INSERT INTO public.organization_members(organization_id,user_id,role_id,is_active)
+SELECT v.organization_id,v.user_id,r.id,true
+FROM (VALUES
+ (970001::bigint,'97000000-0000-0000-0000-000000000001'::uuid,'owner'::text),
+ (970001::bigint,'97000000-0000-0000-0000-000000000002'::uuid,'employee'::text),
+ (970002::bigint,'97000000-0000-0000-0000-000000000003'::uuid,'owner'::text)
+) v(organization_id,user_id,slug)
+JOIN public.roles r ON r.organization_id=v.organization_id AND r.slug=v.slug;
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','97000000-0000-0000-0000-000000000001',true);
+SELECT lives_ok(
+  $INSERT INTO public.super_admin_nominations(organization_id,full_name,email)
+    VALUES (970001,'Candidate A','candidate-a@example.test')$,
+  'Owner activo puede proponer un candidato para su propia organización'
+);
+SELECT is(
+  (SELECT count(*) FROM public.super_admin_nominations
+   WHERE email='candidate-a@example.test' AND requested_by=auth.uid()
+     AND status='pending'),
+  1::bigint,
+  'La propuesta queda asociada al Owner y permanece pendiente'
+);
+
+SELECT set_config('request.jwt.claim.sub','97000000-0000-0000-0000-000000000002',true);
+SELECT throws_ok(
+  $INSERT INTO public.super_admin_nominations(organization_id,full_name,email)
+    VALUES (970001,'Employee Candidate','employee-candidate@example.test')$,
+  '42501', NULL,
+  'Un empleado no puede proponer un Super Admin'
+);
+SELECT set_config('request.jwt.claim.sub','97000000-0000-0000-0000-000000000003',true);
+SELECT throws_ok(
+  $INSERT INTO public.super_admin_nominations(organization_id,full_name,email)
+    VALUES (970001,'Cross Tenant Candidate','cross-tenant@example.test')$,
+  '42501', NULL,
+  'Un Owner no puede proponer candidatos para otra organización'
+);
+
+RESET ROLE;
 
 SELECT * FROM finish();
 ROLLBACK;
