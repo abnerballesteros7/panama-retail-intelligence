@@ -55,10 +55,7 @@ branch_id,product_id,sale_date,units_sold
 Ejecutar desde la raíz del repositorio:
 
 ```bash
-python tools/pri_neural_engine/train_demand_from_csv.py \\
-  --input ./datos/serie_diaria.csv \\
-  --output ./resultados/experimento.json \\
-  --horizon 7 --epochs 250 --seed 42
+python tools/pri_neural_engine/train_demand_from_csv.py --input ./datos/serie_diaria.csv --output ./resultados/experimento.json --horizon 7 --epochs 250 --seed 42
 ```
 
 El CLI acepta un CSV UTF-8 de hasta 2 MB y máximo 366 filas; el entrenador exige entre 84 y 366 días consecutivos.
