@@ -271,7 +271,8 @@ def run_demand_model_experiment(
         "scope": {"branch_id": branch_id, "product_id": product_id},
         "dataset": {
             "rows": len(normalized),
-            "train_rows": len(train_x),
+            "train_rows": train_rows,
+            "validation_rows": len(validation_y),
             "holdout_rows": len(holdout_y),
             "start_date": normalized[0][0].isoformat(),
             "end_date": normalized[-1][0].isoformat(),
@@ -280,11 +281,11 @@ def run_demand_model_experiment(
             "fingerprint": {"algorithm": "sha256", "value": dataset_fingerprint},
         },
         "evaluation": {
-            "method": "chronological_80_20_rolling_one_step_holdout",
-            "neural_mlp": mlp_metrics,
-            "seasonal_naive_7": seasonal_metrics,
-            "selected_model": selected_model,
-            "mlp_improved_over_baseline": selected_model == MODEL_VERSION,
+            "method": "chronological_70_15_15_train_validation_final_holdout",
+            "validation": validation_metrics,
+            "final_holdout": holdout_metrics,
+            "selected_model_from_validation": selected_model,
+            "mlp_improved_over_baseline_on_validation": selected_model == MODEL_VERSION,
         },
         "forecast": {
             "horizon_days": horizon_days,
