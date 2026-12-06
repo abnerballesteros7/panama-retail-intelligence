@@ -1,0 +1,256 @@
+"""Owner nominations for the global Super Admin role.
+
+The Owner can nominate a person, but cannot grant global privileges. The
+active Super Admin review flow is the only path that can approve a nomination.
+"""
+from __future__ import annotations
+
+import re
+from datetime import datetime, timezone
+from typing import Any
+
+import streamlit as st
+
+from src.db_pagination import fetch_all_pages
+from src.user_access_requests import _reviewer_id, _auth_user_id, valid_email
+
+
+def render_owner_super_admin_nominations(supabase, principal: dict[str, Any]) -> None:
+    """Let an Owner nominate a candidate from an organization they manage."""
+    organizations = [
+        org for org in principal.get("organizations", [])
+        if isinstance(org, dict) and org.get("is_active") is True
+        and org.get("id") is not None
+    ]
+    from src.pri_ai_core.security import has_permission
+    organizations = [
+        org for org in organizations
+        if has_permission(principal, "organization.manage", organization_id=org["id"])
+    ]
+    if not organizations:
+        return
+
+    st.divider()
+    st.subheader("Proponer un Super Admin de PRI")
+    st.caption(
+        "Puedes proponer a una persona para el equipo global de PRI. "
+        "La propuesta no concede permisos: un Super Admin activo debe revisarla y aprobarla."
+    )
+    labels = {f"{o.get('name') or 'Organización'} · #{o['id']}": int(o["id"]) for o in organizations}
+    with st.form("pri_owner_super_admin_nomination_form"):
+        org_label = st.selectbox("Organización que presenta la propuesta", list(labels))
+        full_name = st.text_input("Nombre completo del candidato", max_chars=120)
+        email = st.text_input("Correo del candidato", max_chars=254)
+        submitted = st.form_submit_button("Enviar propuesta al Super Admin", use_container_width=True)
+    if submitted:
+        name = str(full_name or "").strip()
+        address = str(email or "").strip().lower()
+        if len(name) < 2:
+            st.error("Escribe el nombre completo del candidato.")
+        elif not valid_email(address):
+            st.error("Escribe un correo electrónico válido.")
+        else:
+            try:
+                result = supabase.table("super_admin_nominations").insert({
+                    "organization_id": labels[org_label],
+                    "full_name": name,
+                    "email": address,
+                }).execute()
+                if result.data:
+                    st.success("Propuesta enviada. No se concedió ningún permiso.")
+                    st.rerun()
+                st.error("No se pudo confirmar el registro de la propuesta.")
+            except Exception:
+                st.error(
+                    "No se pudo registrar la propuesta. Puede existir otra propuesta "
+                    "activa para ese correo o faltar autorización de Owner."
+                )
+
+    st.subheader("Propuestas enviadas por tu cuenta")
+    try:
+        rows = fetch_all_pages(
+            supabase.table("super_admin_nominations")
+            .select("id,full_name,email,status,review_note,created_at")
+            .order("created_at", desc=True),
+            page_size=200,
+        )
+        if not rows:
+            st.info("Todavía no has enviado propuestas.")
+            return
+        status_labels = {
+            "pending": "Pendiente de revisión",
+            "processing": "En revisión · requiere verificación",
+            "approved": "Aprobada",
+            "rejected": "Rechazada",
+        }
+        st.dataframe([{
+            "Fecha": str(r.get("created_at") or "")[:16].replace("T", " "),
+            "Candidato": r.get("full_name") or "",
+            "Correo": r.get("email") or "",
+            "Estado": status_labels.get(r.get("status"), r.get("status") or "—"),
+            "Nota": r.get("review_note") or "—",
+        } for r in rows], use_container_width=True, hide_index=True)
+    except Exception:
+        st.error("No se pudo consultar el historial de propuestas.")
+
+
+def _find_auth_user(auth_users: list[Any], email: str):
+    target = email.strip().casefold()
+    for user in auth_users:
+        value = user.get("email", "") if isinstance(user, dict) else getattr(user, "email", "")
+        if str(value or "").strip().casefold() == target:
+            return user
+    return None
+
+
+def load_pending_super_admin_nominations(admin) -> list[dict[str, Any]]:
+    return fetch_all_pages(
+        admin.table("super_admin_nominations")
+        .select("id,organization_id,requested_by,full_name,email,status,created_at")
+        .in_("status", ["pending", "processing"])
+        .order("created_at"),
+        page_size=500,
+    )
+
+
+def _approve_super_admin_nomination(admin, supabase, nomination: dict[str, Any],
+                                    auth_users: list[Any], redirect_url: str) -> str:
+    reviewer_id = _reviewer_id(supabase)
+    if nomination.get("status") != "pending":
+        raise ValueError("La propuesta ya no está pendiente.")
+    nomination_id = int(nomination["id"])
+    email = str(nomination.get("email") or "").strip().lower()
+    full_name = str(nomination.get("full_name") or "").strip()
+    if not valid_email(email) or len(full_name) < 2:
+        raise ValueError("Los datos de la propuesta no son válidos.")
+
+    claim = admin.rpc(
+        "claim_super_admin_nomination", {"p_nomination_id": nomination_id}
+    ).execute()
+    if getattr(claim, "data", None) is not True:
+        raise ValueError("La propuesta ya fue reclamada o procesada por otra sesión.")
+
+    auth_user = _find_auth_user(auth_users, email)
+    created_auth_id = ""
+    try:
+        if auth_user is None:
+            invitation = admin.auth.admin.invite_user_by_email(
+                email,
+                options={"data": {"full_name": full_name}, "redirect_to": redirect_url},
+            )
+            created_auth_id = _auth_user_id(invitation)
+            if not created_auth_id:
+                raise RuntimeError("Supabase Auth no devolvió el ID de la cuenta invitada.")
+            existing_profile = admin.table("profiles").select("id").eq("id", created_auth_id).limit(1).execute().data or []
+            if existing_profile:
+                raise RuntimeError("La cuenta invitada ya tiene un perfil; requiere revisión manual.")
+            admin.table("profiles").insert({
+                "id": created_auth_id,
+                "full_name": full_name,
+                "role": "super_admin",
+                "is_active": True,
+            }).execute()
+            candidate_id = created_auth_id
+        else:
+            candidate_id = str(
+                auth_user.get("id") if isinstance(auth_user, dict)
+                else getattr(auth_user, "id", "")
+            )
+            if not candidate_id:
+                raise RuntimeError("No se pudo identificar la cuenta Auth existente.")
+            profiles = admin.table("profiles").select("id,role,is_active").eq("id", candidate_id).limit(1).execute().data or []
+            if not profiles or profiles[0].get("is_active") is not True:
+                raise ValueError("La cuenta existente no tiene un perfil activo en PRI.")
+            if profiles[0].get("role") == "super_admin":
+                raise ValueError("Esta persona ya tiene el rol Super Admin.")
+            updated_profile = admin.table("profiles").update({
+                "role": "super_admin",
+            }).eq("id", candidate_id).eq("is_active", True).select("id").execute().data or []
+            if not updated_profile:
+                raise RuntimeError("No se pudo confirmar la asignación del rol global.")
+
+        updated = admin.table("super_admin_nominations").update({
+            "status": "approved",
+            "reviewed_by": reviewer_id,
+            "reviewed_at": datetime.now(timezone.utc).isoformat(),
+            "processed_auth_user_id": candidate_id,
+            "review_note": (
+                "Nombramiento aprobado. Invitación enviada."
+                if created_auth_id else "Nombramiento aprobado para una cuenta PRI existente."
+            ),
+        }).eq("id", nomination_id).eq("status", "processing").select("id").execute().data or []
+        if not updated:
+            raise RuntimeError("No se pudo finalizar la propuesta; requiere reconciliación.")
+        return candidate_id
+    except Exception:
+        # If we created a new Auth identity, compensate only that identity.
+        # Existing profiles are never automatically rolled back.
+        if created_auth_id:
+            try:
+                admin.table("profiles").delete().eq("id", created_auth_id).execute()
+                admin.auth.admin.delete_user(created_auth_id)
+            except Exception:
+                pass
+        raise
+
+
+def _reject_super_admin_nomination(admin, supabase, nomination_id: int, note: str = "") -> bool:
+    reviewer_id = _reviewer_id(supabase)
+    updated = admin.table("super_admin_nominations").update({
+        "status": "rejected",
+        "reviewed_by": reviewer_id,
+        "reviewed_at": datetime.now(timezone.utc).isoformat(),
+        "review_note": str(note or "").strip() or "Propuesta rechazada por el Super Admin.",
+    }).eq("id", int(nomination_id)).eq("status", "pending").select("id").execute().data or []
+    return bool(updated)
+
+
+def render_admin_super_admin_nominations(admin, supabase, auth_users: list[Any],
+                                         redirect_url: str, show_error) -> None:
+    try:
+        _reviewer_id(supabase)
+    except Exception as error:
+        show_error(error, "Acceso denegado a nombramientos globales")
+        return
+    st.subheader("Nombramientos de Super Admin")
+    st.caption(
+        "Solo un Super Admin activo puede aprobar. La aprobación concede el rol global "
+        "y queda registrada en el historial de auditoría."
+    )
+    try:
+        nominations = load_pending_super_admin_nominations(admin)
+    except Exception as error:
+        show_error(error, "No se pudieron cargar las propuestas")
+        return
+    if not nominations:
+        st.success("No hay propuestas pendientes.")
+        return
+    for item in nominations:
+        nomination_id = int(item["id"])
+        with st.container(border=True):
+            st.markdown(f"**{item.get('full_name') or 'Candidato'}** · {item.get('email') or ''}")
+            st.caption(f"Propuesta #{nomination_id} · Organización #{item.get('organization_id')} · {item.get('created_at') or ''}")
+            if item.get("status") == "processing":
+                st.warning("Esta propuesta está en proceso. Verifica manualmente Auth y el perfil antes de actuar; no vuelvas a enviar una invitación.")
+                continue
+            left, right = st.columns(2)
+            with left:
+                if st.button("Aprobar nombramiento", key=f"pri_sa_nom_approve_{nomination_id}", type="primary", use_container_width=True):
+                    try:
+                        user_id = _approve_super_admin_nomination(admin, supabase, item, auth_users, redirect_url)
+                        st.success(f"Nombramiento aprobado. ID de cuenta: {user_id}")
+                        st.rerun()
+                    except Exception as error:
+                        show_error(error, "No se pudo aprobar el nombramiento")
+            with right:
+                with st.form(f"pri_sa_nom_reject_form_{nomination_id}"):
+                    note = st.text_input("Motivo (opcional)", key=f"pri_sa_nom_reject_note_{nomination_id}")
+                    reject = st.form_submit_button("Rechazar propuesta", use_container_width=True)
+                if reject:
+                    try:
+                        if _reject_super_admin_nomination(admin, supabase, nomination_id, note):
+                            st.success("Propuesta rechazada.")
+                            st.rerun()
+                        st.warning("La propuesta ya no está pendiente.")
+                    except Exception as error:
+                        show_error(error, "No se pudo rechazar la propuesta")
