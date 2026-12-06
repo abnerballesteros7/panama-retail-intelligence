@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(11);
+SELECT plan(12);
 
 SELECT has_table(
   'public', 'super_admin_nominations',
@@ -61,6 +61,24 @@ SELECT ok(
     'service_role', 'public.reopen_super_admin_nomination_if_no_auth_user(bigint)', 'EXECUTE'
   ),
   'Solo service_role puede recuperar una propuesta tras verificar Auth'
+);
+SELECT ok(
+  NOT has_function_privilege(
+    'anon',
+    'public.finalize_super_admin_nomination(bigint,uuid,uuid,boolean,text)',
+    'EXECUTE'
+  )
+  AND NOT has_function_privilege(
+    'authenticated',
+    'public.finalize_super_admin_nomination(bigint,uuid,uuid,boolean,text)',
+    'EXECUTE'
+  )
+  AND has_function_privilege(
+    'service_role',
+    'public.finalize_super_admin_nomination(bigint,uuid,uuid,boolean,text)',
+    'EXECUTE'
+  ),
+  'Solo service_role puede finalizar un nombramiento global'
 );
 SELECT ok(
   has_table_privilege('authenticated', 'public.super_admin_nominations', 'SELECT')
