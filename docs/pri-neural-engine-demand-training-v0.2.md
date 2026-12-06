@@ -75,3 +75,18 @@ El módulo no consulta Supabase, no llama a servicios externos y no escribe dato
 ## Dependencias y CI
 
 PyTorch permanece en `requirements-neural.txt`, fuera de las dependencias de Streamlit. Las pruebas se ejecutan mediante el workflow CPU existente `.github/workflows/pri-neural-engine-tests.yml`.
+
+
+## Demostración y ciclo de vida local de candidatos
+
+Ejecutar una demostración reproducible con una serie generada artificialmente:
+
+```bash
+python tools/pri_neural_engine/run_synthetic_demand_demo.py --days 140 --horizon 7 --epochs 150 --output ./pri_neural_engine_demo.json --registry ./pri_neural_engine_demo_registry.jsonl
+```
+
+La demostración genera una serie sintética determinista, entrena/evalúa el modelo, crea metadatos del candidato y añade el registro a un JSONL local. No utiliza ventas reales, Supabase, red ni servicios externos. El resultado lleva la marca `DEMO_ONLY_SYNTHETIC_DATA_NOT_REAL_RETAIL_PERFORMANCE`.
+
+`src/pri_neural_engine/model_lifecycle.py` registra huellas del dataset y artefacto, alcance producto/sucursal, métricas de validation y métricas de holdout solo informativas. El umbral de promoción se calcula con validation; el holdout no participa en selección. Los candidatos con datos sintéticos o sin autorización/procedencia verificada quedan bloqueados. Incluso un candidato elegible solo queda `awaiting_human_approval`: no existe activación automática.
+
+El registro JSONL es local, append-only e idempotente por `candidate_id`; no es un registro de modelos de producción. La verificación de autorización debe realizarla el sistema llamador de confianza: este módulo no autentica identidades ni puede probar por sí mismo la procedencia de los datos. No se deben considerar los metadatos suministrados por el caller como una certificación criptográfica.
