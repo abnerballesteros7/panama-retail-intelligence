@@ -124,12 +124,6 @@ def _approve_super_admin_nomination(admin, supabase, nomination: dict[str, Any],
     if not valid_email(email) or len(full_name) < 2:
         raise ValueError("Los datos de la propuesta no son válidos.")
 
-    claim = admin.rpc(
-        "claim_super_admin_nomination", {"p_nomination_id": nomination_id}
-    ).execute()
-    if getattr(claim, "data", None) is not True:
-        raise ValueError("La propuesta ya fue reclamada o procesada por otra sesión.")
-
     auth_user = _find_auth_user(auth_users, email)
     existing_candidate_id = ""
     previous_role = ""
