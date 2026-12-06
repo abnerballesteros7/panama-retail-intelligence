@@ -73,6 +73,16 @@ El módulo no consulta Supabase, no llama a servicios externos y no escribe dato
 - Este módulo no implementa reentrenamiento programado, monitoreo de deriva ni despliegue automático.
 
 
+
+## PRI Intelligence: paquete combinado de análisis de producto
+
+`src/pri_intelligence/analysis_bundle.py` añade una orquestación pura que combina:
+- detección estadística de picos/caídas sobre días observados;
+- pronóstico experimental de demanda mediante los baselines deterministas ya existentes;
+- alcance común organización/sucursal/producto y clasificación explícita de procedencia.
+
+Si la historia no alcanza los requisitos del motor de pronóstico, el paquete conserva el diagnóstico de anomalías y devuelve `insufficient_data` para el pronóstico. No completa días ausentes con cero ni mezcla productos/sucursales. El bundle es solo una función de composición sobre filas previamente autorizadas; no consulta Supabase, no valida permisos, no se conecta al dashboard y no persiste resultados.
+
 ## Integración con PRI AI Core (contrato, no activación)
 
 `src/pri_neural_engine/analytical_adapter.py` convierte un experimento offline en un `AnalyticalResult` inmutable de `src.pri_ai_core.contracts`. El resultado conserva alcance de organización/sucursal/producto, horizonte y fechas, métricas de validation/holdout, huellas SHA-256 y clasificación de procedencia.
