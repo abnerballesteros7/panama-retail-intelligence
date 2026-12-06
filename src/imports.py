@@ -898,8 +898,8 @@ def _write_records(
 
 
 def _normalize_barcode(value: Any) -> str:
-    """Normalize barcode identity by removing whitespace and case-folding."""
-    return "".join(str(value or "").split()).casefold()
+    """Normalize barcode identity using ASCII whitespace removal and lowercase."""
+    return re.sub(r"[ \t\n\r\f\v]+", "", str(value or "")).lower()
 
 
 def _load_product_barcodes(supabase, branch_id: int) -> set[str]:
