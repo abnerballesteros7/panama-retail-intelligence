@@ -11,6 +11,8 @@ from src.imports import (
     _failed_row_count,
     _import_status,
     _load_products,
+    _load_product_barcodes,
+    _deduplicate_valid_rows,
     _write_records,
     _write_individual_sales,
     _write_daily_sales_with_provenance,
