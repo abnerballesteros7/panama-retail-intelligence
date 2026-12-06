@@ -200,6 +200,7 @@ RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $function$
 DECLARE
   v_status text;
+  v_nomination_email text;
 BEGIN
   IF COALESCE((SELECT auth.jwt() ->> 'role'), '') <> 'service_role' THEN
     RAISE EXCEPTION 'Only the privileged review workflow may finalize nominations.' USING ERRCODE='42501';
@@ -210,15 +211,19 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'An active Super Admin reviewer is required.' USING ERRCODE='42501';
   END IF;
-  SELECT status INTO v_status
+  SELECT status, lower(email)
+    INTO v_status, v_nomination_email
   FROM public.super_admin_nominations
   WHERE id = p_nomination_id
   FOR UPDATE;
   IF v_status IS DISTINCT FROM 'processing' THEN
     RAISE EXCEPTION 'The nomination is not in processing state.';
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM auth.users u WHERE u.id = p_candidate_id) THEN
-    RAISE EXCEPTION 'The candidate Auth account does not exist.';
+  IF NOT EXISTS (
+    SELECT 1 FROM auth.users u
+    WHERE u.id = p_candidate_id AND lower(u.email) = v_nomination_email
+  ) THEN
+    RAISE EXCEPTION 'The candidate Auth account does not match the nominated email.';
   END IF;
 
   IF p_create_profile IS TRUE THEN
