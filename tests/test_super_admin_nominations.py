@@ -1,8 +1,12 @@
 """Unit tests for Super Admin nomination helpers."""
 import unittest
 from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
 
-from src.super_admin_nominations import _find_auth_user
+from src.super_admin_nominations import (
+    _approve_super_admin_nomination,
+    _find_auth_user,
+)
 from src.user_access_requests import _auth_user_id
 
 
@@ -33,6 +37,54 @@ class SuperAdminNominationHelperTests(unittest.TestCase):
             "auth-456",
         )
 
+
+    @patch("src.super_admin_nominations._reviewer_id", return_value="reviewer-1")
+    def test_existing_active_account_is_promoted_via_atomic_finalizer(self, _reviewer):
+        admin = MagicMock()
+        admin.table.return_value.select.return_value.eq.return_value.limit.return_value.execute.return_value.data = [
+            {"id": "candidate-1", "role": "employee", "is_active": True}
+        ]
+        admin.rpc.side_effect = [SimpleNamespace(data=True), SimpleNamespace(data=True)]
+        candidate = {"id": "candidate-1", "email": "candidate@example.com"}
+
+        result = _approve_super_admin_nomination(
+            admin, MagicMock(),
+            {"id": 12, "status": "pending", "email": "candidate@example.com", "full_name": "Candidate"},
+            [candidate], "https://example.test/",
+        )
+
+        self.assertEqual(result, "candidate-1")
+        self.assertEqual(admin.rpc.call_count, 2)
+        self.assertEqual(admin.rpc.call_args_list[1].args[1]["p_create_profile"], False)
+        admin.auth.admin.invite_user_by_email.assert_not_called()
+
+    @patch("src.super_admin_nominations._reviewer_id", return_value="reviewer-1")
+    def test_new_candidate_is_invited_then_finalized_atomically(self, _reviewer):
+        admin = MagicMock()
+        admin.rpc.side_effect = [SimpleNamespace(data=True), SimpleNamespace(data=True)]
+        admin.auth.admin.invite_user_by_email.return_value = SimpleNamespace(user=SimpleNamespace(id="candidate-new"))
+
+        result = _approve_super_admin_nomination(
+            admin, MagicMock(),
+            {"id": 13, "status": "pending", "email": "new@example.com", "full_name": "New Candidate"},
+            [], "https://example.test/",
+        )
+
+        self.assertEqual(result, "candidate-new")
+        admin.auth.admin.invite_user_by_email.assert_called_once()
+        self.assertTrue(admin.rpc.call_args_list[1].args[1]["p_create_profile"])
+
+    @patch("src.super_admin_nominations._reviewer_id", return_value="reviewer-1")
+    def test_failed_atomic_claim_does_not_invite_candidate(self, _reviewer):
+        admin = MagicMock()
+        admin.rpc.return_value = SimpleNamespace(data=False)
+        with self.assertRaisesRegex(ValueError, "ya fue reclamada"):
+            _approve_super_admin_nomination(
+                admin, MagicMock(),
+                {"id": 14, "status": "pending", "email": "new@example.com", "full_name": "New Candidate"},
+                [], "https://example.test/",
+            )
+        admin.auth.admin.invite_user_by_email.assert_not_called()
 
 if __name__ == "__main__":
     unittest.main()
