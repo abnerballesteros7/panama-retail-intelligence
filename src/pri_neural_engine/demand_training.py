@@ -275,7 +275,8 @@ def run_demand_model_experiment(
             "holdout_rows": len(holdout_y),
             "start_date": normalized[0][0].isoformat(),
             "end_date": normalized[-1][0].isoformat(),
-            "validation_start_date": normalized[train_end][0].isoformat(),\n            "holdout_start_date": normalized[validation_end][0].isoformat(),
+            "validation_start_date": normalized[train_end][0].isoformat(),
+            "holdout_start_date": normalized[validation_end][0].isoformat(),
             "fingerprint": {"algorithm": "sha256", "value": dataset_fingerprint},
         },
         "evaluation": {
