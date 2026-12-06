@@ -131,7 +131,32 @@ def _approve_super_admin_nomination(admin, supabase, nomination: dict[str, Any],
         raise ValueError("La propuesta ya fue reclamada o procesada por otra sesión.")
 
     auth_user = _find_auth_user(auth_users, email)
+    existing_candidate_id = ""
+    previous_role = ""
+    if auth_user is not None:
+        existing_candidate_id = str(
+            auth_user.get("id") if isinstance(auth_user, dict)
+            else getattr(auth_user, "id", "")
+        )
+        if not existing_candidate_id:
+            raise ValueError("No se pudo identificar la cuenta Auth existente.")
+        existing_profiles = admin.table("profiles").select(
+            "id,role,is_active"
+        ).eq("id", existing_candidate_id).limit(1).execute().data or []
+        if not existing_profiles or existing_profiles[0].get("is_active") is not True:
+            raise ValueError("La cuenta existente no tiene un perfil activo en PRI.")
+        previous_role = str(existing_profiles[0].get("role") or "")
+        if previous_role == "super_admin":
+            raise ValueError("Esta persona ya tiene el rol Super Admin.")
+
+    claim = admin.rpc(
+        "claim_super_admin_nomination", {"p_nomination_id": nomination_id}
+    ).execute()
+    if getattr(claim, "data", None) is not True:
+        raise ValueError("La propuesta ya fue reclamada o procesada por otra sesión.")
+
     created_auth_id = ""
+    existing_promoted = False
     try:
         if auth_user is None:
             invitation = admin.auth.admin.invite_user_by_email(
@@ -152,22 +177,13 @@ def _approve_super_admin_nomination(admin, supabase, nomination: dict[str, Any],
             }).execute()
             candidate_id = created_auth_id
         else:
-            candidate_id = str(
-                auth_user.get("id") if isinstance(auth_user, dict)
-                else getattr(auth_user, "id", "")
-            )
-            if not candidate_id:
-                raise RuntimeError("No se pudo identificar la cuenta Auth existente.")
-            profiles = admin.table("profiles").select("id,role,is_active").eq("id", candidate_id).limit(1).execute().data or []
-            if not profiles or profiles[0].get("is_active") is not True:
-                raise ValueError("La cuenta existente no tiene un perfil activo en PRI.")
-            if profiles[0].get("role") == "super_admin":
-                raise ValueError("Esta persona ya tiene el rol Super Admin.")
+            candidate_id = existing_candidate_id
             updated_profile = admin.table("profiles").update({
                 "role": "super_admin",
-            }).eq("id", candidate_id).eq("is_active", True).select("id").execute().data or []
+            }).eq("id", candidate_id).eq("role", previous_role).eq("is_active", True).select("id").execute().data or []
             if not updated_profile:
                 raise RuntimeError("No se pudo confirmar la asignación del rol global.")
+            existing_promoted = True
 
         updated = admin.table("super_admin_nominations").update({
             "status": "approved",
@@ -183,8 +199,14 @@ def _approve_super_admin_nomination(admin, supabase, nomination: dict[str, Any],
             raise RuntimeError("No se pudo finalizar la propuesta; requiere reconciliación.")
         return candidate_id
     except Exception:
-        # If we created a new Auth identity, compensate only that identity.
-        # Existing profiles are never automatically rolled back.
+        if existing_promoted:
+            try:
+                admin.table("profiles").update({
+                    "role": previous_role,
+                }).eq("id", existing_candidate_id).eq("role", "super_admin").execute()
+            except Exception:
+                pass
+        # Compensate only an Auth identity created by this approval attempt.
         if created_auth_id:
             try:
                 admin.table("profiles").delete().eq("id", created_auth_id).execute()
