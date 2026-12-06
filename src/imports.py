@@ -301,7 +301,26 @@ def _deduplicate_valid_rows(
 ) -> tuple[list[dict], list[dict]]:
     """Reject repeated business keys inside one file, preserving the first row."""
     if import_type == "products":
-        key_fields = ("sku",)
+        seen_skus: set[str] = set()
+        seen_barcodes: set[str] = set()
+        unique: list[dict] = []
+        errors: list[dict] = []
+        for record in valid:
+            values = record["values"]
+            sku = str(values.get("sku") or "").strip().casefold()
+            barcode = _normalize_barcode(values.get("barcode"))
+            if sku and sku in seen_skus:
+                errors.append({"row": record["row_number"], "error": "SKU duplicado dentro del archivo; se conserva la primera aparición."})
+                continue
+            if barcode and barcode in seen_barcodes:
+                errors.append({"row": record["row_number"], "error": "Código de barras duplicado dentro del archivo; se conserva la primera aparición."})
+                continue
+            if sku:
+                seen_skus.add(sku)
+            if barcode:
+                seen_barcodes.add(barcode)
+            unique.append(record)
+        return unique, errors
     elif import_type == "daily_sales":
         key_fields = ("sku", "sale_date")
     elif import_type == "inventory":
@@ -876,6 +895,38 @@ def _write_records(
                         "error": "No se pudo guardar esta fila; revisa duplicados y restricciones.",
                     })
     return processed, errors
+
+
+def _normalize_barcode(value: Any) -> str:
+    """Normalize barcode identity using ASCII whitespace removal and lowercase."""
+    return re.sub(r"[ \t\n\r\f\v]+", "", str(value or "")).lower()
+
+
+def _load_product_barcodes(supabase, branch_id: int) -> set[str]:
+    """Load normalized non-empty barcodes already used in one branch."""
+    page_size = 1000
+    offset = 0
+    result: set[str] = set()
+    while True:
+        response = (
+            supabase.table("products")
+            .select("id, barcode")
+            .eq("supermarket_id", branch_id)
+            .order("id")
+            .range(offset, offset + page_size - 1)
+            .execute()
+        )
+        items = response.data or []
+        if not isinstance(items, list):
+            raise ValueError("La consulta de códigos de barras devolvió una respuesta no válida.")
+        for item in items:
+            barcode = _normalize_barcode(item.get("barcode"))
+            if barcode:
+                result.add(barcode)
+        if len(items) < page_size:
+            break
+        offset += page_size
+    return result
 
 
 def _load_products(supabase, branch_id: int) -> dict[str, int]:
@@ -1932,6 +1983,20 @@ def _execute_import(
         # to product IDs, this detects case-insensitive collisions before they can
         # make a later sales/inventory import resolve to an arbitrary product.
         product_by_sku = _load_products(supabase, branch_id)
+
+        if import_type == "products":
+            existing_barcodes = _load_product_barcodes(supabase, branch_id)
+            accepted_records = []
+            for record in valid:
+                barcode = _normalize_barcode(record["values"].get("barcode"))
+                if barcode and barcode in existing_barcodes:
+                    validation_errors.append({
+                        "row": record["row_number"],
+                        "error": "El código de barras ya pertenece a otro producto de esta sucursal.",
+                    })
+                else:
+                    accepted_records.append(record)
+            valid = accepted_records
 
         if import_type == "inventory":
             product_ids = [
