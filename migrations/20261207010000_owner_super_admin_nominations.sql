@@ -60,9 +60,11 @@ CREATE OR REPLACE FUNCTION private.validate_super_admin_nomination()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $function$
 BEGIN
-  IF auth.uid() IS NULL OR NEW.requested_by <> auth.uid() THEN
+  IF auth.uid() IS NULL THEN
     RAISE EXCEPTION 'An authenticated Owner must submit the nomination.' USING ERRCODE='42501';
   END IF;
+  -- Never trust a caller-supplied requester identity.
+  NEW.requested_by := auth.uid();
   IF NOT EXISTS (
     SELECT 1 FROM public.profiles p
     WHERE p.id = auth.uid() AND p.role = 'owner' AND p.is_active IS TRUE
