@@ -60,3 +60,12 @@ jobs:
           python tools/pri_neural_engine/run_torch_experiment.py --days 120 --horizon 7 --epochs 250 --seed 42 --output /tmp/pri-neural-torch.json
           python -m json.tool /tmp/pri-neural-torch.json > /dev/null
 
+
+      - name: Execute synthetic candidate lifecycle demonstration
+        env:
+          OMP_NUM_THREADS: "1"
+          MKL_NUM_THREADS: "1"
+        run: |
+          python tools/pri_neural_engine/run_synthetic_demand_demo.py --days 140 --horizon 7 --epochs 150 --output /tmp/pri-neural-demo.json --registry /tmp/pri-neural-registry.jsonl
+          python -m json.tool /tmp/pri-neural-demo.json > /dev/null
+          python -m json.tool /tmp/pri-neural-registry.jsonl > /dev/null
