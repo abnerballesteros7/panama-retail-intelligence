@@ -10,6 +10,10 @@ from src.super_admin_nominations import (
 from src.user_access_requests import _auth_user_id
 
 
+def _rpc_result(value=True):
+    return SimpleNamespace(execute=lambda: SimpleNamespace(data=value))
+
+
 class SuperAdminNominationHelperTests(unittest.TestCase):
     def test_find_existing_auth_user_is_case_insensitive(self):
         users = [
@@ -44,7 +48,7 @@ class SuperAdminNominationHelperTests(unittest.TestCase):
         admin.table.return_value.select.return_value.eq.return_value.limit.return_value.execute.return_value.data = [
             {"id": "candidate-1", "role": "employee", "is_active": True}
         ]
-        admin.rpc.side_effect = [SimpleNamespace(data=True), SimpleNamespace(data=True)]
+        admin.rpc.side_effect = [_rpc_result(True), _rpc_result(True)]
         candidate = {"id": "candidate-1", "email": "candidate@example.com"}
 
         result = _approve_super_admin_nomination(
@@ -55,7 +59,7 @@ class SuperAdminNominationHelperTests(unittest.TestCase):
 
         self.assertEqual(result, "candidate-1")
         self.assertEqual(admin.rpc.call_count, 2)
-        self.assertEqual(admin.rpc.call_args_list[1].args[1]["p_create_profile"], False)
+        self.assertEqual(admin.rpc.call_args_list[1][0][1]["p_create_profile"], False)
         admin.auth.admin.invite_user_by_email.assert_not_called()
 
     @patch("src.super_admin_nominations._reviewer_id", return_value="reviewer-1")
@@ -77,7 +81,7 @@ class SuperAdminNominationHelperTests(unittest.TestCase):
     @patch("src.super_admin_nominations._reviewer_id", return_value="reviewer-1")
     def test_failed_atomic_claim_does_not_invite_candidate(self, _reviewer):
         admin = MagicMock()
-        admin.rpc.return_value = SimpleNamespace(data=False)
+        admin.rpc.return_value = _rpc_result(False)
         with self.assertRaisesRegex(ValueError, "ya fue reclamada"):
             _approve_super_admin_nomination(
                 admin, MagicMock(),
