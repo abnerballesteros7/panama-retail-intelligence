@@ -116,36 +116,19 @@ def run_demand_model_experiment(
 
     branch_id, product_id, normalized = _normalize_rows(rows)
     values = [units for _, units in normalized]
-    split = int(len(values) * 0.8)
-    train_x = [values[i-LAG_WINDOW_DAYS:i] for i in range(LAG_WINDOW_DAYS, split)]
-    train_y = [values[i] for i in range(LAG_WINDOW_DAYS, split)]
-    holdout_x = [values[i-LAG_WINDOW_DAYS:i] for i in range(split, len(values))]
-    holdout_y = values[split:]
-    if len(train_x) < 20 or len(holdout_y) < horizon_days:
-        raise ValueError("La separación temporal no deja suficientes filas de entrenamiento y evaluación.")
+    train_end = int(len(values) * 0.70)
+    validation_end = int(len(values) * 0.85)
+    validation_y = values[train_end:validation_end]
+    holdout_y = values[validation_end:]
+    if len(validation_y) < horizon_days or len(holdout_y) < horizon_days:
+        raise ValueError("La separación temporal no deja suficientes filas de validación y holdout.")
 
     torch, nn = _torch_modules()
-    torch.manual_seed(seed)
     torch.set_num_threads(1)
     try:
         torch.use_deterministic_algorithms(True)
     except Exception:
         pass
-
-    mean = sum(train_y) / len(train_y)
-    variance = sum((value - mean) ** 2 for value in train_y) / len(train_y)
-    scale = max(math.sqrt(variance), 1.0)
-    x_tensor = torch.tensor(
-        [[(value - mean) / scale for value in window] for window in train_x],
-        dtype=torch.float32,
-    )
-    y_tensor = torch.tensor(
-        [[(value - mean) / scale] for value in train_y], dtype=torch.float32
-    )
-    holdout_tensor = torch.tensor(
-        [[(value - mean) / scale for value in window] for window in holdout_x],
-        dtype=torch.float32,
-    )
 
     class DemandMLP(nn.Module):
         def __init__(self):
@@ -158,28 +141,88 @@ def run_demand_model_experiment(
         def forward(self, tensor):
             return self.layers(tensor)
 
-    model = DemandMLP()
-    optimizer = torch.optim.Adam(model.parameters(), lr=0.01)
-    loss_fn = nn.MSELoss()
-    model.train()
-    for _ in range(epochs):
-        optimizer.zero_grad()
-        loss = loss_fn(model(x_tensor), y_tensor)
-        loss.backward()
-        optimizer.step()
+    def fit_model(prefix: list[float], model_seed: int):
+        train_x = [
+            prefix[index-LAG_WINDOW_DAYS:index]
+            for index in range(LAG_WINDOW_DAYS, len(prefix))
+        ]
+        train_y = prefix[LAG_WINDOW_DAYS:]
+        if len(train_x) < 20:
+            raise ValueError("No hay suficientes filas para entrenar el modelo.")
+        mean = sum(train_y) / len(train_y)
+        variance = sum((value - mean) ** 2 for value in train_y) / len(train_y)
+        scale = max(math.sqrt(variance), 1.0)
+        x_tensor = torch.tensor(
+            [[(value - mean) / scale for value in window] for window in train_x],
+            dtype=torch.float32,
+        )
+        y_tensor = torch.tensor(
+            [[(value - mean) / scale] for value in train_y], dtype=torch.float32
+        )
+        torch.manual_seed(model_seed)
+        model = DemandMLP()
+        optimizer = torch.optim.Adam(model.parameters(), lr=0.01)
+        loss_fn = nn.MSELoss()
+        model.train()
+        for _ in range(epochs):
+            optimizer.zero_grad()
+            loss = loss_fn(model(x_tensor), y_tensor)
+            loss.backward()
+            optimizer.step()
+        model.eval()
+        return model, mean, scale, len(train_x)
 
-    model.eval()
-    with torch.no_grad():
-        normalized_predictions = model(holdout_tensor).reshape(-1).tolist()
-    mlp_holdout = [max(0.0, float(value) * scale + mean) for value in normalized_predictions]
-    seasonal_holdout = [values[index - LAG_WINDOW_DAYS] for index in range(split, len(values))]
-    mlp_metrics = _metrics(holdout_y, mlp_holdout)
-    seasonal_metrics = _metrics(holdout_y, seasonal_holdout)
+    def predict_one_step(model, mean, scale, windows):
+        tensor = torch.tensor(
+            [[(value - mean) / scale for value in window] for window in windows],
+            dtype=torch.float32,
+        )
+        with torch.no_grad():
+            normalized = model(tensor).reshape(-1).tolist()
+        return [max(0.0, float(value) * scale + mean) for value in normalized]
+
+    # Select the candidate using validation only.
+    selection_model, selection_mean, selection_scale, selection_train_rows = fit_model(
+        values[:train_end], seed
+    )
+    validation_x = [
+        values[index-LAG_WINDOW_DAYS:index]
+        for index in range(train_end, validation_end)
+    ]
+    mlp_validation = predict_one_step(
+        selection_model, selection_mean, selection_scale, validation_x
+    )
+    seasonal_validation = [
+        values[index-LAG_WINDOW_DAYS]
+        for index in range(train_end, validation_end)
+    ]
+    validation_metrics = {
+        "neural_mlp": _metrics(validation_y, mlp_validation),
+        "seasonal_naive_7": _metrics(validation_y, seasonal_validation),
+    }
     selected_model = (
         MODEL_VERSION
-        if mlp_metrics["mae"] < seasonal_metrics["mae"]
+        if validation_metrics["neural_mlp"]["mae"]
+        < validation_metrics["seasonal_naive_7"]["mae"]
         else "seasonal_naive_7"
     )
+
+    # Refit the chosen MLP candidate on train + validation, then evaluate once
+    # on the untouched final chronological holdout.
+    model, mean, scale, train_rows = fit_model(values[:validation_end], seed)
+    holdout_x = [
+        values[index-LAG_WINDOW_DAYS:index]
+        for index in range(validation_end, len(values))
+    ]
+    mlp_holdout = predict_one_step(model, mean, scale, holdout_x)
+    seasonal_holdout = [
+        values[index-LAG_WINDOW_DAYS]
+        for index in range(validation_end, len(values))
+    ]
+    holdout_metrics = {
+        "neural_mlp": _metrics(holdout_y, mlp_holdout),
+        "seasonal_naive_7": _metrics(holdout_y, seasonal_holdout),
+    }
 
     future_values = list(values)
     mlp_forecast = []
@@ -232,7 +275,7 @@ def run_demand_model_experiment(
             "holdout_rows": len(holdout_y),
             "start_date": normalized[0][0].isoformat(),
             "end_date": normalized[-1][0].isoformat(),
-            "split_date": normalized[split][0].isoformat(),
+            "validation_start_date": normalized[train_end][0].isoformat(),\n            "holdout_start_date": normalized[validation_end][0].isoformat(),
             "fingerprint": {"algorithm": "sha256", "value": dataset_fingerprint},
         },
         "evaluation": {
@@ -257,7 +300,7 @@ def run_demand_model_experiment(
         },
         "limitations": [
             "El llamador debe verificar autorización, tenant y procedencia antes de entregar datos.",
-            "El conjunto de holdout se usa solo para evaluación, no para actualizar pesos.",
+            "La validación selecciona el candidato; el holdout final permanece fuera de selección y entrenamiento.",
             "El artefacto es un candidato offline; no se guarda ni despliega automáticamente.",
             "El resultado no certifica precisión comercial ni reemplaza baselines.",
             "No se incluyen promociones, precios, festivos, devoluciones ni quiebres de stock.",
