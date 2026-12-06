@@ -1,6 +1,6 @@
 # PRI — procedimiento de respaldo y recuperación de Supabase
 
-**Estado:** procedimiento documentado; todavía no ejecutado ni validado mediante una restauración.
+**Estado:** procedimiento documentado. El 6-DIC-2026 se ejecutó y validó una exportación cifrada y una restauración local; la evidencia detallada está en [backup-and-restore-validation-2026-12-06.md](../backup-and-restore-validation-2026-12-06.md). La recuperación externa integral y RPO/RTO siguen pendientes.
 **Entorno actual:** Supabase Free, PostgreSQL 17.12.
 **Regla de seguridad:** no ejecutar una restauración contra el proyecto de producción como prueba. La primera restauración debe hacerse en un proyecto aislado y autorizado.
 
@@ -145,14 +145,16 @@ No se asignan valores RPO/RTO en este documento porque todavía no han sido apro
 
 - [x] Procedimiento de exportación lógica documentado.
 - [x] Límites de alcance de los dumps identificados.
-- [ ] Primera exportación ejecutada y verificada.
-- [ ] Copia cifrada externa creada y accesible por el responsable.
-- [ ] Restauración de ensayo completada en un proyecto aislado.
-- [ ] RLS, grants, funciones, triggers y Auth comprobados tras restauración.
-- [ ] Objetivos RPO/RTO aprobados.
-- [ ] Calendario de copias y pruebas de recuperación establecido.
+- [x] Exportación lógica ejecutada y verificada el 6-DIC-2026.
+- [x] Copia cifrada externa AES-256 creada y comprobada.
+- [x] Restauración local de esquema y datos completada.
+- [x] Conteos de las 28 tablas públicas comparados; controles RLS, grants, FKs, triggers, secuencias y funciones revisados.
+- [ ] Restauración independiente en otro host/proyecto autorizado.
+- [ ] Recuperación integral de componentes Supabase (Auth, Storage, secretos, Edge Functions y configuración) validada por separado.
+- [ ] Objetivos RPO/RTO aprobados y medidos.
+- [ ] Calendario recurrente de copias y pruebas de recuperación establecido.
 
-**Estado de salida:** PRI todavía no tiene una recuperación ante desastres demostrada. Este runbook es preparación documental, no evidencia de que exista una copia de seguridad actual ni de que una restauración haya funcionado.
+**Estado de salida:** existe un punto de recuperación cifrado y una restauración local verificada. No es todavía una certificación de recuperación ante desastres integral ni una garantía de RPO/RTO. Consulta el informe enlazado arriba para conocer el alcance y las limitaciones.
 
 ## 8. Referencias oficiales
 
