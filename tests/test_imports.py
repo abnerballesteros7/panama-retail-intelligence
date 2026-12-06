@@ -199,7 +199,7 @@ class ImportCsvTests(unittest.TestCase):
 
     def test_parses_tab_delimited_catalog_csv(self):
         frame = parse_csv_bytes(
-            "Código\\tNombre del producto\\tCategoría\\nA-1\\tArroz\\tAbarrotes\\n".encode("utf-8")
+            "Código\tNombre del producto\tCategoría\nA-1\tArroz\tAbarrotes\n".encode("utf-8")
         )
         self.assertEqual(list(frame.columns), ["sku", "name", "category"])
         self.assertEqual(frame.iloc[0].to_dict(), {
