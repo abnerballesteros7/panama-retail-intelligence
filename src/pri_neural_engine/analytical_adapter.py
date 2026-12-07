@@ -6,6 +6,8 @@ authorize, query Supabase, persist artifacts, or promote a model.
 from __future__ import annotations
 
 from datetime import date, timedelta
+import math
+import re
 from typing import Any
 
 from src.pri_ai_core.contracts import (
@@ -72,8 +74,8 @@ def build_demand_training_analytical_result(
     for offset, value in enumerate(units, start=1):
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise ValueError("El pronóstico contiene unidades no numéricas.")
-        if value < 0:
-            raise ValueError("El pronóstico no puede contener unidades negativas.")
+        if not math.isfinite(float(value)) or value < 0:
+            raise ValueError("El pronóstico debe contener unidades finitas y no negativas.")
         dated_forecast.append({
             "sale_date": (last_day + timedelta(days=offset)).isoformat(),
             "units": float(value),
@@ -82,6 +84,8 @@ def build_demand_training_analytical_result(
     validation = evaluation.get("validation", {})
     holdout = evaluation.get("final_holdout", {})
     selected_model = evaluation.get("selected_model_from_validation")
+    if selected_model not in (metadata.get("model_version"), "seasonal_naive_7"):
+        raise ValueError("El modelo seleccionado no está reconocido.")
     if not isinstance(validation, dict) or not isinstance(holdout, dict):
         raise ValueError("Faltan métricas temporales de evaluación.")
     selected_validation = validation.get(
@@ -94,6 +98,17 @@ def build_demand_training_analytical_result(
     )
     if not isinstance(selected_validation, dict) or not isinstance(selected_holdout, dict):
         raise ValueError("Las métricas del modelo seleccionado no son válidas.")
+    metric_names = ("mae", "rmse", "wape")
+    for metrics in (selected_validation, selected_holdout):
+        for metric_name in metric_names:
+            metric = metrics.get(metric_name)
+            if metric is not None and (
+                isinstance(metric, bool)
+                or not isinstance(metric, (int, float))
+                or not math.isfinite(float(metric))
+                or metric < 0
+            ):
+                raise ValueError(f"La métrica {metric_name} debe ser finita y no negativa.")
 
     classification = metadata.get("data_classification")
     if classification == "synthetic_demo":
@@ -105,8 +120,15 @@ def build_demand_training_analytical_result(
     artifact_hash = artifact.get("sha256")
     if not isinstance(fingerprint, dict) or not isinstance(fingerprint.get("value"), str):
         raise ValueError("Falta la huella del dataset.")
-    if not isinstance(artifact_hash, str) or len(artifact_hash) != 64:
-        raise ValueError("Falta la huella SHA-256 del artefacto.")
+    if not re.fullmatch(r"[0-9a-f]{64}", fingerprint["value"]):
+        raise ValueError("La huella SHA-256 del dataset no es válida.")
+    if not isinstance(artifact_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", artifact_hash):
+        raise ValueError("La huella SHA-256 del artefacto no es válida.")
+    is_neural_selected = selected_model == metadata.get("model_version")
+    selected_version = (
+        str(metadata.get("model_version") or "unknown")
+        if is_neural_selected else "seasonal_naive_7_v1"
+    )
 
     return AnalyticalResult(
         capability="train_product_demand_candidate",
@@ -125,7 +147,7 @@ def build_demand_training_analytical_result(
         unit="units",
         model=AnalyticalModel(
             name=str(selected_model or "unknown"),
-            version=str(metadata.get("model_version") or "unknown"),
+            version=selected_version,
             evaluation_method="chronological_70_15_15_train_validation_final_holdout",
             evaluation_metrics={
                 "validation_mae": selected_validation.get("mae"),
@@ -143,7 +165,8 @@ def build_demand_training_analytical_result(
             "horizon_days": horizon,
             "selected_model": selected_model,
             "dataset_fingerprint_sha256": fingerprint["value"],
-            "artifact_sha256": artifact_hash,
+            "artifact_sha256": artifact_hash if is_neural_selected else None,
+            "candidate_mlp_artifact_sha256": artifact_hash,
             "candidate_activation": "not_approved",
             "final_holdout": holdout,
         },
