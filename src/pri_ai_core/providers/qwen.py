@@ -170,7 +170,11 @@ class QwenProvider:
             choices = data.get("choices") if isinstance(data, dict) else None
             if not isinstance(choices, list) or not choices:
                 raise ProviderError("Qwen no devolvió una respuesta utilizable.")
-            message = choices[0].get("message") or {}
+            if not isinstance(choices[0], dict):
+                raise ProviderError("Qwen devolvió una opción con formato inesperado.")
+            message = choices[0].get("message")
+            if not isinstance(message, dict):
+                raise ProviderError("Qwen devolvió un mensaje con formato inesperado.")
             usage_data = data.get("usage") or {}
             usage = None
             if isinstance(usage_data, dict):
@@ -193,7 +197,16 @@ class QwenProvider:
             if raw_calls:
                 calls = []
                 for raw in raw_calls:
-                    function = raw.get("function") or {}
+                    if not isinstance(raw, dict):
+                        raise ProviderError("Qwen devolvió una llamada de herramienta no válida.")
+                    call_id = raw.get("id")
+                    if not isinstance(call_id, str) or not call_id.strip():
+                        raise ProviderError(
+                            "Qwen devolvió una llamada de herramienta sin identificador."
+                        )
+                    function = raw.get("function")
+                    if not isinstance(function, dict):
+                        raise ProviderError("Qwen devolvió una herramienta con formato no válido.")
                     name = function.get("name")
                     if not isinstance(name, str) or not name:
                         raise ProviderError("Qwen solicitó una herramienta no válida.")
@@ -208,10 +221,14 @@ class QwenProvider:
                         raise ProviderError(
                             "Qwen devolvió argumentos de herramienta no válidos."
                         ) from exc
+                    if not isinstance(arguments, dict):
+                        raise ProviderError(
+                            "Los argumentos de herramienta de Qwen deben ser un objeto."
+                        )
                     calls.append(ProviderToolCall(
                         name=name,
                         arguments=arguments,
-                        call_id=raw.get("id"),
+                        call_id=call_id,
                     ))
                 return ProviderResponse(
                     text=message.get("content") or None,
