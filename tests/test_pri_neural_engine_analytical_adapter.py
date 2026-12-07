@@ -27,6 +27,13 @@ def experiment(data_classification="caller_supplied_unverified"):
                 "neural_mlp": {"mae": 1.4, "rmse": 1.8, "wape": 0.12},
                 "seasonal_naive_7": {"mae": 2.1, "rmse": 2.5, "wape": 0.18},
             },
+            "forecast_horizon_evaluated_on_holdout": True,
+            "final_holdout_horizon_backtest": {
+                "horizon_days": 7,
+                "protocol": "non_overlapping_rolling_origin_recursive_forecast",
+                "neural_mlp": {"mae": 1.6, "rmse": 2.0, "wape": 0.14},
+                "seasonal_naive_7": {"mae": 2.2, "rmse": 2.6, "wape": 0.19},
+            },
         },
         "forecast": {
             "horizon_days": 7,
@@ -51,6 +58,8 @@ class NeuralEngineAnalyticalAdapterTests(unittest.TestCase):
         self.assertEqual(result["period"]["start_date"], "2026-07-01")
         self.assertEqual(result["period"]["end_date"], "2026-07-07")
         self.assertEqual(result["provenance"]["classification"], "caller_supplied_not_verified")
+        self.assertEqual(result["model"]["evaluation_method"], "chronological_70_15_15_with_recursive_horizon_holdout")
+        self.assertEqual(result["model"]["evaluation_metrics"]["horizon_holdout_mae"], 1.6)
 
     def test_synthetic_classification_is_preserved(self):
         result = build_demand_training_analytical_result(
@@ -95,6 +104,12 @@ class NeuralEngineAnalyticalAdapterTests(unittest.TestCase):
             build_demand_training_analytical_result(broken, organization_id=7)
         broken = experiment()
         broken["evaluation"]["final_holdout"]["neural_mlp"]["mae"] = float("inf")
+        with self.assertRaises(ValueError):
+            build_demand_training_analytical_result(broken, organization_id=7)
+
+    def test_rejects_missing_multiday_holdout_evaluation(self):
+        broken = experiment()
+        broken["evaluation"]["forecast_horizon_evaluated_on_holdout"] = False
         with self.assertRaises(ValueError):
             build_demand_training_analytical_result(broken, organization_id=7)
 
