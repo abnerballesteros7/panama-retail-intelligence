@@ -30,7 +30,7 @@ CONTEXT = {
     "branches": [{"id": 11, "name": "Branch A"}],
     "permissions": {"available_keys": ["sales.read"]},
 }
-QWEN_URL = "https://workspace.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1"
+QWEN_URL = "https://api.cloudflare.com/client/v4/accounts/00000000000000000000000000000000/ai/v1"
 
 
 class PriAIOrchestrationIntegrationTests(unittest.TestCase):
@@ -111,7 +111,7 @@ class PriAIOrchestrationIntegrationTests(unittest.TestCase):
             self.assertIs(supabase, self.supabase)
             self.assertEqual(request["identity"]["user_id"], USER_ID)
             self.assertEqual(api_key, "test-key")
-            self.assertEqual(model, "qwen3.7-plus")
+            self.assertEqual(model, "@cf/qwen/qwen3.8-27b")
             self.assertEqual(base_url, QWEN_URL)
             usage_tracker["events"].append(
                 ProviderUsage(
@@ -133,14 +133,14 @@ class PriAIOrchestrationIntegrationTests(unittest.TestCase):
                 "Resume mis ventas.",
                 api_key="test-key",
                 base_url=QWEN_URL,
-                model="qwen3.7-plus",
+                model="@cf/qwen/qwen3.8-27b",
             )
 
         run_model.assert_called_once()
         self.assertEqual(result["status"], "completed")
         self.assertEqual(result["reply"], "Respuesta Qwen.")
         self.assertEqual(result["provider_used"], "qwen")
-        self.assertEqual(result["model_used"], "qwen3.7-plus")
+        self.assertEqual(result["model_used"], "@cf/qwen/qwen3.8-27b")
         self.assertEqual(result["usage"]["total_tokens"], 125)
         self.assertFalse(result["usage"]["billing_ready"])
 
