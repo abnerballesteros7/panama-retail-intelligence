@@ -320,7 +320,7 @@ def run_cognitive_turn(
     *,
     history: list[dict] | None = None,
     api_key: str | None = None,
-    model: str = "qwen3.7-plus",
+    model: str = "@cf/qwen/qwen3.8-27b",
     base_url: str | None = None,
     provider_name: str | None = None,
     module_context: str | None = None,
@@ -361,7 +361,7 @@ def run_cognitive_turn(
             "status": "provider_not_configured",
             "reply": (
                 "PRI AI está pausado: falta QWEN_BASE_URL. Configura el endpoint "
-                "de Model Studio correspondiente a la región de tu API Key."
+                "de Cloudflare Workers AI correspondiente a la región de tu API Key."
             ),
             "request": request,
         }
