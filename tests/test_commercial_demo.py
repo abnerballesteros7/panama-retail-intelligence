@@ -73,5 +73,24 @@ class CommercialDemoDataTests(unittest.TestCase):
             normalize_demo_data(source)
 
 
+    def test_normalize_demo_data_rejects_non_finite_numeric_values(self):
+        for invalid_value in (float("inf"), float("-inf")):
+            with self.subTest(invalid_value=invalid_value):
+                source = pd.DataFrame(
+                    [
+                        {
+                            "fecha": "2026-08-01",
+                            "producto": "Arroz",
+                            "departamento": "Abarrotes",
+                            "cantidad": 3,
+                            "ingreso_total": invalid_value,
+                        }
+                    ]
+                )
+
+                with self.assertRaisesRegex(DemoDataError, "no finitos"):
+                    normalize_demo_data(source)
+
+
 if __name__ == "__main__":
     unittest.main()
