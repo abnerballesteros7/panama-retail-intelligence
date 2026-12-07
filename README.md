@@ -232,7 +232,7 @@ PRI_AI_PROVIDER = "qwen"
 
 SUPABASE_SERVICE_ROLE_KEY es una credencial altamente privilegiada. Debe permanecer exclusivamente en el entorno servidor. Nunca debe enviarse al navegador, incluirse en el repositorio ni compartirse en mensajes.
 
-QWEN_API_KEY y QWEN_BASE_URL habilitan PRI Intelligence. QWEN_API_KEY es el API Token de Cloudflare y QWEN_BASE_URL contiene el Account ID de 32 caracteres de tu cuenta. PRI utiliza el modelo @cf/qwen/qwen3.8-27b mediante el endpoint OpenAI-compatible de Workers AI. Sin clave o endpoint válidos, PRI AI permanece pausado y no envía contexto comercial al proveedor. Workers AI tiene límites gratuitos y tarifas por uso. Antes de habilitar datos comerciales, verifica el consumo y mantén desactivada cualquier facturación que no hayas autorizado. Verifica además las condiciones de tratamiento de datos antes de habilitar datos reales.
+QWEN_API_KEY y QWEN_BASE_URL habilitan PRI Intelligence. QWEN_API_KEY es el API Token de Cloudflare y QWEN_BASE_URL contiene el Account ID de 32 caracteres de tu cuenta. PRI utiliza el modelo @cf/qwen/qwen3.8-27b mediante el endpoint OpenAI-compatible de Workers AI. Sin clave o endpoint válidos, PRI AI permanece pausado y no envía contexto comercial al proveedor. En Workers Free hay una asignación total de 10,000 Neurons diarios; al agotarla, las solicitudes se detienen y se requiere pasar a Workers Paid para continuar. En Workers Paid, el exceso sobre la asignación gratuita se cobra según el consumo. PRI debe permanecer dentro del plan Free mientras no exista presupuesto; revisa el panel de Neurons y no habilites un plan de pago. Verifica además las condiciones de tratamiento de datos antes de habilitar datos reales.
 
 ### 6. Ejecutar Streamlit
 
