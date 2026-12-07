@@ -45,7 +45,12 @@ def _render_floating_panel(supabase, context: dict, module_context: str | None) 
     user_id = str(context["user_id"])
     history_key = _history_state_key(user_id)
     history = _safe_history(st.session_state.get(history_key, []))
-    api_key, model, base_url = _obtener_qwen_settings()
+    api_key, base_url = _obtener_qwen_settings()
+    try:
+        model = get_global_model_settings(supabase)["model"]
+    except PriAISettingsError:
+        st.warning("PRI Intelligence está pausado porque no se pudo leer el modelo global autorizado.")
+        return
     provider_name = _obtener_pri_ai_provider()
 
     if module_context:
