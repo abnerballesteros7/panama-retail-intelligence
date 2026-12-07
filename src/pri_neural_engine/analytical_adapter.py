@@ -92,8 +92,18 @@ def build_demand_training_analytical_result(
     if evaluation.get("forecast_horizon_evaluated_on_holdout") is not True:
         raise ValueError("Falta la evaluación multidiaria del horizonte en holdout.")
     horizon_backtest = evaluation.get("final_holdout_horizon_backtest")
-    if not isinstance(horizon_backtest, dict) or horizon_backtest.get("horizon_days") != horizon:
-        raise ValueError("La evaluación multidiaria no coincide con el horizonte.")
+    if (
+        not isinstance(horizon_backtest, dict)
+        or horizon_backtest.get("horizon_days") != horizon
+        or horizon_backtest.get("protocol") != "non_overlapping_rolling_origin_recursive_forecast"
+        or isinstance(horizon_backtest.get("origins_count"), bool)
+        or not isinstance(horizon_backtest.get("origins_count"), int)
+        or horizon_backtest.get("origins_count") < 1
+        or isinstance(horizon_backtest.get("scored_observations"), bool)
+        or not isinstance(horizon_backtest.get("scored_observations"), int)
+        or horizon_backtest.get("scored_observations") < horizon
+    ):
+        raise ValueError("La evaluación multidiaria no coincide con el horizonte o está incompleta.")
     if not isinstance(validation, dict) or not isinstance(holdout, dict):
         raise ValueError("Faltan métricas temporales de evaluación.")
     selected_validation = validation.get(
