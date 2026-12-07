@@ -131,6 +131,47 @@ class QwenProviderTests(unittest.TestCase):
         with self.assertRaises(ProviderError):
             QwenProvider(api_key="key", model="@cf/qwen/qwen3.8-27b", base_url="https://dashscope-intl.aliyuncs.com")
 
+    def test_rejects_tool_call_without_identifier(self):
+        self.response.status_code = 200
+        self.response.json.return_value = {
+            "choices": [{
+                "message": {
+                    "tool_calls": [{
+                        "type": "function",
+                        "function": {
+                            "name": "get_sales_summary",
+                            "arguments": '{"branch_id":11}',
+                        },
+                    }],
+                },
+            }],
+            "usage": {},
+        }
+        with self.assertRaises(ProviderError) as raised:
+            self.provider.generate(self.request())
+        self.assertIn("sin identificador", str(raised.exception))
+
+    def test_rejects_non_object_tool_arguments(self):
+        self.response.status_code = 200
+        self.response.json.return_value = {
+            "choices": [{
+                "message": {
+                    "tool_calls": [{
+                        "id": "call-1",
+                        "type": "function",
+                        "function": {
+                            "name": "get_sales_summary",
+                            "arguments": '["unexpected"]',
+                        },
+                    }],
+                },
+            }],
+            "usage": {},
+        }
+        with self.assertRaises(ProviderError) as raised:
+            self.provider.generate(self.request())
+        self.assertIn("deben ser un objeto", str(raised.exception))
+
     def test_close_closes_http_client(self):
         self.provider.close()
         self.client.close.assert_called_once()
