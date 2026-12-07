@@ -311,7 +311,7 @@ def _render_chat(context, supabase):
                 if status_code in {"429", "RESOURCE_EXHAUSTED"}:
                     reply = (
                         "Qwen alcanzó un límite de uso o cuota (429). "
-                        "Espera antes de volver a intentarlo y revisa tu cuota en Model Studio."
+                        "Espera antes de volver a intentarlo y revisa tu cuota en Cloudflare Workers AI."
                     )
                 else:
                     reply = str(error)
