@@ -7,14 +7,10 @@ from typing import Any
 from .security import AuthorizationError, require_super_admin
 
 
-AVAILABLE_GEMINI_MODELS = (
-    "gemini-3.8-flash",
-    "gemini-3.5-flash-lite",
-)
+AVAILABLE_QWEN_MODELS = ("qwen3.7-plus",)
 
-GEMINI_MODEL_LABELS = {
-    "gemini-3.8-flash": "Gemini 3.8 Flash",
-    "gemini-3.5-flash-lite": "Gemini 3.5 Flash Lite",
+QWEN_MODEL_LABELS = {
+    "qwen3.7-plus": "Qwen 3.7 Plus",
 }
 
 
@@ -23,7 +19,7 @@ class PriAISettingsError(RuntimeError):
 
 
 def _validate_model(model: Any) -> str:
-    if not isinstance(model, str) or model not in AVAILABLE_GEMINI_MODELS:
+    if not isinstance(model, str) or model not in AVAILABLE_QWEN_MODELS:
         raise PriAISettingsError(
             "El modelo solicitado no está habilitado en la configuración de PRI AI."
         )

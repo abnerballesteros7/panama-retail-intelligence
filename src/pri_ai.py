@@ -1,52 +1,15 @@
 """Shared PRI AI workspace, powered by the PRI AI Core cognitive coordinator."""
 import streamlit as st
-import time
-import threading
 
 from src.pri_ai_core.orchestrator import OrchestrationError, run_cognitive_turn
 from src.pri_ai_core.security import AuthorizationError, get_current_principal
 from src.pri_ai_core.settings import (
-    AVAILABLE_GEMINI_MODELS,
-    GEMINI_MODEL_LABELS,
+    AVAILABLE_QWEN_MODELS,
+    QWEN_MODEL_LABELS,
     PriAISettingsError,
     get_global_model_settings,
     set_global_model,
 )
-
-
-@st.cache_resource
-def _get_gemini_quota_guard():
-    """Shared in-process circuit breaker for the project-wide Gemini quota."""
-    return {
-        "lock": threading.Lock(),
-        "blocked_until": 0.0,
-        "consecutive_429": 0,
-    }
-
-
-def _gemini_quota_wait_seconds():
-    guard = _get_gemini_quota_guard()
-    with guard["lock"]:
-        return max(0, int(guard["blocked_until"] - time.time()))
-
-
-def _register_gemini_quota_error():
-    """Back off all sessions after 429; project quota is shared by API keys."""
-    guard = _get_gemini_quota_guard()
-    with guard["lock"]:
-        guard["consecutive_429"] += 1
-        delays = (300, 900, 1800, 3600)
-        index = min(guard["consecutive_429"] - 1, len(delays) - 1)
-        delay = delays[index]
-        guard["blocked_until"] = time.time() + delay
-        return delay
-
-
-def _clear_gemini_quota_guard():
-    guard = _get_gemini_quota_guard()
-    with guard["lock"]:
-        guard["blocked_until"] = 0.0
-        guard["consecutive_429"] = 0
 
 
 def _obtener_contexto_autorizado(supabase):
@@ -72,41 +35,24 @@ def _obtener_contexto_autorizado(supabase):
     }
 
 
-def _obtener_gemini_settings():
-    """Read provider credentials and model routing only from Streamlit Secrets."""
+def _obtener_qwen_settings():
+    """Read Qwen credentials, model and regional endpoint from Streamlit Secrets."""
     try:
-        api_key = st.secrets.get("GEMINI_API_KEY", "")
-        model = st.secrets.get("GEMINI_MODEL", "gemini-3.8-flash")
-        fallback_model = st.secrets.get(
-            "GEMINI_FALLBACK_MODEL",
-            "gemini-3.5-flash-lite",
-        )
+        api_key = st.secrets.get("QWEN_API_KEY", "")
+        model = st.secrets.get("QWEN_MODEL", "qwen3.7-plus")
+        base_url = st.secrets.get("QWEN_BASE_URL", "")
     except Exception:
-        api_key = ""
-        model = "gemini-3.8-flash"
-        fallback_model = "gemini-3.5-flash-lite"
+        api_key, model, base_url = "", "qwen3.7-plus", ""
     return (
         str(api_key or "").strip(),
-        str(model or "gemini-3.8-flash").strip(),
-        str(fallback_model or "").strip(),
+        str(model or "qwen3.7-plus").strip(),
+        str(base_url or "").strip(),
     )
 
 
-def _obtener_gemini_data_processing_tier():
-    """Read the administrator's Gemini data-processing tier attestation."""
-    try:
-        value = st.secrets.get("PRI_AI_DATA_PROCESSING_TIER", "unverified")
-    except Exception:
-        value = "unverified"
-    return str(value or "unverified").strip().lower()
-
-
 def _obtener_pri_ai_provider():
-    """Read the provider selector from Streamlit Secrets; default to Gemini."""
-    try:
-        return str(st.secrets.get("PRI_AI_PROVIDER", "gemini") or "gemini").strip()
-    except Exception:
-        return "gemini"
+    """PRI AI is intentionally locked to the Qwen provider."""
+    return "qwen"
 
 
 def _render_chat(context, supabase):
@@ -120,9 +66,8 @@ def _render_chat(context, supabase):
         st.session_state[history_key] = []
 
     history = st.session_state.setdefault(history_key, [])
-    api_key, _configured_model, fallback_model = _obtener_gemini_settings()
+    api_key, _configured_model, base_url = _obtener_qwen_settings()
     provider_name = _obtener_pri_ai_provider()
-    data_processing_tier = _obtener_gemini_data_processing_tier()
 
     try:
         global_settings = get_global_model_settings(supabase)
@@ -139,9 +84,9 @@ def _render_chat(context, supabase):
         st.markdown("**Configuración global de PRI AI**")
         selected_model = st.selectbox(
             "Modelo activo para toda la plataforma",
-            options=list(AVAILABLE_GEMINI_MODELS),
-            index=AVAILABLE_GEMINI_MODELS.index(model),
-            format_func=lambda value: GEMINI_MODEL_LABELS[value],
+            options=list(AVAILABLE_QWEN_MODELS),
+            index=AVAILABLE_QWEN_MODELS.index(model),
+            format_func=lambda value: QWEN_MODEL_LABELS[value],
             key=f"pri_ai_global_model_selector_{user_id}_{model}",
             help=(
                 "Este cambio se aplica a todos los usuarios de PRI. "
@@ -163,7 +108,7 @@ def _render_chat(context, supabase):
     else:
         st.caption(
             "Modelo activo de PRI AI: "
-            f"{GEMINI_MODEL_LABELS[model]} · Configurado por el Super Admin"
+            f"{QWEN_MODEL_LABELS[model]} · Configurado por el Super Admin"
         )
 
     st.markdown(
@@ -244,12 +189,9 @@ def _render_chat(context, supabase):
         unsafe_allow_html=True,
     )
 
-    quota_wait = _gemini_quota_wait_seconds()
     status_label = (
-        "CONFIGURACIÓN PENDIENTE" if not api_key
-        else "DATOS PROTEGIDOS" if data_processing_tier != "standard_paid"
-        else "CUOTA EN ESPERA" if quota_wait > 0
-        else "GEMINI CONECTADO"
+        "CONFIGURACIÓN PENDIENTE" if not api_key or not base_url
+        else "QWEN CONFIGURADO"
     )
     status_class = "pri-chat-status"
     st.markdown(
@@ -274,33 +216,16 @@ def _render_chat(context, supabase):
         unsafe_allow_html=True,
     )
 
-    if not api_key:
+    if not api_key or not base_url:
         st.warning(
-            "Gemini todavía no está disponible. Configura GEMINI_API_KEY "
-            "en los Secrets de Streamlit para activar el asistente."
+            "PRI Intelligence está pausado. Configura QWEN_API_KEY y QWEN_BASE_URL "
+            "en los Secrets de Streamlit. No se enviarán datos comerciales hasta "
+            "que el proveedor esté correctamente configurado."
         )
         return
 
-    if data_processing_tier != "standard_paid":
-        st.warning(
-            "PRI AI está pausado para proteger los datos comerciales. "
-            "Antes de enviar información de una organización a Gemini, el "
-            "administrador debe confirmar que el proyecto utiliza el nivel "
-            "pagado y sus condiciones de tratamiento de datos. El nivel "
-            "gratuito puede utilizar el contenido para mejorar productos de Google. "
-            "Configura PRI_AI_DATA_PROCESSING_TIER = \"standard_paid\" únicamente "
-            "después de verificarlo en Google AI Studio."
-        )
-        return
-
-    fallback_label = (
-        f" · Alternativo: {fallback_model}"
-        if fallback_model and fallback_model.lower() != model.lower()
-        else " · Sin modelo alternativo configurado"
-    )
     st.caption(
-        f"Modelo principal: {GEMINI_MODEL_LABELS[model]}{fallback_label} · "
-        "Consultas autorizadas de solo lectura"
+        f"Modelo activo: {QWEN_MODEL_LABELS[model]} · Consultas autorizadas de solo lectura"
     )
 
     if not history:
@@ -341,23 +266,6 @@ def _render_chat(context, supabase):
         key="pri_ai_chat_input",
     )
     prompt = typed_prompt or prompt
-    if quota_wait > 0:
-        minutes = max(1, (quota_wait + 59) // 60)
-        if prompt:
-            # Preserve a submitted prompt while the shared quota circuit is open.
-            # It will be processed automatically on the next rerun after cooldown.
-            st.session_state["pri_ai_pending_prompt"] = prompt
-        st.warning(
-            f"PRI AI pausó temporalmente las solicitudes a Gemini por un límite "
-            f"de cuota (429). Reintenta en aproximadamente {minutes} minuto(s). "
-            "La pausa se comparte entre las sesiones de esta instancia de PRI."
-        )
-        if prompt:
-            st.info(
-                "Tu mensaje quedó guardado en esta sesión. Cuando termine la pausa, "
-                "actualiza PRI AI para procesarlo."
-            )
-        return
     if not prompt:
         st.markdown(
             '<div class="pri-chat-footnote">PRI AI puede equivocarse. Verifica los datos importantes antes de tomar decisiones.</div>',
@@ -381,11 +289,9 @@ def _render_chat(context, supabase):
                     history=history_for_turn,
                     api_key=api_key,
                     model=model,
-                    fallback_model=fallback_model,
                     provider_name=provider_name,
-                    provider_data_processing_tier=data_processing_tier,
+                    base_url=base_url,
                 )
-                _clear_gemini_quota_guard()
                 reply = result.get("reply") or "No se recibió una respuesta."
                 used_model = result.get("model_used")
                 timings = result.get("timings_ms") or {}
@@ -408,13 +314,9 @@ def _render_chat(context, supabase):
             except OrchestrationError as error:
                 status_code = str(getattr(error, "status_code", "") or "").upper()
                 if status_code in {"429", "RESOURCE_EXHAUSTED"}:
-                    delay = _register_gemini_quota_error()
-                    minutes = max(1, (delay + 59) // 60)
                     reply = (
-                        "Gemini alcanzó un límite de cuota (429). Para evitar "
-                        "seguir consumiendo solicitudes, PRI AI activó una pausa "
-                        f"compartida de {minutes} minutos. Revisa RPM, TPM y RPD "
-                        "en Google AI Studio antes de volver a probar."
+                        "Qwen alcanzó un límite de uso o cuota (429). "
+                        "Espera antes de volver a intentarlo y revisa tu cuota en Model Studio."
                     )
                 else:
                     reply = str(error)

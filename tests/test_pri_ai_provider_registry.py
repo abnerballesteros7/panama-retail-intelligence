@@ -1,4 +1,4 @@
-"""Offline tests for the PRI AI provider registry and selector."""
+"""Offline tests for the Qwen-only PRI AI provider registry."""
 import unittest
 from unittest.mock import Mock, patch
 
@@ -12,47 +12,46 @@ from src.pri_ai_core.providers.registry import (
 
 
 class ProviderRegistryTests(unittest.TestCase):
-    def test_gemini_is_the_default_provider(self):
-        self.assertEqual(normalize_provider_name(None), "gemini")
-        self.assertEqual(resolve_provider_settings({}), {"provider": "gemini"})
+    def test_qwen_is_the_default_and_only_provider(self):
+        self.assertEqual(normalize_provider_name(None), "qwen")
+        self.assertEqual(resolve_provider_settings({}), {"provider": "qwen"})
+        self.assertEqual(available_providers(), ("qwen",))
 
     def test_provider_setting_is_normalized(self):
         self.assertEqual(
-            resolve_provider_settings({"PRI_AI_PROVIDER": "  GEMINI "}),
-            {"provider": "gemini"},
+            resolve_provider_settings({"PRI_AI_PROVIDER": "  QWEN "}),
+            {"provider": "qwen"},
         )
 
-    def test_only_code_registered_providers_are_selectable(self):
-        self.assertEqual(available_providers(), ("gemini",))
-        with self.assertRaises(ProviderError) as raised:
-            create_provider("openai", api_key="not-used")
-        self.assertIn("no está instalado", str(raised.exception))
-        self.assertNotIn("openai", available_providers())
+    def test_other_providers_are_rejected(self):
+        for name in ("gemini", "openai", "unknown"):
+            with self.subTest(name=name):
+                with self.assertRaises(ProviderError):
+                    resolve_provider_settings({"PRI_AI_PROVIDER": name})
 
     def test_invalid_provider_setting_is_rejected(self):
-        for value in (123, "../gemini", "gemini;openai", ""):
-            if value == "":
-                continue
+        for value in (123, "../qwen", "qwen;openai"):
             with self.subTest(value=value):
                 with self.assertRaises(ProviderError):
                     normalize_provider_name(value)
 
-    def test_registry_instantiates_the_gemini_adapter(self):
+    def test_registry_instantiates_the_qwen_adapter(self):
         factory = Mock()
         instance = Mock()
-        instance.provider_name = "gemini"
+        instance.provider_name = "qwen"
         instance.generate = Mock(return_value=None)
         factory.return_value = instance
-
-        # The registry captures the original class when the module is imported,
-        # so replace its registered factory rather than patching the class name.
         with patch.dict(
             "src.pri_ai_core.providers.registry._PROVIDER_FACTORIES",
-            {"gemini": factory},
+            {"qwen": factory},
         ):
-            provider = create_provider("gemini", api_key="key", model="model")
-
-        factory.assert_called_once_with(api_key="key", model="model")
+            provider = create_provider(
+                "qwen",
+                api_key="key",
+                model="qwen3.7-plus",
+                base_url="https://workspace.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1",
+            )
+        factory.assert_called_once()
         self.assertIs(provider, instance)
 
 

@@ -8,13 +8,9 @@ from __future__ import annotations
 import streamlit as st
 
 from src.pri_ai import (
-    _clear_gemini_quota_guard,
-    _gemini_quota_wait_seconds,
     _obtener_contexto_autorizado,
-    _obtener_gemini_data_processing_tier,
-    _obtener_gemini_settings,
+    _obtener_qwen_settings,
     _obtener_pri_ai_provider,
-    _register_gemini_quota_error,
 )
 from src.pri_ai_core.orchestrator import OrchestrationError, run_cognitive_turn
 from src.pri_ai_core.security import AuthorizationError
@@ -45,94 +41,20 @@ def _safe_history(history: object) -> list[dict[str, str]]:
     return safe
 
 
-def _demo_reply(prompt: str) -> str:
-    """Return deterministic demo copy without reading business data or calling a model."""
-    question = str(prompt or "").strip().lower()
-    # Permission/action questions must be classified before business domains:
-    # e.g. "¿puedes cambiar inventarios?" is about capabilities, not stock analysis.
-    permission_terms = (
-        "permiso", "permisos", "autoriz", "administrador", "admin",
-        "modificar", "cambiar", "editar", "registrar", "crear usuario",
-        "crear usuarios", "gestionar usuario", "gestionar usuarios",
-        "dar de alta", "escribir", "eliminar", "borrar",
-    )
-    capability_terms = (
-        "qué puedes hacer", "que puedes hacer", "tus capacidades",
-        "tus limitaciones", "cuáles son tus limitaciones",
-        "cuales son tus limitaciones", "qué operaciones", "que operaciones",
-    )
-    if any(term in question for term in permission_terms):
-        detail = (
-            "PRI AI funciona como asistente de consultas autorizadas de solo lectura. "
-            "No modifica precios ni inventarios, no registra ventas y no crea usuarios "
-            "desde el chat. Puede analizar información disponible según los permisos "
-            "efectivos de tu cuenta. La administración de usuarios y los cambios de "
-            "acceso se realizan mediante las pantallas y flujos autorizados de PRI, "
-            "con intervención del administrador que corresponda."
-        )
-    elif any(term in question for term in capability_terms):
-        detail = (
-            "Puedo orientar y, en una instalación conectada, analizar ventas, "
-            "inventario, productos y sucursales usando únicamente datos disponibles "
-            "y autorizados para tu cuenta. Mi acceso es de solo lectura: no ejecuto "
-            "cambios de precios, inventario o ventas ni administro usuarios desde "
-            "esta conversación. Las funciones administrativas dependen del rol y "
-            "de los flujos de autorización de PRI."
-        )
-    # Check inventory after permissions: "inventario" can appear in write questions. 
-    elif any(term in question for term in ("inventario", "stock", "existencia")):
-        detail = (
-            "En una instalación conectada revisaría existencias, rotación, "
-            "quiebres y cobertura, siempre según los permisos de tu cuenta."
-        )
-    elif any(term in question for term in ("venta", "ventas", "factur", "ingreso")):
-        detail = (
-            "En una instalación conectada revisaría ventas por período, sucursal, "
-            "producto y variación contra el período comparable."
-        )
-    elif any(term in question for term in ("producto", "sku", "artículo")):
-        detail = (
-            "En una instalación conectada podría analizar catálogo, desempeño "
-            "por producto y cobertura de ventas cuando existan datos autorizados."
-        )
-    elif any(term in question for term in ("sucursal", "tienda", "local")):
-        detail = (
-            "En una instalación conectada compararía sucursales únicamente "
-            "cuando tu rol tenga acceso a esas ubicaciones."
-        )
-    else:
-        detail = (
-            "Puedo orientar consultas sobre ventas, inventario, productos y "
-            "operación. En modo conectado, las respuestas dependen de los datos "
-            "disponibles y de los permisos efectivos de tu cuenta."
-        )
-    return (
-        "MODO DEMOSTRACIÓN · RESPUESTA SIMULADA\n\n"
-        f"{detail}\n\n"
-        "Esta respuesta es ilustrativa: no consulté datos reales, no ejecuté "
-        "consultas a Gemini y no realicé cambios. Para análisis reales, PRI AI "
-        "requiere verificar primero el nivel Standard Paid de Gemini."
-    )
-
-
 def _render_floating_panel(supabase, context: dict, module_context: str | None) -> None:
     user_id = str(context["user_id"])
     history_key = _history_state_key(user_id)
     history = _safe_history(st.session_state.get(history_key, []))
-    api_key, _configured_model, fallback_model = _obtener_gemini_settings()
+    api_key, model, base_url = _obtener_qwen_settings()
     provider_name = _obtener_pri_ai_provider()
-    data_tier = _obtener_gemini_data_processing_tier()
 
     if module_context:
         st.caption(f"Módulo actual: {module_context} · contexto informativo, no autorización")
 
-    # The safe demo path is intentionally available while the paid data tier is
-    # unverified. It never loads tenant data, model settings, or invokes Gemini.
-    demo_mode = not api_key or data_tier != "standard_paid"
-    if demo_mode:
-        st.info(
-            "MODO DEMOSTRACIÓN SEGURO · respuestas simuladas. "
-            "No se consultan datos comerciales ni se conecta con Gemini."
+    if not api_key or not base_url:
+        st.warning(
+            "PRI Intelligence está pausado. Falta configurar QWEN_API_KEY o "
+            "QWEN_BASE_URL. No se consultarán datos ni se generarán respuestas simuladas."
         )
 
     latest_assistant_text = next(
@@ -182,26 +104,6 @@ def _render_floating_panel(supabase, context: dict, module_context: str | None) 
         return
 
     history.append({"role": "user", "content": prompt})
-    if demo_mode:
-        reply = _demo_reply(prompt)
-        history.append({"role": "assistant", "content": reply})
-        st.session_state[history_key] = history[-MAX_FLOATING_HISTORY:]
-        st.rerun()
-        return
-
-    try:
-        global_settings = get_global_model_settings(supabase)
-        model = global_settings["model"]
-    except PriAISettingsError as error:
-        st.error(str(error))
-        st.caption("PRI AI conectado permanece pausado hasta verificar su configuración global.")
-        return
-
-    quota_wait = _gemini_quota_wait_seconds()
-    if quota_wait:
-        st.warning(f"PRI AI está en pausa de cuota. Reintenta en aproximadamente {max(1, (quota_wait + 59) // 60)} minuto(s).")
-        return
-
     try:
         result = run_cognitive_turn(
             supabase=supabase,
@@ -209,12 +111,10 @@ def _render_floating_panel(supabase, context: dict, module_context: str | None) 
             history=history[-13:-1],
             api_key=api_key,
             model=model,
-            fallback_model=fallback_model,
+            base_url=base_url,
             provider_name=provider_name,
-            provider_data_processing_tier=data_tier,
             module_context=module_context,
         )
-        _clear_gemini_quota_guard()
         reply = str(result.get("reply") or "No se recibió una respuesta.")
         timings = result.get("timings_ms") or {}
         total = timings.get("total")
@@ -223,12 +123,7 @@ def _render_floating_panel(supabase, context: dict, module_context: str | None) 
     except (AuthorizationError, PermissionError):
         reply = "Tu sesión o tus permisos cambiaron. Actualiza la página e inicia sesión nuevamente."
     except OrchestrationError as error:
-        status_code = str(getattr(error, "status_code", "") or "").upper()
-        if status_code in {"429", "RESOURCE_EXHAUSTED"}:
-            _register_gemini_quota_error()
-            reply = "Gemini alcanzó el límite de cuota. PRI AI activó una pausa compartida."
-        else:
-            reply = str(error)
+        reply = str(error)
     except Exception:
         reply = "Ocurrió un error inesperado. No se confirmó ninguna operación de escritura."
 
