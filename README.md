@@ -266,7 +266,7 @@ TURNSTILE_SITE_KEY=TU_TURNSTILE_SITE_KEY
 
 QWEN_API_KEY=TU_API_KEY_DE_MODEL_STUDIO
 QWEN_BASE_URL=https://TU_WORKSPACE_ID.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1
-PRI_AI_PROVIDER=gemini
+PRI_AI_PROVIDER=qwen
 
 ```
 
