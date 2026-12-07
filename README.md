@@ -232,7 +232,7 @@ PRI_AI_PROVIDER = "qwen"
 
 SUPABASE_SERVICE_ROLE_KEY es una credencial altamente privilegiada. Debe permanecer exclusivamente en el entorno servidor. Nunca debe enviarse al navegador, incluirse en el repositorio ni compartirse en mensajes.
 
-QWEN_API_KEY y QWEN_BASE_URL habilitan PRI Intelligence. La clave y el endpoint deben pertenecer a la misma región de Model Studio; el ejemplo utiliza Singapur y requiere reemplazar TU_WORKSPACE_ID por el identificador real del espacio de trabajo. PRI utiliza el modelo global qwen3.7-plus, compatible con Function Calling en Singapur. Sin clave o endpoint válidos, PRI AI permanece pausado y no envía contexto comercial al proveedor. Verifica las condiciones de tratamiento de datos y los límites de cuota antes de habilitar datos reales.
+QWEN_API_KEY y QWEN_BASE_URL habilitan PRI Intelligence. La clave y el endpoint deben pertenecer a la misma región de Model Studio; el ejemplo utiliza Singapur y requiere reemplazar TU_WORKSPACE_ID por el identificador real del espacio de trabajo. PRI utiliza el modelo global qwen3.7-plus, compatible con Function Calling en Singapur. Sin clave o endpoint válidos, PRI AI permanece pausado y no envía contexto comercial al proveedor. La cuota gratuita de qwen3.7-plus en Singapur es limitada y tiene vigencia de 90 días; activa **Free Quota Only** para que el servicio se detenga al agotarla y evitar el cambio automático a pago por uso. Verifica además las condiciones de tratamiento de datos antes de habilitar datos reales.
 
 ### 6. Ejecutar Streamlit
 
