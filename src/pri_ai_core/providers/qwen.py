@@ -160,13 +160,7 @@ class QwenProvider:
                     error_code,
                     detail,
                 )
-                if error_code == "AllocationQuota.FreeTierOnly":
-                    message = (
-                        "La cuota gratuita de Qwen se agotó. Free Quota Only está "
-                        "deteniendo las llamadas para evitar cargos adicionales."
-                    )
-                else:
-                    message = self._safe_http_error(response.status_code)
+                message = self._safe_http_error(response.status_code)
                 raise ProviderError(message, response.status_code)
 
             data = response.json()
