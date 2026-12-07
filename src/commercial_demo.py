@@ -6,6 +6,7 @@ as a source of customer or production business data.
 from __future__ import annotations
 
 from pathlib import Path
+import math
 
 import pandas as pd
 import streamlit as st
@@ -48,6 +49,13 @@ def normalize_demo_data(data: pd.DataFrame) -> pd.DataFrame:
     if result[["fecha", "cantidad", "ingreso_total"]].isna().any().any():
         raise DemoDataError(
             "Los datos de demostración contienen fechas o valores numéricos inválidos."
+        )
+    if (
+        not result["cantidad"].map(math.isfinite).all()
+        or not result["ingreso_total"].map(math.isfinite).all()
+    ):
+        raise DemoDataError(
+            "Los datos de demostración contienen valores numéricos no finitos."
         )
     if (result["cantidad"] < 0).any() or (result["ingreso_total"] < 0).any():
         raise DemoDataError("Los datos de demostración contienen valores negativos.")
