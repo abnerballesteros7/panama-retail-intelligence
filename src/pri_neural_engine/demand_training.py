@@ -235,6 +235,68 @@ def run_demand_model_experiment(
         "seasonal_naive_7": _metrics(holdout_y, seasonal_holdout),
     }
 
+    # Multi-step rolling-origin backtest. Each origin predicts a complete
+    # horizon recursively without consuming actual values from that window.
+    # Actual observations may enter history only at the next, non-overlapping
+    # origin. The final incomplete window is intentionally excluded.
+    horizon_actual, horizon_mlp, horizon_seasonal = [], [], []
+    horizon_by_lead = {}
+    backtest_origins = []
+    for origin in range(
+        validation_end, len(values) - horizon_days + 1, horizon_days
+    ):
+        history = list(values[:origin])
+        mlp_window = []
+        seasonal_window = []
+        for lead in range(1, horizon_days + 1):
+            features = torch.tensor(
+                [[(value - mean) / scale for value in history[-LAG_WINDOW_DAYS:]]],
+                dtype=torch.float32,
+            )
+            with torch.no_grad():
+                normalized_prediction = float(model(features).item())
+            mlp_value = max(0.0, normalized_prediction * scale + mean)
+            seasonal_value = max(
+                0.0, history[-LAG_WINDOW_DAYS]
+            )
+            mlp_window.append(mlp_value)
+            seasonal_window.append(seasonal_value)
+            history.append(mlp_value)
+        actual_window = values[origin:origin + horizon_days]
+        horizon_actual.extend(actual_window)
+        horizon_mlp.extend(mlp_window)
+        horizon_seasonal.extend(seasonal_window)
+        backtest_origins.append({
+            "origin_date": normalized[origin - 1][0].isoformat(),
+            "target_start_date": normalized[origin][0].isoformat(),
+            "target_end_date": normalized[origin + horizon_days - 1][0].isoformat(),
+        })
+        for lead in range(horizon_days):
+            lead_key = str(lead + 1)
+            bucket = horizon_by_lead.setdefault(
+                lead_key, {"actual": [], "neural_mlp": [], "seasonal_naive_7": []}
+            )
+            bucket["actual"].append(actual_window[lead])
+            bucket["neural_mlp"].append(mlp_window[lead])
+            bucket["seasonal_naive_7"].append(seasonal_window[lead])
+
+    horizon_backtest = {
+        "protocol": "non_overlapping_rolling_origin_recursive_forecast",
+        "horizon_days": horizon_days,
+        "origins_count": len(backtest_origins),
+        "origins": backtest_origins,
+        "scored_observations": len(horizon_actual),
+        "neural_mlp": _metrics(horizon_actual, horizon_mlp),
+        "seasonal_naive_7": _metrics(horizon_actual, horizon_seasonal),
+        "by_lead_day": {
+            lead: {
+                "neural_mlp": _metrics(bucket["actual"], bucket["neural_mlp"]),
+                "seasonal_naive_7": _metrics(bucket["actual"], bucket["seasonal_naive_7"]),
+            }
+            for lead, bucket in horizon_by_lead.items()
+        },
+    }
+
     future_values = list(values)
     mlp_forecast = []
     with torch.no_grad():
@@ -296,10 +358,12 @@ def run_demand_model_experiment(
             "method": "chronological_70_15_15_train_validation_final_holdout",
             "holdout_protocol": "rolling_one_step_ahead_using_observed_prior_days",
             "forecast_horizon_days": horizon_days,
-            "forecast_horizon_evaluated_on_holdout": False,
+            "forecast_horizon_evaluated_on_holdout": True,
+            "horizon_backtest_protocol": "non_overlapping_rolling_origin_recursive_forecast",
             "minimum_rows_for_requested_horizon": minimum_rows_for_horizon,
             "validation": validation_metrics,
             "final_holdout": holdout_metrics,
+            "final_holdout_horizon_backtest": horizon_backtest,
             "selected_model_from_validation": selected_model,
             "mlp_improved_over_baseline_on_validation": selected_model == MODEL_VERSION,
         },
