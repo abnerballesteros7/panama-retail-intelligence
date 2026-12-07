@@ -7,10 +7,10 @@ alter table public.pri_ai_settings
 
 alter table public.pri_ai_settings
     add constraint pri_ai_settings_model_check
-    check (model in ('qwen3.7-plus'));
+    check (model in ('@cf/qwen/qwen3.8-27b'));
 
 update public.pri_ai_settings
-set model = 'qwen3.7-plus',
+set model = '@cf/qwen/qwen3.8-27b',
     updated_at = now()
 where id = 1
-  and model <> 'qwen3.7-plus';
+  and model <> '@cf/qwen/qwen3.8-27b';
