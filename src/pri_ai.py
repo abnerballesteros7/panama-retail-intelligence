@@ -36,7 +36,7 @@ def _obtener_contexto_autorizado(supabase):
 
 
 def _obtener_qwen_settings():
-    """Read Qwen credentials, model and regional endpoint from Streamlit Secrets."""
+    """Read Qwen credentials, model and Cloudflare account endpoint from Streamlit Secrets."""
     try:
         api_key = st.secrets.get("QWEN_API_KEY", "")
         base_url = st.secrets.get("QWEN_BASE_URL", "")
