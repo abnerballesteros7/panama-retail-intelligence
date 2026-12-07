@@ -18,11 +18,11 @@ class PriAISettingsTests(unittest.TestCase):
         self.query = self.table.select.return_value
         self.query.eq.return_value = self.query
         self.query.single.return_value = self.query
-        self.query.execute.return_value.data = {"model": "qwen3.7-plus"}
+        self.query.execute.return_value.data = {"model": "@cf/qwen/qwen3.8-27b"}
 
     def test_reads_the_single_global_model_setting(self):
         result = get_global_model_settings(self.supabase)
-        self.assertEqual(result, {"model": "qwen3.7-plus"})
+        self.assertEqual(result, {"model": "@cf/qwen/qwen3.8-27b"})
         self.supabase.table.assert_called_once_with("pri_ai_settings")
         self.table.select.assert_called_once_with("model")
         self.query.eq.assert_called_once_with("id", 1)
@@ -48,11 +48,11 @@ class PriAISettingsTests(unittest.TestCase):
         update = self.table.update.return_value
         update.eq.return_value = update
         update.select.return_value = update
-        update.execute.return_value.data = [{"id": 1, "model": "qwen3.7-plus"}]
-        set_global_model(self.supabase, principal, "qwen3.7-plus")
+        update.execute.return_value.data = [{"id": 1, "model": "@cf/qwen/qwen3.8-27b"}]
+        set_global_model(self.supabase, principal, "@cf/qwen/qwen3.8-27b")
         self.supabase.table.assert_called_once_with("pri_ai_settings")
         self.table.update.assert_called_once_with({
-            "model": "qwen3.7-plus",
+            "model": "@cf/qwen/qwen3.8-27b",
             "updated_by": "admin-1",
         })
         update.eq.assert_called_once_with("id", 1)
