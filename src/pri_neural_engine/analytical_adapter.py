@@ -148,7 +148,7 @@ def build_demand_training_analytical_result(
         model=AnalyticalModel(
             name=str(selected_model or "unknown"),
             version=selected_version,
-            evaluation_method="chronological_70_15_15_train_validation_final_holdout",
+            evaluation_method="chronological_70_15_15_rolling_one_step_ahead_holdout",
             evaluation_metrics={
                 "validation_mae": selected_validation.get("mae"),
                 "holdout_mae": selected_holdout.get("mae"),
