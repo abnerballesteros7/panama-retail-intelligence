@@ -73,6 +73,9 @@ class QwenProviderTests(unittest.TestCase):
         self.assertEqual(result.usage.total_tokens, 120)
         payload = self.client.post.call_args.kwargs["json"]
         self.assertEqual(payload["model"], "@cf/qwen/qwen3.8-27b")
+        self.assertEqual(payload["max_completion_tokens"], 850)
+        self.assertEqual(payload["reasoning_effort"], "low")
+        self.assertFalse(payload["parallel_tool_calls"])
         self.assertEqual(payload["messages"][0]["role"], "system")
         self.assertEqual(payload["tools"][0]["function"]["name"], "get_sales_summary")
 
