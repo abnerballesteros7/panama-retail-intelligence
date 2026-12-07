@@ -21,7 +21,6 @@ SECRET_KEYS = (
     "TURNSTILE_SITE_KEY",
     "QWEN_API_KEY",
     "QWEN_BASE_URL",
-    "QWEN_MODEL",
     "PRI_AI_PROVIDER",
 )
 
