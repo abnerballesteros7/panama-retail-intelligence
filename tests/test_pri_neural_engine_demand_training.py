@@ -46,6 +46,15 @@ class PriNeuralEngineDemandTrainingTests(unittest.TestCase):
     def test_fourteen_day_forecast_is_supported(self):
         result = run_demand_model_experiment(series(), horizon_days=14, epochs=20)
         self.assertEqual(len(result["forecast"]["units"]), 14)
+        self.assertEqual(
+            result["evaluation"]["holdout_protocol"],
+            "rolling_one_step_ahead_using_observed_prior_days",
+        )
+        self.assertFalse(result["evaluation"]["forecast_horizon_evaluated_on_holdout"])
+
+    def test_fourteen_day_horizon_requires_sufficient_validation_and_holdout(self):
+        with self.assertRaisesRegex(ValueError, "al menos 94 observaciones"):
+            run_demand_model_experiment(series(93), horizon_days=14, epochs=20)
 
     def test_rejects_short_history_missing_days_duplicates_and_mixed_scope(self):
         with self.assertRaises(ValueError):
