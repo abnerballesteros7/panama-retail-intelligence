@@ -116,12 +116,23 @@ def run_demand_model_experiment(
 
     branch_id, product_id, normalized = _normalize_rows(rows)
     values = [units for _, units in normalized]
+    minimum_rows_for_horizon = next(
+        (
+            count for count in range(MINIMUM_TRAINING_DAYS, MAXIMUM_TRAINING_DAYS + 1)
+            if int(count * 0.15) >= horizon_days
+            and count - int(count * 0.85) >= horizon_days
+        ),
+        MAXIMUM_TRAINING_DAYS + 1,
+    )
+    if len(values) < minimum_rows_for_horizon:
+        raise ValueError(
+            f"El horizonte de {horizon_days} días requiere al menos "
+            f"{minimum_rows_for_horizon} observaciones para validation y holdout."
+        )
     train_end = int(len(values) * 0.70)
     validation_end = int(len(values) * 0.85)
     validation_y = values[train_end:validation_end]
     holdout_y = values[validation_end:]
-    if len(validation_y) < horizon_days or len(holdout_y) < horizon_days:
-        raise ValueError("La separación temporal no deja suficientes filas de validación y holdout.")
 
     torch, nn = _torch_modules()
     torch.set_num_threads(1)
@@ -283,6 +294,10 @@ def run_demand_model_experiment(
         },
         "evaluation": {
             "method": "chronological_70_15_15_train_validation_final_holdout",
+            "holdout_protocol": "rolling_one_step_ahead_using_observed_prior_days",
+            "forecast_horizon_days": horizon_days,
+            "forecast_horizon_evaluated_on_holdout": False,
+            "minimum_rows_for_requested_horizon": minimum_rows_for_horizon,
             "validation": validation_metrics,
             "final_holdout": holdout_metrics,
             "selected_model_from_validation": selected_model,
