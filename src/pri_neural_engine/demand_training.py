@@ -246,6 +246,7 @@ def run_demand_model_experiment(
         validation_end, len(values) - horizon_days + 1, horizon_days
     ):
         history = list(values[:origin])
+        seasonal_history = list(values[:origin])
         mlp_window = []
         seasonal_window = []
         for lead in range(1, horizon_days + 1):
@@ -257,11 +258,12 @@ def run_demand_model_experiment(
                 normalized_prediction = float(model(features).item())
             mlp_value = max(0.0, normalized_prediction * scale + mean)
             seasonal_value = max(
-                0.0, history[-LAG_WINDOW_DAYS]
+                0.0, seasonal_history[-LAG_WINDOW_DAYS]
             )
             mlp_window.append(mlp_value)
             seasonal_window.append(seasonal_value)
             history.append(mlp_value)
+            seasonal_history.append(seasonal_value)
         actual_window = values[origin:origin + horizon_days]
         horizon_actual.extend(actual_window)
         horizon_mlp.extend(mlp_window)
