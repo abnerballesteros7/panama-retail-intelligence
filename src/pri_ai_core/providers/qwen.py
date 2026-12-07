@@ -40,7 +40,7 @@ class QwenProvider:
             raise ProviderError("El modelo Qwen configurado no es válido.")
         import re
         if not re.fullmatch(
-            r"https://api\\.cloudflare\\.com/client/v4/accounts/[0-9a-fA-F]{32}/ai/v1",
+            r"https://api\.cloudflare\.com/client/v4/accounts/[0-9a-fA-F]{32}/ai/v1",
             self.base_url,
         ):
             raise ProviderError(
