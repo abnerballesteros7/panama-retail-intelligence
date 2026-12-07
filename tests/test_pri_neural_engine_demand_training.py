@@ -55,7 +55,13 @@ class PriNeuralEngineDemandTrainingTests(unittest.TestCase):
             result["evaluation"]["holdout_protocol"],
             "rolling_one_step_ahead_using_observed_prior_days",
         )
-        self.assertFalse(result["evaluation"]["forecast_horizon_evaluated_on_holdout"])
+        self.assertTrue(result["evaluation"]["forecast_horizon_evaluated_on_holdout"])
+        backtest = result["evaluation"]["final_holdout_horizon_backtest"]
+        self.assertEqual(backtest["protocol"], "non_overlapping_rolling_origin_recursive_forecast")
+        self.assertEqual(backtest["horizon_days"], 14)
+        self.assertGreaterEqual(backtest["origins_count"], 1)
+        self.assertGreaterEqual(backtest["scored_observations"], 14)
+        self.assertEqual(len(backtest["by_lead_day"]), 14)
 
     def test_recursive_seasonal_baseline_repeats_weekly_pattern(self):
         rows = series(94)
@@ -71,6 +77,35 @@ class PriNeuralEngineDemandTrainingTests(unittest.TestCase):
     def test_fourteen_day_horizon_requires_sufficient_validation_and_holdout(self):
         with self.assertRaisesRegex(ValueError, "al menos 94 observaciones"):
             run_demand_model_experiment(series(93), horizon_days=14, epochs=20)
+
+    def test_restores_pytorch_process_global_settings_after_training(self):
+        import torch
+
+        original_threads = torch.get_num_threads()
+        original_deterministic = torch.are_deterministic_algorithms_enabled()
+        original_warn_only = (
+            torch.is_deterministic_algorithms_warn_only_enabled()
+            if hasattr(torch, "is_deterministic_algorithms_warn_only_enabled")
+            else False
+        )
+        original_rng = torch.random.get_rng_state().clone()
+        try:
+            torch.set_num_threads(2)
+            torch.use_deterministic_algorithms(False)
+            torch.manual_seed(9876)
+            expected_rng = torch.random.get_rng_state().clone()
+
+            run_demand_model_experiment(series(), epochs=20, seed=17)
+
+            self.assertEqual(torch.get_num_threads(), 2)
+            self.assertFalse(torch.are_deterministic_algorithms_enabled())
+            self.assertEqual(torch.random.get_rng_state().tolist(), expected_rng.tolist())
+        finally:
+            torch.use_deterministic_algorithms(
+                original_deterministic, warn_only=original_warn_only
+            )
+            torch.set_num_threads(original_threads)
+            torch.random.set_rng_state(original_rng)
 
     def test_rejects_short_history_missing_days_duplicates_and_mixed_scope(self):
         with self.assertRaises(ValueError):
