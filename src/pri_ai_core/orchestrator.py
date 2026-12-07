@@ -361,7 +361,7 @@ def run_cognitive_turn(
             "status": "provider_not_configured",
             "reply": (
                 "PRI AI está pausado: falta QWEN_BASE_URL. Configura el endpoint "
-                "de Cloudflare Workers AI correspondiente a la región de tu API Key."
+                "de Cloudflare Workers AI con el Account ID correcto."
             ),
             "request": request,
         }
