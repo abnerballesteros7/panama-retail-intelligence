@@ -1,6 +1,6 @@
-"""Alibaba Cloud Qwen adapter for the provider-neutral PRI AI contract.
+"""Cloudflare Qwen adapter for the provider-neutral PRI AI contract.
 
-Uses Model Studio's OpenAI-compatible Chat Completions endpoint. This adapter
+Uses Cloudflare Workers AI's OpenAI-compatible Chat Completions endpoint. This adapter
 translates messages and tool calls only; it never executes backend tools.
 """
 from __future__ import annotations
@@ -21,7 +21,7 @@ from .base import (
 
 
 class QwenProvider:
-    """Translate canonical PRI requests to Alibaba Cloud Model Studio Qwen."""
+    """Translate canonical PRI requests to Cloudflare Workers AI Qwen."""
 
     provider_name = "qwen"
 
@@ -35,16 +35,17 @@ class QwenProvider:
         self.model = str(model or "").strip()
         self.base_url = str(base_url or "").strip().rstrip("/")
         if not self.api_key:
-            raise ProviderError("Falta QWEN_API_KEY en los Secrets de Streamlit.")
+            raise ProviderError("Falta QWEN_API_KEY (token de Cloudflare) en los Secrets de Streamlit.")
         if not self.model:
             raise ProviderError("El modelo Qwen configurado no es válido.")
-        if not self.base_url.startswith("https://"):
+        import re
+        if not re.fullmatch(
+            r"https://api\\.cloudflare\\.com/client/v4/accounts/[0-9a-fA-F]{32}/ai/v1",
+            self.base_url,
+        ):
             raise ProviderError(
-                "Falta QWEN_BASE_URL o no es una URL HTTPS válida de Model Studio."
-            )
-        if not self.base_url.endswith("/compatible-mode/v1"):
-            raise ProviderError(
-                "QWEN_BASE_URL debe terminar en /compatible-mode/v1."
+                "QWEN_BASE_URL debe ser el endpoint de Cloudflare Workers AI "
+                "con un Account ID de 32 caracteres hexadecimales."
             )
         self._client = httpx.Client(
             timeout=httpx.Timeout(120.0, connect=15.0),
@@ -234,7 +235,7 @@ class QwenProvider:
             ) from exc
         except httpx.HTTPError as exc:
             raise ProviderError(
-                "No fue posible conectar con Alibaba Cloud Model Studio."
+                "No fue posible conectar con Cloudflare Workers AI."
             ) from exc
         except (ValueError, TypeError, KeyError) as exc:
             raise ProviderError(
@@ -246,13 +247,13 @@ class QwenProvider:
         if status_code == 400:
             return "Qwen rechazó el formato de la solicitud (400)."
         if status_code == 401:
-            return "Qwen rechazó la API Key o la región configurada (401)."
+            return "Cloudflare rechazó el token o el Account ID (401)."
         if status_code == 403:
-            return "Alibaba Cloud denegó el acceso al modelo (403)."
+            return "Cloudflare denegó el acceso al modelo (403)."
         if status_code == 404:
             return "No se encontró el endpoint o modelo Qwen configurado (404)."
         if status_code == 429:
             return "Qwen alcanzó un límite de uso o cuota (429)."
         if status_code >= 500:
-            return "Alibaba Cloud Model Studio presenta un problema temporal."
+            return "Cloudflare Workers AI presenta un problema temporal."
         return f"Qwen no pudo completar la solicitud (HTTP {status_code})."
