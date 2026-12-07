@@ -57,6 +57,17 @@ class PriNeuralEngineDemandTrainingTests(unittest.TestCase):
         )
         self.assertFalse(result["evaluation"]["forecast_horizon_evaluated_on_holdout"])
 
+    def test_recursive_seasonal_baseline_repeats_weekly_pattern(self):
+        rows = series(94)
+        weekly = (1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0)
+        for index, row in enumerate(rows):
+            row["units_sold"] = weekly[index % 7]
+        result = run_demand_model_experiment(rows, horizon_days=14, epochs=20)
+        baseline = result["evaluation"]["final_holdout_horizon_backtest"]["seasonal_naive_7"]
+        self.assertEqual(baseline["mae"], 0.0)
+        self.assertEqual(baseline["rmse"], 0.0)
+        self.assertEqual(baseline["wape"], 0.0)
+
     def test_fourteen_day_horizon_requires_sufficient_validation_and_holdout(self):
         with self.assertRaisesRegex(ValueError, "al menos 94 observaciones"):
             run_demand_model_experiment(series(93), horizon_days=14, epochs=20)
