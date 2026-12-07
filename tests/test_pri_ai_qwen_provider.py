@@ -1,4 +1,4 @@
-"""Offline tests for the Qwen Model Studio adapter."""
+"""Offline tests for the Qwen Cloudflare Workers AI adapter."""
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -18,8 +18,8 @@ class QwenProviderTests(unittest.TestCase):
         self.addCleanup(self.client_factory.stop)
         self.provider = QwenProvider(
             api_key="test-key",
-            model="qwen3.7-plus",
-            base_url="https://workspace.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1",
+            model="@cf/qwen/qwen3.8-27b",
+            base_url="https://api.cloudflare.com/client/v4/accounts/00000000000000000000000000000000/ai/v1",
         )
 
     @staticmethod
@@ -72,7 +72,7 @@ class QwenProviderTests(unittest.TestCase):
         self.assertEqual(result.usage.provider, "qwen")
         self.assertEqual(result.usage.total_tokens, 120)
         payload = self.client.post.call_args.kwargs["json"]
-        self.assertEqual(payload["model"], "qwen3.7-plus")
+        self.assertEqual(payload["model"], "@cf/qwen/qwen3.8-27b")
         self.assertEqual(payload["messages"][0]["role"], "system")
         self.assertEqual(payload["tools"][0]["function"]["name"], "get_sales_summary")
 
@@ -124,9 +124,9 @@ class QwenProviderTests(unittest.TestCase):
 
     def test_requires_key_and_workspace_endpoint(self):
         with self.assertRaises(ProviderError):
-            QwenProvider(api_key="", model="qwen3.7-plus", base_url="https://workspace/compatible-mode/v1")
+            QwenProvider(api_key="", model="@cf/qwen/qwen3.8-27b", base_url="https://workspace/compatible-mode/v1")
         with self.assertRaises(ProviderError):
-            QwenProvider(api_key="key", model="qwen3.7-plus", base_url="https://dashscope-intl.aliyuncs.com")
+            QwenProvider(api_key="key", model="@cf/qwen/qwen3.8-27b", base_url="https://dashscope-intl.aliyuncs.com")
 
     def test_close_closes_http_client(self):
         self.provider.close()
