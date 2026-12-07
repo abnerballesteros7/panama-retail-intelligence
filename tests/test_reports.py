@@ -134,5 +134,35 @@ class BusinessReportAggregationTests(unittest.TestCase):
         self.assertEqual(branches.iloc[0]["Registros"], 1)
 
 
+    def test_daily_aggregation_excludes_non_finite_numeric_rows(self):
+        sales = [
+            {"sale_date": "2026-11-30", "product_id": 1, "quantity_sold": 2, "total_amount": 5.0, "supermarket_id": 11},
+            {"sale_date": "2026-11-30", "product_id": 2, "quantity_sold": 1, "total_amount": float("inf"), "supermarket_id": 11},
+            {"sale_date": "2026-11-30", "product_id": 3, "quantity_sold": float("-inf"), "total_amount": 9.0, "supermarket_id": 11},
+        ]
+        daily, products, branches = aggregate_report_rows(sales, [], [])
+        self.assertEqual(daily["Ingresos"].tolist(), [5.0])
+        self.assertEqual(daily["Unidades"].tolist(), [2])
+        self.assertEqual(products["Producto"].tolist(), ["Producto #1"])
+        self.assertEqual(branches["Registros"].tolist(), [1])
+
+    def test_ticket_aggregation_excludes_non_finite_headers_and_lines(self):
+        sales = [
+            {"id": 1, "sold_at": "2026-11-30T10:00:00-05:00", "total_amount": 8.0, "supermarket_id": 11},
+            {"id": 2, "sold_at": "2026-11-30T11:00:00-05:00", "total_amount": float("inf"), "supermarket_id": 11},
+        ]
+        items = [
+            {"sale_id": 1, "product_id": 1, "quantity": 2, "unit_price": 4.0, "discount": 0.0, "supermarket_id": 11},
+            {"sale_id": 1, "product_id": 2, "quantity": 1, "unit_price": float("inf"), "discount": 0.0, "supermarket_id": 11},
+        ]
+        daily, products, branches = aggregate_ticket_report_rows(
+            sales, items, [], [{"id": 11, "name": "Sucursal A"}]
+        )
+        self.assertEqual(daily["Ingresos"].tolist(), [8.0])
+        self.assertEqual(daily["Unidades"].tolist(), [2])
+        self.assertEqual(products["Unidades"].tolist(), [2])
+        self.assertEqual(branches["Registros"].tolist(), [1])
+
+
 if __name__ == "__main__":
     unittest.main()
