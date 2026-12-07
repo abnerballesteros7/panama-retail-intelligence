@@ -31,6 +31,8 @@ def experiment(data_classification="caller_supplied_unverified"):
             "final_holdout_horizon_backtest": {
                 "horizon_days": 7,
                 "protocol": "non_overlapping_rolling_origin_recursive_forecast",
+                "origins_count": 1,
+                "scored_observations": 7,
                 "neural_mlp": {"mae": 1.6, "rmse": 2.0, "wape": 0.14},
                 "seasonal_naive_7": {"mae": 2.2, "rmse": 2.6, "wape": 0.19},
             },
