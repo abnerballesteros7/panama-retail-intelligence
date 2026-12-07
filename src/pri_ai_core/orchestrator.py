@@ -62,28 +62,11 @@ class OrchestrationError(RuntimeError):
 
 
 class ProviderServiceError(OrchestrationError):
-    """Provider error with a normalized status for safe fallback decisions."""
+    """Provider error with a normalized status code."""
 
     def __init__(self, message: str, status_code=None):
         super().__init__(message)
         self.status_code = status_code
-
-
-def _provider_status_code(exc):
-    value = (
-        getattr(exc, "code", None)
-        or getattr(exc, "status_code", None)
-        or getattr(exc, "status", None)
-    )
-    if hasattr(value, "value"):
-        value = value.value
-    return value
-
-
-def _is_transient_provider_status(status_code):
-    return str(status_code or "").upper() in {
-        "500", "502", "503", "504", "INTERNAL", "UNAVAILABLE",
-    }
 
 
 def _clean_text(value: Any, *, max_length: int) -> str:
