@@ -84,8 +84,16 @@ def build_demand_training_analytical_result(
     validation = evaluation.get("validation", {})
     holdout = evaluation.get("final_holdout", {})
     selected_model = evaluation.get("selected_model_from_validation")
-    if selected_model not in (metadata.get("model_version"), "seasonal_naive_7"):
+    model_version = metadata.get("model_version")
+    if not isinstance(model_version, str) or not model_version.strip():
+        raise ValueError("experiment.model_version no está definido.")
+    if selected_model not in (model_version, "seasonal_naive_7"):
         raise ValueError("El modelo seleccionado no está reconocido.")
+    if evaluation.get("forecast_horizon_evaluated_on_holdout") is not True:
+        raise ValueError("Falta la evaluación multidiaria del horizonte en holdout.")
+    horizon_backtest = evaluation.get("final_holdout_horizon_backtest")
+    if not isinstance(horizon_backtest, dict) or horizon_backtest.get("horizon_days") != horizon:
+        raise ValueError("La evaluación multidiaria no coincide con el horizonte.")
     if not isinstance(validation, dict) or not isinstance(holdout, dict):
         raise ValueError("Faltan métricas temporales de evaluación.")
     selected_validation = validation.get(
@@ -93,13 +101,18 @@ def build_demand_training_analytical_result(
         else "seasonal_naive_7", {}
     )
     selected_holdout = holdout.get(
-        "neural_mlp" if selected_model == metadata.get("model_version")
+        "neural_mlp" if selected_model == model_version
         else "seasonal_naive_7", {}
     )
-    if not isinstance(selected_validation, dict) or not isinstance(selected_holdout, dict):
+    selected_horizon_holdout = horizon_backtest.get(
+        "neural_mlp" if selected_model == model_version else "seasonal_naive_7", {}
+    )
+    if not all(isinstance(item, dict) for item in (
+        selected_validation, selected_holdout, selected_horizon_holdout
+    )):
         raise ValueError("Las métricas del modelo seleccionado no son válidas.")
     metric_names = ("mae", "rmse", "wape")
-    for metrics in (selected_validation, selected_holdout):
+    for metrics in (selected_validation, selected_holdout, selected_horizon_holdout):
         for metric_name in metric_names:
             metric = metrics.get(metric_name)
             if metric is not None and (
@@ -126,8 +139,7 @@ def build_demand_training_analytical_result(
         raise ValueError("La huella SHA-256 del artefacto no es válida.")
     is_neural_selected = selected_model == metadata.get("model_version")
     selected_version = (
-        str(metadata.get("model_version") or "unknown")
-        if is_neural_selected else "seasonal_naive_7_v1"
+        model_version if is_neural_selected else "seasonal_naive_7_v1"
     )
 
     return AnalyticalResult(
@@ -148,12 +160,15 @@ def build_demand_training_analytical_result(
         model=AnalyticalModel(
             name=str(selected_model or "unknown"),
             version=selected_version,
-            evaluation_method="chronological_70_15_15_rolling_one_step_ahead_holdout",
+            evaluation_method="chronological_70_15_15_with_recursive_horizon_holdout",
             evaluation_metrics={
                 "validation_mae": selected_validation.get("mae"),
                 "holdout_mae": selected_holdout.get("mae"),
                 "holdout_rmse": selected_holdout.get("rmse"),
                 "holdout_wape": selected_holdout.get("wape"),
+                "horizon_holdout_mae": selected_horizon_holdout.get("mae"),
+                "horizon_holdout_rmse": selected_horizon_holdout.get("rmse"),
+                "horizon_holdout_wape": selected_horizon_holdout.get("wape"),
             },
         ),
         provenance=DataProvenance(
@@ -169,6 +184,7 @@ def build_demand_training_analytical_result(
             "candidate_mlp_artifact_sha256": artifact_hash,
             "candidate_activation": "not_approved",
             "final_holdout": holdout,
+            "final_holdout_horizon_backtest": horizon_backtest,
         },
         warnings=tuple([
             "Resultado experimental; no es una predicción comercial aprobada.",
