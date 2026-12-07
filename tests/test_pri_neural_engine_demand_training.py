@@ -91,14 +91,15 @@ class PriNeuralEngineDemandTrainingTests(unittest.TestCase):
         original_rng = torch.random.get_rng_state().clone()
         try:
             torch.set_num_threads(2)
-            torch.use_deterministic_algorithms(False)
-            torch.manual_seed(9876)
+            torch.use_deterministic_algorithms(False, warn_only=True)
+            torch.random.default_generator.manual_seed(9876)
             expected_rng = torch.random.get_rng_state().clone()
 
             run_demand_model_experiment(series(), epochs=20, seed=17)
 
             self.assertEqual(torch.get_num_threads(), 2)
             self.assertFalse(torch.are_deterministic_algorithms_enabled())
+            self.assertTrue(torch.is_deterministic_algorithms_warn_only_enabled())
             self.assertEqual(torch.random.get_rng_state().tolist(), expected_rng.tolist())
         finally:
             torch.use_deterministic_algorithms(
