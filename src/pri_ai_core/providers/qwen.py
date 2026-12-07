@@ -130,7 +130,10 @@ class QwenProvider:
             "model": self.model,
             "messages": self._messages(request),
             "temperature": request.temperature,
-            "max_tokens": request.max_output_tokens,
+            "max_completion_tokens": request.max_output_tokens,
+            # Keep inference cost predictable and tool execution serial.
+            "reasoning_effort": "low",
+            "parallel_tool_calls": False,
         }
         tools = self._tool_definitions(request.tools)
         if tools:
