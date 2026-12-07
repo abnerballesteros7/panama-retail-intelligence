@@ -11,7 +11,12 @@ La separación cronológica es:
 - 15% siguiente para seleccionar entre MLP y baseline.
 - 15% final reservado para evaluación independiente. No interviene en gradientes ni selección.
 
-Después de seleccionar el candidato, el MLP se vuelve a entrenar con el 85% inicial (train + validation) y se mide una vez en el holdout final. El pronóstico futuro es recursivo y se limita a 7 o 14 días.
+Después de seleccionar el candidato, el MLP se vuelve a entrenar con el 85% inicial (train + validation). El holdout final informa dos evaluaciones distintas:
+
+- **Un paso adelante:** predice cada día usando los días reales anteriores disponibles hasta ese punto.
+- **Horizonte completo:** backtest rolling-origin recursivo, con ventanas no solapadas de 7 o 14 días. En cada origen se pronostica toda la ventana sin alimentar valores reales futuros dentro de ella. Los días reales solo pueden incorporarse al historial al comenzar el siguiente origen. Se excluye cualquier ventana final incompleta.
+
+Se reportan MAE, RMSE y WAPE agregados y por día de adelanto para ambos modelos. La selección del candidato sigue usando exclusivamente validation; el holdout no selecciona ni reentrena modelos.
 
 ## Contrato de entrada
 
@@ -21,7 +26,7 @@ Cada fila debe contener:
 - `sale_date`: fecha ISO `YYYY-MM-DD`.
 - `units_sold`: número finito no negativo.
 
-La serie debe contener de 84 a 366 días consecutivos, sin duplicados, para un solo producto y sucursal. Los días ausentes no se convierten en cero. La autorización del usuario, la pertenencia tenant y la procedencia de la fuente deben verificarse antes de invocar el entrenador.
+La serie debe contener de 84 a 366 días consecutivos, sin duplicados, para un solo producto y sucursal. Para evaluar el horizonte completo, se requieren al menos 84 días para 7 días y 94 días para 14 días, de modo que validation y holdout contengan al menos una ventana completa del horizonte. Los días ausentes no se convierten en cero. La autorización del usuario, la pertenencia tenant y la procedencia de la fuente deben verificarse antes de invocar el entrenador.
 
 ## Ejecución aislada
 
@@ -60,12 +65,13 @@ python tools/pri_neural_engine/train_demand_from_csv.py --input ./datos/serie_di
 
 El CLI acepta un CSV UTF-8 de hasta 2 MB y máximo 366 filas; el entrenador exige entre 84 y 366 días consecutivos.
 
-El módulo no consulta Supabase, no llama a servicios externos y no escribe datos comerciales. El CLI solo lee el CSV local y escribe el informe JSON solicitado. Devuelve métricas de validación y holdout, pronóstico seleccionado, huella del dataset y artefacto PyTorch serializado en memoria. La persistencia, versionado y despliegue del artefacto requieren un flujo posterior con controles tenant-safe.
+El módulo no consulta Supabase, no llama a servicios externos y no escribe datos comerciales. El CLI solo lee el CSV local y escribe el informe JSON solicitado. Devuelve métricas de validación, métricas de holdout a un paso y métricas de backtest recursivo por horizonte, pronóstico seleccionado, huella del dataset y artefacto PyTorch serializado en memoria. La persistencia, versionado y despliegue del artefacto requieren un flujo posterior con controles tenant-safe.
 
 ## Interpretación y límites
 
 - `selected_model_from_validation` refleja el candidato seleccionado solo con validation.
-- `final_holdout` mide una vez el candidato ya seleccionado y no debe usarse para volver a elegir modelos repetidamente.
+- `final_holdout` contiene métricas de un paso adelante; `final_holdout_horizon_backtest` contiene la evaluación recursiva del horizonte completo y métricas por lead day.
+- El backtest de horizonte usa ventanas no solapadas; con el mínimo de observaciones puede haber una sola ventana. La cantidad de orígenes y observaciones puntuadas se informa explícitamente.
 - Si el MLP no mejora MAE en validation, el pronóstico seleccionado usa `seasonal_naive_7`.
 - El campo `data_classification` se establece como `caller_supplied_unverified`; el módulo no autentica ni demuestra que los datos sean reales o estén autorizados.
 - El artefacto no se activa ni se guarda automáticamente.
