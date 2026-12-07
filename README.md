@@ -111,7 +111,7 @@ PRI AI no debe ejecutar SQL arbitrario, código Python arbitrario ni operaciones
 | Autenticación | Supabase Auth | Identidad, sesiones e invitaciones |
 | Autorización | PostgreSQL RLS + lógica de aplicación | Separación de datos y permisos |
 | Verificación anti-bots | Cloudflare Turnstile | Protección del inicio de sesión |
-| Inteligencia artificial | Alibaba Cloud Qwen | Proveedor único de PRI Intelligence |
+| Inteligencia artificial | Cloudflare Workers AI (Qwen) | Proveedor único de PRI Intelligence |
 | Contenedores | Docker | Empaquetado portable de la aplicación |
 | Repositorio | GitHub | Código fuente y control de versiones |
 | Despliegue actual | Streamlit Community Cloud | Publicación actual de la aplicación |
@@ -173,7 +173,7 @@ Los archivos CSV de data/raw/ y data/processed/ incluyen datos de demostración 
 - Git.
 - Un proyecto de Supabase configurado.
 - Claves de Cloudflare Turnstile para habilitar el inicio de sesión.
-- Una API Key de Alibaba Cloud Model Studio para activar PRI Intelligence.
+- Un API Token de Cloudflare con Workers AI Read y Edit, y el Account ID de la cuenta.
 
 ### 2. Clonar el repositorio
 
@@ -223,8 +223,8 @@ SUPABASE_SERVICE_ROLE_KEY = "TU_SERVICE_ROLE_KEY"
 APP_URL = "http://localhost:8501/"
 TURNSTILE_SITE_KEY = "TU_TURNSTILE_SITE_KEY"
 
-QWEN_API_KEY = "TU_API_KEY_DE_MODEL_STUDIO"
-QWEN_BASE_URL = "https://TU_WORKSPACE_ID.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1"
+QWEN_API_KEY = "TU_CLOUDFLARE_API_TOKEN"
+QWEN_BASE_URL = "https://api.cloudflare.com/client/v4/accounts/TU_ACCOUNT_ID/ai/v1"
 PRI_AI_PROVIDER = "qwen"
 
 
@@ -232,7 +232,7 @@ PRI_AI_PROVIDER = "qwen"
 
 SUPABASE_SERVICE_ROLE_KEY es una credencial altamente privilegiada. Debe permanecer exclusivamente en el entorno servidor. Nunca debe enviarse al navegador, incluirse en el repositorio ni compartirse en mensajes.
 
-QWEN_API_KEY y QWEN_BASE_URL habilitan PRI Intelligence. La clave y el endpoint deben pertenecer a la misma región de Model Studio; el ejemplo utiliza Singapur y requiere reemplazar TU_WORKSPACE_ID por el identificador real del espacio de trabajo. PRI utiliza el modelo global qwen3.7-plus, compatible con Function Calling en Singapur. Sin clave o endpoint válidos, PRI AI permanece pausado y no envía contexto comercial al proveedor. La cuota gratuita de qwen3.7-plus en Singapur es limitada y tiene vigencia de 90 días; activa **Free Quota Only** para que el servicio se detenga al agotarla y evitar el cambio automático a pago por uso. Verifica además las condiciones de tratamiento de datos antes de habilitar datos reales.
+QWEN_API_KEY y QWEN_BASE_URL habilitan PRI Intelligence. QWEN_API_KEY es el API Token de Cloudflare y QWEN_BASE_URL contiene el Account ID de 32 caracteres de tu cuenta. PRI utiliza el modelo @cf/qwen/qwen3.8-27b mediante el endpoint OpenAI-compatible de Workers AI. Sin clave o endpoint válidos, PRI AI permanece pausado y no envía contexto comercial al proveedor. Workers AI tiene límites gratuitos y tarifas por uso. Antes de habilitar datos comerciales, verifica el consumo y mantén desactivada cualquier facturación que no hayas autorizado. Verifica además las condiciones de tratamiento de datos antes de habilitar datos reales.
 
 ### 6. Ejecutar Streamlit
 
