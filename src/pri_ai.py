@@ -39,15 +39,10 @@ def _obtener_qwen_settings():
     """Read Qwen credentials, model and regional endpoint from Streamlit Secrets."""
     try:
         api_key = st.secrets.get("QWEN_API_KEY", "")
-        model = st.secrets.get("QWEN_MODEL", "qwen3.7-plus")
         base_url = st.secrets.get("QWEN_BASE_URL", "")
     except Exception:
-        api_key, model, base_url = "", "qwen3.7-plus", ""
-    return (
-        str(api_key or "").strip(),
-        str(model or "qwen3.7-plus").strip(),
-        str(base_url or "").strip(),
-    )
+        api_key, base_url = "", ""
+    return str(api_key or "").strip(), str(base_url or "").strip()
 
 
 def _obtener_pri_ai_provider():
@@ -66,7 +61,7 @@ def _render_chat(context, supabase):
         st.session_state[history_key] = []
 
     history = st.session_state.setdefault(history_key, [])
-    api_key, _configured_model, base_url = _obtener_qwen_settings()
+    api_key, base_url = _obtener_qwen_settings()
     provider_name = _obtener_pri_ai_provider()
 
     try:
