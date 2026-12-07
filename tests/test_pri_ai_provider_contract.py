@@ -69,8 +69,8 @@ class ProviderContractTests(unittest.TestCase):
 
         provider = QwenProvider(
             api_key="test-key",
-            model="qwen3.7-plus",
-            base_url="https://workspace.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1",
+            model="@cf/qwen/qwen3.8-27b",
+            base_url="https://api.cloudflare.com/client/v4/accounts/00000000000000000000000000000000/ai/v1",
         )
         self.assertIsInstance(provider, AIProvider)
         self.assertEqual(provider.provider_name, "qwen")
