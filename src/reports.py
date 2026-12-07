@@ -7,6 +7,7 @@ count revenue. Queries use the authenticated Supabase client and PostgreSQL RLS.
 from __future__ import annotations
 
 from datetime import date, datetime, time, timedelta
+import math
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -73,9 +74,11 @@ def aggregate_report_rows(
     frame["sale_date"] = pd.to_datetime(frame["sale_date"], errors="coerce")
     for field in ("quantity_sold", "total_amount", "product_id", "supermarket_id"):
         frame[field] = pd.to_numeric(frame[field], errors="coerce")
-    frame = frame.dropna(
-        subset=["sale_date", "quantity_sold", "total_amount", "product_id", "supermarket_id"]
-    )
+    numeric_fields = ["quantity_sold", "total_amount", "product_id", "supermarket_id"]
+    frame = frame.dropna(subset=["sale_date", *numeric_fields])
+    frame = frame.loc[
+        frame[numeric_fields].apply(lambda column: column.map(math.isfinite)).all(axis=1)
+    ]
     if frame.empty:
         return daily, product_summary, branch_summary
 
@@ -142,7 +145,11 @@ def aggregate_ticket_report_rows(
     sales["sold_at"] = pd.to_datetime(sales["sold_at"], errors="coerce", utc=True)
     for field in ("total_amount", "supermarket_id", "id"):
         sales[field] = pd.to_numeric(sales[field], errors="coerce")
-    sales = sales.dropna(subset=["sold_at", "total_amount", "supermarket_id", "id"])
+    numeric_fields = ["total_amount", "supermarket_id", "id"]
+    sales = sales.dropna(subset=["sold_at", *numeric_fields])
+    sales = sales.loc[
+        sales[numeric_fields].apply(lambda column: column.map(math.isfinite)).all(axis=1)
+    ]
     if sales.empty:
         return daily, product_summary, branch_summary
 
@@ -174,12 +181,15 @@ def aggregate_ticket_report_rows(
             raise ValueError("La consulta de líneas de tickets devolvió columnas incompletas.")
         for field in ("sale_id", "product_id", "quantity", "unit_price", "discount", "supermarket_id"):
             items[field] = pd.to_numeric(items[field], errors="coerce")
-        items = items.dropna(
-            subset=["sale_id", "product_id", "quantity", "unit_price", "discount", "supermarket_id"]
-        )
+        numeric_fields = ["sale_id", "product_id", "quantity", "unit_price", "discount", "supermarket_id"]
+        items = items.dropna(subset=numeric_fields)
+        items = items.loc[
+            items[numeric_fields].apply(lambda column: column.map(math.isfinite)).all(axis=1)
+        ]
         allowed_sales = set(sales["id"].astype(int))
         items = items[items["sale_id"].astype(int).isin(allowed_sales)].copy()
         items["Importe"] = items["quantity"] * items["unit_price"] - items["discount"]
+        items = items.loc[items["Importe"].map(math.isfinite)].copy()
         items["Fecha"] = items["sale_id"].astype(int).map(
             sales.set_index(sales["id"].astype(int))["Fecha"].to_dict()
         )
