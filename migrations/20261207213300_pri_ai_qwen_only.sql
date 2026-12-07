@@ -5,12 +5,13 @@
 alter table public.pri_ai_settings
     drop constraint if exists pri_ai_settings_model_check;
 
-alter table public.pri_ai_settings
-    add constraint pri_ai_settings_model_check
-    check (model in ('@cf/qwen/qwen3.8-27b'));
-
+-- Update the existing Gemini row before enforcing the Qwen-only constraint.
 update public.pri_ai_settings
 set model = '@cf/qwen/qwen3.8-27b',
     updated_at = now()
 where id = 1
   and model <> '@cf/qwen/qwen3.8-27b';
+
+alter table public.pri_ai_settings
+    add constraint pri_ai_settings_model_check
+    check (model in ('@cf/qwen/qwen3.8-27b'));
