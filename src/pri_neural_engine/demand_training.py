@@ -102,10 +102,12 @@ def run_demand_model_experiment(
 ) -> dict[str, Any]:
     """Train an MLP on a chronological prefix and compare it with weekly naive.
 
-    The holdout is never used for gradient updates. Holdout evaluation is
-    rolling one-step-ahead (using only observations available before each
-    target day); future forecasts are recursive. This is an offline candidate
-    experiment, not an autonomous production retraining or deployment system.
+    The holdout is never used for gradient updates or model selection.
+    Evaluation reports rolling one-step-ahead metrics and a separate
+    non-overlapping rolling-origin recursive backtest for the requested
+    7/14-day horizon. Each horizon window is forecast without consuming its
+    future actuals. This is an offline candidate experiment, not an autonomous
+    production retraining or deployment system.
     """
     if isinstance(horizon_days, bool) or not isinstance(horizon_days, int) or horizon_days not in (7, 14):
         raise ValueError("horizon_days debe ser 7 o 14.")
