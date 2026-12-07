@@ -39,6 +39,11 @@ class PriNeuralEngineDemandTrainingTests(unittest.TestCase):
         self.assertEqual(first["evaluation"]["method"], "chronological_70_15_15_train_validation_final_holdout")
         self.assertIn("mae", first["evaluation"]["validation"]["neural_mlp"])
         self.assertIn("mae", first["evaluation"]["final_holdout"]["seasonal_naive_7"])
+        horizon_backtest = first["evaluation"]["final_holdout_horizon_backtest"]
+        self.assertEqual(horizon_backtest["horizon_days"], 7)
+        self.assertEqual(horizon_backtest["origins_count"], 2)
+        self.assertEqual(horizon_backtest["scored_observations"], 14)
+        self.assertEqual(len(horizon_backtest["by_lead_day"]), 7)
         self.assertEqual(len(first["forecast"]["units"]), 7)
         self.assertEqual(len(first["model_artifact"]["sha256"]), 64)
         self.assertTrue(first["model_artifact"]["content_base64"])
