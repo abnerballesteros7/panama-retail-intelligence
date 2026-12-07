@@ -213,7 +213,7 @@ def _render_chat(context, supabase):
 
     if not api_key or not base_url:
         st.warning(
-            "PRI Intelligence está pausado. Configura QWEN_API_KEY y QWEN_BASE_URL "
+            "PRI Intelligence está pausado. Configura QWEN_API_KEY (token Cloudflare) y QWEN_BASE_URL (endpoint Cloudflare) "
             "en los Secrets de Streamlit. No se enviarán datos comerciales hasta "
             "que el proveedor esté correctamente configurado."
         )
