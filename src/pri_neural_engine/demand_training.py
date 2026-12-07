@@ -93,7 +93,7 @@ def _metrics(actual: list[float], predicted: list[float]) -> dict[str, float | N
     }
 
 
-def run_demand_model_experiment(
+def _run_demand_model_experiment_impl(
     rows: list[dict[str, Any]],
     *,
     horizon_days: int = 7,
@@ -137,11 +137,6 @@ def run_demand_model_experiment(
     holdout_y = values[validation_end:]
 
     torch, nn = _torch_modules()
-    torch.set_num_threads(1)
-    try:
-        torch.use_deterministic_algorithms(True)
-    except Exception:
-        pass
 
     class DemandMLP(nn.Module):
         def __init__(self):
@@ -172,7 +167,8 @@ def run_demand_model_experiment(
         y_tensor = torch.tensor(
             [[(value - mean) / scale] for value in train_y], dtype=torch.float32
         )
-        torch.manual_seed(model_seed)
+        # Seed only the CPU generator; the public wrapper restores its state.
+        torch.random.default_generator.manual_seed(model_seed)
         model = DemandMLP()
         optimizer = torch.optim.Adam(model.parameters(), lr=0.01)
         loss_fn = nn.MSELoss()
@@ -392,3 +388,43 @@ def run_demand_model_experiment(
             "No se incluyen promociones, precios, festivos, devoluciones ni quiebres de stock.",
         ],
     }
+
+
+
+def run_demand_model_experiment(
+    rows: list[dict[str, Any]],
+    *,
+    horizon_days: int = 7,
+    epochs: int = 250,
+    seed: int = 42,
+) -> dict[str, Any]:
+    """Run the offline experiment without leaking PyTorch global settings.
+
+    PyTorch thread count, deterministic-algorithm mode, and CPU RNG state are
+    process-global. Preserve and restore them so invoking PRI's trainer from a
+    shared application process does not alter unrelated workloads.
+    """
+    torch, _ = _torch_modules()
+    previous_threads = torch.get_num_threads()
+    previous_deterministic = torch.are_deterministic_algorithms_enabled()
+    warn_only_getter = getattr(
+        torch, "is_deterministic_algorithms_warn_only_enabled", None
+    )
+    previous_warn_only = warn_only_getter() if warn_only_getter else False
+    previous_rng_state = torch.random.get_rng_state()
+
+    try:
+        torch.set_num_threads(1)
+        torch.use_deterministic_algorithms(True)
+        return _run_demand_model_experiment_impl(
+            rows,
+            horizon_days=horizon_days,
+            epochs=epochs,
+            seed=seed,
+        )
+    finally:
+        torch.use_deterministic_algorithms(
+            previous_deterministic, warn_only=previous_warn_only
+        )
+        torch.set_num_threads(previous_threads)
+        torch.random.set_rng_state(previous_rng_state)
