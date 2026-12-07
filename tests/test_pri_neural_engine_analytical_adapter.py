@@ -79,6 +79,31 @@ class NeuralEngineAnalyticalAdapterTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_demand_training_analytical_result(broken, organization_id=7)
 
+    def test_baseline_selection_uses_baseline_identity_and_no_mlp_artifact(self):
+        sample = experiment()
+        sample["evaluation"]["selected_model_from_validation"] = "seasonal_naive_7"
+        result = build_demand_training_analytical_result(sample, organization_id=7).to_dict()
+        self.assertEqual(result["model"]["name"], "seasonal_naive_7")
+        self.assertEqual(result["model"]["version"], "seasonal_naive_7_v1")
+        self.assertIsNone(result["payload"]["artifact_sha256"])
+        self.assertEqual(result["payload"]["candidate_mlp_artifact_sha256"], "b" * 64)
+
+    def test_rejects_non_finite_forecast_and_metrics(self):
+        broken = experiment()
+        broken["forecast"]["units"][0] = float("nan")
+        with self.assertRaises(ValueError):
+            build_demand_training_analytical_result(broken, organization_id=7)
+        broken = experiment()
+        broken["evaluation"]["final_holdout"]["neural_mlp"]["mae"] = float("inf")
+        with self.assertRaises(ValueError):
+            build_demand_training_analytical_result(broken, organization_id=7)
+
+    def test_rejects_malformed_sha256(self):
+        broken = experiment()
+        broken["model_artifact"]["sha256"] = "z" * 64
+        with self.assertRaises(ValueError):
+            build_demand_training_analytical_result(broken, organization_id=7)
+
 
 if __name__ == "__main__":
     unittest.main()
