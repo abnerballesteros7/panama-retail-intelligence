@@ -7,10 +7,10 @@ from typing import Any
 from .security import AuthorizationError, require_super_admin
 
 
-AVAILABLE_QWEN_MODELS = ("qwen3.7-plus",)
+AVAILABLE_QWEN_MODELS = ("@cf/qwen/qwen3.8-27b",)
 
 QWEN_MODEL_LABELS = {
-    "qwen3.7-plus": "Qwen 3.7 Plus",
+    "@cf/qwen/qwen3.8-27b": "Qwen 3.8 27B",
 }
 
 
