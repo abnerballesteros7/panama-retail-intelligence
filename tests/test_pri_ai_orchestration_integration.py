@@ -131,12 +131,12 @@ class PriAIOrchestrationIntegrationTests(unittest.TestCase):
             side_effect=fake_run,
         ) as run_model:
             result = orchestrator.run_cognitive_turn(
-            external_data_processing_approved=True,
                 self.supabase,
                 "Resume mis ventas.",
                 api_key="test-key",
                 base_url=QWEN_URL,
                 model="@cf/qwen/qwen3.8-27b",
+                external_data_processing_approved=True,
             )
 
         run_model.assert_called_once()
