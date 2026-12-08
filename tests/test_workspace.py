@@ -134,7 +134,7 @@ class WorkspaceNavigationTests(unittest.TestCase):
         )
         self.assertEqual(
             pages,
-            ["Inicio", "Ventas", "Inventario", "Productos", "PRI AI"],
+            ["Inicio", "Ventas", "Inventario", "Productos", "Inteligencia", "PRI AI"],
         )
         self.assertNotIn("Organización", pages)
         self.assertNotIn("Importaciones", pages)
@@ -153,7 +153,7 @@ class WorkspaceNavigationTests(unittest.TestCase):
             pages,
             [
                 "Inicio", "Ventas", "Inventario", "Productos",
-                "Importaciones", "Precios", "Reportes", "PRI AI",
+                "Importaciones", "Precios", "Reportes", "Inteligencia", "PRI AI",
             ],
         )
         self.assertNotIn("Organización", pages)
