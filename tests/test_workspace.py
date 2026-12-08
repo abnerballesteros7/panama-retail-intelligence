@@ -210,17 +210,22 @@ class WorkspaceNavigationTests(unittest.TestCase):
         )
         self.assertIn("Evidencia operativa", pages)
 
-    def test_evaluation_history_requires_exact_read_permission(self):
-        allowed = build_workspace_navigation(
+    def test_operational_intelligence_uses_existing_read_permissions(self):
+        evaluation_access = build_workspace_navigation(
             "analyst",
             {"11": ["reports.read", "intelligence.evaluations.read"]},
         )
-        denied = build_workspace_navigation(
+        sales_access = build_workspace_navigation(
             "employee",
             {"11": ["sales.read", "reports.read"]},
         )
-        self.assertIn("Inteligencia", allowed)
-        self.assertNotIn("Inteligencia", denied)
+        no_data_access = build_workspace_navigation(
+            "employee",
+            {"11": ["reports.read"]},
+        )
+        self.assertIn("Inteligencia", evaluation_access)
+        self.assertIn("Inteligencia", sales_access)
+        self.assertNotIn("Inteligencia", no_data_access)
 
     def test_evaluation_permission_does_not_leak_between_selected_branches(self):
         branch_a = build_workspace_navigation(
