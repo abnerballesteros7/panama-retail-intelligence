@@ -1568,23 +1568,17 @@ def get_tool_definitions(principal: dict) -> list[dict]:
             ("price_data_read", "prices.read"),
         )
         if principal.get("is_super_admin") is not True:
-            for flag, permission_key in scoped_flags:
-                if spec.get(flag) and not any(
-                    permission_key in permissions
-                    for permissions in principal.get("permissions_by_branch", {}).values()
-                    if isinstance(permissions, (list, tuple, set))
-                ):
-                    break
-            else:
-                pass
-            if any(spec.get(flag) for flag, _ in scoped_flags):
-                if not any(
-                    permission_key in permissions
-                    for flag, permission_key in scoped_flags if spec.get(flag)
-                    for permissions in principal.get("permissions_by_branch", {}).values()
-                    if isinstance(permissions, (list, tuple, set))
-                ):
-                    continue
+            required_scope_permissions = [
+                permission_key
+                for flag, permission_key in scoped_flags
+                if spec.get(flag)
+            ]
+            if required_scope_permissions and not any(
+                all(key in permissions for key in required_scope_permissions)
+                for permissions in principal.get("permissions_by_branch", {}).values()
+                if isinstance(permissions, (list, tuple, set))
+            ):
+                continue
         if spec.get("evaluation_artifacts_read"):
             if principal.get("is_super_admin") is True:
                 continue
