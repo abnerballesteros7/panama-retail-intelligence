@@ -92,8 +92,8 @@ class PriAIOrchestrationIntegrationTests(unittest.TestCase):
 
     def test_missing_qwen_key_still_requires_verified_request_context(self):
         result = orchestrator.run_cognitive_turn(
+            self.supabase, "Consulta.", api_key="", base_url=QWEN_URL,
             external_data_processing_approved=True,
-            self.supabase, "Consulta.", api_key="", base_url=QWEN_URL
         )
         self.get_principal.assert_called_once_with(self.supabase)
         self.assertEqual(result["status"], "provider_not_configured")
@@ -102,8 +102,8 @@ class PriAIOrchestrationIntegrationTests(unittest.TestCase):
 
     def test_missing_workspace_endpoint_fails_closed(self):
         result = orchestrator.run_cognitive_turn(
+            self.supabase, "Consulta.", api_key="test-key", base_url="",
             external_data_processing_approved=True,
-            self.supabase, "Consulta.", api_key="test-key", base_url=""
         )
         self.assertEqual(result["status"], "provider_not_configured")
         self.assertIn("QWEN_BASE_URL", result["reply"])
@@ -183,9 +183,9 @@ class PriAIOrchestrationIntegrationTests(unittest.TestCase):
             with self.subTest(provider=provider):
                 with self.assertRaises(orchestrator.OrchestrationError):
                     orchestrator.run_cognitive_turn(
-            external_data_processing_approved=True,
                         self.supabase,
                         "Consulta.",
+                        external_data_processing_approved=True,
                         api_key="test-key",
                         base_url=QWEN_URL,
                         provider_name=provider,
