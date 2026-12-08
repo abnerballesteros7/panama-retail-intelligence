@@ -809,7 +809,9 @@ def show_workspace(role: str) -> None:
         render_organization_page(supabase, principal)
     elif page == "Personal":
         from src.user_access_requests import render_owner_access_requests
+        from src.super_admin_nominations import render_owner_super_admin_nominations
         render_owner_access_requests(supabase, principal)
+        render_owner_super_admin_nominations(supabase, principal)
     elif page == "Evidencia operativa":
         from src.operational_evidence import render_operational_evidence_page
         render_operational_evidence_page(supabase, principal)
