@@ -153,7 +153,7 @@ def _render_floating_panel(supabase, context: dict, module_context: str | None) 
             reply += f"\n\n_Generada en {total / 1000:.1f} s._"
     except (AuthorizationError, PermissionError):
         reply = "Tu sesión o tus permisos cambiaron. Actualiza la página e inicia sesión nuevamente."
-    except OrchestrationError as error:
+    except (OrchestrationError, PriAIConsentError) as error:
         reply = str(error)
     except Exception:
         reply = "Ocurrió un error inesperado. No se confirmó ninguna operación de escritura."
