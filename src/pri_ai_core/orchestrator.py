@@ -106,14 +106,54 @@ def _sanitize_history(history: Any) -> list[dict[str, str]]:
     return sanitized
 
 
+
+def _restrict_principal_to_approved_organizations(
+    principal: dict, approved_organization_ids: list[int]
+) -> dict:
+    """Reduce every model-visible scope to organizations with active tenant consent."""
+    approved = {str(value) for value in approved_organization_ids}
+    if not approved or any(not value.isdigit() or int(value) <= 0 for value in approved):
+        raise AuthorizationError("No hay consentimiento válido para ninguna organización.")
+    visible_org_ids = {
+        str(item.get("id")) for item in principal.get("organizations", [])
+        if isinstance(item, dict) and item.get("id") is not None
+    }
+    if not approved.issubset(visible_org_ids):
+        raise AuthorizationError("El consentimiento incluye una organización fuera de tu alcance.")
+    filtered = dict(principal)
+    filtered["organizations"] = [
+        item for item in principal.get("organizations", [])
+        if isinstance(item, dict) and str(item.get("id")) in approved
+    ]
+    filtered["branches"] = [
+        item for item in principal.get("branches", [])
+        if isinstance(item, dict) and str(item.get("organization_id")) in approved
+    ]
+    filtered["organization_roles"] = [
+        item for item in principal.get("organization_roles", [])
+        if isinstance(item, dict) and str(item.get("organization_id")) in approved
+    ]
+    visible_branch_ids = {str(item.get("id")) for item in filtered["branches"]}
+    filtered["permissions_by_branch"] = {
+        key: value for key, value in principal.get("permissions_by_branch", {}).items()
+        if str(key) in visible_branch_ids
+    }
+    filtered["permissions_by_organization"] = {
+        key: value for key, value in principal.get("permissions_by_organization", {}).items()
+        if str(key) in approved
+    }
+    return filtered
+
+
 def prepare_assistant_request(
     supabase,
     user_message: str,
     *,
     history: list[dict] | None = None,
     module_context: str | None = None,
+    approved_organization_ids: list[int] | None = None,
 ) -> dict:
-    """Authenticate and prepare provider-neutral context for one user turn."""
+    """Authenticate and prepare provider-neutral context for one consented tenant scope."""
     message = _clean_text(user_message, max_length=MAX_USER_MESSAGE_LENGTH)
     safe_history = _sanitize_history(history)
     safe_module_context = (
@@ -124,6 +164,11 @@ def prepare_assistant_request(
 
     try:
         principal = get_current_principal(supabase)
+        if not isinstance(approved_organization_ids, list) or not approved_organization_ids:
+            raise AuthorizationError("No existe consentimiento externo activo para una organización.")
+        principal = _restrict_principal_to_approved_organizations(
+            principal, approved_organization_ids
+        )
         context = build_pri_ai_context(principal)
         context_summary = get_context_summary(context)
         tool_definitions = get_tool_definitions(principal)
@@ -165,6 +210,9 @@ def prepare_assistant_request(
         "messages": messages,
         "message": message,
         "tool_definitions": tool_definitions,
+        "approved_organization_ids": [
+            int(item["id"]) for item in principal["organizations"]
+        ],
     }
 
 
@@ -247,6 +295,7 @@ def _run_qwen(
                                 supabase,
                                 call.name,
                                 call.arguments,
+                                approved_organization_ids=request.get("approved_organization_ids"),
                             )
                         except (AuthorizationError, PermissionError) as exc:
                             result = {"error": str(exc)}
@@ -324,17 +373,18 @@ def run_cognitive_turn(
     base_url: str | None = None,
     provider_name: str | None = None,
     module_context: str | None = None,
+    approved_organization_ids: list[int] | None = None,
     external_data_processing_approved: bool = False,
 ) -> dict:
     """Prepare a secure turn and run it through the configured provider."""
     user_message = _clean_text(user_message, max_length=MAX_USER_MESSAGE_LENGTH)
-    if external_data_processing_approved is not True:
+    if not isinstance(approved_organization_ids, list) or not approved_organization_ids:
         return {
             "status": "external_processing_not_approved",
             "reply": (
                 "PRI Intelligence está pausado para proteger los datos comerciales. "
-                "El administrador debe autorizar explícitamente el procesamiento "
-                "externo antes de enviar información a Qwen mediante Cloudflare."
+                "El Owner debe autorizar el procesamiento externo para su organización "
+                "antes de enviar información a Qwen mediante Cloudflare."
             ),
         }
     turn_started = time.perf_counter()
@@ -344,6 +394,7 @@ def run_cognitive_turn(
         user_message,
         history=history,
         module_context=module_context,
+        approved_organization_ids=approved_organization_ids,
     )
     preparation_ms = round((time.perf_counter() - preparation_started) * 1000)
 
