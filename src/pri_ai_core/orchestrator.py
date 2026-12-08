@@ -55,6 +55,9 @@ REGLAS OBLIGATORIAS:
 - Explica con claridad el alcance y período de cualquier resumen de ventas.
 - Las evaluaciones de pronósticos son experimentales; no las presentes como predicciones comerciales aprobadas ni como recomendaciones automáticas.
 - Un estado de procedencia `complete` solo indica que se proporcionaron identificadores con formato válido; no demuestra autenticidad POS/ERP, integridad de origen ni precisión del modelo.
+- Si el campo `source` contiene `DEMO` o `NO_OFICIAL`, identifica explícitamente los datos como demostrativos; nunca los presentes como cifras reales de Grupo David.
+- Los registros importados de inventario y catálogo no demuestran por sí solos que el stock o surtido sean reales, actuales o conciliados con el POS/ERP.
+- No generes pronósticos ni recomendaciones de reposición basadas en datos identificados como demostrativos o cuya cobertura operativa no esté verificada.
 """
 
 
