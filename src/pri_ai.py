@@ -69,6 +69,18 @@ def _obtener_allowed_organization_ids() -> set[int]:
     return allowed
 
 
+
+def _obtener_cloudflare_dpa_reviewed() -> bool:
+    """Fail closed until the applicable Cloudflare data-processing terms are reviewed."""
+    try:
+        value = st.secrets.get("PRI_AI_CLOUDFLARE_DPA_REVIEWED", False)
+    except Exception:
+        return False
+    return value is True or (
+        isinstance(value, str) and value.strip().lower() == "true"
+    )
+
+
 def _obtener_pri_ai_provider():
     """PRI AI is intentionally locked to the Qwen provider."""
     return "qwen"
@@ -129,6 +141,13 @@ def _render_chat(context, supabase):
         with st.expander("Autorización de datos para PRI AI", expanded=not any(
             int(item["id"]) in consents for item in eligible_orgs
         )):
+            dpa_reviewed = _obtener_cloudflare_dpa_reviewed()
+            if not dpa_reviewed:
+                st.warning(
+                    "La revisión de los términos de tratamiento de datos de Cloudflare "
+                    "sigue pendiente. PRI AI no enviará datos comerciales hasta completar "
+                    "esa revisión y habilitar la aprobación administrativa."
+                )
             st.caption(
                 "PRI AI enviará a Cloudflare Workers AI (Qwen) el mensaje y los "
                 "resultados de las consultas autorizadas que sean necesarios para "
@@ -164,7 +183,7 @@ def _render_chat(context, supabase):
                     if st.button(
                         "Autorizar PRI AI para esta organización",
                         key=f"pri_ai_approve_org_{organization_id}",
-                        disabled=not acknowledged,
+                        disabled=(not acknowledged or not dpa_reviewed),
                     ):
                         try:
                             set_organization_processing_consent(
@@ -180,7 +199,7 @@ def _render_chat(context, supabase):
     approved_organization_ids = sorted(
         organization_id for organization_id in consents
         if organization_id in allowed_organization_ids
-    )
+    ) if _obtener_cloudflare_dpa_reviewed() else []
     if context.get("is_super_admin"):
         st.markdown("**Configuración global de PRI AI**")
         selected_model = st.selectbox(
