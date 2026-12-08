@@ -324,8 +324,19 @@ def run_cognitive_turn(
     base_url: str | None = None,
     provider_name: str | None = None,
     module_context: str | None = None,
+    external_data_processing_approved: bool = False,
 ) -> dict:
     """Prepare a secure turn and run it through the configured provider."""
+    user_message = _clean_text(user_message, max_length=MAX_USER_MESSAGE_LENGTH)
+    if external_data_processing_approved is not True:
+        return {
+            "status": "external_processing_not_approved",
+            "reply": (
+                "PRI Intelligence está pausado para proteger los datos comerciales. "
+                "El administrador debe autorizar explícitamente el procesamiento "
+                "externo antes de enviar información a Qwen mediante Cloudflare."
+            ),
+        }
     turn_started = time.perf_counter()
     preparation_started = time.perf_counter()
     request = prepare_assistant_request(

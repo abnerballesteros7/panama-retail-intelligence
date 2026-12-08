@@ -45,6 +45,20 @@ def _obtener_qwen_settings():
     return str(api_key or "").strip(), str(base_url or "").strip()
 
 
+def _obtener_external_data_processing_approval() -> bool:
+    """Read the administrator's explicit external-processing approval."""
+    try:
+        value = st.secrets.get("PRI_AI_EXTERNAL_DATA_PROCESSING_APPROVED", False)
+    except Exception:
+        return False
+
+    # Streamlit TOML booleans arrive as bool; Docker environment variables
+    # arrive as strings. Accept only the canonical string "true" at this edge.
+    if value is True:
+        return True
+    return isinstance(value, str) and value.strip().lower() == "true"
+
+
 def _obtener_pri_ai_provider():
     """PRI AI is intentionally locked to the Qwen provider."""
     return "qwen"
@@ -286,6 +300,7 @@ def _render_chat(context, supabase):
                     model=model,
                     provider_name=provider_name,
                     base_url=base_url,
+                    external_data_processing_approved=_obtener_external_data_processing_approval(),
                 )
                 reply = result.get("reply") or "No se recibió una respuesta."
                 used_model = result.get("model_used")

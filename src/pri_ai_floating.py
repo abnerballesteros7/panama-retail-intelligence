@@ -10,6 +10,7 @@ import streamlit as st
 from src.pri_ai import (
     _obtener_contexto_autorizado,
     _obtener_qwen_settings,
+    _obtener_external_data_processing_approval,
     _obtener_pri_ai_provider,
 )
 from src.pri_ai_core.orchestrator import OrchestrationError, run_cognitive_turn
@@ -120,6 +121,7 @@ def _render_floating_panel(supabase, context: dict, module_context: str | None) 
             base_url=base_url,
             provider_name=provider_name,
             module_context=module_context,
+            external_data_processing_approved=_obtener_external_data_processing_approval(),
         )
         reply = str(result.get("reply") or "No se recibió una respuesta.")
         timings = result.get("timings_ms") or {}

@@ -92,6 +92,7 @@ class PriAIOrchestrationIntegrationTests(unittest.TestCase):
 
     def test_missing_qwen_key_still_requires_verified_request_context(self):
         result = orchestrator.run_cognitive_turn(
+            external_data_processing_approved=True,
             self.supabase, "Consulta.", api_key="", base_url=QWEN_URL
         )
         self.get_principal.assert_called_once_with(self.supabase)
@@ -101,6 +102,7 @@ class PriAIOrchestrationIntegrationTests(unittest.TestCase):
 
     def test_missing_workspace_endpoint_fails_closed(self):
         result = orchestrator.run_cognitive_turn(
+            external_data_processing_approved=True,
             self.supabase, "Consulta.", api_key="test-key", base_url=""
         )
         self.assertEqual(result["status"], "provider_not_configured")
@@ -129,6 +131,7 @@ class PriAIOrchestrationIntegrationTests(unittest.TestCase):
             side_effect=fake_run,
         ) as run_model:
             result = orchestrator.run_cognitive_turn(
+            external_data_processing_approved=True,
                 self.supabase,
                 "Resume mis ventas.",
                 api_key="test-key",
@@ -144,11 +147,43 @@ class PriAIOrchestrationIntegrationTests(unittest.TestCase):
         self.assertEqual(result["usage"]["total_tokens"], 125)
         self.assertFalse(result["usage"]["billing_ready"])
 
+    def test_external_processing_is_blocked_by_default_before_authentication(self):
+        with patch("src.pri_ai_core.orchestrator._run_qwen") as run_model:
+            result = orchestrator.run_cognitive_turn(
+                self.supabase,
+                "Consulta comercial.",
+                api_key="test-key",
+                base_url=QWEN_URL,
+            )
+
+        self.assertEqual(result["status"], "external_processing_not_approved")
+        self.assertIn("autorizar explícitamente", result["reply"])
+        self.get_principal.assert_not_called()
+        self.build_context.assert_not_called()
+        self.get_tools.assert_not_called()
+        run_model.assert_not_called()
+
+    def test_external_processing_requires_literal_true(self):
+        for value in ("true", "yes", "1", 1, None):
+            with self.subTest(value=value):
+                with patch("src.pri_ai_core.orchestrator._run_qwen") as run_model:
+                    result = orchestrator.run_cognitive_turn(
+                        self.supabase,
+                        "Consulta comercial.",
+                        api_key="test-key",
+                        base_url=QWEN_URL,
+                        external_data_processing_approved=value,
+                    )
+                self.assertEqual(result["status"], "external_processing_not_approved")
+                run_model.assert_not_called()
+                self.get_principal.assert_not_called()
+
     def test_gemini_and_other_providers_are_rejected(self):
         for provider in ("gemini", "openai"):
             with self.subTest(provider=provider):
                 with self.assertRaises(orchestrator.OrchestrationError):
                     orchestrator.run_cognitive_turn(
+            external_data_processing_approved=True,
                         self.supabase,
                         "Consulta.",
                         api_key="test-key",
