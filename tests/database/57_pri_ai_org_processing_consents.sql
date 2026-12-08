@@ -67,13 +67,16 @@ SELECT throws_ok(
     'Super Admin cannot substitute for the organization Owner consent'
 );
 
-SELECT throws_ok(
-    $$UPDATE public.pri_ai_org_processing_consents
-         SET revoked_at = now(),
-             revoked_by = '98710000-0000-0000-0000-000000000002'
-       WHERE organization_id = 987100$$,
-    '42501',
-    NULL,
+SELECT is(
+    (WITH changed AS (
+        UPDATE public.pri_ai_org_processing_consents
+           SET revoked_at = now(),
+               revoked_by = '98710000-0000-0000-0000-000000000002'
+         WHERE organization_id = 987100
+        RETURNING organization_id
+    )
+    SELECT count(*) FROM changed),
+    0::bigint,
     'Super Admin cannot revoke consent without Owner membership'
 );
 
