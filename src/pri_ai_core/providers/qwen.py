@@ -146,7 +146,6 @@ class QwenProvider:
                 json=payload,
             )
             if response.status_code >= 400:
-                detail = response.text[:1000]
                 error_code = ""
                 try:
                     error_payload = response.json()
@@ -155,13 +154,10 @@ class QwenProvider:
                         error_code = str(error_info.get("code") or "")
                 except (ValueError, TypeError):
                     pass
-                if self.api_key:
-                    detail = detail.replace(self.api_key, "[API_KEY_REDACTADA]")
                 logging.getLogger(__name__).error(
-                    "PRI AI Qwen error | status=%s | code=%s | detail=%s",
+                    "PRI AI Qwen error | status=%s | code=%s",
                     response.status_code,
                     error_code,
-                    detail,
                 )
                 message = self._safe_http_error(response.status_code)
                 raise ProviderError(message, response.status_code)
