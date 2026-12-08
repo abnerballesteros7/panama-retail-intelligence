@@ -141,7 +141,7 @@ def _render_product_analysis(supabase: Any, branch_ids: list[int]) -> None:
     search = st.text_input("Buscar producto, SKU o código de barras", key="pri_intelligence_product_search")
     if search.strip():
         mask = frame.astype(str).apply(
-            lambda column: column.str.contains(search.strip(), case=False, na=False)
+            lambda column: column.str.contains(search.strip(), case=False, na=False, regex=False)
         ).any(axis=1)
         frame = frame[mask]
     st.dataframe(frame, use_container_width=True, hide_index=True)
