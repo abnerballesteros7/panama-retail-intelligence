@@ -11,6 +11,7 @@ from src.pri_ai import (
     _obtener_contexto_autorizado,
     _obtener_qwen_settings,
     _obtener_allowed_organization_ids,
+    _obtener_cloudflare_dpa_reviewed,
     _obtener_pri_ai_provider,
 )
 from src.pri_ai_core.orchestrator import OrchestrationError, run_cognitive_turn
@@ -69,6 +70,9 @@ def _render_floating_panel(supabase, context: dict, module_context: str | None) 
         organization_id for organization_id in consents
         if organization_id in allowed
     )
+    if not _obtener_cloudflare_dpa_reviewed():
+        st.info("PRI AI permanece pausado hasta completar la revisión de los términos de tratamiento de datos de Cloudflare.")
+        return
     if not approved_organization_ids:
         st.info("El Owner debe autorizar PRI AI para Grupo David desde el módulo PRI AI antes de usar el asistente.")
         return
