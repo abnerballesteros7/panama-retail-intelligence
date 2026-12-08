@@ -3,6 +3,12 @@ import streamlit as st
 
 from src.pri_ai_core.orchestrator import OrchestrationError, run_cognitive_turn
 from src.pri_ai_core.security import AuthorizationError, get_current_principal
+from src.pri_ai_core.consent import (
+    CONSENT_NOTICE_VERSION,
+    PriAIConsentError,
+    get_organization_processing_consents,
+    set_organization_processing_consent,
+)
 from src.pri_ai_core.settings import (
     AVAILABLE_QWEN_MODELS,
     QWEN_MODEL_LABELS,
@@ -45,18 +51,34 @@ def _obtener_qwen_settings():
     return str(api_key or "").strip(), str(base_url or "").strip()
 
 
-def _obtener_external_data_processing_approval() -> bool:
-    """Read the administrator's explicit external-processing approval."""
+def _obtener_allowed_organization_ids() -> set[int]:
+    """Pilot allowlist: only Grupo David (organization 11) unless explicitly changed."""
     try:
-        value = st.secrets.get("PRI_AI_EXTERNAL_DATA_PROCESSING_APPROVED", False)
+        raw = st.secrets.get("PRI_AI_ORGANIZATION_ALLOWLIST", "11")
+    except Exception:
+        raw = "11"
+    values = raw if isinstance(raw, (list, tuple, set)) else str(raw).split(",")
+    allowed = set()
+    for value in values:
+        try:
+            parsed = int(str(value).strip())
+        except (TypeError, ValueError):
+            continue
+        if parsed > 0:
+            allowed.add(parsed)
+    return allowed
+
+
+
+def _obtener_cloudflare_dpa_reviewed() -> bool:
+    """Fail closed until the applicable Cloudflare data-processing terms are reviewed."""
+    try:
+        value = st.secrets.get("PRI_AI_CLOUDFLARE_DPA_REVIEWED", False)
     except Exception:
         return False
-
-    # Streamlit TOML booleans arrive as bool; Docker environment variables
-    # arrive as strings. Accept only the canonical string "true" at this edge.
-    if value is True:
-        return True
-    return isinstance(value, str) and value.strip().lower() == "true"
+    return value is True or (
+        isinstance(value, str) and value.strip().lower() == "true"
+    )
 
 
 def _obtener_pri_ai_provider():
@@ -89,6 +111,95 @@ def _render_chat(context, supabase):
         return
 
     model = global_settings["model"]
+
+    # Tenant consent is read through the authenticated client and RLS.
+    allowed_organization_ids = _obtener_allowed_organization_ids()
+    try:
+        principal = get_current_principal(supabase)
+        consents = get_organization_processing_consents(supabase, principal)
+    except (AuthorizationError, PriAIConsentError) as error:
+        st.warning(
+            "PRI AI permanece pausado: no se pudo verificar el consentimiento "
+            "por organización. Aplica la migración de consentimiento y vuelve a cargar."
+        )
+        st.caption(str(error))
+        return
+
+    owner_org_ids = {
+        int(item["organization_id"])
+        for item in principal.get("organization_roles", [])
+        if isinstance(item, dict) and item.get("role_slug") == "owner"
+        and str(item.get("organization_id", "")).isdigit()
+    }
+    eligible_orgs = [
+        item for item in principal.get("organizations", [])
+        if isinstance(item, dict) and item.get("is_active") is True
+        and str(item.get("id", "")).isdigit()
+        and int(item["id"]) in allowed_organization_ids
+    ]
+    if eligible_orgs:
+        with st.expander("Autorización de datos para PRI AI", expanded=not any(
+            int(item["id"]) in consents for item in eligible_orgs
+        )):
+            dpa_reviewed = _obtener_cloudflare_dpa_reviewed()
+            if not dpa_reviewed:
+                st.warning(
+                    "La revisión de los términos de tratamiento de datos de Cloudflare "
+                    "sigue pendiente. PRI AI no enviará datos comerciales hasta completar "
+                    "esa revisión y habilitar la aprobación administrativa."
+                )
+            st.caption(
+                "PRI AI enviará a Cloudflare Workers AI (Qwen) el mensaje y los "
+                "resultados de las consultas autorizadas que sean necesarios para "
+                "responder. El consentimiento se aplica únicamente a esta organización. "
+                "No habilita otras organizaciones ni modifica permisos de sucursal."
+            )
+            st.caption(f"Aviso de consentimiento: {CONSENT_NOTICE_VERSION}")
+            for organization in eligible_orgs:
+                organization_id = int(organization["id"])
+                approved = organization_id in consents
+                role_is_owner = organization_id in owner_org_ids
+                st.markdown(f"**{organization.get('name', 'Organización')}**")
+                if approved:
+                    st.success("Procesamiento externo autorizado para esta organización.")
+                    if role_is_owner and st.button(
+                        "Revocar autorización",
+                        key=f"pri_ai_revoke_org_{organization_id}",
+                    ):
+                        try:
+                            set_organization_processing_consent(
+                                supabase, principal, organization_id, approved=False
+                            )
+                        except PriAIConsentError as error:
+                            st.error(str(error))
+                        else:
+                            st.success("Autorización revocada. Las próximas consultas quedarán bloqueadas.")
+                            st.rerun()
+                elif role_is_owner:
+                    acknowledged = st.checkbox(
+                        "Confirmo que autorizo el envío de mis preguntas y de los resultados comerciales necesarios a Cloudflare Workers AI para procesarlos con Qwen.",
+                        key=f"pri_ai_consent_ack_{organization_id}",
+                    )
+                    if st.button(
+                        "Autorizar PRI AI para esta organización",
+                        key=f"pri_ai_approve_org_{organization_id}",
+                        disabled=(not acknowledged or not dpa_reviewed),
+                    ):
+                        try:
+                            set_organization_processing_consent(
+                                supabase, principal, organization_id, approved=True
+                            )
+                        except PriAIConsentError as error:
+                            st.error(str(error))
+                        else:
+                            st.success("Consentimiento guardado para esta organización.")
+                            st.rerun()
+                else:
+                    st.info("El Owner de esta organización debe autorizar PRI AI.")
+    approved_organization_ids = sorted(
+        organization_id for organization_id in consents
+        if organization_id in allowed_organization_ids
+    ) if _obtener_cloudflare_dpa_reviewed() else []
     if context.get("is_super_admin"):
         st.markdown("**Configuración global de PRI AI**")
         selected_model = st.selectbox(
@@ -300,7 +411,7 @@ def _render_chat(context, supabase):
                     model=model,
                     provider_name=provider_name,
                     base_url=base_url,
-                    external_data_processing_approved=_obtener_external_data_processing_approval(),
+                    approved_organization_ids=approved_organization_ids,
                 )
                 reply = result.get("reply") or "No se recibió una respuesta."
                 used_model = result.get("model_used")
@@ -321,7 +432,7 @@ def _render_chat(context, supabase):
                     "Tu sesión o tus permisos cambiaron. Actualiza la página "
                     "e inicia sesión nuevamente si el problema continúa."
                 )
-            except OrchestrationError as error:
+            except (OrchestrationError, PriAIConsentError) as error:
                 status_code = str(getattr(error, "status_code", "") or "").upper()
                 if status_code in {"429", "RESOURCE_EXHAUSTED"}:
                     reply = (

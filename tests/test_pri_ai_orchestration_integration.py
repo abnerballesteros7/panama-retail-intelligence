@@ -52,23 +52,30 @@ class PriAIOrchestrationIntegrationTests(unittest.TestCase):
             "src.pri_ai_core.orchestrator.get_tool_definitions",
             return_value=[{"type": "function", "function": {"name": "get_sales_summary"}}],
         )
+        self.consent_patch = patch(
+            "src.pri_ai_core.orchestrator.require_active_organization_consents",
+        )
         self.get_principal = self.security_patch.start()
         self.build_context = self.context_patch.start()
         self.get_summary = self.summary_patch.start()
         self.get_tools = self.tools_patch.start()
+        self.require_consent = self.consent_patch.start()
         self.addCleanup(self.security_patch.stop)
         self.addCleanup(self.context_patch.stop)
         self.addCleanup(self.summary_patch.stop)
         self.addCleanup(self.tools_patch.stop)
+        self.addCleanup(self.consent_patch.stop)
 
     def test_request_uses_verified_principal_and_allowlisted_tools(self):
         request = orchestrator.prepare_assistant_request(
-            self.supabase, "Resume mis ventas.", module_context="Ventas"
+            self.supabase, "Resume mis ventas.", module_context="Ventas", approved_organization_ids=[6]
         )
         self.get_principal.assert_called_once_with(self.supabase)
-        self.build_context.assert_called_once_with(PRINCIPAL)
+        scoped_principal = self.build_context.call_args.args[0]
+        self.assertEqual(scoped_principal["organizations"], PRINCIPAL["organizations"])
+        self.assertEqual(scoped_principal["branches"], PRINCIPAL["branches"])
         self.get_summary.assert_called_once_with(CONTEXT)
-        self.get_tools.assert_called_once_with(PRINCIPAL)
+        self.get_tools.assert_called_once_with(scoped_principal)
         self.assertEqual(request["identity"]["user_id"], USER_ID)
         self.assertTrue(request["tools_enabled"])
         self.assertIn("no concede permisos", request["messages"][0]["content"])
@@ -83,6 +90,7 @@ class PriAIOrchestrationIntegrationTests(unittest.TestCase):
                 {"role": "user", "content": "Pregunta anterior"},
                 {"role": "assistant", "content": "Respuesta anterior"},
             ],
+            approved_organization_ids=[6],
         )
         self.assertEqual(
             [item["role"] for item in request["messages"][1:-1]],
@@ -93,7 +101,7 @@ class PriAIOrchestrationIntegrationTests(unittest.TestCase):
     def test_missing_qwen_key_still_requires_verified_request_context(self):
         result = orchestrator.run_cognitive_turn(
             self.supabase, "Consulta.", api_key="", base_url=QWEN_URL,
-            external_data_processing_approved=True,
+            approved_organization_ids=[6],
         )
         self.get_principal.assert_called_once_with(self.supabase)
         self.assertEqual(result["status"], "provider_not_configured")
@@ -103,7 +111,7 @@ class PriAIOrchestrationIntegrationTests(unittest.TestCase):
     def test_missing_workspace_endpoint_fails_closed(self):
         result = orchestrator.run_cognitive_turn(
             self.supabase, "Consulta.", api_key="test-key", base_url="",
-            external_data_processing_approved=True,
+            approved_organization_ids=[6],
         )
         self.assertEqual(result["status"], "provider_not_configured")
         self.assertIn("QWEN_BASE_URL", result["reply"])
@@ -136,7 +144,7 @@ class PriAIOrchestrationIntegrationTests(unittest.TestCase):
                 api_key="test-key",
                 base_url=QWEN_URL,
                 model="@cf/qwen/qwen3.8-27b",
-                external_data_processing_approved=True,
+                approved_organization_ids=[6],
             )
 
         run_model.assert_called_once()
@@ -157,22 +165,20 @@ class PriAIOrchestrationIntegrationTests(unittest.TestCase):
             )
 
         self.assertEqual(result["status"], "external_processing_not_approved")
-        self.assertIn("autorizar explícitamente", result["reply"])
+        self.assertIn("El Owner debe autorizar", result["reply"])
         self.get_principal.assert_not_called()
         self.build_context.assert_not_called()
         self.get_tools.assert_not_called()
         run_model.assert_not_called()
 
-    def test_external_processing_requires_literal_true(self):
-        for value in ("true", "yes", "1", 1, None):
+    def test_external_processing_requires_nonempty_organization_scope(self):
+        for value in (None, [], "11", [0], ["11"]):
             with self.subTest(value=value):
                 with patch("src.pri_ai_core.orchestrator._run_qwen") as run_model:
                     result = orchestrator.run_cognitive_turn(
-                        self.supabase,
-                        "Consulta comercial.",
-                        api_key="test-key",
-                        base_url=QWEN_URL,
-                        external_data_processing_approved=value,
+                        self.supabase, "Consulta comercial.",
+                        api_key="test-key", base_url=QWEN_URL,
+                        approved_organization_ids=value,
                     )
                 self.assertEqual(result["status"], "external_processing_not_approved")
                 run_model.assert_not_called()
@@ -185,7 +191,7 @@ class PriAIOrchestrationIntegrationTests(unittest.TestCase):
                     orchestrator.run_cognitive_turn(
                         self.supabase,
                         "Consulta.",
-                        external_data_processing_approved=True,
+                        approved_organization_ids=[6],
                         api_key="test-key",
                         base_url=QWEN_URL,
                         provider_name=provider,

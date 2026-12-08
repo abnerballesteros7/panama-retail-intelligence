@@ -17,6 +17,7 @@ from typing import Any
 from src.db_pagination import PaginationLimitExceeded, fetch_all_pages
 
 from .capabilities import execute_capability
+from .consent import PriAIConsentError, require_active_organization_consents
 from src.pri_intelligence.sales_evidence import load_daily_sales_coverage_evidence
 
 from .security import (
@@ -341,6 +342,172 @@ def _get_role_permissions(supabase, principal: dict, arguments: dict) -> dict:
         "count": len(results),
     }
 
+
+
+def _authorized_branch(principal: dict, branch_id: Any, permission_key: str) -> dict:
+    branch_id = _parse_positive_id(branch_id, "branch_id")
+    branch = next(
+        (item for item in principal.get("branches", [])
+         if isinstance(item, dict) and str(item.get("id")) == str(branch_id)
+         and item.get("is_active") is True),
+        None,
+    )
+    if branch is None:
+        raise AuthorizationError("No tienes acceso a esa sucursal o no está disponible.")
+    require_permission(principal, permission_key, branch_id=branch_id)
+    return branch
+
+
+def _get_branch_inventory(supabase, principal: dict, arguments: dict) -> dict:
+    _reject_unknown_arguments(arguments, {"branch_id", "limit", "low_stock_only"})
+    if "branch_id" not in arguments:
+        raise ToolExecutionError("Debes indicar branch_id.")
+    branch = _authorized_branch(principal, arguments["branch_id"], "inventory.read")
+    limit = arguments.get("limit", 50)
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+        raise ToolExecutionError("limit debe ser un entero entre 1 y 100.")
+    low_stock_only = arguments.get("low_stock_only", False)
+    if not isinstance(low_stock_only, bool):
+        raise ToolExecutionError("low_stock_only debe ser booleano.")
+    try:
+        rows = fetch_all_pages(
+            supabase.table("inventory")
+            .select("id, supermarket_id, product_id, stock_quantity, minimum_stock, updated_at")
+            .eq("supermarket_id", branch["id"])
+            .order("product_id"),
+            page_size=1000, max_rows=5000,
+        )
+        product_ids = sorted({row.get("product_id") for row in rows if row.get("product_id") is not None})
+        products = []
+        if product_ids:
+            products = fetch_all_pages(
+                supabase.table("products")
+                .select("id, name, sku, barcode, brand, category, unit")
+                .eq("supermarket_id", branch["id"])
+                .in_("id", product_ids),
+                page_size=1000, max_rows=5000,
+            )
+    except Exception as exc:
+        raise ToolExecutionError("No se pudo consultar el inventario de la sucursal.") from exc
+    by_id = {str(item["id"]): item for item in products if isinstance(item, dict) and item.get("id") is not None}
+    items = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        stock = _decimal_value(row.get("stock_quantity"), "stock_quantity")
+        minimum = _decimal_value(row.get("minimum_stock"), "minimum_stock")
+        low = stock <= minimum
+        if low_stock_only and not low:
+            continue
+        product = by_id.get(str(row.get("product_id")), {})
+        items.append({
+            "product_id": row.get("product_id"),
+            "name": product.get("name") or "Producto sin nombre visible",
+            "sku": product.get("sku"),
+            "brand": product.get("brand"),
+            "category": product.get("category"),
+            "unit": product.get("unit"),
+            "stock_quantity": float(stock),
+            "minimum_stock": float(minimum),
+            "low_stock": low,
+            "updated_at": row.get("updated_at"),
+        })
+    items.sort(key=lambda item: (not item["low_stock"], item["name"].casefold()))
+    return {
+        "branch": {"id": branch["id"], "name": branch.get("name")},
+        "records_count": len(items),
+        "returned_count": min(len(items), limit),
+        "low_stock_count": sum(item["low_stock"] for item in items),
+        "items": items[:limit],
+        "truncated": len(items) > limit,
+        "read_only": True,
+        "source": "inventory",
+        "data_quality_notice": (
+            "Los registros de inventario reflejan lo importado o registrado en PRI; "
+            "no certifican por sí solos existencias físicas ni conciliación con el POS/ERP."
+        ),
+    }
+
+
+def _search_branch_products(supabase, principal: dict, arguments: dict) -> dict:
+    _reject_unknown_arguments(arguments, {"branch_id", "query", "limit"})
+    if "branch_id" not in arguments or "query" not in arguments:
+        raise ToolExecutionError("Debes indicar branch_id y query.")
+    branch = _authorized_branch(principal, arguments["branch_id"], "products.read")
+    term = arguments["query"]
+    if not isinstance(term, str) or not term.strip() or len(term.strip()) > 100:
+        raise ToolExecutionError("query debe contener entre 1 y 100 caracteres.")
+    limit = arguments.get("limit", 25)
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+        raise ToolExecutionError("limit debe ser un entero entre 1 y 100.")
+    try:
+        rows = fetch_all_pages(
+            supabase.table("products")
+            .select("id, name, sku, barcode, brand, category, unit")
+            .eq("supermarket_id", branch["id"])
+            .eq("is_active", True)
+            .ilike("name", f"%{term.strip()}%")
+            .order("name")
+            .limit(limit),
+            page_size=limit, max_rows=limit,
+        )
+    except Exception as exc:
+        raise ToolExecutionError("No se pudo buscar en el catálogo de la sucursal.") from exc
+    return {
+        "branch": {"id": branch["id"], "name": branch.get("name")},
+        "query": term.strip(),
+        "count": len(rows),
+        "products": rows,
+        "read_only": True,
+        "source": "products",
+        "data_quality_notice": (
+            "El catálogo refleja los productos registrados en PRI; no certifica por sí solo "
+            "que estén activos o disponibles comercialmente en el POS/ERP."
+        ),
+    }
+
+
+def _get_product_price_history(supabase, principal: dict, arguments: dict) -> dict:
+    _reject_unknown_arguments(arguments, {"branch_id", "product_id", "limit"})
+    if "branch_id" not in arguments or "product_id" not in arguments:
+        raise ToolExecutionError("Debes indicar branch_id y product_id.")
+    branch = _authorized_branch(principal, arguments["branch_id"], "prices.read")
+    product_id = _parse_positive_id(arguments["product_id"], "product_id")
+    limit = arguments.get("limit", 20)
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+        raise ToolExecutionError("limit debe ser un entero entre 1 y 100.")
+    try:
+        product_response = (
+            supabase.table("products")
+            .select("id, name, sku, supermarket_id")
+            .eq("id", product_id)
+            .eq("supermarket_id", branch["id"])
+            .limit(1).execute()
+        )
+        product_rows = getattr(product_response, "data", None) or []
+        if not product_rows:
+            raise AuthorizationError("El producto no pertenece a esa sucursal o no está disponible.")
+        rows = fetch_all_pages(
+            supabase.table("price_history")
+            .select("price, recorded_at, source")
+            .eq("supermarket_id", branch["id"])
+            .eq("product_id", product_id)
+            .order("recorded_at", desc=True)
+            .limit(limit),
+            page_size=limit, max_rows=limit,
+        )
+    except (AuthorizationError, ToolExecutionError):
+        raise
+    except Exception as exc:
+        raise ToolExecutionError("No se pudo consultar el historial de precios.") from exc
+    return {
+        "branch": {"id": branch["id"], "name": branch.get("name")},
+        "product": product_rows[0],
+        "records_count": len(rows),
+        "prices": rows,
+        "read_only": True,
+        "source": "price_history",
+    }
 
 def _parse_iso_date(value: Any, argument_name: str) -> date:
     if not isinstance(value, str):
@@ -1304,6 +1471,33 @@ _TOOL_REGISTRY: dict[str, dict[str, Any]] = {
         "super_admin_only": False,
         "evaluation_artifacts_read": True,
     },
+    "get_branch_inventory": {
+        "description": "Consulta existencias y alertas de stock mínimo de una sucursal autorizada. Solo lectura; requiere inventory.read.",
+        "parameters": {"type": "object", "properties": {
+            "branch_id": {"type": "integer", "description": "Sucursal autorizada."},
+            "limit": {"type": "integer", "description": "Máximo de filas (1-100; predeterminado 50)."},
+            "low_stock_only": {"type": "boolean", "description": "Si es true, devuelve solo productos con stock igual o inferior al mínimo."}
+        }, "required": ["branch_id"], "additionalProperties": False},
+        "handler": None, "permission": None, "super_admin_only": False, "inventory_data_read": True,
+    },
+    "search_branch_products": {
+        "description": "Busca productos activos por nombre dentro de una sucursal autorizada. Solo lectura; requiere products.read.",
+        "parameters": {"type": "object", "properties": {
+            "branch_id": {"type": "integer", "description": "Sucursal autorizada."},
+            "query": {"type": "string", "description": "Texto parcial del nombre del producto."},
+            "limit": {"type": "integer", "description": "Máximo de resultados (1-100; predeterminado 25)."}
+        }, "required": ["branch_id", "query"], "additionalProperties": False},
+        "handler": None, "permission": None, "super_admin_only": False, "product_data_read": True,
+    },
+    "get_product_price_history": {
+        "description": "Consulta el historial de precios de un producto perteneciente a una sucursal autorizada. Solo lectura; requiere prices.read.",
+        "parameters": {"type": "object", "properties": {
+            "branch_id": {"type": "integer", "description": "Sucursal autorizada."},
+            "product_id": {"type": "integer", "description": "Producto de esa sucursal."},
+            "limit": {"type": "integer", "description": "Máximo de registros (1-100; predeterminado 20)."}
+        }, "required": ["branch_id", "product_id"], "additionalProperties": False},
+        "handler": None, "permission": None, "super_admin_only": False, "price_data_read": True,
+    },
     "get_sales_summary": {
         "description": "Consulta un resumen de ventas de una sucursal autorizada entre dos fechas. Solo lectura; requiere sales.read.",
         "parameters": {
@@ -1377,6 +1571,23 @@ def get_tool_definitions(principal: dict) -> list[dict]:
                 if isinstance(permissions, (list, tuple, set))
             ):
                 continue
+        scoped_flags = (
+            ("inventory_data_read", "inventory.read"),
+            ("product_data_read", "products.read"),
+            ("price_data_read", "prices.read"),
+        )
+        if principal.get("is_super_admin") is not True:
+            required_scope_permissions = [
+                permission_key
+                for flag, permission_key in scoped_flags
+                if spec.get(flag)
+            ]
+            if required_scope_permissions and not any(
+                all(key in permissions for key in required_scope_permissions)
+                for permissions in principal.get("permissions_by_branch", {}).values()
+                if isinstance(permissions, (list, tuple, set))
+            ):
+                continue
         if spec.get("evaluation_artifacts_read"):
             if principal.get("is_super_admin") is True:
                 continue
@@ -1406,10 +1617,48 @@ def get_tool_definitions(principal: dict) -> list[dict]:
     return definitions
 
 
+
+def _restrict_principal_to_approved_organizations(
+    principal: dict, approved_organization_ids: list[int]
+) -> dict:
+    approved = {str(value) for value in approved_organization_ids}
+    visible = {
+        str(item.get("id")) for item in principal.get("organizations", [])
+        if isinstance(item, dict) and item.get("id") is not None
+    }
+    if not approved or not approved.issubset(visible):
+        raise AuthorizationError("La organización no tiene consentimiento externo activo.")
+    filtered = dict(principal)
+    filtered["organizations"] = [
+        item for item in principal.get("organizations", [])
+        if isinstance(item, dict) and str(item.get("id")) in approved
+    ]
+    filtered["branches"] = [
+        item for item in principal.get("branches", [])
+        if isinstance(item, dict) and str(item.get("organization_id")) in approved
+    ]
+    branch_ids = {str(item.get("id")) for item in filtered["branches"]}
+    filtered["permissions_by_branch"] = {
+        key: value for key, value in principal.get("permissions_by_branch", {}).items()
+        if str(key) in branch_ids
+    }
+    filtered["permissions_by_organization"] = {
+        key: value for key, value in principal.get("permissions_by_organization", {}).items()
+        if str(key) in approved
+    }
+    filtered["organization_roles"] = [
+        item for item in principal.get("organization_roles", [])
+        if isinstance(item, dict) and str(item.get("organization_id")) in approved
+    ]
+    return filtered
+
+
 def execute_tool(
     supabase,
     tool_name: str,
     arguments: dict | None = None,
+    *,
+    approved_organization_ids: list[int] | None = None,
 ) -> dict:
     """Execute one allowlisted tool after re-authenticating the current user.
 
@@ -1424,6 +1673,18 @@ def execute_tool(
 
     # Re-fetch identity, memberships, scopes and permissions at execution time.
     principal = get_current_principal(supabase)
+    if approved_organization_ids is not None:
+        if not isinstance(approved_organization_ids, list) or not approved_organization_ids:
+            raise AuthorizationError("No hay consentimiento externo activo.")
+        try:
+            require_active_organization_consents(
+                supabase, approved_organization_ids
+            )
+        except PriAIConsentError as exc:
+            raise AuthorizationError(str(exc)) from exc
+        principal = _restrict_principal_to_approved_organizations(
+            principal, approved_organization_ids
+        )
 
     if spec.get("super_admin_only"):
         require_super_admin(principal)
@@ -1445,6 +1706,12 @@ def execute_tool(
             result = _get_product_sales_coverage(
                 supabase, principal, safe_arguments
             )
+        elif tool_name == "get_branch_inventory":
+            result = _get_branch_inventory(supabase, principal, safe_arguments)
+        elif tool_name == "search_branch_products":
+            result = _search_branch_products(supabase, principal, safe_arguments)
+        elif tool_name == "get_product_price_history":
+            result = _get_product_price_history(supabase, principal, safe_arguments)
         elif tool_name == "get_sales_summary":
             result = _get_sales_summary(
                 supabase, principal, safe_arguments
@@ -1462,6 +1729,17 @@ def execute_tool(
                 supabase, principal, safe_arguments
             )
         elif tool_name == "get_forecast_evaluation_artifacts":
+            capability_branch_id = _parse_positive_id(
+                safe_arguments.get("branch_id"), "branch_id"
+            )
+            if not any(
+                isinstance(branch, dict)
+                and str(branch.get("id")) == str(capability_branch_id)
+                for branch in principal.get("branches", [])
+            ):
+                raise AuthorizationError(
+                    "No tienes acceso a esa sucursal o no está autorizada para PRI AI."
+                )
             result = execute_capability(
                 supabase,
                 "read_forecast_evaluation_artifacts",
@@ -1494,7 +1772,7 @@ def get_tools_engine_status() -> dict:
         "mode": "scope_metadata_and_read_only_business_data",
         "registered_tools": sorted(_TOOL_REGISTRY),
         "registered_tool_count": len(_TOOL_REGISTRY),
-        "database_read_tools": 6,
+        "database_read_tools": 9,
         "database_write_tools": 0,
         "arbitrary_sql_enabled": False,
         "model_tool_calling_enabled": True,
