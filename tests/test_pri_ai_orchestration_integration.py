@@ -66,9 +66,11 @@ class PriAIOrchestrationIntegrationTests(unittest.TestCase):
             self.supabase, "Resume mis ventas.", module_context="Ventas", approved_organization_ids=[6]
         )
         self.get_principal.assert_called_once_with(self.supabase)
-        self.build_context.assert_called_once_with(PRINCIPAL)
+        scoped_principal = self.build_context.call_args.args[0]
+        self.assertEqual(scoped_principal["organizations"], PRINCIPAL["organizations"])
+        self.assertEqual(scoped_principal["branches"], PRINCIPAL["branches"])
         self.get_summary.assert_called_once_with(CONTEXT)
-        self.get_tools.assert_called_once_with(PRINCIPAL)
+        self.get_tools.assert_called_once_with(scoped_principal)
         self.assertEqual(request["identity"]["user_id"], USER_ID)
         self.assertTrue(request["tools_enabled"])
         self.assertIn("no concede permisos", request["messages"][0]["content"])
@@ -83,6 +85,7 @@ class PriAIOrchestrationIntegrationTests(unittest.TestCase):
                 {"role": "user", "content": "Pregunta anterior"},
                 {"role": "assistant", "content": "Respuesta anterior"},
             ],
+            approved_organization_ids=[6],
         )
         self.assertEqual(
             [item["role"] for item in request["messages"][1:-1]],
