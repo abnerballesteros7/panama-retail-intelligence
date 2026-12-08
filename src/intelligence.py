@@ -67,13 +67,15 @@ def _render_sales_analysis(supabase: Any, branch_ids: list[int], start: date, en
     b.metric("Unidades vendidas", f"{units:,.0f}")
     c.metric("Registros diarios", f"{len(frame):,}")
     frame["sale_date"] = pd.to_datetime(frame["sale_date"], errors="coerce")
-    trend = frame.dropna(subset=["sale_date"]).groupby(
-        frame["sale_date"].dt.date, as_index=False
-    ).agg(Ingresos=("total_amount", "sum"), Unidades=("quantity_sold", "sum"))
+    frame = frame.dropna(subset=["sale_date"]).copy()
+    frame["Fecha"] = frame["sale_date"].dt.date
+    trend = frame.groupby("Fecha", as_index=False).agg(
+        Ingresos=("total_amount", "sum"), Unidades=("quantity_sold", "sum")
+    )
     if not trend.empty:
         st.subheader("Evolución diaria")
         st.line_chart(trend.set_index("sale_date")[["Ingresos"]])
-        st.dataframe(trend.rename(columns={"sale_date": "Fecha"}), use_container_width=True, hide_index=True)
+        st.dataframe(trend, use_container_width=True, hide_index=True)
     if len(branch_ids) > 1:
         by_branch = frame.groupby("supermarket_id", as_index=False).agg(
             Ingresos=("total_amount", "sum"), Unidades=("quantity_sold", "sum")
@@ -82,7 +84,9 @@ def _render_sales_analysis(supabase: Any, branch_ids: list[int], start: date, en
         st.dataframe(by_branch, use_container_width=True, hide_index=True)
 
 
-def _render_inventory_analysis(supabase: Any, branch_ids: list[int]) -> None:
+def _render_inventory_analysis(
+    supabase: Any, branch_ids: list[int], product_read_branch_ids: list[int]
+) -> None:
     rows = _read_rows(
         supabase, "inventory",
         "product_id, stock_quantity, minimum_stock, updated_at, supermarket_id",
@@ -106,7 +110,7 @@ def _render_inventory_analysis(supabase: Any, branch_ids: list[int]) -> None:
     b.metric("Alertas de reposición", f"{low:,}")
     c.metric("Disponibles", f"{len(frame) - low:,}")
     products = _read_rows(
-        supabase, "products", "id, name, sku, supermarket_id", branch_ids,
+        supabase, "products", "id, name, sku, supermarket_id", product_read_branch_ids,
     )
     names = {int(item["id"]): item.get("name") or f"Producto #{item['id']}" for item in products}
     frame["Producto"] = frame["product_id"].map(names).fillna(
@@ -259,7 +263,12 @@ def render_intelligence_page(
         if analysis == "Análisis de ventas":
             _render_sales_analysis(supabase, branch_ids, start, end)
         elif analysis == "Análisis de inventario":
-            _render_inventory_analysis(supabase, branch_ids)
+            product_read_ids = [
+                int(branch["id"]) for branch in allowed
+                if int(branch["id"]) in branch_ids
+                and "products.read" in permissions_by_branch[int(branch["id"])]
+            ]
+            _render_inventory_analysis(supabase, branch_ids, product_read_ids)
         elif analysis == "Análisis de productos":
             _render_product_analysis(supabase, branch_ids)
         elif analysis == "Comparar sucursales":
