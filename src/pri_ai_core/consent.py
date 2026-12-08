@@ -131,6 +131,7 @@ def set_organization_processing_consent(
         "notice_version": CONSENT_NOTICE_VERSION,
         "approved_by": user_id,
         "approved_at": now,
+        "revoked_by": None if approved else user_id,
         "revoked_at": None if approved else now,
         "updated_at": now,
     }
@@ -142,8 +143,8 @@ def set_organization_processing_consent(
             response = (
                 table.update({
                     "revoked_at": now,
+                    "revoked_by": user_id,
                     "updated_at": now,
-                    "approved_by": user_id,
                 })
                 .eq("organization_id", organization_id)
                 .select("organization_id")
