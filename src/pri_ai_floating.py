@@ -61,6 +61,7 @@ def _render_floating_panel(supabase, context: dict, module_context: str | None) 
             "PRI Intelligence está pausado. Falta configurar QWEN_API_KEY o "
             "QWEN_BASE_URL. No se consultarán datos ni se generarán respuestas simuladas."
         )
+        return
 
     latest_assistant_text = next(
         (
