@@ -10,11 +10,15 @@ import streamlit as st
 from src.pri_ai import (
     _obtener_contexto_autorizado,
     _obtener_qwen_settings,
-    _obtener_external_data_processing_approval,
+    _obtener_allowed_organization_ids,
     _obtener_pri_ai_provider,
 )
 from src.pri_ai_core.orchestrator import OrchestrationError, run_cognitive_turn
-from src.pri_ai_core.security import AuthorizationError
+from src.pri_ai_core.security import AuthorizationError, get_current_principal
+from src.pri_ai_core.consent import (
+    PriAIConsentError,
+    get_organization_processing_consents,
+)
 from src.pri_ai_core.settings import PriAISettingsError, get_global_model_settings
 from src.pri_voice_component import render_voice_controls
 from src.supabase_client import get_supabase_client
@@ -53,6 +57,21 @@ def _render_floating_panel(supabase, context: dict, module_context: str | None) 
         st.warning("PRI Intelligence está pausado porque no se pudo leer el modelo global autorizado.")
         return
     provider_name = _obtener_pri_ai_provider()
+
+    try:
+        principal = get_current_principal(supabase)
+        consents = get_organization_processing_consents(supabase, principal)
+    except (AuthorizationError, PriAIConsentError):
+        st.warning("PRI AI está pausado: no se pudo verificar el consentimiento de tu organización.")
+        return
+    allowed = _obtener_allowed_organization_ids()
+    approved_organization_ids = sorted(
+        organization_id for organization_id in consents
+        if organization_id in allowed
+    )
+    if not approved_organization_ids:
+        st.info("El Owner debe autorizar PRI AI para Grupo David desde el módulo PRI AI antes de usar el asistente.")
+        return
 
     if module_context:
         st.caption(f"Módulo actual: {module_context} · contexto informativo, no autorización")
@@ -121,7 +140,7 @@ def _render_floating_panel(supabase, context: dict, module_context: str | None) 
             base_url=base_url,
             provider_name=provider_name,
             module_context=module_context,
-            external_data_processing_approved=_obtener_external_data_processing_approval(),
+            approved_organization_ids=approved_organization_ids,
         )
         reply = str(result.get("reply") or "No se recibió una respuesta.")
         timings = result.get("timings_ms") or {}
