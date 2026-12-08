@@ -376,7 +376,6 @@ def run_cognitive_turn(
     provider_name: str | None = None,
     module_context: str | None = None,
     approved_organization_ids: list[int] | None = None,
-    external_data_processing_approved: bool = False,
 ) -> dict:
     """Prepare a secure turn and run it through the configured provider."""
     user_message = _clean_text(user_message, max_length=MAX_USER_MESSAGE_LENGTH)
