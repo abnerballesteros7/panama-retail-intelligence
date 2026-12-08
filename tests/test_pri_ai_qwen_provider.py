@@ -111,9 +111,9 @@ class QwenProviderTests(unittest.TestCase):
 
         self.assertEqual(result.text, "Ventas resumidas.")
         messages = self.client.post.call_args.kwargs["json"]["messages"]
-        self.assertEqual(messages[1]["tool_calls"][0]["function"]["arguments"], '{"branch_id":11}')
-        self.assertEqual(messages[2]["tool_call_id"], "call-1")
-        self.assertEqual(messages[2]["content"], '{"sales":42}')
+        self.assertEqual(messages[2]["tool_calls"][0]["function"]["arguments"], '{"branch_id":11}')
+        self.assertEqual(messages[3]["tool_call_id"], "call-1")
+        self.assertEqual(messages[3]["content"], '{"sales":42}')
 
     def test_rejects_http_quota_error_without_leaking_key(self):
         self.response.status_code = 429
