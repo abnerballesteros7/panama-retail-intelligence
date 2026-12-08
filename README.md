@@ -209,7 +209,7 @@ Dependencias fijadas actualmente:
 - streamlit==1.67.0
 - pandas==3.1.1
 - supabase==2.34.1
-- google-genai==3.6.1
+- httpx==0.28.1
 
 ### 5. Configurar secretos locales
 
@@ -225,7 +225,6 @@ TURNSTILE_SITE_KEY = "TU_TURNSTILE_SITE_KEY"
 
 QWEN_API_KEY = "TU_CLOUDFLARE_API_TOKEN"
 QWEN_BASE_URL = "https://api.cloudflare.com/client/v4/accounts/TU_ACCOUNT_ID/ai/v1"
-PRI_AI_PROVIDER = "qwen"
 
 
 ```
@@ -266,7 +265,6 @@ TURNSTILE_SITE_KEY=TU_TURNSTILE_SITE_KEY
 
 QWEN_API_KEY=TU_CLOUDFLARE_API_TOKEN
 QWEN_BASE_URL=https://api.cloudflare.com/client/v4/accounts/TU_ACCOUNT_ID/ai/v1
-PRI_AI_PROVIDER=qwen
 
 ```
 
