@@ -52,8 +52,10 @@ FOR UPDATE TO authenticated
 USING (private.can_manage_org(organization_id))
 WITH CHECK (
     private.can_manage_org(organization_id)
-    AND approved_by = (SELECT auth.uid())
-    AND revoked_by IS NULL
+    AND (
+        (approved_by = (SELECT auth.uid()) AND revoked_by IS NULL)
+        OR (revoked_by = (SELECT auth.uid()) AND revoked_at IS NOT NULL)
+    )
 );
 
 COMMENT ON TABLE public.pri_ai_org_processing_consents IS
