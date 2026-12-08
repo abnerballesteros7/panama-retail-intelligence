@@ -82,7 +82,7 @@ def build_workspace_navigation(
     }
     if available.intersection(evidence_permissions):
         pages.append("Evidencia operativa")
-    if "intelligence.evaluations.read" in available:
+    if available.intersection({"sales.read", "inventory.read", "products.read", "intelligence.evaluations.read"}):
         pages.append("Inteligencia")
     pages.append("PRI AI")
     return pages
@@ -716,8 +716,8 @@ def show_workspace(role: str) -> None:
         mostrar_pri_ai()
         return
     if page == "Inteligencia":
-        from src.forecast_evaluations import render_forecast_evaluations_page
-        render_forecast_evaluations_page(
+        from src.intelligence import render_intelligence_page
+        render_intelligence_page(
             supabase,
             principal,
             selected_branches,
