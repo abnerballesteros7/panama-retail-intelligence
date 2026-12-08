@@ -89,6 +89,32 @@ class BusinessDataToolsTests(unittest.TestCase):
             )
         supabase.table.assert_not_called()
 
+    def test_external_tool_execution_revalidates_tenant_consent(self):
+        supabase = MagicMock()
+        with patch.object(tools, "get_current_principal", return_value=principal(["inventory.read"])), \
+             patch.object(tools, "require_active_organization_consents") as consent_check, \
+             patch.object(tools, "fetch_all_pages", return_value=[]) :
+            tools.execute_tool(
+                supabase, "get_branch_inventory", {"branch_id": 17},
+                approved_organization_ids=[11],
+            )
+        consent_check.assert_called_once_with(supabase, [11])
+
+    def test_external_tool_cannot_escape_approved_organization_scope(self):
+        current = principal(["inventory.read"])
+        current["organizations"].append({"id": 12, "name": "Other Org", "is_active": True})
+        current["branches"].append({"id": 18, "name": "Other Branch", "organization_id": 12, "is_active": True})
+        current["permissions_by_branch"]["18"] = ["inventory.read"]
+        supabase = MagicMock()
+        with patch.object(tools, "get_current_principal", return_value=current), \
+             patch.object(tools, "require_active_organization_consents"), \
+             self.assertRaises(tools.AuthorizationError):
+            tools.execute_tool(
+                supabase, "get_branch_inventory", {"branch_id": 18},
+                approved_organization_ids=[11],
+            )
+        supabase.table.assert_not_called()
+
     def test_price_history_requires_price_permission(self):
         supabase = MagicMock()
         with self.assertRaises(tools.AuthorizationError):
