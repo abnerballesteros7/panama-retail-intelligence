@@ -1721,6 +1721,17 @@ def execute_tool(
                 supabase, principal, safe_arguments
             )
         elif tool_name == "get_forecast_evaluation_artifacts":
+            capability_branch_id = _parse_positive_id(
+                safe_arguments.get("branch_id"), "branch_id"
+            )
+            if not any(
+                isinstance(branch, dict)
+                and str(branch.get("id")) == str(capability_branch_id)
+                for branch in principal.get("branches", [])
+            ):
+                raise AuthorizationError(
+                    "No tienes acceso a esa sucursal o no está autorizada para PRI AI."
+                )
             result = execute_capability(
                 supabase,
                 "read_forecast_evaluation_artifacts",
@@ -1753,7 +1764,7 @@ def get_tools_engine_status() -> dict:
         "mode": "scope_metadata_and_read_only_business_data",
         "registered_tools": sorted(_TOOL_REGISTRY),
         "registered_tool_count": len(_TOOL_REGISTRY),
-        "database_read_tools": 6,
+        "database_read_tools": 9,
         "database_write_tools": 0,
         "arbitrary_sql_enabled": False,
         "model_tool_calling_enabled": True,
