@@ -186,7 +186,7 @@ def _render_chat(context, supabase):
 
     status_label = (
         "CONFIGURACIÓN PENDIENTE" if not api_key or not base_url
-        else "QWEN CONFIGURADO"
+        else "CREDENCIALES PRESENTES"
     )
     status_class = "pri-chat-status"
     st.markdown(
