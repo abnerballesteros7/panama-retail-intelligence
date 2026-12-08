@@ -128,6 +128,18 @@ class QwenProviderTests(unittest.TestCase):
         self.assertNotIn("private-business-data", logged)
         self.assertNotIn("quota error", logged)
 
+    def test_rejects_unsafe_upstream_error_code_in_logs(self):
+        self.response.status_code = 500
+        self.response.json.return_value = {
+            "error": {"code": "server-error\nprivate-business-data"}
+        }
+        with self.assertLogs("src.pri_ai_core.providers.qwen", level="ERROR") as logs:
+            with self.assertRaises(ProviderError):
+                self.provider.generate(self.request())
+        logged = "\n".join(logs.output)
+        self.assertNotIn("private-business-data", logged)
+        self.assertIn("code=", logged)
+
     def test_requires_key_and_workspace_endpoint(self):
         with self.assertRaises(ProviderError):
             QwenProvider(api_key="", model="@cf/qwen/qwen3.8-27b", base_url="https://workspace/compatible-mode/v1")
