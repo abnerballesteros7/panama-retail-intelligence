@@ -422,6 +422,10 @@ def _get_branch_inventory(supabase, principal: dict, arguments: dict) -> dict:
         "truncated": len(items) > limit,
         "read_only": True,
         "source": "inventory",
+        "data_quality_notice": (
+            "Los registros de inventario reflejan lo importado o registrado en PRI; "
+            "no certifican por sí solos existencias físicas ni conciliación con el POS/ERP."
+        ),
     }
 
 
@@ -456,6 +460,10 @@ def _search_branch_products(supabase, principal: dict, arguments: dict) -> dict:
         "products": rows,
         "read_only": True,
         "source": "products",
+        "data_quality_notice": (
+            "El catálogo refleja los productos registrados en PRI; no certifica por sí solo "
+            "que estén activos o disponibles comercialmente en el POS/ERP."
+        ),
     }
 
 
