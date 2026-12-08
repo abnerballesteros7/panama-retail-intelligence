@@ -168,8 +168,13 @@ def _render_branch_comparison(
     result = frame.groupby("supermarket_id", as_index=False).agg(
         Ingresos=("total_amount", "sum"), Unidades=("quantity_sold", "sum")
     )
-    labels = {int(item["id"]): item.get("name") or f"Sucursal #{item['id']}" for item in branches}
-    result["Sucursal"] = result["supermarket_id"].map(labels)
+    labels = {
+        int(item["id"]): item.get("name") or f"Sucursal #{item['id']}"
+        for item in branches
+    }
+    result["Sucursal"] = result["supermarket_id"].map(labels).fillna(
+        result["supermarket_id"].map(lambda value: f"Sucursal #{value}")
+    )
     result = result[["Sucursal", "Ingresos", "Unidades"]].sort_values("Ingresos", ascending=False)
     st.subheader("Rendimiento por sucursal")
     st.bar_chart(result.set_index("Sucursal")[["Ingresos"]])
