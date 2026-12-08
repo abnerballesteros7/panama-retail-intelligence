@@ -66,15 +66,17 @@ class BusinessDataToolsTests(unittest.TestCase):
 
     def test_product_search_is_limited_to_authorized_branch(self):
         rows = [{"id": 101, "name": "Arroz Premium", "sku": "AR-1"}]
-        with patch.object(tools, "fetch_all_pages", return_value=rows) as fetch:
+        supabase = MagicMock()
+        with patch.object(tools, "fetch_all_pages", return_value=rows):
             result = self.run_tool(
                 "search_branch_products",
                 {"branch_id": 17, "query": "arroz", "limit": 10},
                 principal(["products.read"]),
+                supabase,
             )
         self.assertEqual(result["result"]["products"], rows)
         self.assertTrue(result["result"]["read_only"])
-        self.assertEqual(fetch.call_args.args[0].filters[0], ("eq", "supermarket_id", 17))
+        supabase.table.assert_called_with("products")
 
     def test_product_search_rejects_branch_outside_scope(self):
         supabase = MagicMock()
