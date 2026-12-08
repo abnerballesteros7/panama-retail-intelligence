@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from typing import Any
 
 import httpx
@@ -38,7 +39,6 @@ class QwenProvider:
             raise ProviderError("Falta QWEN_API_KEY (token de Cloudflare) en los Secrets de Streamlit.")
         if not self.model:
             raise ProviderError("El modelo Qwen configurado no es válido.")
-        import re
         if not re.fullmatch(
             r"https://api\.cloudflare\.com/client/v4/accounts/[0-9a-fA-F]{32}/ai/v1",
             self.base_url,
@@ -150,8 +150,9 @@ class QwenProvider:
                 try:
                     error_payload = response.json()
                     error_info = error_payload.get("error", {}) if isinstance(error_payload, dict) else {}
-                    if isinstance(error_info, dict):
-                        error_code = str(error_info.get("code") or "")
+                    candidate_code = error_info.get("code") if isinstance(error_info, dict) else None
+                    if isinstance(candidate_code, str) and re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", candidate_code):
+                        error_code = candidate_code
                 except (ValueError, TypeError):
                     pass
                 logging.getLogger(__name__).error(
