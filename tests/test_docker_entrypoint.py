@@ -56,7 +56,6 @@ def test_entrypoint_writes_only_allowlisted_secrets_atomically(
 ) -> None:
     _clear_secret_environment(monkeypatch)
     _set_required_secrets(monkeypatch)
-    monkeypatch.setenv("PRI_AI_PROVIDER", "qwen")
     monkeypatch.setenv("QWEN_API_KEY", 'test-key-with-"quotes"\\nand-newline')
     monkeypatch.setenv("UNRELATED_SECRET", "must-not-be-written")
 
@@ -71,8 +70,8 @@ def test_entrypoint_writes_only_allowlisted_secrets_atomically(
     assert parsed["SUPABASE_URL"] == "https://example.supabase.co"
     assert parsed["SUPABASE_KEY"] == "test-anon-key"
     assert parsed["SUPABASE_SERVICE_ROLE_KEY"] == "test-service-role-key"
-    assert parsed["PRI_AI_PROVIDER"] == "qwen"
     assert parsed["QWEN_API_KEY"] == 'test-key-with-"quotes"\\nand-newline'
+    assert "PRI_AI_PROVIDER" not in parsed
     assert "UNRELATED_SECRET" not in parsed
     assert not (secrets_dir / ".secrets.toml.tmp").exists()
 
