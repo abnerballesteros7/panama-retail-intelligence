@@ -108,6 +108,7 @@ def set_organization_processing_consent(
                     "approved_by": user_id,
                 })
                 .eq("organization_id", organization_id)
+                .select("organization_id")
                 .execute()
             )
             if not getattr(response, "data", None):
