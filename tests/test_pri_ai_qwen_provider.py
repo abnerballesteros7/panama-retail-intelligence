@@ -117,13 +117,16 @@ class QwenProviderTests(unittest.TestCase):
 
     def test_rejects_http_quota_error_without_leaking_key(self):
         self.response.status_code = 429
-        self.response.text = "quota error test-key"
+        self.response.text = "quota error test-key private-business-data"
         with self.assertLogs("src.pri_ai_core.providers.qwen", level="ERROR") as logs:
             with self.assertRaises(ProviderError) as raised:
                 self.provider.generate(self.request())
         self.assertEqual(raised.exception.status_code, 429)
         self.assertIn("cuota (429)", str(raised.exception))
-        self.assertNotIn("test-key", "\n".join(logs.output))
+        logged = "\n".join(logs.output)
+        self.assertNotIn("test-key", logged)
+        self.assertNotIn("private-business-data", logged)
+        self.assertNotIn("quota error", logged)
 
     def test_requires_key_and_workspace_endpoint(self):
         with self.assertRaises(ProviderError):
