@@ -41,7 +41,23 @@ CREATE POLICY pri_ai_org_processing_consents_owner_insert
 ON public.pri_ai_org_processing_consents
 FOR INSERT TO authenticated
 WITH CHECK (
-    private.can_manage_org(organization_id)
+    EXISTS (
+        SELECT 1
+        FROM public.organization_members om
+        JOIN public.roles r
+          ON r.id = om.role_id
+         AND r.organization_id = om.organization_id
+        JOIN public.organizations o
+          ON o.id = om.organization_id
+        JOIN public.profiles p
+          ON p.id = om.user_id
+        WHERE om.organization_id = pri_ai_org_processing_consents.organization_id
+          AND om.user_id = (SELECT auth.uid())
+          AND om.is_active IS TRUE
+          AND r.slug = 'owner'
+          AND o.is_active IS TRUE
+          AND p.is_active IS TRUE
+    )
     AND approved_by = (SELECT auth.uid())
     AND revoked_at IS NULL
 );
@@ -49,9 +65,41 @@ WITH CHECK (
 CREATE POLICY pri_ai_org_processing_consents_owner_update
 ON public.pri_ai_org_processing_consents
 FOR UPDATE TO authenticated
-USING (private.can_manage_org(organization_id))
+USING (EXISTS (
+        SELECT 1
+        FROM public.organization_members om
+        JOIN public.roles r
+          ON r.id = om.role_id
+         AND r.organization_id = om.organization_id
+        JOIN public.organizations o
+          ON o.id = om.organization_id
+        JOIN public.profiles p
+          ON p.id = om.user_id
+        WHERE om.organization_id = pri_ai_org_processing_consents.organization_id
+          AND om.user_id = (SELECT auth.uid())
+          AND om.is_active IS TRUE
+          AND r.slug = 'owner'
+          AND o.is_active IS TRUE
+          AND p.is_active IS TRUE
+    ))
 WITH CHECK (
-    private.can_manage_org(organization_id)
+    EXISTS (
+        SELECT 1
+        FROM public.organization_members om
+        JOIN public.roles r
+          ON r.id = om.role_id
+         AND r.organization_id = om.organization_id
+        JOIN public.organizations o
+          ON o.id = om.organization_id
+        JOIN public.profiles p
+          ON p.id = om.user_id
+        WHERE om.organization_id = pri_ai_org_processing_consents.organization_id
+          AND om.user_id = (SELECT auth.uid())
+          AND om.is_active IS TRUE
+          AND r.slug = 'owner'
+          AND o.is_active IS TRUE
+          AND p.is_active IS TRUE
+    )
     AND (
         (approved_by = (SELECT auth.uid()) AND revoked_by IS NULL)
         OR (revoked_by = (SELECT auth.uid()) AND revoked_at IS NOT NULL)
