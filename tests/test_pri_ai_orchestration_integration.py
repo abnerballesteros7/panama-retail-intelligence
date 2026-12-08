@@ -52,14 +52,19 @@ class PriAIOrchestrationIntegrationTests(unittest.TestCase):
             "src.pri_ai_core.orchestrator.get_tool_definitions",
             return_value=[{"type": "function", "function": {"name": "get_sales_summary"}}],
         )
+        self.consent_patch = patch(
+            "src.pri_ai_core.orchestrator.require_active_organization_consents",
+        )
         self.get_principal = self.security_patch.start()
         self.build_context = self.context_patch.start()
         self.get_summary = self.summary_patch.start()
         self.get_tools = self.tools_patch.start()
+        self.require_consent = self.consent_patch.start()
         self.addCleanup(self.security_patch.stop)
         self.addCleanup(self.context_patch.stop)
         self.addCleanup(self.summary_patch.stop)
         self.addCleanup(self.tools_patch.stop)
+        self.addCleanup(self.consent_patch.stop)
 
     def test_request_uses_verified_principal_and_allowlisted_tools(self):
         request = orchestrator.prepare_assistant_request(
