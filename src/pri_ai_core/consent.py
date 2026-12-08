@@ -44,22 +44,14 @@ def get_organization_processing_consents(
         if isinstance(item, dict) and item.get("is_active") is True
         and item.get("id") is not None
     ]
-    owner_ids = [
-        int(item["id"]) for item in organizations
-        if any(
-            isinstance(role, dict)
-            and str(role.get("organization_id")) == str(item["id"])
-            and role.get("role_slug") == "owner"
-            for role in principal.get("organization_roles", [])
-        )
-    ]
-    if not owner_ids:
+    organization_ids = [int(item["id"]) for item in organizations]
+    if not organization_ids:
         return {}
     try:
         response = (
             supabase.table("pri_ai_org_processing_consents")
             .select("organization_id, provider, notice_version, approved_by, approved_at, revoked_at")
-            .in_("organization_id", owner_ids)
+            .in_("organization_id", organization_ids)
             .execute()
         )
         rows = getattr(response, "data", None)
@@ -105,9 +97,21 @@ def set_organization_processing_consent(
         "updated_at": now,
     }
     try:
-        supabase.table("pri_ai_org_processing_consents").upsert(
-            payload, on_conflict="organization_id"
-        ).execute()
+        table = supabase.table("pri_ai_org_processing_consents")
+        if approved:
+            table.upsert(payload, on_conflict="organization_id").execute()
+        else:
+            response = (
+                table.update({
+                    "revoked_at": now,
+                    "updated_at": now,
+                    "approved_by": user_id,
+                })
+                .eq("organization_id", organization_id)
+                .execute()
+            )
+            if not getattr(response, "data", None):
+                raise ValueError("No existing consent record to revoke")
     except Exception as exc:
         raise PriAIConsentError(
             "No se pudo guardar el consentimiento de esta organización."
