@@ -28,7 +28,8 @@ CREATE POLICY pri_ai_org_processing_consents_owner_select
 ON public.pri_ai_org_processing_consents
 FOR SELECT TO authenticated
 USING (
-    EXISTS (
+    private.can_manage_org(organization_id)
+    OR EXISTS (
         SELECT 1
         FROM public.organization_members om
         WHERE om.organization_id = pri_ai_org_processing_consents.organization_id
