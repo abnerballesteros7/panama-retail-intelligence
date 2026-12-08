@@ -12,11 +12,10 @@ CREATE TABLE IF NOT EXISTS public.pri_ai_org_processing_consents (
     approved_by uuid NOT NULL
         REFERENCES auth.users(id) ON DELETE RESTRICT,
     approved_at timestamptz NOT NULL DEFAULT now(),
+    revoked_by uuid REFERENCES auth.users(id) ON DELETE RESTRICT,
     revoked_at timestamptz,
     created_at timestamptz NOT NULL DEFAULT now(),
-    updated_at timestamptz NOT NULL DEFAULT now(),
-    CONSTRAINT pri_ai_org_processing_consent_revocation_check
-        CHECK (revoked_at IS NULL OR revoked_at >= approved_at)
+    updated_at timestamptz NOT NULL DEFAULT now()
 );
 
 ALTER TABLE public.pri_ai_org_processing_consents ENABLE ROW LEVEL SECURITY;
@@ -54,6 +53,7 @@ USING (private.can_manage_org(organization_id))
 WITH CHECK (
     private.can_manage_org(organization_id)
     AND approved_by = (SELECT auth.uid())
+    AND revoked_by IS NULL
 );
 
 COMMENT ON TABLE public.pri_ai_org_processing_consents IS
