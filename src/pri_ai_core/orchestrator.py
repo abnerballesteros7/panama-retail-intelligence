@@ -111,6 +111,16 @@ def _sanitize_history(history: Any) -> list[dict[str, str]]:
 
 
 
+
+def _valid_approved_organization_ids(value: Any) -> bool:
+    return (
+        isinstance(value, list)
+        and bool(value)
+        and all(type(item) is int and item > 0 for item in value)
+        and len(set(value)) == len(value)
+    )
+
+
 def _restrict_principal_to_approved_organizations(
     principal: dict, approved_organization_ids: list[int]
 ) -> dict:
@@ -168,7 +178,7 @@ def prepare_assistant_request(
 
     try:
         principal = get_current_principal(supabase)
-        if not isinstance(approved_organization_ids, list) or not approved_organization_ids:
+        if not _valid_approved_organization_ids(approved_organization_ids):
             raise AuthorizationError("No existe consentimiento externo activo para una organización.")
         require_active_organization_consents(supabase, approved_organization_ids)
         principal = _restrict_principal_to_approved_organizations(
@@ -382,7 +392,7 @@ def run_cognitive_turn(
 ) -> dict:
     """Prepare a secure turn and run it through the configured provider."""
     user_message = _clean_text(user_message, max_length=MAX_USER_MESSAGE_LENGTH)
-    if not isinstance(approved_organization_ids, list) or not approved_organization_ids:
+    if not _valid_approved_organization_ids(approved_organization_ids):
         return {
             "status": "external_processing_not_approved",
             "reply": (
