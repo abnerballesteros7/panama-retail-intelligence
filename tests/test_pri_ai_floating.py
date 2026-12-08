@@ -1,5 +1,8 @@
 """Unit tests for the floating PRI AI assistant's session boundaries."""
 import unittest
+from unittest.mock import patch
+
+import src.pri_ai_floating as floating
 
 from src.pri_ai_floating import (
     MAX_FLOATING_HISTORY,
@@ -39,6 +42,22 @@ class FloatingAssistantSessionTests(unittest.TestCase):
         safe = _safe_history(history)
         self.assertLessEqual(len(safe), MAX_FLOATING_HISTORY)
         self.assertLessEqual(len(safe[-1]["content"]), 2000)
+
+
+    def test_missing_qwen_credentials_stop_before_rendering_chat_form(self):
+        with (
+            patch.object(floating.st, "session_state", {"pri_floating_history_user-a": []}),
+            patch.object(floating, "_obtener_qwen_settings", return_value=("", "")),
+            patch.object(floating, "get_global_model_settings", return_value={"model": "@cf/qwen/qwen3.8-27b"}),
+            patch.object(floating.st, "warning") as warning,
+            patch.object(floating.st, "form") as chat_form,
+            patch.object(floating, "render_voice_controls") as voice_controls,
+        ):
+            floating._render_floating_panel(object(), {"user_id": "user-a"}, None)
+
+        warning.assert_called_once()
+        chat_form.assert_not_called()
+        voice_controls.assert_not_called()
 
     def test_invalid_history_returns_empty_list(self):
         self.assertEqual(_safe_history(None), [])
