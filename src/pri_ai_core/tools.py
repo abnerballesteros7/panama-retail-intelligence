@@ -17,6 +17,7 @@ from typing import Any
 from src.db_pagination import PaginationLimitExceeded, fetch_all_pages
 
 from .capabilities import execute_capability
+from .consent import PriAIConsentError, require_active_organization_consents
 from src.pri_intelligence.sales_evidence import load_daily_sales_coverage_evidence
 
 from .security import (
@@ -1667,6 +1668,12 @@ def execute_tool(
     if approved_organization_ids is not None:
         if not isinstance(approved_organization_ids, list) or not approved_organization_ids:
             raise AuthorizationError("No hay consentimiento externo activo.")
+        try:
+            require_active_organization_consents(
+                supabase, approved_organization_ids
+            )
+        except PriAIConsentError as exc:
+            raise AuthorizationError(str(exc)) from exc
         principal = _restrict_principal_to_approved_organizations(
             principal, approved_organization_ids
         )
