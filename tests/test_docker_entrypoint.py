@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 import stat
 import tomllib
 from pathlib import Path
@@ -75,8 +76,11 @@ def test_entrypoint_writes_only_allowlisted_secrets_atomically(
     assert "UNRELATED_SECRET" not in parsed
     assert not (secrets_dir / ".secrets.toml.tmp").exists()
 
-    assert stat.S_IMODE(secrets_file.stat().st_mode) == 0o600
-    assert stat.S_IMODE(secrets_dir.stat().st_mode) == 0o700
+    # POSIX permission bits are meaningful on Linux/macOS; Windows does not
+    # expose chmod(0o600/0o700) through stat.S_IMODE in the same way.
+    if os.name != "nt":
+        assert stat.S_IMODE(secrets_file.stat().st_mode) == 0o600
+        assert stat.S_IMODE(secrets_dir.stat().st_mode) == 0o700
 
 
 def test_optional_secrets_can_be_omitted(
