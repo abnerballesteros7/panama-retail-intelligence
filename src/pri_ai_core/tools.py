@@ -1608,10 +1608,48 @@ def get_tool_definitions(principal: dict) -> list[dict]:
     return definitions
 
 
+
+def _restrict_principal_to_approved_organizations(
+    principal: dict, approved_organization_ids: list[int]
+) -> dict:
+    approved = {str(value) for value in approved_organization_ids}
+    visible = {
+        str(item.get("id")) for item in principal.get("organizations", [])
+        if isinstance(item, dict) and item.get("id") is not None
+    }
+    if not approved or not approved.issubset(visible):
+        raise AuthorizationError("La organización no tiene consentimiento externo activo.")
+    filtered = dict(principal)
+    filtered["organizations"] = [
+        item for item in principal.get("organizations", [])
+        if isinstance(item, dict) and str(item.get("id")) in approved
+    ]
+    filtered["branches"] = [
+        item for item in principal.get("branches", [])
+        if isinstance(item, dict) and str(item.get("organization_id")) in approved
+    ]
+    branch_ids = {str(item.get("id")) for item in filtered["branches"]}
+    filtered["permissions_by_branch"] = {
+        key: value for key, value in principal.get("permissions_by_branch", {}).items()
+        if str(key) in branch_ids
+    }
+    filtered["permissions_by_organization"] = {
+        key: value for key, value in principal.get("permissions_by_organization", {}).items()
+        if str(key) in approved
+    }
+    filtered["organization_roles"] = [
+        item for item in principal.get("organization_roles", [])
+        if isinstance(item, dict) and str(item.get("organization_id")) in approved
+    ]
+    return filtered
+
+
 def execute_tool(
     supabase,
     tool_name: str,
     arguments: dict | None = None,
+    *,
+    approved_organization_ids: list[int] | None = None,
 ) -> dict:
     """Execute one allowlisted tool after re-authenticating the current user.
 
@@ -1626,6 +1664,12 @@ def execute_tool(
 
     # Re-fetch identity, memberships, scopes and permissions at execution time.
     principal = get_current_principal(supabase)
+    if approved_organization_ids is not None:
+        if not isinstance(approved_organization_ids, list) or not approved_organization_ids:
+            raise AuthorizationError("No hay consentimiento externo activo.")
+        principal = _restrict_principal_to_approved_organizations(
+            principal, approved_organization_ids
+        )
 
     if spec.get("super_admin_only"):
         require_super_admin(principal)
