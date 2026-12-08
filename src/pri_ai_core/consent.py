@@ -74,6 +74,44 @@ def get_organization_processing_consents(
     }
 
 
+
+def require_active_organization_consents(
+    supabase, organization_ids: list[int]
+) -> None:
+    """Fail closed unless every requested tenant has a current, versioned opt-in."""
+    if not isinstance(organization_ids, list) or not organization_ids:
+        raise PriAIConsentError("No hay organizaciones autorizadas para procesamiento externo.")
+    normalized = set()
+    for value in organization_ids:
+        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+            raise PriAIConsentError("El alcance de consentimiento no es válido.")
+        normalized.add(value)
+    try:
+        response = (
+            supabase.table("pri_ai_org_processing_consents")
+            .select("organization_id, provider, notice_version, approved_at, revoked_at")
+            .in_("organization_id", sorted(normalized))
+            .execute()
+        )
+        rows = getattr(response, "data", None)
+        if not isinstance(rows, list):
+            raise ValueError("Invalid consent response")
+    except Exception as exc:
+        raise PriAIConsentError("No se pudo revalidar el consentimiento de la organización.") from exc
+    active = {
+        int(row["organization_id"])
+        for row in rows
+        if isinstance(row, dict)
+        and row.get("organization_id") is not None
+        and row.get("provider") == CONSENT_PROVIDER
+        and row.get("notice_version") == CONSENT_NOTICE_VERSION
+        and row.get("approved_at")
+        and row.get("revoked_at") is None
+    }
+    if active != normalized:
+        raise PriAIConsentError("El consentimiento de una organización fue revocado o no está vigente.")
+
+
 def set_organization_processing_consent(
     supabase, principal: dict, organization_id: int, *, approved: bool
 ) -> None:
