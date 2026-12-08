@@ -74,7 +74,7 @@ def _render_sales_analysis(supabase: Any, branch_ids: list[int], start: date, en
     )
     if not trend.empty:
         st.subheader("Evolución diaria")
-        st.line_chart(trend.set_index("sale_date")[["Ingresos"]])
+        st.line_chart(trend.set_index("Fecha")[["Ingresos"]])
         st.dataframe(trend, use_container_width=True, hide_index=True)
     if len(branch_ids) > 1:
         by_branch = frame.groupby("supermarket_id", as_index=False).agg(
