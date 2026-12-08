@@ -11,6 +11,7 @@ import time
 import logging
 
 from .context import build_pri_ai_context, get_context_summary
+from .consent import PriAIConsentError, require_active_organization_consents
 from .security import AuthorizationError, get_current_principal
 from .tools import execute_tool, get_tool_definitions
 from .providers import (
@@ -166,13 +167,14 @@ def prepare_assistant_request(
         principal = get_current_principal(supabase)
         if not isinstance(approved_organization_ids, list) or not approved_organization_ids:
             raise AuthorizationError("No existe consentimiento externo activo para una organización.")
+        require_active_organization_consents(supabase, approved_organization_ids)
         principal = _restrict_principal_to_approved_organizations(
             principal, approved_organization_ids
         )
         context = build_pri_ai_context(principal)
         context_summary = get_context_summary(context)
         tool_definitions = get_tool_definitions(principal)
-    except AuthorizationError:
+    except (AuthorizationError, PriAIConsentError):
         raise
     except Exception as exc:
         raise OrchestrationError(
