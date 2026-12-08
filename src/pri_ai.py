@@ -432,7 +432,7 @@ def _render_chat(context, supabase):
                     "Tu sesión o tus permisos cambiaron. Actualiza la página "
                     "e inicia sesión nuevamente si el problema continúa."
                 )
-            except OrchestrationError as error:
+            except (OrchestrationError, PriAIConsentError) as error:
                 status_code = str(getattr(error, "status_code", "") or "").upper()
                 if status_code in {"429", "RESOURCE_EXHAUSTED"}:
                     reply = (
