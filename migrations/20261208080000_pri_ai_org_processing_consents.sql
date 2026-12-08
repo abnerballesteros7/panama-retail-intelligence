@@ -27,7 +27,15 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.pri_ai_org_processing_consents TO a
 CREATE POLICY pri_ai_org_processing_consents_owner_select
 ON public.pri_ai_org_processing_consents
 FOR SELECT TO authenticated
-USING (private.can_manage_org(organization_id));
+USING (
+    EXISTS (
+        SELECT 1
+        FROM public.organization_members om
+        WHERE om.organization_id = pri_ai_org_processing_consents.organization_id
+          AND om.user_id = (SELECT auth.uid())
+          AND om.is_active IS TRUE
+    )
+);
 
 CREATE POLICY pri_ai_org_processing_consents_owner_insert
 ON public.pri_ai_org_processing_consents
