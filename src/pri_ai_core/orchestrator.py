@@ -61,29 +61,12 @@ class OrchestrationError(RuntimeError):
     """Raised when a PRI AI turn cannot be safely completed."""
 
 
-class GeminiServiceError(OrchestrationError):
-    """Provider error with a normalized status for safe fallback decisions."""
+class ProviderServiceError(OrchestrationError):
+    """Provider error with a normalized status code."""
 
     def __init__(self, message: str, status_code=None):
         super().__init__(message)
         self.status_code = status_code
-
-
-def _gemini_status_code(exc):
-    value = (
-        getattr(exc, "code", None)
-        or getattr(exc, "status_code", None)
-        or getattr(exc, "status", None)
-    )
-    if hasattr(value, "value"):
-        value = value.value
-    return value
-
-
-def _is_transient_gemini_status(status_code):
-    return str(status_code or "").upper() in {
-        "500", "502", "503", "504", "INTERNAL", "UNAVAILABLE",
-    }
 
 
 def _clean_text(value: Any, *, max_length: int) -> str:
@@ -195,13 +178,14 @@ def _record_provider_usage(response: Any, usage_tracker: dict[str, Any] | None) 
         usage_tracker["unknown_responses"] = usage_tracker.get("unknown_responses", 0) + 1
 
 
-def _run_gemini(
+def _run_qwen(
     supabase,
     request: dict,
     api_key: str,
     model: str,
+    base_url: str,
     *,
-    provider_name: str = "gemini",
+    provider_name: str = "qwen",
     usage_tracker: dict[str, Any] | None = None,
 ) -> str:
     """Run the selected registered adapter; only the core executes tools."""
@@ -210,9 +194,10 @@ def _run_gemini(
             provider_name,
             api_key=api_key,
             model=model,
+            base_url=base_url,
         )
     except ProviderError as exc:
-        raise GeminiServiceError(str(exc), exc.status_code) from exc
+        raise ProviderServiceError(str(exc), exc.status_code) from exc
 
     try:
         messages = [dict(message) for message in request["messages"][1:]]
@@ -233,7 +218,7 @@ def _run_gemini(
             except ProviderError as exc:
                 if usage_tracker is not None:
                     usage_tracker["unknown_attempts"] = usage_tracker.get("unknown_attempts", 0) + 1
-                raise GeminiServiceError(str(exc), exc.status_code) from exc
+                raise ProviderServiceError(str(exc), exc.status_code) from exc
 
             _record_provider_usage(response, usage_tracker)
 
@@ -284,7 +269,7 @@ def _run_gemini(
             if isinstance(reply, str) and reply.strip():
                 return reply.strip()
             raise OrchestrationError(
-                "Gemini no devolvió una respuesta de texto. Inténtalo nuevamente."
+                "Qwen no devolvió una respuesta de texto. Inténtalo nuevamente."
             )
 
         # The tool budget is exhausted. Give the model one bounded synthesis
@@ -310,7 +295,7 @@ def _run_gemini(
         except ProviderError as exc:
             if usage_tracker is not None:
                 usage_tracker["unknown_attempts"] = usage_tracker.get("unknown_attempts", 0) + 1
-            raise GeminiServiceError(str(exc), exc.status_code) from exc
+            raise ProviderServiceError(str(exc), exc.status_code) from exc
 
         _record_provider_usage(final_response, usage_tracker)
 
@@ -335,13 +320,23 @@ def run_cognitive_turn(
     *,
     history: list[dict] | None = None,
     api_key: str | None = None,
-    model: str = "gemini-3.8-flash",
-    fallback_model: str | None = None,
+    model: str = "@cf/qwen/qwen3.8-27b",
+    base_url: str | None = None,
     provider_name: str | None = None,
-    provider_data_processing_tier: str | None = None,
     module_context: str | None = None,
+    external_data_processing_approved: bool = False,
 ) -> dict:
     """Prepare a secure turn and run it through the configured provider."""
+    user_message = _clean_text(user_message, max_length=MAX_USER_MESSAGE_LENGTH)
+    if external_data_processing_approved is not True:
+        return {
+            "status": "external_processing_not_approved",
+            "reply": (
+                "PRI Intelligence está pausado para proteger los datos comerciales. "
+                "El administrador debe autorizar explícitamente el procesamiento "
+                "externo antes de enviar información a Qwen mediante Cloudflare."
+            ),
+        }
     turn_started = time.perf_counter()
     preparation_started = time.perf_counter()
     request = prepare_assistant_request(
@@ -359,51 +354,33 @@ def run_cognitive_turn(
     except ProviderError as exc:
         raise OrchestrationError(str(exc)) from exc
 
-    if selected_provider != "gemini":
-        try:
-            create_provider(selected_provider)
-        except ProviderError as exc:
-            raise OrchestrationError(str(exc)) from exc
+    if selected_provider != "qwen":
+        raise OrchestrationError("PRI AI utiliza exclusivamente Qwen.")
 
     if not isinstance(api_key, str) or not api_key.strip():
         return {
             "status": "provider_not_configured",
             "reply": (
-                "PRI AI verificó tu sesión, pero no encuentra la GEMINI_API_KEY "
-                "en los Secrets de Streamlit."
+                "PRI AI verificó tu sesión, pero Qwen todavía no está configurado. "
+                "Falta QWEN_API_KEY en los Secrets de Streamlit."
             ),
             "request": request,
         }
 
-    data_processing_tier = (
-        str(provider_data_processing_tier or "unverified").strip().lower()
-    )
-    if data_processing_tier != "standard_paid":
+    if not isinstance(base_url, str) or not base_url.strip():
         return {
-            "status": "provider_data_policy_blocked",
+            "status": "provider_not_configured",
             "reply": (
-                "PRI AI está pausado para proteger los datos comerciales. "
-                "No se enviará contexto de organizaciones a Gemini hasta que "
-                "el administrador confirme que el proyecto utiliza el nivel "
-                "pagado y sus condiciones de tratamiento de datos. El nivel "
-                "gratuito de Gemini puede utilizar el contenido para mejorar "
-                "los productos de Google. La configuración standard_paid es una "
-                "declaración administrativa y PRI no puede verificarla "
-                "automáticamente."
+                "PRI AI está pausado: falta QWEN_BASE_URL. Configura el endpoint "
+                "de Cloudflare Workers AI con el Account ID correcto."
             ),
             "request": request,
         }
 
     if not isinstance(model, str) or not model.strip():
-        raise OrchestrationError("El modelo de Gemini configurado no es válido.")
+        raise OrchestrationError("El modelo Qwen configurado no es válido.")
 
-    primary_model = model.strip()
-    alternate_model = (
-        fallback_model.strip()
-        if isinstance(fallback_model, str) and fallback_model.strip()
-        else ""
-    )
-    model_used = primary_model
+    selected_model = model.strip()
     usage_tracker: dict[str, Any] = {
         "events": [],
         "unknown_responses": 0,
@@ -411,58 +388,29 @@ def run_cognitive_turn(
     }
     model_started = time.perf_counter()
     try:
-        reply = _run_gemini(
+        reply = _run_qwen(
             supabase,
             request,
             api_key.strip(),
-            primary_model,
+            selected_model,
+            base_url.strip(),
             provider_name=selected_provider,
             usage_tracker=usage_tracker,
         )
-    except GeminiServiceError as primary_error:
-        if (
-            not alternate_model
-            or alternate_model.lower() == primary_model.lower()
-            or not _is_transient_gemini_status(primary_error.status_code)
-        ):
-            raise
-        try:
-            reply = _run_gemini(
-                supabase,
-                request,
-                api_key.strip(),
-                alternate_model,
-                provider_name=selected_provider,
-                usage_tracker=usage_tracker,
-            )
-            model_used = alternate_model
-        except GeminiServiceError as fallback_error:
-            # Preserve the provider status: a 429 from the fallback must reach
-            # the UI quota guard instead of being hidden by a generic error.
-            raise GeminiServiceError(
-                (
-                    "Gemini alcanzó un límite de cuota (429) en el modelo "
-                    "alternativo. Revisa los límites de tu proyecto en Google AI Studio."
-                    if str(fallback_error.status_code or "").upper()
-                    in {"429", "RESOURCE_EXHAUSTED"}
-                    else
-                    "Gemini no respondió con el modelo principal ni con el alternativo. "
-                    "PRI AI agotó los reintentos; inténtalo nuevamente más tarde."
-                ),
-                fallback_error.status_code,
-            ) from fallback_error
+    except ProviderServiceError:
+        raise
 
     model_ms = round((time.perf_counter() - model_started) * 1000)
     total_ms = round((time.perf_counter() - turn_started) * 1000)
     logging.getLogger(__name__).info(
         "PRI AI timing | preparation_ms=%s | model_ms=%s | total_ms=%s | model=%s",
-        preparation_ms, model_ms, total_ms, model_used,
+        preparation_ms, model_ms, total_ms, selected_model,
     )
 
     return {
         "status": "completed",
         "reply": reply,
-        "model_used": model_used,
+        "model_used": selected_model,
         "provider_used": selected_provider,
         "usage": summarize_usage(
             usage_tracker["events"],

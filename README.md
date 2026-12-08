@@ -90,7 +90,7 @@ La disponibilidad de cada función depende de su estado de implementación y val
 La implementación actual incluye:
 
 - Orquestación de conversaciones y contexto autorizado.
-- Integración con Google Gemini mediante una interfaz de proveedores.
+- Integración de PRI Intelligence con Qwen mediante un adaptador compatible con OpenAI.
 - Selección central del modelo por el Super Admin.
 - Herramientas de consulta con lista permitida y validación de permisos.
 - Consultas de solo lectura sobre información autorizada.
@@ -111,7 +111,7 @@ PRI AI no debe ejecutar SQL arbitrario, código Python arbitrario ni operaciones
 | Autenticación | Supabase Auth | Identidad, sesiones e invitaciones |
 | Autorización | PostgreSQL RLS + lógica de aplicación | Separación de datos y permisos |
 | Verificación anti-bots | Cloudflare Turnstile | Protección del inicio de sesión |
-| Inteligencia artificial | Google Gemini | Proveedor actual de PRI AI |
+| Inteligencia artificial | Cloudflare Workers AI (Qwen) | Proveedor único de PRI Intelligence |
 | Contenedores | Docker | Empaquetado portable de la aplicación |
 | Repositorio | GitHub | Código fuente y control de versiones |
 | Despliegue actual | Streamlit Community Cloud | Publicación actual de la aplicación |
@@ -173,7 +173,7 @@ Los archivos CSV de data/raw/ y data/processed/ incluyen datos de demostración 
 - Git.
 - Un proyecto de Supabase configurado.
 - Claves de Cloudflare Turnstile para habilitar el inicio de sesión.
-- Una clave de Google Gemini para utilizar PRI AI.
+- Un API Token de Cloudflare con Workers AI Read y Edit, y el Account ID de la cuenta.
 
 ### 2. Clonar el repositorio
 
@@ -209,7 +209,7 @@ Dependencias fijadas actualmente:
 - streamlit==1.67.0
 - pandas==3.1.1
 - supabase==2.34.1
-- google-genai==3.6.1
+- httpx==0.28.1
 
 ### 5. Configurar secretos locales
 
@@ -223,17 +223,15 @@ SUPABASE_SERVICE_ROLE_KEY = "TU_SERVICE_ROLE_KEY"
 APP_URL = "http://localhost:8501/"
 TURNSTILE_SITE_KEY = "TU_TURNSTILE_SITE_KEY"
 
-GEMINI_API_KEY = "TU_GEMINI_API_KEY"
-GEMINI_MODEL = "gemini-3.8-flash"
-GEMINI_FALLBACK_MODEL = "gemini-3.5-flash-lite"
-PRI_AI_PROVIDER = "gemini"
-# Mantener "unverified" hasta confirmar el nivel pagado del proyecto Gemini.
-PRI_AI_DATA_PROCESSING_TIER = "unverified"
+QWEN_API_KEY = "TU_CLOUDFLARE_API_TOKEN"
+QWEN_BASE_URL = "https://api.cloudflare.com/client/v4/accounts/TU_ACCOUNT_ID/ai/v1"
+
+
 ```
 
 SUPABASE_SERVICE_ROLE_KEY es una credencial altamente privilegiada. Debe permanecer exclusivamente en el entorno servidor. Nunca debe enviarse al navegador, incluirse en el repositorio ni compartirse en mensajes.
 
-Las variables de Gemini son necesarias para utilizar PRI AI; la aplicación puede iniciar sin ellas, pero la función de IA no estará disponible. Además, PRI AI bloquea por defecto el envío de contexto comercial a Gemini: `PRI_AI_DATA_PROCESSING_TIER` debe permanecer en `unverified` hasta que el administrador confirme en Google AI Studio que el proyecto usa el nivel pagado y las condiciones adecuadas para datos de clientes. La confirmación es una declaración administrativa; PRI no puede verificar automáticamente el nivel de facturación. El nivel gratuito puede usar el contenido para mejorar productos de Google. Consulta [Stage 7.30 — política de datos de PRI AI](docs/stage-7-30-pri-ai-customer-data-policy-gate-2026-12-02.md). Configura las URL de invitación y recuperación permitidas en **Supabase → Authentication → URL Configuration**, y registra el dominio utilizado en Cloudflare Turnstile.
+QWEN_API_KEY y QWEN_BASE_URL habilitan PRI Intelligence. QWEN_API_KEY es el API Token de Cloudflare y QWEN_BASE_URL contiene el Account ID de 32 caracteres de tu cuenta. PRI utiliza el modelo @cf/qwen/qwen3.8-27b mediante el endpoint OpenAI-compatible de Workers AI. Sin clave o endpoint válidos, PRI AI permanece pausado y no envía contexto comercial al proveedor. En Workers Free hay una asignación total de 10,000 Neurons diarios; al agotarla, las solicitudes se detienen y se requiere pasar a Workers Paid para continuar. En Workers Paid, el exceso sobre la asignación gratuita se cobra según el consumo. PRI debe permanecer dentro del plan Free mientras no exista presupuesto; revisa el panel de Neurons y no habilites un plan de pago. Verifica además las condiciones de tratamiento de datos antes de habilitar datos reales.
 
 ### 6. Ejecutar Streamlit
 
@@ -265,14 +263,12 @@ SUPABASE_SERVICE_ROLE_KEY=TU_SERVICE_ROLE_KEY
 APP_URL=http://localhost:8501/
 TURNSTILE_SITE_KEY=TU_TURNSTILE_SITE_KEY
 
-GEMINI_API_KEY=TU_GEMINI_API_KEY
-GEMINI_MODEL=gemini-3.8-flash
-GEMINI_FALLBACK_MODEL=gemini-3.5-flash-lite
-PRI_AI_PROVIDER=gemini
-PRI_AI_DATA_PROCESSING_TIER=unverified
+QWEN_API_KEY=TU_CLOUDFLARE_API_TOKEN
+QWEN_BASE_URL=https://api.cloudflare.com/client/v4/accounts/TU_ACCOUNT_ID/ai/v1
+
 ```
 
-El punto de entrada Docker exige las tres variables de Supabase: SUPABASE_URL, SUPABASE_KEY y SUPABASE_SERVICE_ROLE_KEY. Las variables de Turnstile y Gemini son opcionales para el arranque, pero sus funciones no estarán disponibles si faltan las claves correspondientes.
+Las variables de Turnstile y Qwen son opcionales para el arranque. PRI Intelligence permanecerá pausado hasta que QWEN_API_KEY y QWEN_BASE_URL estén configurados correctamente.
 
 No uses credenciales reales en ejemplos, imágenes, registros compartidos ni comandos guardados en el historial de la terminal.
 
@@ -336,7 +332,7 @@ Docker se está preparando como formato portable de despliegue. La infraestructu
 - Revisar los registros de auditoría y los procedimientos de recuperación antes de operaciones sensibles.
 - Usar datos de prueba mientras se completan las validaciones.
 - No considerar una prueba unitaria como sustituto de una prueba real de autorización y aislamiento multiempresa.
-- No enviar datos de clientes a Gemini Free Tier. PRI AI exige la confirmación administrativa del nivel pagado antes de transmitir contexto comercial.
+- No enviar datos comerciales a ningún proveedor hasta verificar sus condiciones de tratamiento, retención y cuota. PRI Intelligence permanecerá pausado mientras falten las credenciales Qwen.
 
 ## 🧪 Pruebas automatizadas
 
@@ -444,7 +440,7 @@ Documentación técnica relacionada:
 - **HEAD de `main` verificado:** `0a5c7c778f76647d963feea64059c3701e28b819`. Esto confirma el estado del repositorio, no el commit que está sirviendo Streamlit Community Cloud.
 - El usuario realizó una comprobación manual de la aplicación publicada y reportó que funcionaba correctamente (“10/10”). También confirmó que creó y utilizó las cuatro cuentas independientes de laboratorio: `pri.owner.test@proton.me`, `pri.manager.test@proton.me`, `pri.analyst.test@proton.me` y `pri.employee.test@proton.me`, en organización 7/sucursal 12. La evidencia se registra en [preparación para piloto](docs/pilot-readiness-2026-12-02.md) y [aceptación E2E alojada](docs/hosted-e2e-acceptance-2026-12-02.md). No se inventan resultados detallados por acción y el SHA desplegado sigue sin confirmarse.
 - **Supabase Security Advisor:** la protección contra contraseñas filtradas continúa desactivada. Supabase documenta esta función como disponible en Pro y superiores; la organización actual usa el plan Free. No se puede cerrar en el plan actual sin cambiar de plan.
-- **PRI AI:** la puerta de privacidad permanece cerrada mientras no se verifique el nivel pagado y las condiciones de tratamiento del proyecto Gemini. No se debe configurar `PRI_AI_DATA_PROCESSING_TIER=standard_paid` por suposición.
+- **PRI Intelligence:** permanece pausado hasta configurar QWEN_API_KEY y QWEN_BASE_URL, y verificar las condiciones de tratamiento de datos de Cloudflare Workers AI.
 - **Backups y recuperación:** el 6-DIC-2026 se creó un archivo cifrado AES-256, se verificó su integridad y se restauró localmente el esquema y los datos. Los conteos de las 28 tablas públicas coincidieron con producción y se revisaron RLS, políticas, FKs, triggers, secuencias y privilegios. La evidencia está en [backup-and-restore-validation-2026-12-06.md](docs/backup-and-restore-validation-2026-12-06.md). Esto valida una restauración local, no una recuperación externa completa; Auth/Storage y otros componentes de plataforma tienen límites documentados. RPO/RTO, calendario recurrente y prueba en host independiente siguen pendientes.
 
 ### Puertas pendientes antes de piloto/producción — estado verificado 6-DIC-2026
@@ -457,7 +453,7 @@ Documentación técnica relacionada:
 - **Despliegue:** la aplicación pública es [Streamlit Community Cloud](https://panama-retail-intelligence.streamlit.app/). El usuario reportó que carga correctamente, pero no se ha confirmado el SHA exacto que sirve el despliegue. La infraestructura alternativa con Docker no está desplegada.
 - **Correo:** el remitente actual de Resend sigue en modo de prueba/sandbox; la entrega de invitaciones y recuperación a destinatarios reales requiere dominio remitente verificado y pruebas de entregabilidad.
 - **Backups y recuperación:** el 6-DIC-2026 se verificó un respaldo cifrado AES-256 y se restauraron localmente esquema y datos. La paridad de conteos de 28 tablas públicas y los controles de integridad/permisos quedaron comprobados. Sigue pendiente una recuperación en host independiente, la cobertura completa de componentes de plataforma y la definición de RPO/RTO. Supabase Free no ofrece backups automáticos diarios.
-- **PRI AI:** el envío de contexto comercial a Gemini permanece bloqueado hasta verificar el nivel de tratamiento pagado y configurar explícitamente la puerta PRI_AI_DATA_PROCESSING_TIER=standard_paid. No se debe cambiar por suposición.
+- **PRI Intelligence:** permanece pausado hasta configurar QWEN_API_KEY y QWEN_BASE_URL, y verificar las condiciones de tratamiento de datos de Cloudflare Workers AI.
 - **Pronósticos:** siguen siendo experimentales y no están aprobados para decisiones comerciales. Requieren datos POS/ERP auténticos, cobertura histórica verificable, calendario/surtido/disponibilidad aprobados y evaluación temporal reproducible.
 - **Importaciones CSV:** issue [#250](https://github.com/abnerballesteros7/panama-retail-intelligence/issues/250) permanece abierto hasta validar exportaciones auténticas de productos, ventas diarias, inventario, tickets POS y precios. El POS/ERP reportado para el entorno piloto es ICG FrontRetail 2022 junto con CSP Conectividad; su integración todavía no está validada y no se declara compatibilidad.
 - **Infraestructura y costos:** no se ha desplegado una plataforma de contenedores alternativa ni se asume un proveedor de pago. La selección y financiación de infraestructura comercial se pospone hasta que exista presupuesto y se completen las puertas técnicas.

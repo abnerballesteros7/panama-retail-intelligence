@@ -1,6 +1,6 @@
 """Provider adapters, contracts, and central selector for PRI AI."""
 
-from .gemini import GeminiProvider
+from .qwen import QwenProvider
 from .base import (
     AIProvider,
     ProviderError,
@@ -20,7 +20,7 @@ from .registry import (
 
 __all__ = [
     "AIProvider",
-    "GeminiProvider",
+    "QwenProvider",
     "ProviderError",
     "ProviderRequest",
     "ProviderResponse",

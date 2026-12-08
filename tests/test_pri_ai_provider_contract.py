@@ -4,7 +4,6 @@ from dataclasses import FrozenInstanceError
 
 from src.pri_ai_core.providers import (
     AIProvider,
-    GeminiProvider,
     ProviderError,
     ProviderRequest,
     ProviderResponse,
@@ -65,11 +64,17 @@ class ProviderContractTests(unittest.TestCase):
         with self.assertRaises(FrozenInstanceError):
             response.text = "Modificado."
 
-    def test_gemini_adapter_implements_provider_contract(self):
-        provider = GeminiProvider(api_key="test-key", model="test-model")
+    def test_qwen_adapter_implements_provider_contract(self):
+        from src.pri_ai_core.providers import QwenProvider
 
+        provider = QwenProvider(
+            api_key="test-key",
+            model="@cf/qwen/qwen3.8-27b",
+            base_url="https://api.cloudflare.com/client/v4/accounts/00000000000000000000000000000000/ai/v1",
+        )
         self.assertIsInstance(provider, AIProvider)
-        self.assertEqual(provider.provider_name, "gemini")
+        self.assertEqual(provider.provider_name, "qwen")
+        provider.close()
 
     def test_provider_state_can_preserve_tool_call_continuity(self):
         state = (object(),)
@@ -93,8 +98,8 @@ class ProviderContractTests(unittest.TestCase):
                 "cached_content_token_count": None,
                 "thoughts_token_count": True,
             },
-            provider="gemini",
-            model="gemini-test",
+            provider="qwen",
+            model="qwen-test",
         )
         self.assertEqual(usage.prompt_tokens, 100)
         self.assertEqual(usage.output_tokens, 20)
@@ -104,8 +109,8 @@ class ProviderContractTests(unittest.TestCase):
 
     def test_usage_summary_aggregates_multiple_models_and_rounds(self):
         events = [
-            ProviderUsage(provider="gemini", model="primary", prompt_tokens=100, output_tokens=20, total_tokens=120),
-            ProviderUsage(provider="gemini", model="fallback", prompt_tokens=150, output_tokens=30, total_tokens=180),
+            ProviderUsage(provider="qwen", model="primary", prompt_tokens=100, output_tokens=20, total_tokens=120),
+            ProviderUsage(provider="qwen", model="fallback", prompt_tokens=150, output_tokens=30, total_tokens=180),
         ]
         summary = summarize_usage(events)
         self.assertEqual(summary["status"], "complete")
@@ -118,7 +123,7 @@ class ProviderContractTests(unittest.TestCase):
 
     def test_usage_summary_never_treats_missing_metadata_as_zero_or_complete(self):
         event = ProviderUsage(
-            provider="gemini", model="test", prompt_tokens=100,
+            provider="qwen", model="test", prompt_tokens=100,
             output_tokens=None, total_tokens=100,
         )
         summary = summarize_usage([event], unknown_attempts=1)

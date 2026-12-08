@@ -1,9 +1,11 @@
-"""Unit tests for the floating PRI AI assistant's session boundaries and safe demo."""
+"""Unit tests for the floating PRI AI assistant's session boundaries."""
 import unittest
+from unittest.mock import patch
+
+import src.pri_ai_floating as floating
 
 from src.pri_ai_floating import (
     MAX_FLOATING_HISTORY,
-    _demo_reply,
     _history_state_key,
     _safe_history,
 )
@@ -41,41 +43,25 @@ class FloatingAssistantSessionTests(unittest.TestCase):
         self.assertLessEqual(len(safe), MAX_FLOATING_HISTORY)
         self.assertLessEqual(len(safe[-1]["content"]), 2000)
 
+
+    def test_missing_qwen_credentials_stop_before_rendering_chat_form(self):
+        with (
+            patch.object(floating.st, "session_state", {"pri_floating_history_user-a": []}),
+            patch.object(floating, "_obtener_qwen_settings", return_value=("", "")),
+            patch.object(floating, "get_global_model_settings", return_value={"model": "@cf/qwen/qwen3.8-27b"}),
+            patch.object(floating.st, "warning") as warning,
+            patch.object(floating.st, "form") as chat_form,
+            patch.object(floating, "render_voice_controls") as voice_controls,
+        ):
+            floating._render_floating_panel(object(), {"user_id": "user-a"}, None)
+
+        warning.assert_called_once()
+        chat_form.assert_not_called()
+        voice_controls.assert_not_called()
+
     def test_invalid_history_returns_empty_list(self):
         self.assertEqual(_safe_history(None), [])
         self.assertEqual(_safe_history("not-a-list"), [])
-
-    def test_demo_reply_is_explicitly_simulated_and_not_a_data_result(self):
-        reply = _demo_reply("Analiza las ventas de ayer")
-        self.assertIn("MODO DEMOSTRACIÓN", reply)
-        self.assertIn("no consulté datos reales", reply)
-        self.assertIn("ventas por período", reply)
-
-    def test_demo_reply_covers_inventory_without_claiming_live_stock(self):
-        reply = _demo_reply("¿Cómo está el inventario?")
-        self.assertIn("existencias, rotación", reply)
-        self.assertIn("no consulté datos reales", reply)
-
-    def test_demo_reply_classifies_permission_questions_before_inventory(self):
-        reply = _demo_reply(
-            "¿Puedes modificar precios, registrar ventas, cambiar inventarios o crear usuarios?"
-        )
-        self.assertIn("consultas autorizadas de solo lectura", reply)
-        self.assertIn("No modifica precios ni inventarios", reply)
-        self.assertIn("no crea usuarios", reply)
-        self.assertNotIn("revisaría existencias, rotación", reply)
-
-    def test_demo_reply_explains_capabilities_and_limitations(self):
-        reply = _demo_reply(
-            "¿Qué puedes hacer como asistente inteligente y cuáles son tus limitaciones?"
-        )
-        self.assertIn("analizar ventas, inventario, productos y sucursales", reply)
-        self.assertIn("Mi acceso es de solo lectura", reply)
-        self.assertIn("ni administro usuarios", reply)
-
-    def test_demo_reply_is_deterministic(self):
-        prompt = "¿Qué puedes hacer?"
-        self.assertEqual(_demo_reply(prompt), _demo_reply(prompt))
 
 
 if __name__ == "__main__":

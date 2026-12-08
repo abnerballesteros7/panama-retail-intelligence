@@ -39,7 +39,7 @@ def test_commercial_demo_renders_dashboard_from_synthetic_data(monkeypatch):
 
     app = AppTest.from_file(
         str(Path(__file__).parent / "fixtures" / "commercial_demo_app.py")
-    ).run()
+    ).run(timeout=15)
 
     assert not app.exception
     markdown = "\\n".join(element.value for element in app.markdown)

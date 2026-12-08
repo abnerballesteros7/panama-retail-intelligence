@@ -4,7 +4,7 @@ from unittest.mock import Mock
 
 from src.pri_ai_core.security import AuthorizationError
 from src.pri_ai_core.settings import (
-    AVAILABLE_GEMINI_MODELS,
+    AVAILABLE_QWEN_MODELS,
     PriAISettingsError,
     get_global_model_settings,
     set_global_model,
@@ -18,11 +18,11 @@ class PriAISettingsTests(unittest.TestCase):
         self.query = self.table.select.return_value
         self.query.eq.return_value = self.query
         self.query.single.return_value = self.query
-        self.query.execute.return_value.data = {"model": "gemini-3.8-flash"}
+        self.query.execute.return_value.data = {"model": "@cf/qwen/qwen3.8-27b"}
 
     def test_reads_the_single_global_model_setting(self):
         result = get_global_model_settings(self.supabase)
-        self.assertEqual(result, {"model": "gemini-3.8-flash"})
+        self.assertEqual(result, {"model": "@cf/qwen/qwen3.8-27b"})
         self.supabase.table.assert_called_once_with("pri_ai_settings")
         self.table.select.assert_called_once_with("model")
         self.query.eq.assert_called_once_with("id", 1)
@@ -40,7 +40,7 @@ class PriAISettingsTests(unittest.TestCase):
     def test_only_super_admin_can_update_the_global_model(self):
         principal = {"is_super_admin": False, "user_id": "user-1"}
         with self.assertRaises(AuthorizationError):
-            set_global_model(self.supabase, principal, AVAILABLE_GEMINI_MODELS[1])
+            set_global_model(self.supabase, principal, AVAILABLE_QWEN_MODELS[0])
         self.supabase.table.assert_not_called()
 
     def test_super_admin_update_is_scoped_to_the_singleton_row(self):
@@ -48,17 +48,11 @@ class PriAISettingsTests(unittest.TestCase):
         update = self.table.update.return_value
         update.eq.return_value = update
         update.select.return_value = update
-        update.execute.return_value.data = [{"id": 1, "model": "gemini-3.5-flash-lite"}]
-
-        set_global_model(
-            self.supabase,
-            principal,
-            "gemini-3.5-flash-lite",
-        )
-
+        update.execute.return_value.data = [{"id": 1, "model": "@cf/qwen/qwen3.8-27b"}]
+        set_global_model(self.supabase, principal, "@cf/qwen/qwen3.8-27b")
         self.supabase.table.assert_called_once_with("pri_ai_settings")
         self.table.update.assert_called_once_with({
-            "model": "gemini-3.5-flash-lite",
+            "model": "@cf/qwen/qwen3.8-27b",
             "updated_by": "admin-1",
         })
         update.eq.assert_called_once_with("id", 1)
@@ -67,7 +61,7 @@ class PriAISettingsTests(unittest.TestCase):
     def test_super_admin_cannot_select_unregistered_model(self):
         principal = {"is_super_admin": True, "user_id": "admin-1"}
         with self.assertRaises(PriAISettingsError):
-            set_global_model(self.supabase, principal, "openai-gpt")
+            set_global_model(self.supabase, principal, "gemini-3.8-flash")
         self.supabase.table.assert_not_called()
 
 

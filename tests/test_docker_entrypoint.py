@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 import stat
 import tomllib
 from pathlib import Path
@@ -56,9 +57,7 @@ def test_entrypoint_writes_only_allowlisted_secrets_atomically(
 ) -> None:
     _clear_secret_environment(monkeypatch)
     _set_required_secrets(monkeypatch)
-    monkeypatch.setenv("PRI_AI_PROVIDER", "gemini")
-    monkeypatch.setenv("PRI_AI_DATA_PROCESSING_TIER", "unverified")
-    monkeypatch.setenv("GEMINI_API_KEY", 'test-key-with-"quotes"\\nand-newline')
+    monkeypatch.setenv("QWEN_API_KEY", 'test-key-with-"quotes"\\nand-newline')
     monkeypatch.setenv("UNRELATED_SECRET", "must-not-be-written")
 
     secrets_dir = tmp_path / ".streamlit"
@@ -72,14 +71,16 @@ def test_entrypoint_writes_only_allowlisted_secrets_atomically(
     assert parsed["SUPABASE_URL"] == "https://example.supabase.co"
     assert parsed["SUPABASE_KEY"] == "test-anon-key"
     assert parsed["SUPABASE_SERVICE_ROLE_KEY"] == "test-service-role-key"
-    assert parsed["PRI_AI_PROVIDER"] == "gemini"
-    assert parsed["PRI_AI_DATA_PROCESSING_TIER"] == "unverified"
-    assert parsed["GEMINI_API_KEY"] == 'test-key-with-"quotes"\\nand-newline'
+    assert parsed["QWEN_API_KEY"] == 'test-key-with-"quotes"\\nand-newline'
+    assert "PRI_AI_PROVIDER" not in parsed
     assert "UNRELATED_SECRET" not in parsed
     assert not (secrets_dir / ".secrets.toml.tmp").exists()
 
-    assert stat.S_IMODE(secrets_file.stat().st_mode) == 0o600
-    assert stat.S_IMODE(secrets_dir.stat().st_mode) == 0o700
+    # POSIX permission bits are meaningful on Linux/macOS; Windows does not
+    # expose chmod(0o600/0o700) through stat.S_IMODE in the same way.
+    if os.name != "nt":
+        assert stat.S_IMODE(secrets_file.stat().st_mode) == 0o600
+        assert stat.S_IMODE(secrets_dir.stat().st_mode) == 0o700
 
 
 def test_optional_secrets_can_be_omitted(
