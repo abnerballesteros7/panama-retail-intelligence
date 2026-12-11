@@ -57,65 +57,33 @@ def _active_organization_branches(
 
 
 def render_owner_access_requests(supabase, principal: dict[str, Any]) -> None:
-    """Allow an Owner to request a new account scoped to one own branch."""
+    """Allow an active organization Owner to invite non-privileged users directly."""
     organizations = _active_owner_organizations(principal)
     if not organizations:
-        st.info("No tienes permisos para solicitar personal para una organización.")
+        st.info("No tienes permisos para administrar personal de una organización.")
         return
 
-    st.subheader("Solicitar acceso para un colaborador")
-    st.caption(
-        "Envía una solicitud al Super Admin. La cuenta y la invitación por correo "
-        "se crearán únicamente después de su aprobación."
-    )
-
-    organization_labels = {
-        f"{org.get('name') or 'Organización'} · #{org['id']}": org
-        for org in organizations
-    }
-    organization_label = st.selectbox(
-        "Organización",
-        list(organization_labels),
-        key="pri_access_request_org",
-    )
+    st.subheader("Administrar usuarios de tu organización")
+    st.caption("Puedes invitar Managers, Analysts y Employees sin aprobación del Super Admin. No puedes crear Owners ni Super Admins.")
+    organization_labels = {f"{org.get('name') or 'Organización'} · #{org['id']}": org for org in organizations}
+    organization_label = st.selectbox("Organización", list(organization_labels), key="pri_owner_users_org")
     organization = organization_labels[organization_label]
     organization_id = int(organization["id"])
     branches = _active_organization_branches(principal, organization_id)
-    if not branches:
-        st.warning("Esta organización no tiene sucursales activas que puedas administrar.")
-        return
-
-    roles = (
-        supabase.table("roles")
-        .select("id,name,slug")
-        .eq("organization_id", organization_id)
-        .in_("slug", list(ALLOWED_REQUEST_ROLES))
-        .order("id")
-        .execute()
-        .data or []
-    )
+    roles = (supabase.table("roles").select("id,name,slug").eq("organization_id", organization_id).in_("slug", list(ALLOWED_REQUEST_ROLES)).order("id").execute().data or [])
     roles = [role for role in roles if role.get("slug") in ALLOWED_REQUEST_ROLES]
     if not roles:
-        st.error("No hay roles operativos disponibles. Contacta al Super Admin.")
+        st.error("No hay roles operativos disponibles para esta organización.")
         return
 
-    branch_labels = {
-        f"{branch.get('name') or 'Sucursal'} · #{branch['id']}": int(branch["id"])
-        for branch in branches
-    }
-    role_labels = {
-        f"{role.get('name') or role['slug']}": role for role in roles
-    }
-
-    with st.form("pri_owner_access_request_form"):
-        full_name = st.text_input("Nombre completo del colaborador", max_chars=120)
+    role_labels = {f"{role.get('name') or role['slug']}": role for role in roles}
+    branch_labels = {f"{branch.get('name') or 'Sucursal'} · #{branch['id']}": int(branch["id"]) for branch in branches}
+    with st.form("pri_owner_direct_user_invite_form"):
+        full_name = st.text_input("Nombre completo", max_chars=120)
         email = st.text_input("Correo electrónico", max_chars=254)
-        branch_label = st.selectbox("Sucursal donde trabajará", list(branch_labels))
-        role_label = st.selectbox("Rol solicitado", list(role_labels))
-        submitted = st.form_submit_button(
-            "Enviar solicitud al Super Admin",
-            use_container_width=True,
-        )
+        role_label = st.selectbox("Rol", list(role_labels))
+        selected_branches = st.multiselect("Sucursales asignadas (opcional si tu organización no tiene sucursales)", list(branch_labels))
+        submitted = st.form_submit_button("Invitar usuario", type="primary", use_container_width=True)
 
     if submitted:
         clean_name = str(full_name or "").strip()
@@ -125,75 +93,42 @@ def render_owner_access_requests(supabase, principal: dict[str, Any]) -> None:
         elif not valid_email(clean_email):
             st.error("Escribe un correo electrónico válido.")
         else:
-            selected_role = role_labels[role_label]
+            from src.admin_user_invites import invite_organization_user
+            from src.supabase_client import get_supabase_admin_client_for_org_owner
             try:
-                response = (
-                    supabase.table("user_access_requests")
-                    .insert({
-                        "organization_id": organization_id,
-                        "branch_id": branch_labels[branch_label],
-                        "full_name": clean_name,
-                        "email": clean_email,
-                        "requested_role_id": int(selected_role["id"]),
-                    })
-                    .execute()
+                admin = get_supabase_admin_client_for_org_owner(organization_id)
+                auth_users = []  # Auth enforces uniqueness; Owners cannot enumerate platform accounts.
+                user_id = invite_organization_user(
+                    admin=admin, supabase=supabase, organization_id=organization_id,
+                    role_id=int(role_labels[role_label]["id"]),
+                    branch_ids=[branch_labels[label] for label in selected_branches],
+                    full_name=clean_name, email=clean_email,
+                    redirect_url=str(st.secrets.get("APP_URL", "")).strip(),
+                    auth_users=auth_users, owner_organization_id=organization_id,
                 )
-                if not response.data:
-                    st.error("No se pudo confirmar el registro de la solicitud.")
-                else:
-                    st.success(
-                        "Solicitud enviada. El Super Admin revisará los datos "
-                        "antes de crear la cuenta y enviar la invitación."
-                    )
-                    st.rerun()
-            except Exception:
-                st.error(
-                    "No se pudo enviar la solicitud. Puede existir otra solicitud "
-                    "activa para ese correo dentro de la organización."
-                )
+                st.success("Invitación enviada. El usuario quedó vinculado únicamente a tu organización.")
+                st.caption(f"Referencia interna: {user_id}")
+                st.rerun()
+            except Exception as error:
+                st.error(f"No se pudo invitar al usuario: {error}")
 
     st.divider()
-    st.subheader("Solicitudes de tu organización")
+    st.subheader("Usuarios de la organización")
     try:
-        requests = fetch_all_pages(
-            supabase.table("user_access_requests")
-            .select(
-                "id,organization_id,branch_id,full_name,email,"
-                "requested_role_id,status,review_note,created_at"
-            )
-            .eq("organization_id", organization_id)
-            .order("created_at", desc=True),
+        memberships = fetch_all_pages(
+            supabase.table("organization_members").select("user_id,role,role_id,is_active").eq("organization_id", organization_id).order("user_id"),
             page_size=500,
         )
-        role_by_id = {int(role["id"]): role for role in roles}
-        branch_by_id = {int(branch["id"]): branch for branch in branches}
-        if not requests:
-            st.info("Todavía no has enviado solicitudes para esta organización.")
-            return
         rows = []
-        status_labels = {
-            "pending": "Pendiente de revisión",
-            "processing": "En proceso · requiere verificación si queda bloqueada",
-            "approved": "Aprobada · invitación enviada",
-            "rejected": "Rechazada",
-        }
-        for request in requests:
-            role = role_by_id.get(int(request["requested_role_id"]), {})
-            branch = branch_by_id.get(int(request["branch_id"]), {})
-            rows.append({
-                "Fecha": str(request.get("created_at") or "")[:16].replace("T", " "),
-                "Colaborador": request.get("full_name") or "",
-                "Correo": request.get("email") or "",
-                "Sucursal": branch.get("name") or f"#{request['branch_id']}",
-                "Rol": role.get("name") or "—",
-                "Estado": status_labels.get(
-                    request.get("status"), request.get("status", "—")
-                ),
-                "Nota del Super Admin": request.get("review_note") or "—",
-            })
-        st.dataframe(rows, use_container_width=True, hide_index=True)
+        for membership in memberships:
+            profile = (supabase.table("profiles").select("full_name,is_active").eq("id", membership["user_id"]).limit(1).execute().data or [{}])[0]
+            rows.append({"Usuario": profile.get("full_name") or "Sin nombre", "Rol": membership.get("role") or "—", "Estado": "Activo" if membership.get("is_active") and profile.get("is_active") else "Inactivo"})
+        if rows:
+            st.dataframe(rows, use_container_width=True, hide_index=True)
+        else:
+            st.info("Todavía no hay usuarios adicionales en esta organización.")
     except Exception:
-        st.error("No se pudo consultar el historial de solicitudes.")
+        st.error("No se pudo consultar el personal de esta organización.")
 
 
 def _auth_user_id(invitation: Any) -> str:
