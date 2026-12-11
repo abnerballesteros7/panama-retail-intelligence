@@ -182,6 +182,80 @@ def _record_provider_usage(response: Any, usage_tracker: dict[str, Any] | None) 
         usage_tracker["unknown_responses"] = usage_tracker.get("unknown_responses", 0) + 1
 
 
+def _prepare_foodtrace_direct_call(supabase, request: dict) -> dict | None:
+    """Route lot/expiry questions to FoodTrace without relying on model tool choice."""
+    message = str(request.get("message") or "").casefold()
+    foodtrace_intent = any(
+        term in message
+        for term in ("foodtrace", "lote", "lotes", "trazabilidad", "caduc", "vencim")
+    )
+    if not foodtrace_intent:
+        return None
+
+    context = request.get("context") or {}
+    permissions = (context.get("permissions") or {}).get("by_branch") or {}
+    branches = context.get("branches") or []
+    authorized_branches = [
+        branch for branch in branches
+        if isinstance(branch, dict)
+        and branch.get("id") is not None
+        and "inventory.read" in permissions.get(str(branch.get("id")), [])
+    ]
+
+    if not authorized_branches:
+        return {
+            "kind": "reply",
+            "text": (
+                "La sesión no tiene una sucursal visible con el permiso "
+                "inventory.read. No consulté ni inventé registros de FoodTrace."
+            ),
+        }
+    if len(authorized_branches) > 1:
+        names = ", ".join(
+            str(branch.get("name") or f"Sucursal {branch.get('id')}")
+            for branch in authorized_branches
+        )
+        return {
+            "kind": "reply",
+            "text": (
+                "Tengo acceso a varias sucursales con inventario. Indícame "
+                f"cuál debo consultar: {names}."
+            ),
+        }
+
+    branch = authorized_branches[0]
+    branch_id = branch["id"]
+    expiry_intent = any(
+        term in message
+        for term in ("caduc", "vencim", "por vencer", "próximos a vencer", "proximos a vencer")
+    )
+    tool_name = (
+        "get_foodtrace_expiring_lots"
+        if expiry_intent else "get_foodtrace_lot_inventory"
+    )
+    arguments = (
+        {"branch_id": branch_id, "days_ahead": 30}
+        if expiry_intent else {"branch_id": branch_id}
+    )
+    try:
+        result = execute_tool(supabase, tool_name, arguments)
+    except (AuthorizationError, PermissionError) as exc:
+        result = {"error": str(exc)}
+    except Exception:
+        result = {
+            "error": (
+                "La consulta directa de FoodTrace falló. No se ejecutó "
+                "ninguna operación de escritura."
+            )
+        }
+    return {
+        "kind": "tool",
+        "name": tool_name,
+        "arguments": arguments,
+        "result": result,
+    }
+
+
 def _run_qwen(
     supabase,
     request: dict,
@@ -207,6 +281,31 @@ def _run_qwen(
         messages = [dict(message) for message in request["messages"][1:]]
         provider_state = None
         executed_calls = 0
+
+        # FoodTrace lot/expiry requests are routed deterministically in the
+        # authenticated backend. Qwen must synthesize verified results, not
+        # decide whether the core inventory capability exists.
+        direct_foodtrace = _prepare_foodtrace_direct_call(supabase, request)
+        if direct_foodtrace and direct_foodtrace.get("kind") == "reply":
+            return direct_foodtrace["text"]
+        if direct_foodtrace and direct_foodtrace.get("kind") == "tool":
+            call_id = "pri_foodtrace_direct_1"
+            messages.append({
+                "role": "assistant",
+                "content": "",
+                "tool_calls": [{
+                    "id": call_id,
+                    "name": direct_foodtrace["name"],
+                    "arguments": direct_foodtrace["arguments"],
+                }],
+            })
+            messages.append({
+                "role": "tool",
+                "name": direct_foodtrace["name"],
+                "call_id": call_id,
+                "content": direct_foodtrace["result"],
+            })
+            executed_calls = 1
 
         for _ in range(MAX_MODEL_ROUNDS):
             provider_request = ProviderRequest(
