@@ -308,11 +308,14 @@ def _prepare_foodtrace_direct_call(supabase, request: dict) -> dict | None:
 
     # Explanatory FoodTrace questions must not be converted into inventory tables.
     normalized = " ".join(message.split())
-    quality_explanation = any(term in normalized for term in (
+    comparison_language = any(term in normalized for term in (
+        "compara", "comparar", "comparación", "comparacion", "diferencia", "diferencias",
+    ))
+    quality_explanation = not comparison_language and any(term in normalized for term in (
         "que significa", "qué significa", "significa", "estado de calidad",
         "released", "calidad released", "que quiere decir", "qué quiere decir",
     ))
-    balance_explanation = any(term in normalized for term in (
+    balance_explanation = not comparison_language and any(term in normalized for term in (
         "como se calcula", "cómo se calcula", "calcular el saldo",
         "saldo de un lote", "saldo calculado", "sumando los movimientos",
         "movimientos registrados",
