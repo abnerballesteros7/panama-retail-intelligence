@@ -1,7 +1,8 @@
 """Organization and branch settings for authorized PRI Owners.
 
-Only organization metadata and branch records are managed here. User accounts,
-invitations, memberships and role assignments remain Super Admin responsibilities.
+Owners manage organization metadata and branches here. They invite Managers,
+Analysts and Employees from the Personal section; platform privileges remain
+reserved for the Super Admin.
 All reads and writes use the authenticated Supabase client and database RLS.
 """
 from __future__ import annotations
@@ -67,8 +68,8 @@ def render_organization_page(supabase, principal: dict[str, Any]) -> None:
 
     st.subheader("Configuración de la organización")
     st.caption(
-        "Administra los datos generales y las sucursales. "
-        "La administración de cuentas de usuario está reservada al Super Admin."
+        "Administra los datos generales y, si tu operación lo requiere, las sucursales. "
+        "Las invitaciones de Managers, Analysts y Employees se gestionan desde Personal."
     )
 
     if len(organizations) > 1:
@@ -284,6 +285,7 @@ def render_organization_page(supabase, principal: dict[str, Any]) -> None:
 
     st.divider()
     st.info(
-        "Usuarios, invitaciones, asignaciones de acceso y roles de plataforma "
-        "continúan bajo control exclusivo del Super Admin."
+        "Puedes invitar Managers, Analysts y Employees desde Personal sin aprobación "
+        "del Super Admin. La creación de otros Owners y los roles de plataforma "
+        "siguen reservados al Super Admin."
     )
