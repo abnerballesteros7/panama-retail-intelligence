@@ -703,29 +703,30 @@ def render_foodtrace_page(supabase, principal: dict, selected_branches: list[dic
                 if selected_expiry else "No registrada"
             )
 
-            st.markdown("##### Ficha del lote")
-            st.caption(f"Lote interno #{lot_id} · {selected_lot['lot_code']}")
             with st.container(border=True):
-                st.markdown(f"### {selected_item.get('name', 'Producto sin nombre')}")
-                st.caption(
-                    f"Código de artículo: {selected_item.get('item_code', '—')} · "
-                    f"Origen: {selected_origin}"
-                )
-                status_columns = st.columns([1, 2])
-                with status_columns[0]:
+                card_columns = st.columns([2.2, 1, 1.2])
+                with card_columns[0]:
+                    st.markdown(f"**{selected_item.get('name', 'Producto sin nombre')}**")
+                    st.caption(
+                        f"{selected_item.get('item_code', '—')} · "
+                        f"Lote {selected_lot['lot_code']}"
+                    )
+                with card_columns[1]:
+                    st.caption("Saldo disponible")
+                    st.markdown(f"**{balance_text}**")
+                with card_columns[2]:
+                    st.caption("Calidad")
                     if selected_lot.get("quality_status") == "released":
-                        st.success(f"Calidad: {selected_quality}")
+                        st.success(selected_quality)
                     elif selected_lot.get("quality_status") == "rejected":
-                        st.error(f"Calidad: {selected_quality}")
+                        st.error(selected_quality)
                     else:
-                        st.warning(f"Calidad: {selected_quality}")
-                with status_columns[1]:
-                    st.metric("Saldo disponible", balance_text)
-                detail_columns = st.columns(2)
-                detail_columns[0].markdown("**Vencimiento**")
-                detail_columns[0].write(expiry_text)
-                detail_columns[1].markdown("**Identificador de lote**")
-                detail_columns[1].write(f"#{lot_id}")
+                        st.warning(selected_quality)
+                st.caption(
+                    f"Origen: {selected_origin}  ·  "
+                    f"Vencimiento: {expiry_text}  ·  "
+                    f"ID: #{lot_id}"
+                )
             if not selected_expiry:
                 st.info(
                     "Este lote no tiene una fecha de vencimiento registrada. "
