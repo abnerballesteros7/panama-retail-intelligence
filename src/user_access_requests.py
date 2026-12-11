@@ -1,8 +1,8 @@
 """Owner-submitted access requests and Super Admin approval workflow.
 
-Owners can request a non-privileged user for a branch in their own
-organization. Only the Super Admin service-role workflow creates Auth users,
-profiles, memberships, and branch access.
+Owners can invite Managers, Analysts and Employees directly into their own
+organization, with optional branch assignment. Creating Owners and platform
+administrators remains reserved for the Super Admin.
 """
 from __future__ import annotations
 
