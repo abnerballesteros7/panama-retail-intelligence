@@ -514,15 +514,6 @@ def run_cognitive_turn(
 ) -> dict:
     """Prepare a secure turn and run it through the configured provider."""
     user_message = _clean_text(user_message, max_length=MAX_USER_MESSAGE_LENGTH)
-    if external_data_processing_approved is not True:
-        return {
-            "status": "external_processing_not_approved",
-            "reply": (
-                "PRI Intelligence está pausado para proteger los datos comerciales. "
-                "El administrador debe autorizar explícitamente el procesamiento "
-                "externo antes de enviar información a Qwen mediante Cloudflare."
-            ),
-        }
     turn_started = time.perf_counter()
     preparation_started = time.perf_counter()
     request = prepare_assistant_request(
@@ -532,6 +523,48 @@ def run_cognitive_turn(
         module_context=module_context,
     )
     preparation_ms = round((time.perf_counter() - preparation_started) * 1000)
+
+    # FoodTrace inventory is an internal, read-only PRI capability. Route it
+    # before any external-provider approval, credentials, quota, or model
+    # initialization: no FoodTrace rows are sent to Cloudflare/Qwen.
+    direct_foodtrace = _prepare_foodtrace_direct_call(supabase, request)
+    if direct_foodtrace:
+        reply = (
+            direct_foodtrace["text"]
+            if direct_foodtrace.get("kind") == "reply"
+            else _format_foodtrace_direct_result(direct_foodtrace)
+        )
+        total_ms = round((time.perf_counter() - turn_started) * 1000)
+        logging.getLogger(__name__).info(
+            "PRI AI direct FoodTrace | preparation_ms=%s | total_ms=%s",
+            preparation_ms, total_ms,
+        )
+        return {
+            "status": "completed",
+            "reply": reply,
+            "execution_engine": "pri_core_foodtrace",
+            "timings_ms": {
+                "preparation": preparation_ms,
+                "model": 0,
+                "total": total_ms,
+            },
+            "request": {
+                "identity": request["identity"],
+                "context": request["context"],
+                "tools_enabled": request["tools_enabled"],
+            },
+        }
+
+    if external_data_processing_approved is not True:
+        return {
+            "status": "external_processing_not_approved",
+            "reply": (
+                "PRI Intelligence está pausado para proteger los datos comerciales. "
+                "El administrador debe autorizar explícitamente el procesamiento "
+                "externo antes de enviar información a Qwen mediante Cloudflare."
+            ),
+            "request": request,
+        }
 
     try:
         selected_provider = resolve_provider_settings(
