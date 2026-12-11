@@ -156,29 +156,28 @@ def _load_authorized_profile(supabase, user_id):
                 for row in access_rows
                 if row.get("supermarket_id") is not None
             })
-            if not supermarket_ids:
-                raise PermissionError(
-                    "La cuenta no tiene una sucursal activa asignada en PRI."
+            # Los usuarios de organizaciones sin sucursales (por ejemplo,
+            # distribuidores que operan con puntos de venta externos) pueden
+            # iniciar sesión con alcance organizacional, sin acceso a datos
+            # operativos de sucursal hasta que se les asigne una.
+            if supermarket_ids:
+                branches = fetch_all_pages(
+                    supabase.table("Supermarkets")
+                    .select("id, organization_id, is_active")
+                    .in_("id", supermarket_ids)
+                    .order("id"),
+                    page_size=1000,
                 )
-
-            branches = fetch_all_pages(
-                supabase.table("Supermarkets")
-                .select("id, organization_id, is_active")
-                .in_("id", supermarket_ids)
-                .order("id"),
-                page_size=1000,
-            )
-            valid_branch_ids = {
-                row.get("id")
-                for row in branches
-                if row.get("is_active") is True
-                and row.get("organization_id") in active_organization_ids
-            }
-            if not valid_branch_ids:
-                raise PermissionError(
-                    "La cuenta no tiene acceso a una sucursal activa "
-                    "de su organización."
-                )
+                valid_branch_ids = {
+                    row.get("id")
+                    for row in branches
+                    if row.get("is_active") is True
+                    and row.get("organization_id") in active_organization_ids
+                }
+                if not valid_branch_ids:
+                    raise PermissionError(
+                        "La cuenta no tiene acceso a una sucursal activa de su organización."
+                    )
 
     return profile
 
