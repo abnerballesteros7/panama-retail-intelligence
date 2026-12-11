@@ -46,3 +46,28 @@ def get_supabase_admin_client():
         )
 
     return st.session_state["supabase_admin_client"]
+
+
+def get_supabase_admin_client_for_org_owner(organization_id: int):
+    """Return the server-side provisioning client only to an active Owner of this organization."""
+    from src.auth import validate_session
+    from src.pri_ai_core.security import get_current_principal, has_permission
+
+    supabase = get_supabase_client()
+    if not validate_session(supabase):
+        st.session_state.pop("supabase_admin_client", None)
+        raise PermissionError("La sesión no está activa o verificada.")
+    principal = get_current_principal(supabase)
+    owner_membership = any(
+        item.get("organization_id") == organization_id and item.get("role_slug") == "owner"
+        for item in principal.get("organization_roles", [])
+        if isinstance(item, dict)
+    )
+    if not owner_membership or not has_permission(principal, "organization.manage", organization_id=organization_id):
+        st.session_state.pop("supabase_admin_client", None)
+        raise PermissionError("Solo el Owner activo puede administrar usuarios de su organización.")
+    if "supabase_admin_client" not in st.session_state:
+        st.session_state["supabase_admin_client"] = create_client(
+            st.secrets["SUPABASE_URL"], st.secrets["SUPABASE_SERVICE_ROLE_KEY"]
+        )
+    return st.session_state["supabase_admin_client"]
