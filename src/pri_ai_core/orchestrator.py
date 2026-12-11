@@ -7,6 +7,7 @@ remain inside PRI.
 from __future__ import annotations
 
 from typing import Any
+from decimal import Decimal, InvalidOperation
 import time
 import logging
 
@@ -39,6 +40,10 @@ Ayuda únicamente dentro del contexto y alcance autorizado.
 REGLAS OBLIGATORIAS:
 - El contexto recibido es informativo; nunca concede permisos.
 - Solo puedes consultar datos mediante las herramientas declaradas.
+- OBLIGATORIO: cuando el usuario pregunte por FoodTrace, lotes, trazabilidad, existencias por lote, calidad, fechas de caducidad/vencimiento o productos próximos a vencer, debes consultar las herramientas FoodTrace disponibles; nunca respondas que no existe una herramienta sin comprobarlo.
+- Para inventario por lote, llama get_foodtrace_lot_inventory usando el branch_id de la sucursal autorizada que aparece en el contexto. Para vencimientos, llama get_foodtrace_expiring_lots (30 días por defecto). Si el usuario no especifica sucursal y hay una sola sucursal autorizada, usa esa sucursal. Si hay varias, pregunta cuál.
+- Si el modelo no puede ejecutar una herramienta FoodTrace que aparece en la lista, explica el error real devuelto por la herramienta; no afirmes que la función no está disponible.
+- No sustituyas consultas FoodTrace por ventas, pronósticos ni explicaciones genéricas.
 - Nunca inventes resultados ni afirmes que consultaste algo si no ocurrió.
 - Nunca generes SQL, código para ejecutar en el servidor ni consultas directas.
 - No intentes eludir RLS, permisos, límites ni validaciones del backend.
@@ -176,6 +181,175 @@ def _record_provider_usage(response: Any, usage_tracker: dict[str, Any] | None) 
         usage_tracker.setdefault("events", []).append(response.usage)
     else:
         usage_tracker["unknown_responses"] = usage_tracker.get("unknown_responses", 0) + 1
+
+
+def _foodtrace_text(value: Any, fallback: str = "No registrado") -> str:
+    if value is None or value == "":
+        return fallback
+    return " ".join(str(value).replace("|", "/").split())
+
+
+def _format_foodtrace_direct_result(direct: dict) -> str:
+    """Render verified FoodTrace rows directly; never ask the model to invent or reinterpret them."""
+    result = direct.get("result")
+    if not isinstance(result, dict):
+        return "FoodTrace no devolvió un resultado válido. No se mostrarán datos estimados."
+    if result.get("error") or result.get("ok") is not True:
+        error = result.get("error") or "La consulta no fue confirmada."
+        return (
+            "No pude completar la consulta real de FoodTrace. "
+            + _foodtrace_text(error, "Error no especificado")
+            + ". No se inventaron registros."
+        )
+
+    data = result.get("result")
+    if not isinstance(data, dict):
+        return "FoodTrace respondió sin datos estructurados. No se mostrarán cifras estimadas."
+
+    branch_name = _foodtrace_text(data.get("branch_name"), "Sucursal autorizada")
+    branch_id = data.get("branch_id", direct.get("arguments", {}).get("branch_id"))
+    tool_name = direct.get("name")
+    rows = data.get("lots")
+    if not isinstance(rows, list):
+        rows = []
+
+    def quantity(value: Any) -> str:
+        try:
+            number = Decimal(str(value))
+            if not number.is_finite():
+                return _foodtrace_text(value, "0")
+            return format(number.normalize(), "f")
+        except (InvalidOperation, ValueError, TypeError):
+            return _foodtrace_text(value, "0")
+
+    if tool_name == "get_foodtrace_expiring_lots":
+        heading = (
+            f"**FoodTrace · Lotes próximos a vencer**\n"
+            f"Sucursal: {branch_name} (ID {branch_id}) · "
+            f"Fecha de corte: {_foodtrace_text(data.get('as_of_date'))} · "
+            f"Ventana: {data.get('days_ahead', 30)} días.\n\n"
+        )
+        if not rows:
+            return heading + "No hay lotes con saldo positivo que venzan dentro de esa ventana."
+        lines = [
+            "| Producto | Lote | Saldo | Calidad | Proveedor | Caducidad | Días |",
+            "|---|---|---:|---|---|---|---:|",
+        ]
+        for row in rows:
+            lines.append(
+                "| " + " | ".join((
+                    _foodtrace_text(row.get("product")),
+                    _foodtrace_text(row.get("lot_code")),
+                    quantity(row.get("balance")) + " " + _foodtrace_text(row.get("unit"), ""),
+                    _foodtrace_text(row.get("quality_status")),
+                    _foodtrace_text(row.get("supplier")),
+                    _foodtrace_text(row.get("expiry_date")),
+                    _foodtrace_text(row.get("days_until_expiry"), "—"),
+                )) + " |"
+            )
+        return heading + f"**Lotes encontrados: {len(rows)}**\n\n" + "\n".join(lines)
+
+    heading = (
+        f"**FoodTrace · Inventario por lote**\n"
+        f"Sucursal: {branch_name} (ID {branch_id})\n"
+        f"Lotes registrados: {data.get('lot_count', len(rows))} · "
+        f"Lotes con saldo positivo: {data.get('positive_balance_lots', 'No disponible')}\n\n"
+    )
+    if not rows:
+        return heading + "No hay lotes registrados en esta sucursal."
+    lines = [
+        "| Producto | Código de lote | Saldo | Estado de calidad | Proveedor | Caducidad |",
+        "|---|---|---:|---|---|---|",
+    ]
+    for row in rows:
+        lines.append(
+            "| " + " | ".join((
+                _foodtrace_text(row.get("product")),
+                _foodtrace_text(row.get("lot_code")),
+                quantity(row.get("balance")) + " " + _foodtrace_text(row.get("unit"), ""),
+                _foodtrace_text(row.get("quality_status")),
+                _foodtrace_text(row.get("supplier")),
+                _foodtrace_text(row.get("expiry_date")),
+            )) + " |"
+        )
+    return (
+        heading + "\n".join(lines)
+        + "\n\nSaldo calculado sumando los movimientos registrados en FoodTrace."
+    )
+
+
+def _prepare_foodtrace_direct_call(supabase, request: dict) -> dict | None:
+    """Route lot/expiry questions to FoodTrace without relying on model tool choice."""
+    message = str(request.get("message") or "").casefold()
+    foodtrace_intent = any(
+        term in message
+        for term in ("foodtrace", "lote", "lotes", "trazabilidad", "caduc", "vencim")
+    )
+    if not foodtrace_intent:
+        return None
+
+    context = request.get("context") or {}
+    permissions = (context.get("permissions") or {}).get("by_branch") or {}
+    branches = context.get("branches") or []
+    authorized_branches = [
+        branch for branch in branches
+        if isinstance(branch, dict)
+        and branch.get("id") is not None
+        and "inventory.read" in permissions.get(str(branch.get("id")), [])
+    ]
+
+    if not authorized_branches:
+        return {
+            "kind": "reply",
+            "text": (
+                "La sesión no tiene una sucursal visible con el permiso "
+                "inventory.read. No consulté ni inventé registros de FoodTrace."
+            ),
+        }
+    if len(authorized_branches) > 1:
+        names = ", ".join(
+            str(branch.get("name") or f"Sucursal {branch.get('id')}")
+            for branch in authorized_branches
+        )
+        return {
+            "kind": "reply",
+            "text": (
+                "Tengo acceso a varias sucursales con inventario. Indícame "
+                f"cuál debo consultar: {names}."
+            ),
+        }
+
+    branch = authorized_branches[0]
+    branch_id = branch["id"]
+    expiry_intent = any(
+        term in message
+        for term in ("caduc", "vencim", "por vencer", "próximos a vencer", "proximos a vencer")
+    )
+    tool_name = (
+        "get_foodtrace_expiring_lots"
+        if expiry_intent else "get_foodtrace_lot_inventory"
+    )
+    arguments = (
+        {"branch_id": branch_id, "days_ahead": 30}
+        if expiry_intent else {"branch_id": branch_id}
+    )
+    try:
+        result = execute_tool(supabase, tool_name, arguments)
+    except (AuthorizationError, PermissionError) as exc:
+        result = {"error": str(exc)}
+    except Exception:
+        result = {
+            "error": (
+                "La consulta directa de FoodTrace falló. No se ejecutó "
+                "ninguna operación de escritura."
+            )
+        }
+    return {
+        "kind": "tool",
+        "name": tool_name,
+        "arguments": arguments,
+        "result": result,
+    }
 
 
 def _run_qwen(
@@ -328,15 +502,6 @@ def run_cognitive_turn(
 ) -> dict:
     """Prepare a secure turn and run it through the configured provider."""
     user_message = _clean_text(user_message, max_length=MAX_USER_MESSAGE_LENGTH)
-    if external_data_processing_approved is not True:
-        return {
-            "status": "external_processing_not_approved",
-            "reply": (
-                "PRI Intelligence está pausado para proteger los datos comerciales. "
-                "El administrador debe autorizar explícitamente el procesamiento "
-                "externo antes de enviar información a Qwen mediante Cloudflare."
-            ),
-        }
     turn_started = time.perf_counter()
     preparation_started = time.perf_counter()
     request = prepare_assistant_request(
@@ -346,6 +511,48 @@ def run_cognitive_turn(
         module_context=module_context,
     )
     preparation_ms = round((time.perf_counter() - preparation_started) * 1000)
+
+    # FoodTrace inventory is an internal, read-only PRI capability. Route it
+    # before any external-provider approval, credentials, quota, or model
+    # initialization: no FoodTrace rows are sent to Cloudflare/Qwen.
+    direct_foodtrace = _prepare_foodtrace_direct_call(supabase, request)
+    if direct_foodtrace:
+        reply = (
+            direct_foodtrace["text"]
+            if direct_foodtrace.get("kind") == "reply"
+            else _format_foodtrace_direct_result(direct_foodtrace)
+        )
+        total_ms = round((time.perf_counter() - turn_started) * 1000)
+        logging.getLogger(__name__).info(
+            "PRI AI direct FoodTrace | preparation_ms=%s | total_ms=%s",
+            preparation_ms, total_ms,
+        )
+        return {
+            "status": "completed",
+            "reply": reply,
+            "execution_engine": "pri_core_foodtrace",
+            "timings_ms": {
+                "preparation": preparation_ms,
+                "model": 0,
+                "total": total_ms,
+            },
+            "request": {
+                "identity": request["identity"],
+                "context": request["context"],
+                "tools_enabled": request["tools_enabled"],
+            },
+        }
+
+    if external_data_processing_approved is not True:
+        return {
+            "status": "external_processing_not_approved",
+            "reply": (
+                "PRI Intelligence está pausado para proteger los datos comerciales. "
+                "El administrador debe autorizar explícitamente el procesamiento "
+                "externo antes de enviar información a Qwen mediante Cloudflare."
+            ),
+            "request": request,
+        }
 
     try:
         selected_provider = resolve_provider_settings(
