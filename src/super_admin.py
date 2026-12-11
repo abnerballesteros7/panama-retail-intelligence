@@ -1064,7 +1064,8 @@ def mostrar_organizaciones(supabase):
         with st.form("form_crear_organizacion"):
 
             nombre = st.text_input("Nombre de la organización")
-            correo = st.text_input("Correo de contacto")
+            correo = st.text_input("Correo de contacto (opcional)")
+            st.caption("Puedes registrar la organización sin correo de contacto y añadirlo más adelante.")
             plan = st.selectbox(
                 "Plan de suscripción",
                 ["free", "basic", "pro", "enterprise"]
@@ -1084,8 +1085,8 @@ def mostrar_organizaciones(supabase):
                 if not nombre:
                     st.error("El nombre es obligatorio.")
 
-                elif not correo_valido(correo):
-                    st.error("Introduce un correo válido.")
+                elif correo and not correo_valido(correo):
+                    st.error("Introduce un correo válido o deja el campo vacío.")
 
                 elif not slug:
                     st.error("No se pudo generar el identificador.")
@@ -1104,7 +1105,7 @@ def mostrar_organizaciones(supabase):
                             supabase.table("organizations").insert({
                                 "name": nombre,
                                 "slug": slug,
-                                "contact_email": correo,
+                                "contact_email": correo or None,
                                 "subscription_plan": plan,
                                 "is_active": True
                             }).execute()
