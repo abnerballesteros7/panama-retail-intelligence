@@ -33,7 +33,7 @@ class WorkspaceModuleNavigationTests(unittest.TestCase):
             {"6": ["organization.manage"]},
             enabled_modules={"pri_intelligence"},
         )
-        self.assertEqual(pages, ["Inicio", "PRI AI"])
+        self.assertEqual(pages, ["Inicio", "Organización", "Personal", "PRI AI"])
 
     def test_foodtrace_navigation_requires_entitlement_and_inventory_scope(self):
         pages = build_workspace_navigation(
@@ -51,6 +51,17 @@ class WorkspaceModuleNavigationTests(unittest.TestCase):
             {"6": ["organization.manage"]},
             enabled_modules={"retail_core"},
         )
+        self.assertNotIn("FoodTrace", pages)
+
+    def test_foodtrace_is_hidden_without_branch_inventory_scope(self):
+        pages = build_workspace_navigation(
+            "owner",
+            {},
+            {"6": ["organization.manage"]},
+            enabled_modules={"retail_core", "foodtrace", "pri_intelligence"},
+        )
+        self.assertIn("Organización", pages)
+        self.assertIn("Personal", pages)
         self.assertNotIn("FoodTrace", pages)
 
     def test_existing_callers_keep_legacy_navigation_until_entitlements_are_loaded(self):
