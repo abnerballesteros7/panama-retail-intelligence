@@ -91,6 +91,7 @@ def build_pri_ai_context(principal: dict) -> dict:
             continue
         branches.append({
             "id": branch_id,
+            "id": branch_id,
             "name": str(item.get("name") or f"Sucursal {branch_id}"),
             "organization_id": organization_id,
             "organization_name": next(
@@ -202,9 +203,9 @@ def get_context_summary(context: dict) -> str:
         if isinstance(item, dict) and item.get("name")
     ]
     branch_names = [
-        str(item.get("name"))
+        f"{item.get('name')} (branch_id={item.get('id')}, organization_id={item.get('organization_id')})"
         for item in _as_list(context.get("branches"))
-        if isinstance(item, dict) and item.get("name")
+        if isinstance(item, dict) and item.get("name") and item.get("id") is not None
     ]
 
     organizations_text = ", ".join(organization_names) or "ninguna visible"
