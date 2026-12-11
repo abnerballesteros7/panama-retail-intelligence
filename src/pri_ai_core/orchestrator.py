@@ -378,18 +378,6 @@ def _run_qwen(
         provider_state = None
         executed_calls = 0
 
-        # FoodTrace lot/expiry requests are routed deterministically in the
-        # authenticated backend. Qwen must synthesize verified results, not
-        # decide whether the core inventory capability exists.
-        direct_foodtrace = _prepare_foodtrace_direct_call(supabase, request)
-        if direct_foodtrace and direct_foodtrace.get("kind") == "reply":
-            return direct_foodtrace["text"]
-        if direct_foodtrace and direct_foodtrace.get("kind") == "tool":
-            # FoodTrace is a primary operational capability. Render the
-            # authenticated database result directly so a language model
-            # cannot suppress, fabricate, or contradict the retrieved rows.
-            return _format_foodtrace_direct_result(direct_foodtrace)
-
         for _ in range(MAX_MODEL_ROUNDS):
             provider_request = ProviderRequest(
                 system_instruction=request["messages"][0]["content"],
