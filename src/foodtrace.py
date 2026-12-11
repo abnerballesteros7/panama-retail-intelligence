@@ -474,7 +474,9 @@ def render_foodtrace_page(supabase, principal: dict, selected_branches: list[dic
                     dispatch_code = st.text_input("Número de despacho")
                     lot_label = st.selectbox("Lote a despachar", list(lot_opts))
                     customer_label = st.selectbox("Cliente / destino", list(customer_opts))
-                    st.caption("Saldo disponible: " + str(balance_by_lot[int(lot_opts[lot_label]["id"])]))
+                    dispatch_balance = balance_by_lot[int(lot_opts[lot_label]["id"])]
+                    dispatch_balance_text = f"{dispatch_balance:,.6f}".rstrip("0").rstrip(".")
+                    st.caption("Saldo disponible: " + dispatch_balance_text)
                     quantity = st.number_input("Cantidad", min_value=0.000001, value=1.0, format="%.6f")
                     document = st.text_input("Documento de despacho (opcional)")
                     submit = st.form_submit_button("Registrar despacho")
