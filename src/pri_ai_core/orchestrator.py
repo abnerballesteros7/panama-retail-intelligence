@@ -306,6 +306,39 @@ def _prepare_foodtrace_direct_call(supabase, request: dict) -> dict | None:
     if not foodtrace_intent:
         return None
 
+    # Explanatory FoodTrace questions must not be converted into inventory tables.
+    normalized = " ".join(message.split())
+    quality_explanation = any(term in normalized for term in (
+        "que significa", "qué significa", "significa", "estado de calidad",
+        "released", "calidad released", "que quiere decir", "qué quiere decir",
+    ))
+    balance_explanation = any(term in normalized for term in (
+        "como se calcula", "cómo se calcula", "calcular el saldo",
+        "saldo de un lote", "saldo calculado", "sumando los movimientos",
+        "movimientos registrados",
+    ))
+    if quality_explanation:
+        return {
+            "kind": "reply",
+            "text": (
+                "En FoodTrace, **released** significa que el lote está marcado "
+                "como liberado para su uso o distribución. Es un estado registrado "
+                "en el sistema; por sí solo no demuestra qué pruebas se realizaron "
+                "ni sustituye los registros de inspección o control de calidad."
+            ),
+        }
+    if balance_explanation:
+        return {
+            "kind": "reply",
+            "text": (
+                "FoodTrace calcula el saldo de cada lote sumando los movimientos "
+                "de cantidad registrados para ese lote (**saldo = suma de quantity_delta**). "
+                "Las entradas aumentan el saldo y las salidas o ajustes negativos lo "
+                "reducen. El resultado es la existencia calculada a partir del "
+                "historial de movimientos, no una cifra escrita manualmente."
+            ),
+        }
+
     context = request.get("context") or {}
     permissions = (context.get("permissions") or {}).get("by_branch") or {}
     branches = context.get("branches") or []
