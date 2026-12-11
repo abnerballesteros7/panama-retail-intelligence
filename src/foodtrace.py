@@ -544,11 +544,22 @@ def render_foodtrace_page(supabase, principal: dict, selected_branches: list[dic
                     item_rule_options = _options(eligible_items, "name", "item_code")
                     with st.form("pri_foodtrace_shelf_life_rule_form"):
                         rule_item_label = st.selectbox("Artículo", list(item_rule_options))
+                        selected_rule_item = item_rule_options[rule_item_label]
                         shelf_life_days = st.number_input("Vida útil aprobada (días)", min_value=1, max_value=3650, value=1, step=1)
+                        expected_basis = (
+                            "production_date"
+                            if selected_rule_item.get("item_type") in {"work_in_process", "finished_good"}
+                            else "receipt_date"
+                        )
                         calculation_basis = st.selectbox(
                             "Base de cálculo",
-                            ["production_date", "receipt_date"],
+                            [expected_basis],
                             format_func=lambda value: "Desde producción" if value == "production_date" else "Desde recepción",
+                            disabled=True,
+                        )
+                        st.caption(
+                            "La base se determina según la clasificación del artículo: "
+                            "los insumos recibidos se calculan desde recepción y los productos fabricados desde producción."
                         )
                         effective_from = st.date_input("Vigente desde", value=date.today())
                         effective_to = st.date_input("Vigente hasta (opcional)", value=None)
@@ -674,14 +685,52 @@ def render_foodtrace_page(supabase, principal: dict, selected_branches: list[dic
             selected_lot_label = st.selectbox("Selecciona un lote", list(lot_opts), key="pri_foodtrace_trace_lot")
             selected_lot = lot_opts[selected_lot_label]
             lot_id = int(selected_lot["id"])
-            st.write({
-                "Lote": selected_lot["lot_code"],
-                "Producto": item_by_id.get(int(selected_lot["item_id"]), {}).get("name", "—"),
-                "Origen": selected_lot["lot_origin"],
-                "Calidad": QUALITY_LABELS.get(selected_lot["quality_status"], selected_lot["quality_status"]),
-                "Vencimiento": selected_lot.get("expiry_date") or "No configurado",
-                "Saldo": str(balance_by_lot[lot_id]),
-            })
+            selected_item = item_by_id.get(int(selected_lot["item_id"]), {})
+            selected_quality = QUALITY_LABELS.get(
+                selected_lot["quality_status"], selected_lot["quality_status"]
+            )
+            selected_expiry = selected_lot.get("expiry_date")
+            selected_origin = (
+                "Producción" if selected_lot.get("lot_origin") == "production" else "Recepción"
+            )
+            selected_balance = balance_by_lot[lot_id]
+            selected_unit = str(selected_item.get("base_unit") or "").strip()
+            balance_text = f"{selected_balance:,.6f}".rstrip("0").rstrip(".")
+            if selected_unit:
+                balance_text = f"{balance_text} {selected_unit}"
+            expiry_text = (
+                date.fromisoformat(str(selected_expiry)[:10]).strftime("%d/%m/%Y")
+                if selected_expiry else "No registrada"
+            )
+
+            st.markdown("##### Ficha del lote")
+            st.caption(f"Lote interno #{lot_id} · {selected_lot['lot_code']}")
+            with st.container(border=True):
+                st.markdown(f"### {selected_item.get('name', 'Producto sin nombre')}")
+                st.caption(
+                    f"Código de artículo: {selected_item.get('item_code', '—')} · "
+                    f"Origen: {selected_origin}"
+                )
+                status_columns = st.columns([1, 2])
+                with status_columns[0]:
+                    if selected_lot.get("quality_status") == "released":
+                        st.success(f"Calidad: {selected_quality}")
+                    elif selected_lot.get("quality_status") == "rejected":
+                        st.error(f"Calidad: {selected_quality}")
+                    else:
+                        st.warning(f"Calidad: {selected_quality}")
+                with status_columns[1]:
+                    st.metric("Saldo disponible", balance_text)
+                detail_columns = st.columns(2)
+                detail_columns[0].markdown("**Vencimiento**")
+                detail_columns[0].write(expiry_text)
+                detail_columns[1].markdown("**Identificador de lote**")
+                detail_columns[1].write(f"#{lot_id}")
+            if not selected_expiry:
+                st.info(
+                    "Este lote no tiene una fecha de vencimiento registrada. "
+                    "PRI no la inventa ni la calcula sin una regla aprobada aplicable."
+                )
             related_movements = [row for row in movements if int(row["lot_id"]) == lot_id]
             st.markdown("**Movimientos del lote**")
             if related_movements:
