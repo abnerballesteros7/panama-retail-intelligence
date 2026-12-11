@@ -41,6 +41,18 @@ class FoodTraceRoutingTests(unittest.TestCase):
         self.assertEqual(result["name"], "get_foodtrace_lot_inventory")
 
     @patch.object(orchestrator, "execute_tool")
+    def test_comparison_takes_priority_over_expiry_words(self, execute):
+        execute.return_value = {"ok": True}
+        result = orchestrator._prepare_foodtrace_direct_call(
+            object(),
+            self._request(
+                "Compara los dos lotes y sus fechas de caducidad y proveedores."
+            ),
+        )
+        self.assertEqual(result["name"], "get_foodtrace_lot_inventory")
+        self.assertEqual(result["arguments"], {"branch_id": 1})
+
+    @patch.object(orchestrator, "execute_tool")
     def test_expiry_question_uses_thirty_day_expiry_tool(self, execute):
         execute.return_value = {"ok": True}
         result = orchestrator._prepare_foodtrace_direct_call(
