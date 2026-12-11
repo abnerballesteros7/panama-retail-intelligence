@@ -217,7 +217,8 @@ def render_foodtrace_page(supabase, principal: dict, selected_branches: list[dic
                     except Exception:
                         st.error("No se pudo guardar. Comprueba que el código no esté duplicado y que los campos estén completos.")
             with st.expander("Recetas y fórmulas (BOM)", expanded=False):
-                output_items = [row for row in active_items if row.get("item_type") in {"work_in_process","finished_good"}]                input_items = [row for row in active_items if row.get("item_type") in {"raw_material","ingredient","packaging"}]
+                output_items = [row for row in active_items if row.get("item_type") in {"work_in_process","finished_good"}]
+                input_items = [row for row in active_items if row.get("item_type") in {"raw_material","ingredient","packaging"}]
                 if output_items:
                     with st.form("pri_foodtrace_new_recipe"):
                         recipe_code = st.text_input("Código de receta")
@@ -436,7 +437,8 @@ def render_foodtrace_page(supabase, principal: dict, selected_branches: list[dic
                             "p_output_lot_code": output_lot_code.strip(),
                             "p_actual_output": actual_output, "p_waste": waste,
                             "p_production_date": production_date.isoformat(),
-                            "p_expiry_date": expiry.isoformat() if expiry else None,                            "p_inputs": inputs,
+                            "p_expiry_date": expiry.isoformat() if expiry else None,
+                            "p_inputs": inputs,
                             "p_recipe_id": int(recipe_choices[recipe_label]["id"]) if recipe_choices[recipe_label] else None,
                             "p_notes": notes.strip() or None
                         })
@@ -666,7 +668,8 @@ def render_foodtrace_page(supabase, principal: dict, selected_branches: list[dic
                         "location_label": location.strip(), "observation_type": observation_type,
                         "observed_value": observed_value, "unit": unit, "observation": observation,
                         "corrective_action": corrective_action.strip() or None
-                    }).execute()                    st.success("Observación registrada con usuario y fecha del sistema.")
+                    }).execute()
+                    st.success("Observación registrada con usuario y fecha del sistema.")
                     st.rerun()
                 except Exception:
                     st.error("No se pudo registrar la observación. Verifica la ubicación y el dato requerido.")
