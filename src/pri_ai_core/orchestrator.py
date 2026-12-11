@@ -272,10 +272,28 @@ def _format_foodtrace_direct_result(direct: dict) -> str:
                 _foodtrace_text(row.get("expiry_date")),
             )) + " |"
         )
-    return (
+    reply = (
         heading + "\n".join(lines)
         + "\n\nSaldo calculado sumando los movimientos registrados en FoodTrace."
     )
+    if direct.get("intent") == "compare" and len(rows) >= 2:
+        ordered = sorted(rows, key=lambda row: str(row.get("expiry_date") or "9999-12-31"))
+        first, second = ordered[0], ordered[1]
+        reply += (
+            "\n\n**Comparación de los lotes**"
+            f"\n- Cantidades: {_foodtrace_text(first.get('product'))}: "
+            f"{quantity(first.get('balance'))} {_foodtrace_text(first.get('unit'), '')}; "
+            f"{_foodtrace_text(second.get('product'))}: "
+            f"{quantity(second.get('balance'))} {_foodtrace_text(second.get('unit'), '')}."
+            f"\n- Calidad: {_foodtrace_text(first.get('quality_status'))} / "
+            f"{_foodtrace_text(second.get('quality_status'))}."
+            f"\n- Proveedores: {_foodtrace_text(first.get('supplier'))} / "
+            f"{_foodtrace_text(second.get('supplier'))}."
+            f"\n- Caducidad: {_foodtrace_text(first.get('expiry_date'))} / "
+            f"{_foodtrace_text(second.get('expiry_date'))}. "
+            f"El lote {_foodtrace_text(first.get('lot_code'))} vence primero."
+        )
+    return reply
 
 
 def _prepare_foodtrace_direct_call(supabase, request: dict) -> dict | None:
@@ -361,6 +379,7 @@ def _prepare_foodtrace_direct_call(supabase, request: dict) -> dict | None:
         "kind": "tool",
         "name": tool_name,
         "arguments": arguments,
+        "intent": "compare" if comparison_intent else "expiry" if expiry_intent else "inventory",
         "result": result,
     }
 
