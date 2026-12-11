@@ -321,9 +321,22 @@ def _prepare_foodtrace_direct_call(supabase, request: dict) -> dict | None:
 
     branch = authorized_branches[0]
     branch_id = branch["id"]
-    expiry_intent = any(
+    comparison_intent = any(
         term in message
-        for term in ("caduc", "vencim", "por vencer", "próximos a vencer", "proximos a vencer")
+        for term in (
+            "compara", "comparar", "comparación", "comparacion",
+            "diferencia", "diferencias", "entre los lotes",
+        )
+    )
+    expiry_intent = (
+        not comparison_intent
+        and any(
+            term in message
+            for term in (
+                "caduc", "vencim", "por vencer",
+                "próximos a vencer", "proximos a vencer",
+            )
+        )
     )
     tool_name = (
         "get_foodtrace_expiring_lots"
