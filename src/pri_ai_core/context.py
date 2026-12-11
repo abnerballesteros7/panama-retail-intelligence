@@ -91,7 +91,6 @@ def build_pri_ai_context(principal: dict) -> dict:
             continue
         branches.append({
             "id": branch_id,
-            "id": branch_id,
             "name": str(item.get("name") or f"Sucursal {branch_id}"),
             "organization_id": organization_id,
             "organization_name": next(
