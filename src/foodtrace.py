@@ -127,6 +127,8 @@ def render_foodtrace_page(supabase, principal: dict, selected_branches: list[dic
         st.error("No se pudo consultar FoodTrace. Verifica que la migración esté instalada y que tu organización tenga el módulo habilitado.")
         return
 
+    # Shared by the catalog, BOM, receipt, and production forms.
+    active_items = [row for row in items if row.get("is_active")]
     item_by_id = {int(row["id"]): row for row in items}
     shelf_life_rule_by_id = {int(row["id"]): row for row in shelf_life_rules}
     active_shelf_life_by_item = {}
@@ -301,7 +303,6 @@ def render_foodtrace_page(supabase, principal: dict, selected_branches: list[dic
 
     with tab_receipt:
         st.markdown("#### Recepción de materias primas")
-        active_items = [row for row in items if row.get("is_active")]
         active_suppliers = [row for row in suppliers if row.get("is_active")]
         if not can_manage:
             st.info("Solo Owner o Manager puede registrar recepciones.")
