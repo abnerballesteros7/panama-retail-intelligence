@@ -119,6 +119,42 @@ class FoodTraceRoutingTests(unittest.TestCase):
         self.assertNotIn("| Producto |", reply)
 
 
+    @patch.object(orchestrator, "_prepare_foodtrace_direct_call")
+    @patch.object(orchestrator, "prepare_assistant_request")
+    def test_foodtrace_turn_bypasses_qwen_and_external_approval(self, prepare, route):
+        prepare.return_value = {
+            "identity": {"user_id": "test", "platform_role": "owner", "role_label": "Owner"},
+            "context": {"branches": [], "permissions": {"by_branch": {}}},
+            "tools_enabled": True,
+        }
+        route.return_value = {
+            "kind": "tool",
+            "name": "get_foodtrace_lot_inventory",
+            "arguments": {"branch_id": 1},
+            "result": {
+                "ok": True,
+                "result": {
+                    "branch_id": 1,
+                    "branch_name": "Sucursal Principal",
+                    "lot_count": 0,
+                    "positive_balance_lots": 0,
+                    "lots": [],
+                },
+            },
+        }
+        result = orchestrator.run_cognitive_turn(
+            supabase=object(),
+            user_message="Consulta inventario por lote.",
+            external_data_processing_approved=False,
+            api_key=None,
+            base_url=None,
+        )
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["execution_engine"], "pri_core_foodtrace")
+        self.assertIn("No hay lotes registrados", result["reply"])
+
+
+
 
 if __name__ == "__main__":
     unittest.main()
