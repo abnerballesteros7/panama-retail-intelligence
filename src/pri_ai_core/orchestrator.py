@@ -7,6 +7,7 @@ remain inside PRI.
 from __future__ import annotations
 
 from typing import Any
+from decimal import Decimal, InvalidOperation
 import time
 import logging
 
