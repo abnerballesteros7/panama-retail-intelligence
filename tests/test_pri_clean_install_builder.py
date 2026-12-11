@@ -57,7 +57,7 @@ class PriCleanInstallBuilderTests(unittest.TestCase):
             base_path = root / "bootstrap" / "pri_base_schema.sql"
             base = base_path.read_text(encoding="utf-8")
             base_path.write_text(
-                base.replace("CREATE EXTENSION IF NOT EXISTS supabase_vault WITH SCHEMA vault;\\n", ""),
+                base.replace("CREATE EXTENSION IF NOT EXISTS supabase_vault WITH SCHEMA vault;\n", ""),
                 encoding="utf-8",
             )
             with self.assertRaisesRegex(ValueError, "Supabase Vault"):
@@ -71,7 +71,7 @@ class PriCleanInstallBuilderTests(unittest.TestCase):
             base = base_path.read_text(encoding="utf-8")
             base_path.write_text(
                 base + "ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public "
-                "GRANT ALL ON TABLES TO anon;\\n",
+                "GRANT ALL ON TABLES TO anon;\n",
                 encoding="utf-8",
             )
             with self.assertRaisesRegex(ValueError, "broad default privileges"):
@@ -89,7 +89,7 @@ class PriCleanInstallBuilderTests(unittest.TestCase):
                 self.make_repo(root)
                 base_path = root / "bootstrap" / "pri_base_schema.sql"
                 base = base_path.read_text(encoding="utf-8")
-                base_path.write_text(base + grant + "\\n", encoding="utf-8")
+                base_path.write_text(base + grant + "\n", encoding="utf-8")
                 with self.assertRaisesRegex(ValueError, expected_error):
                     build_bundle(root, Path(tmp) / "generated")
 
