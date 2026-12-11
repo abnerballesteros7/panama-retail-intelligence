@@ -77,3 +77,9 @@ COPY migrations/20261205195624_csv_recovery_request_idempotency.sql /docker-entr
 COPY migrations/20261206100000_enforce_branch_product_barcode_uniqueness.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-enforce-branch-product-barcode-uniqueness.sql
 COPY tests/database/55_csv_recovery_request_idempotency.sql /tests/55_csv_recovery_request_idempotency.sql
 COPY tests/database/56_branch_product_barcode_uniqueness.sql /tests/56_branch_product_barcode_uniqueness.sql
+# Exercise the new clean-tenant modules against the PostgreSQL 17 fixture.
+COPY migrations/20261207213300_pri_ai_qwen_only.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-10-pri-ai-qwen-only.sql
+COPY migrations/20261211050000_organization_module_entitlements.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-20-organization-module-entitlements.sql
+COPY migrations/20261211060000_foodtrace_core.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-30-foodtrace-core.sql
+COPY tests/database/57_foodtrace_module_entitlements.sql /tests/57_foodtrace_module_entitlements.sql
+

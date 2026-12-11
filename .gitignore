@@ -43,3 +43,6 @@ backups/
 # NOTE:
 # data/raw/ventas.csv and data/processed/historial_ventas.csv are tracked demo data.
 # Do not ignore or remove them without first changing the app's data-loading behavior.
+
+# Generated clean-install workspace
+bootstrap/generated/
