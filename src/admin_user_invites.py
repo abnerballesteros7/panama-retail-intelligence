@@ -107,6 +107,7 @@ def invite_organization_user(
     email: str,
     redirect_url: str,
     auth_users: list[Any],
+    owner_organization_id: int | None = None,
 ) -> str:
     """Invite and provision one organization user, compensating partial writes.
 
@@ -114,7 +115,21 @@ def invite_organization_user(
     Super Admin screen. Supabase Auth still enforces email uniqueness if a
     concurrent invitation races this preflight check.
     """
-    _require_active_super_admin(supabase)
+    if owner_organization_id is None:
+        _require_active_super_admin(supabase)
+    else:
+        from src.pri_ai_core.security import get_current_principal, has_permission
+        principal = get_current_principal(supabase)
+        requested_org = _positive_id(owner_organization_id, "La organización autorizada")
+        owner_membership = any(
+            item.get("organization_id") == requested_org and item.get("role_slug") == "owner"
+            for item in principal.get("organization_roles", [])
+            if isinstance(item, dict)
+        )
+        if not owner_membership or not has_permission(principal, "organization.manage", organization_id=requested_org):
+            raise PermissionError("Solo el Owner activo de esta organización puede crear usuarios.")
+        if requested_org != _positive_id(organization_id, "La organización"):
+            raise PermissionError("No puedes crear usuarios fuera de tu propia organización.")
 
     name = str(full_name or "").strip()
     normalized_email = str(email or "").strip().lower()
@@ -159,7 +174,9 @@ def invite_organization_user(
     ):
         raise ValueError("El rol seleccionado no pertenece a esta organización o no está permitido.")
 
-    if role["slug"] != "owner" and not requested_branch_ids:
+    if owner_organization_id is not None and role["slug"] == "owner":
+        raise PermissionError("El Owner no puede crear otras cuentas Owner.")
+    if owner_organization_id is None and role["slug"] != "owner" and not requested_branch_ids:
         raise ValueError("Asigna al menos una sucursal a este usuario.")
 
     branches = []
