@@ -7,6 +7,7 @@ remain inside PRI.
 from __future__ import annotations
 
 from typing import Any
+from decimal import Decimal, InvalidOperation
 import time
 import logging
 
@@ -182,6 +183,101 @@ def _record_provider_usage(response: Any, usage_tracker: dict[str, Any] | None) 
         usage_tracker["unknown_responses"] = usage_tracker.get("unknown_responses", 0) + 1
 
 
+def _foodtrace_text(value: Any, fallback: str = "No registrado") -> str:
+    if value is None or value == "":
+        return fallback
+    return " ".join(str(value).replace("|", "/").split())
+
+
+def _format_foodtrace_direct_result(direct: dict) -> str:
+    """Render verified FoodTrace rows directly; never ask the model to invent or reinterpret them."""
+    result = direct.get("result")
+    if not isinstance(result, dict):
+        return "FoodTrace no devolvió un resultado válido. No se mostrarán datos estimados."
+    if result.get("error") or result.get("ok") is not True:
+        error = result.get("error") or "La consulta no fue confirmada."
+        return (
+            "No pude completar la consulta real de FoodTrace. "
+            + _foodtrace_text(error, "Error no especificado")
+            + ". No se inventaron registros."
+        )
+
+    data = result.get("result")
+    if not isinstance(data, dict):
+        return "FoodTrace respondió sin datos estructurados. No se mostrarán cifras estimadas."
+
+    branch_name = _foodtrace_text(data.get("branch_name"), "Sucursal autorizada")
+    branch_id = data.get("branch_id", direct.get("arguments", {}).get("branch_id"))
+    tool_name = direct.get("name")
+    rows = data.get("lots")
+    if not isinstance(rows, list):
+        rows = []
+
+    def quantity(value: Any) -> str:
+        try:
+            number = Decimal(str(value))
+            if not number.is_finite():
+                return _foodtrace_text(value, "0")
+            return format(number.normalize(), "f")
+        except (InvalidOperation, ValueError, TypeError):
+            return _foodtrace_text(value, "0")
+
+    if tool_name == "get_foodtrace_expiring_lots":
+        heading = (
+            f"**FoodTrace · Lotes próximos a vencer**\n"
+            f"Sucursal: {branch_name} (ID {branch_id}) · "
+            f"Fecha de corte: {_foodtrace_text(data.get('as_of_date'))} · "
+            f"Ventana: {data.get('days_ahead', 30)} días.\n\n"
+        )
+        if not rows:
+            return heading + "No hay lotes con saldo positivo que venzan dentro de esa ventana."
+        lines = [
+            "| Producto | Lote | Saldo | Calidad | Proveedor | Caducidad | Días |",
+            "|---|---|---:|---|---|---|---:|",
+        ]
+        for row in rows:
+            lines.append(
+                "| " + " | ".join((
+                    _foodtrace_text(row.get("product")),
+                    _foodtrace_text(row.get("lot_code")),
+                    quantity(row.get("balance")) + " " + _foodtrace_text(row.get("unit"), ""),
+                    _foodtrace_text(row.get("quality_status")),
+                    _foodtrace_text(row.get("supplier")),
+                    _foodtrace_text(row.get("expiry_date")),
+                    _foodtrace_text(row.get("days_until_expiry"), "—"),
+                )) + " |"
+            )
+        return heading + f"**Lotes encontrados: {len(rows)}**\n\n" + "\n".join(lines)
+
+    heading = (
+        f"**FoodTrace · Inventario por lote**\n"
+        f"Sucursal: {branch_name} (ID {branch_id})\n"
+        f"Lotes registrados: {data.get('lot_count', len(rows))} · "
+        f"Lotes con saldo positivo: {data.get('positive_balance_lots', 'No disponible')}\n\n"
+    )
+    if not rows:
+        return heading + "No hay lotes registrados en esta sucursal."
+    lines = [
+        "| Producto | Código de lote | Saldo | Estado de calidad | Proveedor | Caducidad |",
+        "|---|---|---:|---|---|---|",
+    ]
+    for row in rows:
+        lines.append(
+            "| " + " | ".join((
+                _foodtrace_text(row.get("product")),
+                _foodtrace_text(row.get("lot_code")),
+                quantity(row.get("balance")) + " " + _foodtrace_text(row.get("unit"), ""),
+                _foodtrace_text(row.get("quality_status")),
+                _foodtrace_text(row.get("supplier")),
+                _foodtrace_text(row.get("expiry_date")),
+            )) + " |"
+        )
+    return (
+        heading + "\n".join(lines)
+        + "\n\nSaldo calculado sumando los movimientos registrados en FoodTrace."
+    )
+
+
 def _prepare_foodtrace_direct_call(supabase, request: dict) -> dict | None:
     """Route lot/expiry questions to FoodTrace without relying on model tool choice."""
     message = str(request.get("message") or "").casefold()
@@ -289,23 +385,10 @@ def _run_qwen(
         if direct_foodtrace and direct_foodtrace.get("kind") == "reply":
             return direct_foodtrace["text"]
         if direct_foodtrace and direct_foodtrace.get("kind") == "tool":
-            call_id = "pri_foodtrace_direct_1"
-            messages.append({
-                "role": "assistant",
-                "content": "",
-                "tool_calls": [{
-                    "id": call_id,
-                    "name": direct_foodtrace["name"],
-                    "arguments": direct_foodtrace["arguments"],
-                }],
-            })
-            messages.append({
-                "role": "tool",
-                "name": direct_foodtrace["name"],
-                "call_id": call_id,
-                "content": direct_foodtrace["result"],
-            })
-            executed_calls = 1
+            # FoodTrace is a primary operational capability. Render the
+            # authenticated database result directly so a language model
+            # cannot suppress, fabricate, or contradict the retrieved rows.
+            return _format_foodtrace_direct_result(direct_foodtrace)
 
         for _ in range(MAX_MODEL_ROUNDS):
             provider_request = ProviderRequest(
