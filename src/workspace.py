@@ -715,6 +715,22 @@ def show_workspace(role: str) -> None:
             organization_permissions,
             enabled_modules=enabled_modules,
         )
+        # Organization owners must be able to open the operational workspaces
+        # even before branch scope resolves. The pages remain data-safe: each
+        # operational renderer receives an empty branch list and must not invent
+        # or expose branch data.
+        owner_can_manage = workspace_role == "owner" and any(
+            "organization.manage" in values
+            for values in organization_permissions.values()
+        )
+        if owner_can_manage and "retail_core" in (enabled_modules or set()):
+            empty_pages.extend(
+                page for page in PAGE_PERMISSIONS
+                if page not in empty_pages
+            )
+        if owner_can_manage and "foodtrace" in (enabled_modules or set()):
+            if "FoodTrace" not in empty_pages:
+                empty_pages.append("FoodTrace")
         page = _render_workspace_navigation(
             empty_pages,
             key=f"pri_workspace_nav_{role}_empty",
@@ -729,6 +745,13 @@ def show_workspace(role: str) -> None:
         elif page == "Personal":
             from src.user_access_requests import render_owner_access_requests
             render_owner_access_requests(supabase, principal)
+        elif page in PAGE_PERMISSIONS or page == "FoodTrace":
+            st.warning(
+                "Este apartado está habilitado para tu organización, pero la sesión "
+                "no está recibiendo ninguna sucursal autorizada. No se mostrarán "
+                "datos inventados. La asignación de sucursal debe sincronizarse "
+                "con el alcance de esta sesión."
+            )
         return
 
     all_label = "Todas mis sucursales"
