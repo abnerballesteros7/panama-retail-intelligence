@@ -35,7 +35,7 @@ ROLE_TITLES = {
 }
 
 ROLE_DESCRIPTIONS = {
-    "owner": "Una visión consolidada de tu organización y sus sucursales autorizadas.",
+    "owner": "Administra tu organización, su personal y las operaciones habilitadas para tu cuenta.",
     "manager": "Supervisa la operación diaria de las sucursales que tienes asignadas.",
     "analyst": "Explora el rendimiento comercial y los indicadores disponibles.",
     "employee": "Consulta la información operativa disponible para tu sucursal.",
@@ -90,9 +90,7 @@ def build_workspace_navigation(
         pages.append("Evidencia operativa")
     if available.intersection({"sales.read", "inventory.read", "products.read", "intelligence.evaluations.read"}):
         pages.append("Inteligencia")
-    if "foodtrace" in (enabled_modules or set()) and (
-        "inventory.read" in available or "organization.manage" in organization_permissions
-    ):
+    if "foodtrace" in (enabled_modules or set()) and "inventory.read" in available:
         pages.append("FoodTrace")
     if enabled_modules is None or "pri_intelligence" in enabled_modules:
         pages.append("PRI AI")
@@ -104,7 +102,7 @@ def build_workspace_navigation(
         pages = [
             page for page in pages
             if page not in PAGE_PERMISSIONS
-            and page not in {"Organización", "Personal", "Evidencia operativa", "Inteligencia"}
+            and page not in {"Evidencia operativa", "Inteligencia"}
         ]
     return pages
 
@@ -687,17 +685,35 @@ def show_workspace(role: str) -> None:
 
     if not branches:
         workspace_role = _role_for_scope(principal)
+        organization_permissions = _permissions_for_organizations(
+            principal, organization_ids_all
+        )
         st.sidebar.caption(
             f"Rol en la organización: {ROLE_TITLES[workspace_role].replace('Panel de ', '')}"
         )
         _render_header(workspace_role, organization_names)
-        st.info(
-            "Tu cuenta está activa, pero todavía no tiene sucursales activas "
-            "visibles para la operación. Contacta al Super Admin."
+        if workspace_role == "owner" and any(
+            "organization.manage" in values
+            for values in organization_permissions.values()
+        ):
+            st.info(
+                "Tu organización no tiene sucursales activas y no las necesita "
+                "para administrar sus datos generales ni su personal. Puedes "
+                "acceder a esas funciones desde Organización y Personal. "
+                "Las operaciones que requieren una sucursal aparecerán cuando "
+                "exista un alcance operativo autorizado."
+            )
+        else:
+            st.info(
+                "Tu cuenta está activa, pero todavía no tiene sucursales "
+                "activas visibles para la operación. Contacta al Super Admin."
+            )
+        empty_pages = build_workspace_navigation(
+            workspace_role,
+            {},
+            organization_permissions,
+            enabled_modules=enabled_modules,
         )
-        empty_pages = ["Inicio"]
-        if "pri_intelligence" in enabled_modules:
-            empty_pages.append("PRI AI")
         page = _render_workspace_navigation(
             empty_pages,
             key=f"pri_workspace_nav_{role}_empty",
@@ -706,6 +722,12 @@ def show_workspace(role: str) -> None:
         if page == "PRI AI":
             from src.pri_ai import mostrar_pri_ai
             mostrar_pri_ai()
+        elif page == "Organización":
+            from src.organization import render_organization_page
+            render_organization_page(supabase, principal)
+        elif page == "Personal":
+            from src.user_access_requests import render_owner_access_requests
+            render_owner_access_requests(supabase, principal)
         return
 
     all_label = "Todas mis sucursales"
