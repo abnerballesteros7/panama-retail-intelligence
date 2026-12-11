@@ -126,3 +126,52 @@ def test_workspace_role_renders_authorized_navigation(
     if role in {"manager", "analyst", "employee"}:
         assert "♙   Personal" not in navigation
         assert "▣   Organización" not in navigation
+
+def test_owner_without_branches_sees_organization_and_personal_tools(monkeypatch):
+    principal = {
+        "platform_role": "owner",
+        "branches": [],
+        "organizations": [ORGANIZATION],
+        "organization_roles": [
+            {"organization_id": 6, "role_slug": "owner"},
+        ],
+        "permissions_by_branch": {},
+        "permissions_by_organization": {
+            "6": ["organization.manage", "branches.manage"],
+        },
+    }
+    monkeypatch.setattr(
+        workspace, "get_supabase_client", Mock(return_value=object())
+    )
+    monkeypatch.setattr(
+        workspace, "get_current_principal", Mock(return_value=principal)
+    )
+    monkeypatch.setattr(
+        workspace, "load_organization_modules", Mock(return_value={})
+    )
+    monkeypatch.setattr(
+        workspace,
+        "modules_enabled_for_scope",
+        Mock(return_value={"retail_core", "pri_intelligence"}),
+    )
+
+    app = AppTest.from_file(
+        str(Path(__file__).parent / "fixtures" / "workspace_role_app.py")
+    )
+    app.session_state["pri_test_role"] = "owner"
+    app.run()
+
+    assert not app.exception
+    navigation = [button.label for button in app.sidebar.button]
+    assert navigation == [
+        "⌂   Inicio",
+        "▣   Organización",
+        "♙   Personal",
+        "✧   PRI AI",
+    ]
+    assert any(
+        "no las necesita" in element.value
+        for element in app.info
+    )
+    assert len(app.error) == 0
+
