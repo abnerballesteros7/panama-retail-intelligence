@@ -167,6 +167,36 @@ class FoodTraceRoutingTests(unittest.TestCase):
 
 
 
+    def test_quality_status_question_returns_explanation_without_inventory_query(self):
+        with patch.object(orchestrator, "execute_tool") as execute:
+            result = orchestrator._prepare_foodtrace_direct_call(
+                object(), self._request("¿Qué significa que un lote tenga estado de calidad released?")
+            )
+        execute.assert_not_called()
+        self.assertEqual(result["kind"], "reply")
+        self.assertIn("liberado", result["text"])
+        self.assertIn("no demuestra", result["text"])
+
+    def test_lot_balance_question_explains_movement_sum_without_inventory_query(self):
+        with patch.object(orchestrator, "execute_tool") as execute:
+            result = orchestrator._prepare_foodtrace_direct_call(
+                object(), self._request("Explícame cómo se calcula el saldo de un lote.")
+            )
+        execute.assert_not_called()
+        self.assertEqual(result["kind"], "reply")
+        self.assertIn("quantity_delta", result["text"])
+        self.assertIn("movimientos", result["text"])
+
+    @patch.object(orchestrator, "execute_tool")
+    def test_comparison_with_quality_fields_still_uses_inventory(self, execute):
+        execute.return_value = {"ok": True}
+        result = orchestrator._prepare_foodtrace_direct_call(
+            object(),
+            self._request("Compara los lotes e indica cantidades, estado de calidad, proveedores y caducidad."),
+        )
+        self.assertEqual(result["name"], "get_foodtrace_lot_inventory")
+
+
 
 if __name__ == "__main__":
     unittest.main()
