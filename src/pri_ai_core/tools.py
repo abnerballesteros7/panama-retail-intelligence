@@ -10,7 +10,7 @@ arbitrary SQL are allowed.
 """
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -1094,6 +1094,155 @@ def _get_consolidated_sales_analysis(
 
 # This registry is code-owned and immutable from model/user input. Add new
 # operations only after defining exact arguments, permission guards and tests.
+
+
+def _foodtrace_authorized_branch(principal: dict, branch_id: int) -> dict:
+    branch = next(
+        (
+            item for item in principal.get("branches", [])
+            if isinstance(item, dict)
+            and str(item.get("id")) == str(branch_id)
+            and item.get("is_active") is True
+        ),
+        None,
+    )
+    if branch is None:
+        raise AuthorizationError("No tienes acceso a esa sucursal o no está disponible.")
+    require_permission(principal, "inventory.read", branch_id=branch_id)
+    if branch.get("organization_id") is None:
+        raise AuthorizationError("La sucursal no tiene una organización válida.")
+    return branch
+
+
+def _get_foodtrace_lot_inventory(supabase, principal: dict, arguments: dict) -> dict:
+    """Read lot balances from the immutable FoodTrace movement ledger."""
+    _reject_unknown_arguments(arguments, {"branch_id"})
+    if "branch_id" not in arguments:
+        raise ToolExecutionError("Debes indicar branch_id.")
+    branch_id = _parse_positive_id(arguments["branch_id"], "branch_id")
+    branch = _foodtrace_authorized_branch(principal, branch_id)
+    organization_id = int(branch["organization_id"])
+    try:
+        lots = fetch_all_pages(
+            supabase.table("foodtrace_lots")
+            .select("id,organization_id,branch_id,item_id,lot_code,supplier_id,supplier_lot_code,lot_origin,production_date,expiry_date,quality_status,created_at")
+            .eq("organization_id", organization_id)
+            .eq("branch_id", branch_id)
+            .order("expiry_date")
+            .order("id"),
+            page_size=1000,
+            max_rows=5000,
+        )
+        movements = fetch_all_pages(
+            supabase.table("foodtrace_lot_movements")
+            .select("lot_id,quantity_delta")
+            .eq("organization_id", organization_id)
+            .eq("branch_id", branch_id)
+            .order("id"),
+            page_size=1000,
+            max_rows=10000,
+        )
+        items = fetch_all_pages(
+            supabase.table("foodtrace_items")
+            .select("id,item_code,name,base_unit")
+            .eq("organization_id", organization_id)
+            .order("id"),
+            page_size=1000,
+            max_rows=5000,
+        )
+        suppliers = fetch_all_pages(
+            supabase.table("foodtrace_suppliers")
+            .select("id,name")
+            .eq("organization_id", organization_id)
+            .order("id"),
+            page_size=1000,
+            max_rows=5000,
+        )
+    except Exception as exc:
+        raise ToolExecutionError(
+            "No se pudo consultar el inventario por lote de FoodTrace. Verifica que el módulo esté habilitado y sus tablas estén instaladas."
+        ) from exc
+
+    balance_by_lot: dict[int, Decimal] = {}
+    for movement in movements:
+        if not isinstance(movement, dict) or movement.get("lot_id") is None:
+            raise ToolExecutionError("FoodTrace devolvió un movimiento de lote incompleto.")
+        lot_id = int(movement["lot_id"])
+        balance_by_lot[lot_id] = balance_by_lot.get(lot_id, Decimal("0")) + _decimal_value(
+            movement.get("quantity_delta"), "movimientos de lote"
+        )
+
+    item_by_id = {int(row["id"]): row for row in items if isinstance(row, dict) and row.get("id") is not None}
+    supplier_by_id = {int(row["id"]): row for row in suppliers if isinstance(row, dict) and row.get("id") is not None}
+    result_rows = []
+    for lot in lots:
+        if not isinstance(lot, dict) or lot.get("id") is None:
+            raise ToolExecutionError("FoodTrace devolvió un lote incompleto.")
+        lot_id = int(lot["id"])
+        item = item_by_id.get(int(lot["item_id"]), {})
+        supplier = supplier_by_id.get(int(lot["supplier_id"]), {}) if lot.get("supplier_id") is not None else {}
+        balance = balance_by_lot.get(lot_id, Decimal("0"))
+        result_rows.append({
+            "lot_id": lot_id,
+            "lot_code": lot.get("lot_code"),
+            "product": item.get("name"),
+            "item_code": item.get("item_code"),
+            "unit": item.get("base_unit"),
+            "balance": str(balance),
+            "production_date": lot.get("production_date"),
+            "expiry_date": lot.get("expiry_date"),
+            "quality_status": lot.get("quality_status"),
+            "lot_origin": lot.get("lot_origin"),
+            "supplier": supplier.get("name"),
+            "supplier_lot_code": lot.get("supplier_lot_code"),
+        })
+    return {
+        "organization_id": organization_id,
+        "branch_id": branch_id,
+        "branch_name": branch.get("name"),
+        "lot_count": len(result_rows),
+        "positive_balance_lots": sum(_decimal_value(row["balance"], "saldo") > 0 for row in result_rows),
+        "lots": result_rows,
+        "balance_source": "Suma de movimientos registrados en foodtrace_lot_movements; no se usa un saldo inventado ni un campo editable.",
+    }
+
+
+def _get_foodtrace_expiring_lots(supabase, principal: dict, arguments: dict) -> dict:
+    """Read positive-balance lots expiring within a bounded future window."""
+    _reject_unknown_arguments(arguments, {"branch_id", "days_ahead"})
+    if "branch_id" not in arguments:
+        raise ToolExecutionError("Debes indicar branch_id.")
+    branch_id = _parse_positive_id(arguments["branch_id"], "branch_id")
+    days_ahead = arguments.get("days_ahead", 30)
+    if isinstance(days_ahead, bool) or not isinstance(days_ahead, int) or not 1 <= days_ahead <= 365:
+        raise ToolExecutionError("days_ahead debe ser un entero entre 1 y 365.")
+    inventory = _get_foodtrace_lot_inventory(
+        supabase, principal, {"branch_id": branch_id}
+    )
+    today = date.today()
+    cutoff = today + timedelta(days=days_ahead)
+    expiring = []
+    for lot in inventory["lots"]:
+        expiry_text = lot.get("expiry_date")
+        if not expiry_text or _decimal_value(lot["balance"], "saldo") <= 0:
+            continue
+        try:
+            expiry = date.fromisoformat(str(expiry_text))
+        except ValueError as exc:
+            raise ToolExecutionError("FoodTrace contiene una fecha de vencimiento no válida.") from exc
+        if today <= expiry <= cutoff:
+            expiring.append({**lot, "days_until_expiry": (expiry - today).days})
+    return {
+        "organization_id": inventory["organization_id"],
+        "branch_id": branch_id,
+        "branch_name": inventory["branch_name"],
+        "as_of_date": today.isoformat(),
+        "days_ahead": days_ahead,
+        "cutoff_date": cutoff.isoformat(),
+        "count": len(expiring),
+        "lots": sorted(expiring, key=lambda row: (row["expiry_date"], row["lot_code"] or "")),
+    }
+
 _TOOL_REGISTRY: dict[str, dict[str, Any]] = {
     "list_accessible_organizations": {
         "description": "Lista las organizaciones visibles para la sesión actual.",
@@ -1304,6 +1453,37 @@ _TOOL_REGISTRY: dict[str, dict[str, Any]] = {
         "super_admin_only": False,
         "evaluation_artifacts_read": True,
     },
+    "get_foodtrace_lot_inventory": {
+        "description": "Consulta inventario real por lote en una sucursal autorizada de FoodTrace. Devuelve producto, lote, saldo calculado desde movimientos, vencimiento, estado de calidad y proveedor. Requiere inventory.read. Solo lectura.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "branch_id": {"type": "integer", "description": "ID de una sucursal visible y autorizada."}
+            },
+            "required": ["branch_id"],
+            "additionalProperties": False,
+        },
+        "handler": None,
+        "permission": None,
+        "super_admin_only": False,
+        "foodtrace_read": True,
+    },
+    "get_foodtrace_expiring_lots": {
+        "description": "Consulta lotes FoodTrace con saldo positivo que vencen desde hoy hasta los próximos días indicados (predeterminado 30). Excluye lotes ya vencidos. Requiere inventory.read. Solo lectura.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "branch_id": {"type": "integer", "description": "ID de una sucursal visible y autorizada."},
+                "days_ahead": {"type": "integer", "description": "Ventana futura de 1 a 365 días; predeterminado 30."}
+            },
+            "required": ["branch_id"],
+            "additionalProperties": False,
+        },
+        "handler": None,
+        "permission": None,
+        "super_admin_only": False,
+        "foodtrace_read": True,
+    },
     "get_sales_summary": {
         "description": "Consulta un resumen de ventas de una sucursal autorizada entre dos fechas. Solo lectura; requiere sales.read.",
         "parameters": {
@@ -1366,6 +1546,15 @@ def get_tool_definitions(principal: dict) -> list[dict]:
                 if isinstance(permissions, (list, tuple, set))
             ):
                 continue
+        if spec.get("foodtrace_read"):
+            if principal.get("is_super_admin") is not True:
+                branch_permissions = principal.get("permissions_by_branch", {})
+                if not any(
+                    "inventory.read" in permissions
+                    for permissions in branch_permissions.values()
+                    if isinstance(permissions, (list, tuple, set))
+                ):
+                    continue
         if spec.get("forecast_readiness_read"):
             if principal.get("is_super_admin") is True:
                 continue
@@ -1459,6 +1648,14 @@ def execute_tool(
             )
         elif tool_name == "get_role_permissions":
             result = _get_role_permissions(
+                supabase, principal, safe_arguments
+            )
+        elif tool_name == "get_foodtrace_lot_inventory":
+            result = _get_foodtrace_lot_inventory(
+                supabase, principal, safe_arguments
+            )
+        elif tool_name == "get_foodtrace_expiring_lots":
+            result = _get_foodtrace_expiring_lots(
                 supabase, principal, safe_arguments
             )
         elif tool_name == "get_forecast_evaluation_artifacts":
