@@ -80,5 +80,45 @@ class FoodTraceRoutingTests(unittest.TestCase):
         self.assertIn("Depósito", result["text"])
 
 
+    def test_inventory_result_is_rendered_without_model_and_preserves_fractional_units(self):
+        reply = orchestrator._format_foodtrace_direct_result({
+            "kind": "tool",
+            "name": "get_foodtrace_lot_inventory",
+            "arguments": {"branch_id": 1},
+            "result": {
+                "ok": True,
+                "result": {
+                    "branch_id": 1,
+                    "branch_name": "Sucursal Principal",
+                    "lot_count": 1,
+                    "positive_balance_lots": 1,
+                    "lots": [{
+                        "product": "Leche",
+                        "lot_code": "L-001",
+                        "balance": "2.500000",
+                        "unit": "L",
+                        "quality_status": "released",
+                        "supplier": "Proveedor",
+                        "expiry_date": "2027-01-01",
+                    }],
+                },
+            },
+        })
+        self.assertIn("2.5 L", reply)
+        self.assertIn("L-001", reply)
+        self.assertIn("Proveedor", reply)
+
+    def test_foodtrace_errors_are_reported_without_fabricated_rows(self):
+        reply = orchestrator._format_foodtrace_direct_result({
+            "kind": "tool",
+            "name": "get_foodtrace_lot_inventory",
+            "result": {"error": "No tienes acceso a esa sucursal."},
+        })
+        self.assertIn("No pude completar", reply)
+        self.assertIn("No tienes acceso", reply)
+        self.assertNotIn("| Producto |", reply)
+
+
+
 if __name__ == "__main__":
     unittest.main()
