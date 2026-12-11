@@ -83,6 +83,8 @@ def _rpc(supabase, name: str, params: dict) -> Any:
 
 def render_foodtrace_page(supabase, principal: dict, selected_branches: list[dict]) -> None:
     """Render FoodTrace operations for the authorized branch scope."""
+    # Initialize before any branch or data-loading path; Streamlit reruns this function.
+    active_items: list[dict] = []
     st.subheader("PRI FoodTrace")
     st.caption(
         "Trazabilidad de materias primas, producción, lotes terminados y despachos. "
