@@ -260,8 +260,8 @@ jobs:
             pg_prove -U postgres -d pri_security_rebuild \
             /tests/56_branch_product_barcode_uniqueness.sql
 
-          docker exec pri-db-tests \\
-            pg_prove -U postgres -d pri_security_rebuild \\
+          docker exec pri-db-tests \
+            pg_prove -U postgres -d pri_security_rebuild \
             /tests/57_foodtrace_module_entitlements.sql
 
       - name: Remove database test container
