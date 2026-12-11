@@ -19,6 +19,11 @@ from src.pri_ai_core.security import (
 )
 from src.db_pagination import PaginationLimitExceeded, fetch_all_pages
 from src.supabase_client import get_supabase_client
+from src.module_entitlements import (
+    ModuleEntitlementError,
+    load_organization_modules,
+    modules_enabled_for_scope,
+)
 
 
 ROLE_TITLES = {
@@ -51,6 +56,7 @@ def build_workspace_navigation(
     role: str,
     permissions_by_branch: dict[str, list[str]],
     permissions_by_organization: dict[str, list[str]] | None = None,
+    enabled_modules: set[str] | None = None,
 ) -> list[str]:
     """Build navigation only from permissions resolved by the Security Engine."""
     available = {
@@ -84,7 +90,22 @@ def build_workspace_navigation(
         pages.append("Evidencia operativa")
     if available.intersection({"sales.read", "inventory.read", "products.read", "intelligence.evaluations.read"}):
         pages.append("Inteligencia")
-    pages.append("PRI AI")
+    if "foodtrace" in (enabled_modules or set()) and (
+        "inventory.read" in available or "organization.manage" in organization_permissions
+    ):
+        pages.append("FoodTrace")
+    if enabled_modules is None or "pri_intelligence" in enabled_modules:
+        pages.append("PRI AI")
+    if enabled_modules is None:
+        return pages
+    if "pri_intelligence" not in enabled_modules:
+        pages = [page for page in pages if page != "Inteligencia"]
+    if "retail_core" not in enabled_modules:
+        pages = [
+            page for page in pages
+            if page not in PAGE_PERMISSIONS
+            and page not in {"Organización", "Personal", "Evidencia operativa", "Inteligencia"}
+        ]
     return pages
 
 
@@ -644,6 +665,19 @@ def show_workspace(role: str) -> None:
         if isinstance(item, dict) and item.get("is_active") is True
     ]
     organization_names = [str(item.get("name")) for item in organizations if item.get("name")]
+    organization_ids_all = sorted({
+        int(item["id"]) for item in organizations if item.get("id") is not None
+    })
+    try:
+        modules_by_organization = load_organization_modules(
+            supabase, organization_ids_all
+        )
+        enabled_modules = modules_enabled_for_scope(
+            modules_by_organization, organization_ids_all
+        )
+    except ModuleEntitlementError as error:
+        st.error(str(error) + " Por seguridad, los módulos opcionales permanecen bloqueados.")
+        st.stop()
     branch_by_label = {
         f"{item.get('name') or 'Sucursal'} · #{item['id']}": item
         for item in branches
@@ -661,8 +695,11 @@ def show_workspace(role: str) -> None:
             "Tu cuenta está activa, pero todavía no tiene sucursales activas "
             "visibles para la operación. Contacta al Super Admin."
         )
+        empty_pages = ["Inicio"]
+        if "pri_intelligence" in enabled_modules:
+            empty_pages.append("PRI AI")
         page = _render_workspace_navigation(
-            ["Inicio", "PRI AI"],
+            empty_pages,
             key=f"pri_workspace_nav_{role}_empty",
         )
         _render_workspace_sidebar_session(workspace_role)
@@ -693,18 +730,25 @@ def show_workspace(role: str) -> None:
         for item in selected_branches
         if item.get("organization_id") is not None
     })
+    selected_modules = modules_enabled_for_scope(
+        modules_by_organization, selected_organization_ids
+    )
     pages = build_workspace_navigation(
         role,
         {str(branch_id): sorted(_permissions_for_branches(
             principal, [branch_id]
         )) for branch_id in branch_ids},
         _permissions_for_organizations(principal, selected_organization_ids),
+        enabled_modules=selected_modules,
     )
 
     page = _render_workspace_navigation(
         pages,
         key=f"pri_workspace_navigation_{role}",
     )
+    if page not in pages:
+        st.error("El módulo seleccionado no está habilitado para esta organización.")
+        st.stop()
     _render_workspace_sidebar_session(workspace_role)
 
     _render_header(workspace_role, organization_names)
@@ -722,6 +766,13 @@ def show_workspace(role: str) -> None:
             principal,
             selected_branches,
         )
+        return
+    if page == "FoodTrace":
+        if "foodtrace" not in selected_modules:
+            st.error("PRI FoodTrace no está habilitado para esta organización.")
+            st.stop()
+        from src.foodtrace import render_foodtrace_page
+        render_foodtrace_page(supabase, principal, selected_branches)
         return
 
     start_date = date.today() - timedelta(days=29)

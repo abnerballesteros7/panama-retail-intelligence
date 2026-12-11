@@ -1064,7 +1064,8 @@ def mostrar_organizaciones(supabase):
         with st.form("form_crear_organizacion"):
 
             nombre = st.text_input("Nombre de la organización")
-            correo = st.text_input("Correo de contacto")
+            correo = st.text_input("Correo de contacto (opcional)")
+            st.caption("Puedes registrar la organización sin correo de contacto y añadirlo más adelante.")
             plan = st.selectbox(
                 "Plan de suscripción",
                 ["free", "basic", "pro", "enterprise"]
@@ -1084,8 +1085,8 @@ def mostrar_organizaciones(supabase):
                 if not nombre:
                     st.error("El nombre es obligatorio.")
 
-                elif not correo_valido(correo):
-                    st.error("Introduce un correo válido.")
+                elif correo and not correo_valido(correo):
+                    st.error("Introduce un correo válido o deja el campo vacío.")
 
                 elif not slug:
                     st.error("No se pudo generar el identificador.")
@@ -1104,7 +1105,7 @@ def mostrar_organizaciones(supabase):
                             supabase.table("organizations").insert({
                                 "name": nombre,
                                 "slug": slug,
-                                "contact_email": correo,
+                                "contact_email": correo or None,
                                 "subscription_plan": plan,
                                 "is_active": True
                             }).execute()
@@ -2687,6 +2688,197 @@ def mostrar_diagnostico_pri(supabase):
                 st.code(detalle)
 
 
+
+# ==========================================================
+# MÓDULOS PRI — ENTITLEMENTS POR ORGANIZACIÓN
+# ==========================================================
+
+PRI_MODULE_CATALOG = {
+    "retail_core": {
+        "name": "PRI Retail",
+        "description": "Ventas, inventario, productos, importaciones y operación comercial.",
+    },
+    "foodtrace": {
+        "name": "PRI FoodTrace",
+        "description": "Materias primas, producción, lotes, trazabilidad y despachos.",
+    },
+    "pri_intelligence": {
+        "name": "PRI Intelligence",
+        "description": "Asistente de inteligencia y análisis empresarial.",
+    },
+}
+
+
+def mostrar_modulos_pri(supabase):
+    """Super Admin-only module entitlements and auditable changes."""
+    _require_super_admin_session(supabase)
+    mostrar_encabezado(
+        "Módulos y productos PRI",
+        "Control central de las capacidades habilitadas para cada organización. "
+        "Esta configuración no sustituye los permisos individuales de cada usuario."
+    )
+
+    try:
+        organizaciones = obtener_organizaciones(supabase)
+        if not organizaciones:
+            st.info("Todavía no hay organizaciones registradas.")
+            return
+
+        org_by_label = {
+            f"{org.get('name') or 'Organización'} · ID {org.get('id')}": org
+            for org in organizaciones
+        }
+        try:
+            entitlements = fetch_all_pages(
+                supabase.table("organization_modules")
+                .select("organization_id,module_key,is_enabled,updated_at,updated_by")
+                .order("organization_id")
+                .order("module_key"),
+                page_size=1000,
+            )
+        except Exception as error:
+            st.error(
+                "No se pudo consultar el catálogo de módulos. "
+                "Comprueba que la migración de entitlements esté instalada."
+            )
+            st.code(str(error))
+            return
+
+        state = {
+            (int(row["organization_id"]), row["module_key"]): bool(row["is_enabled"])
+            for row in entitlements
+            if isinstance(row, dict)
+            and row.get("organization_id") is not None
+            and row.get("module_key") in PRI_MODULE_CATALOG
+        }
+
+        st.markdown("#### Estado de módulos por organización")
+        overview = []
+        for org in organizaciones:
+            org_id = int(org["id"])
+            overview.append({
+                "Organización": org.get("name") or "—",
+                "Estado": "Activa" if org.get("is_active") else "Inactiva",
+                "PRI Retail": "Activo" if state.get((org_id, "retail_core"), False) else "Inactivo",
+                "PRI FoodTrace": "Activo" if state.get((org_id, "foodtrace"), False) else "Inactivo",
+                "PRI Intelligence": "Activo" if state.get((org_id, "pri_intelligence"), False) else "Inactivo",
+            })
+        st.dataframe(overview, use_container_width=True, hide_index=True)
+
+        st.divider()
+        st.markdown("#### Administrar una organización")
+        selected_label = st.selectbox(
+            "Organización",
+            list(org_by_label),
+            key="pri_module_org_selector",
+        )
+        selected_org = org_by_label[selected_label]
+        org_id = int(selected_org["id"])
+
+        if not selected_org.get("is_active"):
+            st.warning(
+                "Esta organización está inactiva. Puedes revisar su configuración, "
+                "pero no se recomienda habilitar módulos hasta reactivarla."
+            )
+
+        st.caption(
+            "Los cambios se guardan únicamente al pulsar «Guardar módulos». "
+            "Cada modificación genera un evento de auditoría en la base de datos."
+        )
+        current_values = {
+            key: state.get((org_id, key), False)
+            for key in PRI_MODULE_CATALOG
+        }
+        with st.form(f"pri_modules_form_{org_id}"):
+            new_values = {}
+            for key, item in PRI_MODULE_CATALOG.items():
+                st.markdown(f"**{item['name']}**")
+                st.caption(item["description"])
+                new_values[key] = st.checkbox(
+                    f"Habilitar {item['name']}",
+                    value=current_values[key],
+                    key=f"pri_module_{org_id}_{key}",
+                )
+            submitted = st.form_submit_button(
+                "Guardar módulos",
+                type="primary",
+                use_container_width=True,
+            )
+
+        if submitted:
+            changed = [
+                key for key in PRI_MODULE_CATALOG
+                if new_values[key] != current_values[key]
+            ]
+            if not changed:
+                st.info("No hay cambios pendientes.")
+            else:
+                try:
+                    # Persist the complete set in one PostgREST request so a
+                    # partial network failure cannot leave only some modules changed.
+                    updates = [
+                        {
+                            "organization_id": org_id,
+                            "module_key": key,
+                            "is_enabled": new_values[key],
+                        }
+                        for key in changed
+                    ]
+                    supabase.table("organization_modules").upsert(
+                        updates,
+                        on_conflict="organization_id,module_key",
+                    ).execute()
+                    st.success(
+                        f"Configuración actualizada para {selected_org.get('name')}. "
+                        f"Módulos modificados: {len(changed)}."
+                    )
+                    st.rerun()
+                except Exception as error:
+                    st.error(
+                        "No se pudieron guardar todos los cambios. "
+                        "Revisa la conexión y las políticas RLS."
+                    )
+                    st.code(str(error))
+
+        st.divider()
+        st.markdown("#### Historial de cambios")
+        try:
+            audit_rows = fetch_all_pages(
+                supabase.table("organization_module_audit")
+                .select("organization_id,module_key,action,old_is_enabled,new_is_enabled,actor_user_id,created_at")
+                .eq("organization_id", org_id)
+                .order("created_at", desc=True),
+                page_size=100,
+            )
+            if audit_rows:
+                st.dataframe(
+                    [
+                        {
+                            "Fecha": row.get("created_at") or "—",
+                            "Módulo": PRI_MODULE_CATALOG.get(
+                                row.get("module_key"), {}
+                            ).get("name", row.get("module_key")),
+                            "Acción": row.get("action") or "—",
+                            "Antes": row.get("old_is_enabled"),
+                            "Después": row.get("new_is_enabled"),
+                            "Actor": row.get("actor_user_id") or "—",
+                        }
+                        for row in audit_rows
+                    ],
+                    use_container_width=True,
+                    hide_index=True,
+                )
+            else:
+                st.info("Esta organización todavía no tiene cambios de módulos registrados.")
+        except Exception:
+            st.warning(
+                "El historial estará disponible después de instalar la migración "
+                "que incorpora la auditoría de módulos."
+            )
+
+    except Exception as error:
+        mostrar_error(error, "No se pudo cargar la administración de módulos")
+
 def show_super_admin():
 
     supabase = _require_super_admin_session()
@@ -2720,6 +2912,7 @@ def show_super_admin():
         ("▤", "Supermercados"),
         ("♙", "Usuarios"),
         ("◇", "Suscripciones"),
+        ("▣", "Módulos PRI"),
         ("⚙", "Configuración")
     ]
 
@@ -2819,5 +3012,7 @@ def show_super_admin():
         mostrar_usuarios(supabase)
     elif pagina_actual == "Suscripciones":
         mostrar_suscripciones(supabase)
+    elif pagina_actual == "Módulos PRI":
+        mostrar_modulos_pri(supabase)
     elif pagina_actual == "Configuración":
         mostrar_configuracion()
