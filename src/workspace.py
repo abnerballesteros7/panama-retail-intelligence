@@ -684,6 +684,7 @@ def show_workspace(role: str) -> None:
     _render_workspace_sidebar_brand()
 
     if not branches:
+        # Keep the no-branch Owner workspace available for organization administration.
         workspace_role = _role_for_scope(principal)
         organization_permissions = _permissions_for_organizations(
             principal, organization_ids_all
