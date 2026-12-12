@@ -79,10 +79,9 @@ def render_barcode_scanner(
             )
             manual_submit = st.form_submit_button("Buscar código")
 
-        scanned_code = None
         if manual_submit:
             try:
-                scanned_code = normalize_barcode_value(manual_code)
+                st.session_state["pri_barcode_scanned_code"] = normalize_barcode_value(manual_code)
             except ValueError as error:
                 st.error(str(error))
 
@@ -91,14 +90,21 @@ def render_barcode_scanner(
             if image_hash != st.session_state.get("pri_barcode_last_image_hash"):
                 st.session_state["pri_barcode_last_image_hash"] = image_hash
                 try:
-                    scanned_code = decode_barcode_image(photo.getvalue())
+                    st.session_state["pri_barcode_scanned_code"] = decode_barcode_image(photo.getvalue())
                 except (ValueError, RuntimeError) as error:
+                    st.session_state.pop("pri_barcode_scanned_code", None)
                     st.warning(str(error))
 
+        scanned_code = st.session_state.get("pri_barcode_scanned_code")
         if not scanned_code:
             return
 
-        st.code(scanned_code, language=None)
+        if st.button("Limpiar lectura", key="pri_barcode_clear_reading"):
+            st.session_state.pop("pri_barcode_scanned_code", None)
+            st.session_state.pop("pri_barcode_last_image_hash", None)
+            st.rerun()
+
+        st.code(scanned_code, language="text")
         try:
             response = (
                 supabase.table("products")
