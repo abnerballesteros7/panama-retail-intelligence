@@ -95,6 +95,11 @@ HEADER_ALIASES = {
     "stock": "stock_quantity",
     "stock_minimo": "minimum_stock",
     "precio": "price",
+    "precio_venta": "price",
+    "precio_de_venta": "price",
+    "pvp": "price",
+    "existencias": "stock_quantity",
+    "cantidad_en_stock": "stock_quantity",
     "origen": "source",
     "ticket": "external_id",
     "factura": "external_id",
@@ -244,6 +249,14 @@ def validate_import_row(import_type: str, row: dict[str, Any]) -> dict[str, Any]
             if value and len(value) > 160:
                 raise ValueError(f"El campo {field} supera 160 caracteres.")
             result[field] = value
+        raw_price = str(row.get("price", "")).strip()
+        result["price"] = str(_decimal(raw_price, "price", allow_zero=False)) if raw_price else None
+        raw_stock = str(row.get("stock_quantity", "")).strip()
+        raw_minimum = str(row.get("minimum_stock", "")).strip()
+        result["stock_quantity"] = str(_decimal(raw_stock, "stock_quantity")) if raw_stock else None
+        result["minimum_stock"] = str(_decimal(raw_minimum, "minimum_stock")) if raw_minimum else None
+        if result["minimum_stock"] is not None and result["stock_quantity"] is None:
+            raise ValueError("stock_quantity es obligatorio cuando se informa minimum_stock.")
         return result
 
     sku = str(row.get("sku", "")).strip()
@@ -347,8 +360,7 @@ def _deduplicate_valid_rows(
             if barcode and barcode in seen_barcodes:
                 errors.append({"row": record["row_number"], "error": "Código de barras duplicado dentro del archivo; se conserva la primera aparición."})
                 continue
-            if sku:
-                seen_skus.add(sku)
+            if sku:                seen_skus.add(sku)
             if barcode:
                 seen_barcodes.add(barcode)
             unique.append(record)
@@ -613,12 +625,15 @@ def _write_products_with_provenance(
                 "error": f"El SKU {sku} ya existe en esta sucursal; no se permiten variantes que solo difieran en mayúsculas/minúsculas."})
             continue
         try:
-            response = supabase.rpc("pri_import_product_with_provenance", {
+            response = supabase.rpc("pri_import_product_catalog_row", {
                 "p_import_id": int(import_id), "p_supermarket_id": int(branch_id),
                 "p_source_row_number": int(record["row_number"]),
                 "p_name": values["name"], "p_sku": values.get("sku"),
                 "p_barcode": values.get("barcode"), "p_brand": values.get("brand"),
                 "p_category": values.get("category"), "p_unit": values.get("unit"),
+                "p_price": values.get("price"),
+                "p_stock_quantity": values.get("stock_quantity"),
+                "p_minimum_stock": values.get("minimum_stock"),
             }).execute()
             data = getattr(response, "data", None)
             if isinstance(data, list) and data:
@@ -696,7 +711,6 @@ def _write_daily_sales_with_provenance(
                     "outcome_unknown": outcome == "unknown",
                 })
     return processed, errors
-
 
 def _write_inventory_with_provenance(
     supabase, import_id: int, branch_id: int,
@@ -1048,7 +1062,6 @@ def _history(supabase, branch_id: int) -> list[dict]:
     return data
 
 
-
 def _recovery_eligible_imports(history: list[dict], principal: dict) -> list[dict]:
     """Only offer recovery for partial/failed imports created by this actor."""
     actor_id = str(principal.get("user_id") or "")
@@ -1230,11 +1243,12 @@ def _render_recovery_controls(
 def _supports_import_provenance(supabase, import_type: str) -> bool:
     """Fail closed unless the ledger and all required RPCs are reachable."""
     rpc_contracts = {
-        "products": ("pri_import_product_with_provenance", {
+        "products": ("pri_import_product_catalog_row", {
             "p_import_id": None, "p_supermarket_id": None,
             "p_source_row_number": None, "p_name": None,
             "p_sku": None, "p_barcode": None, "p_brand": None,
-            "p_category": None, "p_unit": None,
+            "p_category": None, "p_unit": None, "p_price": None,
+            "p_stock_quantity": None, "p_minimum_stock": None,
         }),
         "daily_sales": ("pri_import_daily_sales_observation", {
             "p_import_id": None, "p_supermarket_id": None,
@@ -1397,8 +1411,7 @@ def _record_import_row_outcomes(
     payload = [outcomes[number] for number in sorted(outcomes)]
     response = supabase.rpc("pri_record_import_row_outcomes", {
         "p_import_id": int(import_id),
-        "p_supermarket_id": int(branch_id),
-        "p_outcomes": payload,
+        "p_supermarket_id": int(branch_id),        "p_outcomes": payload,
     }).execute()
     data = getattr(response, "data", None)
     if isinstance(data, list) and data:
@@ -1747,8 +1760,7 @@ def recover_csv_import(
     if import_type == "daily_sales":
         start = original.get("coverage_start")
         end = original.get("coverage_end")
-        if not start or not end:
-            raise ValueError("La importación original no tiene un período verificable.")
+        if not start or not end:            raise ValueError("La importación original no tiene un período verificable.")
         outside = [
             row["row_number"] for row in valid
             if not start <= row["values"]["sale_date"] <= end
@@ -2097,8 +2109,7 @@ def _execute_import(
             }]
         )[:100]
         # Re-read committed/rejected/unknown outcomes after any exception. A
-        # timeout can happen after PostgreSQL committed, so in-memory counters
-        # and the exception itself are not evidence of rollback.
+        # timeout can happen after PostgreSQL committed, so in-memory counters        # and the exception itself are not evidence of rollback.
         processed = 0
         recovery_failed = 0
         try:
@@ -2235,6 +2246,16 @@ def render_imports_page(supabase, principal: dict,
                         )
                     frame = _parse_import_upload(uploaded)
                     valid, validation_errors = validate_dataframe(selected_type, frame)
+                    catalog_permissions_ready = True
+                    if selected_type == "products":
+                        needs_price = any(row["values"].get("price") is not None for row in valid)
+                        needs_inventory = any(row["values"].get("stock_quantity") is not None for row in valid)
+                        if needs_price and not has_permission(principal, "prices.create", branch_id=branch_id):
+                            catalog_permissions_ready = False
+                            st.error("El archivo incluye precios, pero tu rol no tiene permiso para registrar precios. No se guardará ninguna fila.")
+                        if needs_inventory and not has_permission(principal, "inventory.update", branch_id=branch_id):
+                            catalog_permissions_ready = False
+                            st.error("El archivo incluye existencias, pero tu rol no tiene permiso para actualizar inventario. No se guardará ninguna fila.")
                     coverage_start = None
                     coverage_end = None
                     coverage_valid = provenance_ready
@@ -2283,7 +2304,7 @@ def render_imports_page(supabase, principal: dict,
                     if st.button(
                         "Procesar importación",
                         key=f"pri_import_run_{branch_id}_{selected_type}",
-                        disabled=not confirmed or not valid or not coverage_valid,
+                        disabled=not confirmed or not valid or not coverage_valid or not catalog_permissions_ready,
                         type="primary",
                     ):
                         try:
