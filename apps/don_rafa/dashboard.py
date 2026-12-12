@@ -5,6 +5,7 @@ Supabase project and its own public app URL, configured in Streamlit Secrets.
 """
 from pathlib import Path
 import runpy
+import sys
 
 import streamlit as st
 
@@ -45,6 +46,12 @@ if configured_app_url != EXPECTED_APP_URL:
     st.stop()
 
 # Execute the shared PRI application only after both deployment boundaries
-# have been checked. Credentials remain exclusively in Streamlit Secrets.
+# have been checked. Ensure the repository root is importable because this
+# entrypoint lives two directories below it and runpy does not add that root
+# to sys.path automatically.
 repository_root = Path(__file__).resolve().parents[2]
+repository_root_text = str(repository_root)
+if repository_root_text not in sys.path:
+    sys.path.insert(0, repository_root_text)
+
 runpy.run_path(str(repository_root / "dashboard.py"), run_name="__main__")
