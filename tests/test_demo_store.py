@@ -20,7 +20,7 @@ class DemoStoreTests(unittest.TestCase):
         self.assertEqual(self.store.dashboard_summary()["products"], 4)
         reopened = DemoStore(Path(self.temp.name) / "demo.sqlite3")
         self.assertEqual(reopened.dashboard_summary()["products"], 4)
-        self.assertEqual(reopened.product if hasattr(reopened, "product") else len(reopened.list_products()), 4)
+        self.assertEqual(len(reopened.list_products()), 4)
 
     def test_create_product_and_adjust_inventory(self):
         product_id = self.store.create_product(
@@ -53,7 +53,7 @@ class DemoStoreTests(unittest.TestCase):
         with self.assertRaisesRegex(DemoStoreError, "insuficiente"):
             self.store.register_sale([{"product_id": product_id, "quantity": 2}])
         self.assertEqual(self.store.dashboard_summary()["tickets"], 0)
-        self.assertEqual(self.store.list_products(include_inactive=True)[-1]["stock"], 1)
+        self.assertEqual(next(row for row in self.store.list_products(include_inactive=True) if row["id"] == product_id)["stock"], 1)
 
     def test_csv_import_processes_valid_rows_and_reports_invalid_rows(self):
         csv_text = (
