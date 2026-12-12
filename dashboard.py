@@ -10,8 +10,8 @@ from src.auth import logout, validate_session
 # ==========================================================
 
 st.set_page_config(
-    page_title="PRI | Panama Retail Intelligence",
-    page_icon="📊",
+    page_title="PRI – Lácteos Don Sergio",
+    page_icon="🥛",
     layout="wide",
     initial_sidebar_state="expanded"
 )
