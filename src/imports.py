@@ -2148,6 +2148,10 @@ def render_imports_page(supabase, principal: dict,
         st.info("Tu rol no tiene permiso para consultar importaciones en este alcance.")
         return
 
+    from src.integration_center import render_integrated_data_center
+    render_integrated_data_center(supabase, principal, readable)
+    st.divider()
+
     branch_by_label = {
         f"{branch.get('name') or 'Sucursal'} · #{branch['id']}": branch
         for branch in readable
