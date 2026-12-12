@@ -155,7 +155,10 @@ def show_turnstile():
     )
 
     error = getattr(result, "error", "")
+    token = getattr(result, "token", None)
     if error:
         st.error(f"Verificación de seguridad: {error}")
+    elif token:
+        st.success("Verificación de seguridad completada.")
 
-    return getattr(result, "token", None)
+    return token
