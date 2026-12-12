@@ -247,9 +247,60 @@ def show_demo_center() -> None:
         st.caption("Los reportes se generan desde las operaciones realizadas dentro de esta demostración.")
 
     with tabs[7]:
-        st.subheader("FoodTrace · Trazabilidad")
-        st.info("El módulo de lotes, recepción, vencimientos y trazabilidad todavía no está conectado al almacenamiento de esta demo. No se muestran registros ficticios como si fueran operaciones.")
-        st.markdown("Siguiente integración: lotes, proveedor de demostración, fecha de vencimiento, recepción y movimientos por lote.")
+        st.subheader("FoodTrace · Lotes y trazabilidad")
+        st.caption("Registra recepciones y movimientos por lote. Los saldos se reflejan también en el inventario general.")
+        if active_products:
+            product_options = {f'{p["sku"]} · {p["name"]}': p for p in active_products}
+            with st.form("pri_demo_create_lot"):
+                product_label = st.selectbox("Producto", list(product_options))
+                lot_code = st.text_input("Código de lote")
+                supplier = st.text_input("Proveedor")
+                c1, c2, c3 = st.columns(3)
+                received_on = c1.date_input("Fecha de recepción")
+                expires_on = c2.date_input("Fecha de vencimiento")
+                lot_quantity = c3.number_input("Cantidad recibida", min_value=0.01, value=1.0)
+                create_lot = st.form_submit_button("Registrar recepción del lote", use_container_width=True)
+            if create_lot:
+                try:
+                    store.create_lot(product_options[product_label]["id"], lot_code, supplier,
+                                     received_on.isoformat(), expires_on.isoformat(), lot_quantity)
+                    st.success("Lote recibido y existencia general actualizada.")
+                    st.rerun()
+                except DemoStoreError as exc:
+                    st.error(str(exc))
+        lots = store.list_lots()
+        if lots:
+            lot_frame = pd.DataFrame([{
+                "Lote": lot["lot_code"], "SKU": lot["sku"], "Producto": lot["name"],
+                "Proveedor": lot["supplier"], "Recepción": lot["received_on"],
+                "Vencimiento": lot["expires_on"], "Saldo": lot["balance"],
+                "Estado": lot["status"],
+            } for lot in lots])
+            st.dataframe(lot_frame, use_container_width=True, hide_index=True)
+            lot_options = {f'{lot["lot_code"]} · {lot["name"]} (saldo {lot["balance"]:g})': lot
+                           for lot in lots if lot["balance"] > 0}
+            if lot_options:
+                with st.form("pri_demo_lot_movement"):
+                    lot_label = st.selectbox("Lote", list(lot_options))
+                    lot = lot_options[lot_label]
+                    action = st.selectbox("Movimiento", ["Traslado de salida", "Traslado de entrada", "Despacho"])
+                    lot_amount = st.number_input("Cantidad", min_value=0.01, value=1.0)
+                    destination = st.text_input("Destino / punto de venta")
+                    lot_reason = st.text_input("Motivo")
+                    move = st.form_submit_button("Registrar movimiento de lote", use_container_width=True)
+                if move:
+                    kind = {"Traslado de salida": "transfer_out",
+                            "Traslado de entrada": "transfer_in",
+                            "Despacho": "dispatch"}[action]
+                    delta = lot_amount if kind == "transfer_in" else -lot_amount
+                    try:
+                        store.move_lot(lot["id"], delta, kind, destination, lot_reason)
+                        st.success("Movimiento de lote registrado.")
+                        st.rerun()
+                    except DemoStoreError as exc:
+                        st.error(str(exc))
+        else:
+            st.info("Todavía no hay lotes. Registra una recepción para comenzar la trazabilidad.")
 
     with tabs[8]:
         st.subheader("PRI Intelligence")
