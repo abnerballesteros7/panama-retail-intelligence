@@ -250,11 +250,20 @@ def validate_import_row(import_type: str, row: dict[str, Any]) -> dict[str, Any]
                 raise ValueError(f"El campo {field} supera 160 caracteres.")
             result[field] = value
         raw_price = str(row.get("price", "")).strip()
-        result["price"] = str(_decimal(raw_price, "price", allow_zero=False)) if raw_price else None
+        price_value = _decimal(raw_price, "price", allow_zero=False) if raw_price else None
+        if price_value is not None and price_value != price_value.quantize(Decimal("0.01")):
+            raise ValueError("price admite máximo 2 decimales.")
+        result["price"] = str(price_value) if price_value is not None else None
         raw_stock = str(row.get("stock_quantity", "")).strip()
         raw_minimum = str(row.get("minimum_stock", "")).strip()
-        result["stock_quantity"] = str(_decimal(raw_stock, "stock_quantity")) if raw_stock else None
-        result["minimum_stock"] = str(_decimal(raw_minimum, "minimum_stock")) if raw_minimum else None
+        stock_value = _decimal(raw_stock, "stock_quantity") if raw_stock else None
+        minimum_value = _decimal(raw_minimum, "minimum_stock") if raw_minimum else None
+        if stock_value is not None and stock_value != stock_value.quantize(Decimal("0.001")):
+            raise ValueError("stock_quantity admite máximo 3 decimales.")
+        if minimum_value is not None and minimum_value != minimum_value.quantize(Decimal("0.001")):
+            raise ValueError("minimum_stock admite máximo 3 decimales.")
+        result["stock_quantity"] = str(stock_value) if stock_value is not None else None
+        result["minimum_stock"] = str(minimum_value) if minimum_value is not None else None
         if result["minimum_stock"] is not None and result["stock_quantity"] is None:
             raise ValueError("stock_quantity es obligatorio cuando se informa minimum_stock.")
         return result
@@ -347,8 +356,7 @@ def _deduplicate_valid_rows(
     """Reject repeated business keys inside one file, preserving the first row."""
     if import_type == "products":
         seen_skus: set[str] = set()
-        seen_barcodes: set[str] = set()
-        unique: list[dict] = []
+        seen_barcodes: set[str] = set()        unique: list[dict] = []
         errors: list[dict] = []
         for record in valid:
             values = record["values"]
@@ -697,8 +705,7 @@ def _write_daily_sales_with_provenance(
             outcome = _reconcile_rpc_outcome(
                 supabase, import_id, [record["row_number"]], "daily_sales"
             )
-            if outcome == "committed":
-                processed += 1
+            if outcome == "committed":                processed += 1
             else:
                 errors.append({
                     "row": record["row_number"],
@@ -1047,8 +1054,7 @@ def _history(supabase, branch_id: int) -> list[dict]:
         response = (
             supabase.table("csv_imports")
             .select("id, file_name, import_type, status, rows_processed, rows_failed, error_details, uploaded_by, created_at")
-            .eq("supermarket_id", branch_id)
-            .order("created_at", desc=True)
+            .eq("supermarket_id", branch_id)            .order("created_at", desc=True)
             .order("id", desc=True)
             .limit(IMPORT_HISTORY_LIMIT + 1)
             .execute()
@@ -1397,8 +1403,7 @@ def _record_import_row_outcomes(
     for item in validation_errors:
         if isinstance(item, dict):
             add_rows(item, "rejected", "VALIDATION_ERROR")
-    for item in write_errors:
-        if not isinstance(item, dict):
+    for item in write_errors:        if not isinstance(item, dict):
             continue
         if item.get("outcome_unknown"):
             add_rows(item, "unknown", "UNKNOWN_RPC_OUTCOME")
@@ -1747,8 +1752,7 @@ def recover_csv_import(
         supabase.table("csv_imports")
         .select("id,import_type,coverage_start,coverage_end")
         .eq("id", original_import_id)
-        .eq("supermarket_id", branch_id)
-        .single()
+        .eq("supermarket_id", branch_id)        .single()
         .execute()
     )
     original = getattr(metadata_response, "data", None)
@@ -2097,8 +2101,7 @@ def _execute_import(
                 supabase, int(import_id), branch_id,
                 validation_errors, write_errors,
             )
-        except Exception:
-            pass
+        except Exception:            pass
         failure_details = (
             validation_errors
             + write_errors
