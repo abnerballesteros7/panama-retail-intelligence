@@ -27,6 +27,9 @@ For durable persistence on Streamlit Community Cloud, mount or provision a persi
 - Price updates and history storage
 - CSV exports for products, sales and movements
 - FoodTrace lot receiving, expiry tracking, transfers and dispatches, with movements reflected in general inventory
+- PRI AI natural-language analysis through the registered Qwen adapter, using only a bounded synthetic snapshot from the DemoStore; no Supabase client, customer tables, or write tools are available in this route
 - Reset to the synthetic baseline
 
-The generative PRI AI assistant remains pending integration. PRI Intelligence currently provides descriptive indicators and charts from demo transactions; it does not yet provide natural-language AI responses.
+## PRI AI Demo configuration
+
+The conversational demo assistant reuses `QWEN_API_KEY` and `QWEN_BASE_URL` from Streamlit Secrets and the registered model `@cf/qwen/qwen3.8-27b`. It does not load the production global model setting or call the authenticated PRI AI orchestrator. Provider quota and availability still apply; no unlimited usage is promised. If the provider is not configured, the assistant reports that it is unavailable.
