@@ -18,8 +18,10 @@ st.set_page_config(
 # Se evalúa antes de cualquier validación de sesión y no crea un cliente
 # Supabase ni consulta información de organizaciones.
 if st.query_params.get("demo") == "1":
-    from src.commercial_demo import show_commercial_demo
-    show_commercial_demo(public_mode=True)
+    from src.demo_auth import show_demo_login
+    if show_demo_login():
+        from src.demo_center import show_demo_center
+        show_demo_center()
     st.stop()
 
 # Importar los módulos autenticados únicamente después de descartar la ruta
