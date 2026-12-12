@@ -1,3 +1,5 @@
+import logging
+
 import streamlit as st
 
 from src.auth import _get_verified_auth_user, _load_authorized_profile, login
@@ -364,22 +366,34 @@ def _mostrar_recuperacion_password(captcha_token=None):
                 return
 
             try:
-                supabase = get_supabase_recovery_client()
-                _request_password_recovery(
-                    supabase,
-                    correo_limpio,
-                    captcha_token,
-                )
+                try:
+                    supabase = get_supabase_recovery_client()
+                except Exception:
+                    logging.exception(
+                        "PRI recovery diagnostic: failed to initialize "
+                        "the Supabase recovery client."
+                    )
+                    raise
+
+                try:
+                    _request_password_recovery(
+                        supabase,
+                        correo_limpio,
+                        captcha_token,
+                    )
+                except Exception:
+                    logging.exception(
+                        "PRI recovery diagnostic: Supabase Auth rejected "
+                        "or could not process the recovery request."
+                    )
+                    raise
+
                 st.session_state["pri_recovery_email"] = correo_limpio
                 st.session_state["pri_recovery_code_requested"] = True
                 _reset_turnstile_after_attempt()
                 st.rerun()
             except Exception as error:
                 error_text = str(error).lower()
-                print(
-                    "Error al solicitar código de recuperación PRI "
-                    f"({type(error).__name__}): {error}"
-                )
 
                 if "captcha" in error_text or "turnstile" in error_text:
                     feedback = (
