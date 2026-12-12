@@ -512,5 +512,34 @@ def default_demo_db_path() -> Path:
     return Path(__file__).resolve().parents[1] / "data" / "demo_center.sqlite3"
 
 
-def get_demo_store() -> DemoStore:
-    return DemoStore(default_demo_db_path())
+def get_demo_store():
+    """Return only a configured tenant-scoped remote store for the public app.
+
+    SQLite remains available for local development/tests only when an explicit
+    PRI_DEMO_DB_PATH is supplied. Streamlit Community Cloud must not silently
+    fall back to ephemeral local storage.
+    """
+    import streamlit as st
+
+    try:
+        database_url = str(st.secrets.get("PRI_DEMO_DATABASE_URL", "")).strip()
+    except Exception:
+        database_url = ""
+    tenant_slug = str(st.session_state.get("pri_demo_tenant_slug", "")).strip()
+
+    if database_url:
+        if not tenant_slug:
+            raise DemoStoreError("La sesión no está vinculada a una organización de demostración.")
+        from src.demo_store_postgres import PostgresDemoStore
+        store = PostgresDemoStore(database_url, tenant_slug)
+        store.initialize()
+        return store
+
+    configured_path = os.environ.get("PRI_DEMO_DB_PATH")
+    if configured_path:
+        return DemoStore(Path(configured_path).expanduser())
+
+    raise DemoStoreError(
+        "El almacenamiento persistente de PRI Demo Center no está configurado. "
+        "No se utilizará SQLite temporal en el entorno público."
+    )
