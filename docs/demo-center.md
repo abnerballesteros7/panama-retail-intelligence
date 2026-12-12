@@ -26,6 +26,7 @@ For durable persistence on Streamlit Community Cloud, mount or provision a persi
 - CSV product import with row-level validation feedback
 - Price updates and history storage
 - CSV exports for products, sales and movements
+- FoodTrace lot receiving, expiry tracking, transfers and dispatches, with movements reflected in general inventory
 - Reset to the synthetic baseline
 
-FoodTrace lot-level traceability and the generative PRI AI assistant are explicitly marked as pending integration in the UI. They are not represented as operational features until implemented and tested.
+The generative PRI AI assistant remains pending integration. PRI Intelligence currently provides descriptive indicators and charts from demo transactions; it does not yet provide natural-language AI responses.
