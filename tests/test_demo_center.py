@@ -64,6 +64,23 @@ class DemoStoreTests(unittest.TestCase):
         self.assertEqual((result["processed"], result["failed"]), (1, 1))
         self.assertEqual(self.product("CSV-1")["stock"], 8)
 
+    def test_foodtrace_lot_receipt_and_dispatch_update_general_stock(self):
+        product = self.product("DEMO-001")
+        lot_id = self.store.create_lot(
+            product["id"], "LOT-2026-001", "Proveedor demo",
+            "2026-12-01", "2027-01-15", 12,
+        )
+        self.assertEqual(self.product("DEMO-001")["stock"], 54)
+        self.store.move_lot(lot_id, -3, "dispatch", "Tienda Centro", "Despacho")
+        lot = next(item for item in self.store.list_lots() if item["id"] == lot_id)
+        self.assertEqual(lot["balance"], 9)
+        self.assertEqual(self.product("DEMO-001")["stock"], 51)
+
+    def test_lot_rejects_expiry_before_receipt(self):
+        product = self.product("DEMO-001")
+        with self.assertRaises(DemoStoreError):
+            self.store.create_lot(product["id"], "BAD-LOT", "", "2026-12-10", "2026-12-01", 1)
+
     def test_reset_restores_synthetic_baseline(self):
         self.store.create_product("EXTRA", "Extra")
         self.store.reset()
