@@ -287,7 +287,7 @@ class DemoStore:
                 db.execute(
                     """INSERT INTO demo_inventory_movements
                        (product_id,movement_type,quantity_delta,reason)
-                       VALUES(?,?,?,?,?)""".replace("VALUES(?,?,?,?,?)", "VALUES(?,?,?,?)"),
+                       VALUES(?,?,?,?)""",
                     (product_id, "sale", -quantity, f"Venta {sale_id}"),
                 )
             return str(db.execute(
