@@ -12,6 +12,7 @@ import streamlit as st
 from src.db_pagination import fetch_all_pages
 from src.pri_ai_core.security import has_permission
 from src.prices import validate_price
+from src.barcode_scanner import render_barcode_scanner
 
 
 PRODUCT_COLUMNS = (
@@ -306,6 +307,14 @@ def render_products_page(
         and _can(principal, "products.create", int(branch["id"]))
     ]
 
+    if readable_ids:
+        render_barcode_scanner(
+            supabase,
+            principal,
+            readable_ids,
+            creatable_branches,
+        )
+
     if creatable_branches:
         with st.expander("＋ Registrar producto", expanded=False):
             branch_by_label = {
@@ -324,7 +333,10 @@ def render_products_page(
             with st.form("pri_product_create_form", clear_on_submit=True):
                 name = st.text_input("Nombre *")
                 sku = st.text_input("SKU")
-                barcode = st.text_input("Código de barras")
+                barcode = st.text_input(
+                    "Código de barras",
+                    value=str(st.session_state.get("pri_product_barcode_prefill") or ""),
+                )
                 brand = st.text_input("Marca")
                 category = st.text_input("Categoría")
                 unit = st.text_input("Unidad (ej. unidad, kg, litro)")
@@ -383,6 +395,7 @@ def render_products_page(
                         )
                         st.stop()
 
+                    st.session_state.pop("pri_product_barcode_prefill", None)
                     initial_price_saved = False
                     if initial_price is not None:
                         try:
