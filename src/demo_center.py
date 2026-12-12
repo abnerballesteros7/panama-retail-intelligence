@@ -38,6 +38,82 @@ def _products_frame(products: list[dict]) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+
+def _demo_ai_reply(store, question: str, history: list[dict]) -> str:
+    """Answer using only the current synthetic DemoStore snapshot."""
+    from src.pri_ai_core.providers import (
+        ProviderError, ProviderRequest, create_provider,
+    )
+    import json
+
+    try:
+        api_key = str(st.secrets.get("QWEN_API_KEY", "")).strip()
+        base_url = str(st.secrets.get("QWEN_BASE_URL", "")).strip()
+    except Exception:
+        api_key, base_url = "", ""
+    if not api_key or not base_url:
+        raise DemoStoreError(
+            "PRI AI Demo no está configurado. El administrador debe revisar "
+            "QWEN_API_KEY y QWEN_BASE_URL en Streamlit Secrets."
+        )
+
+    snapshot = {
+        "summary": store.dashboard_summary(),
+        "products": store.list_products(include_inactive=True)[:80],
+        "sales": store.list_sales()[:30],
+        "inventory_movements": store.list_movements()[:30],
+        "foodtrace_lots": store.list_lots()[:30],
+    }
+    system_instruction = (
+        "Eres PRI AI dentro del Demo Center de Panama Retail Intelligence. "
+        "Responde en español, de forma clara y profesional. Solo puedes usar "
+        "el conjunto de datos sintéticos incluido en esta solicitud. No tienes "
+        "acceso a clientes, organizaciones reales, Supabase ni internet. "
+        "No inventes cifras, fechas, productos, ventas ni movimientos. Si el "
+        "snapshot no contiene la información solicitada, dilo explícitamente. "
+        "Aclara cuando una lista está limitada a los registros recientes "
+        "incluidos en el contexto. No ejecutes ni solicites herramientas, SQL "
+        "ni operaciones de escritura. Esta conversación es exclusivamente "
+        "analítica y de solo lectura."
+        "\n\nSNAPSHOT SINTÉTICO ACTUAL:\n"
+        + json.dumps(snapshot, ensure_ascii=False, default=str)
+    )
+    safe_history = []
+    for item in history[-8:]:
+        if isinstance(item, dict) and item.get("role") in {"user", "assistant"}:
+            text_value = str(item.get("content") or "").strip()
+            if text_value:
+                safe_history.append({
+                    "role": item["role"],
+                    "content": text_value[:2000],
+                })
+    messages = tuple(safe_history + [{"role": "user", "content": question[:2000]}])
+    provider = create_provider(
+        "qwen",
+        api_key=api_key,
+        model="@cf/qwen/qwen3.8-27b",
+        base_url=base_url,
+    )
+    try:
+        response = provider.generate(ProviderRequest(
+            system_instruction=system_instruction,
+            messages=messages,
+            tools=(),
+            temperature=0.2,
+            max_output_tokens=700,
+        ))
+        if response.tool_calls:
+            raise ProviderError(
+                "PRI AI Demo intentó solicitar una herramienta no habilitada."
+            )
+        if not isinstance(response.text, str) or not response.text.strip():
+            raise ProviderError("PRI AI Demo no devolvió una respuesta de texto.")
+        return response.text.strip()
+    finally:
+        close = getattr(provider, "close", None)
+        if callable(close):
+            close()
+
 def show_demo_center() -> None:
     """Render the interactive public demo; no Supabase client is imported."""
     store = get_demo_store()
@@ -315,7 +391,35 @@ def show_demo_center() -> None:
             st.bar_chart(sales_df.set_index("ticket_number")[["total"]], use_container_width=True)
         else:
             st.info("Registra ventas para habilitar los indicadores.")
-        st.caption("Asistente generativo de lenguaje natural pendiente de conectar a un proveedor autorizado para el entorno de demostración.")
+
+        st.divider()
+        st.subheader("PRI AI · Consulta inteligente de demostración")
+        st.caption("El asistente analiza exclusivamente el snapshot sintético del Demo Center. No consulta Supabase ni datos de clientes.")
+        ai_history = st.session_state.setdefault("pri_demo_ai_history", [])
+        for message in ai_history[-12:]:
+            with st.chat_message(message["role"]):
+                st.markdown(message["content"])
+        question = st.chat_input(
+            "Pregunta sobre productos, ventas, inventario o lotes de esta demo…",
+            key="pri_demo_ai_input",
+        )
+        if question:
+            previous_history = ai_history[-10:]
+            ai_history.append({"role": "user", "content": question})
+            with st.chat_message("user"):
+                st.markdown(question)
+            with st.chat_message("assistant"):
+                with st.spinner("PRI AI está analizando los datos sintéticos…"):
+                    try:
+                        answer = _demo_ai_reply(store, question, previous_history)
+                    except Exception as exc:
+                        answer = (
+                            "No pude completar el análisis de demostración. "
+                            + str(exc)
+                        )
+                st.markdown(answer)
+            ai_history.append({"role": "assistant", "content": answer})
+            st.session_state["pri_demo_ai_history"] = ai_history[-24:]
 
     st.divider()
     with st.expander("Restablecer demostración", expanded=False):
