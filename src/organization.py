@@ -57,12 +57,85 @@ def _authorized_branches(
 
 
 def render_organization_page(supabase, principal: dict[str, Any]) -> None:
-    """Render organization profile and branch management for Owners only."""
+    """Render organization creation, profile and branch management for Owners."""
     organizations = _authorized_organizations(principal)
+    owner_memberships = [
+        item for item in principal.get("organization_roles", [])
+        if isinstance(item, dict) and item.get("role_slug") == "owner"
+    ]
+    can_create_organization = (
+        principal.get("platform_role") == "owner" and bool(owner_memberships)
+    )
+
+    st.subheader("Mis organizaciones")
+    st.caption(
+        "Administra las organizaciones en las que tienes el rol Owner. "
+        "Cada organización nueva queda vinculada a tu cuenta."
+    )
+    if can_create_organization:
+        with st.expander("＋ Crear una organización", expanded=not organizations):
+            with st.form("pri_owner_create_organization"):
+                new_org_name = st.text_input(
+                    "Nombre comercial", max_chars=120,
+                    placeholder="Ej. Mi empresa",
+                )
+                new_org_email = st.text_input(
+                    "Correo de contacto (opcional)", max_chars=254,
+                )
+                create_org = st.form_submit_button(
+                    "Crear organización", use_container_width=True
+                )
+            if create_org:
+                clean_name = new_org_name.strip()
+                clean_email = new_org_email.strip().lower()
+                slug = make_slug(clean_name)
+                if len(clean_name) < 2:
+                    st.error("El nombre debe tener al menos 2 caracteres.")
+                elif len(clean_name) > 120 or not slug:
+                    st.error("El nombre no permite generar un identificador válido.")
+                elif not valid_optional_email(clean_email):
+                    st.error("Escribe un correo de contacto válido.")
+                else:
+                    try:
+                        response = supabase.rpc(
+                            "create_owner_organization",
+                            {
+                                "p_name": clean_name,
+                                "p_slug": slug,
+                                "p_contact_email": clean_email or None,
+                            },
+                        ).execute()
+                        created = response.data
+                        if isinstance(created, list) and created:
+                            created = created[0]
+                        if not isinstance(created, dict) or not created.get("id"):
+                            st.error(
+                                "No se pudo confirmar la creación. "
+                                "Actualiza la página antes de volver a intentarlo."
+                            )
+                        else:
+                            st.success(
+                                f"Organización «{created.get('name', clean_name)}» "
+                                "creada. Tu cuenta quedó registrada como Owner."
+                            )
+                            st.rerun()
+                    except Exception as error:
+                        message = str(error).lower()
+                        if "organizations_slug_key" in message or "duplicate key" in message:
+                            st.error(
+                                "Ya existe una organización con un identificador similar. "
+                                "Prueba con un nombre comercial distinto."
+                            )
+                        else:
+                            st.error(
+                                "No se pudo crear la organización. "
+                                "La base de datos rechazó la solicitud o la sesión expiró."
+                            )
+
     if not organizations:
         st.info(
-            "Tu cuenta no tiene permisos para administrar la configuración "
-            "de una organización. Contacta al Super Admin."
+            "No hay organizaciones activas disponibles para administrar. "
+            "Si eres Owner, puedes crear una desde el apartado anterior."
         )
         return
 
