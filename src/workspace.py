@@ -779,12 +779,15 @@ def show_workspace(role: str) -> None:
     selected_modules = modules_enabled_for_scope(
         modules_by_organization, selected_organization_ids
     )
+    # Organization administration spans every active organization where
+    # this principal has an authorized Owner membership, not only the branch
+    # currently selected for operational reporting.
     pages = build_workspace_navigation(
         role,
         {str(branch_id): sorted(_permissions_for_branches(
             principal, [branch_id]
         )) for branch_id in branch_ids},
-        _permissions_for_organizations(principal, selected_organization_ids),
+        _permissions_for_organizations(principal, organization_ids_all),
         enabled_modules=selected_modules,
     )
 
