@@ -29,7 +29,7 @@ _AUTH_CALLBACK_COMPONENT = st.components.v2.component(
             const refreshToken = params.get("refresh_token");
 
             if (
-                !["invite", "recovery"].includes(authType) ||
+                !["invite", "recovery", "magiclink"].includes(authType) ||
                 !accessToken ||
                 !refreshToken
             ) {
@@ -133,13 +133,32 @@ def _procesar_enlace_autenticacion(callback_tokens=None):
         elif (
             access_token
             and refresh_token
-            and auth_type in ("invite", "recovery")
+            and auth_type in ("invite", "recovery", "magiclink")
         ):
             respuesta = supabase.auth.set_session(
                 access_token,
                 refresh_token
             )
             tipo_validado = auth_type
+            if auth_type == "magiclink":
+                recovery_email = str(
+                    st.session_state.get("pri_recovery_email", "")
+                ).strip().lower()
+                recovery_pending = bool(
+                    st.session_state.get("pri_recovery_code_requested")
+                )
+                callback_email = str(
+                    getattr(respuesta.user, "email", "") or ""
+                ).strip().lower()
+                if (
+                    not recovery_pending
+                    or not recovery_email
+                    or callback_email != recovery_email
+                ):
+                    raise PermissionError(
+                        "El enlace de acceso no corresponde a una recuperación solicitada en esta sesión."
+                    )
+                tipo_validado = "recovery"
         elif token_hash and query_type in ("invite", "recovery"):
             respuesta = supabase.auth.verify_otp({
                 "token_hash": token_hash,
