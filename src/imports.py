@@ -30,10 +30,10 @@ IMPORT_HISTORY_LIMIT = 100
 
 IMPORT_TYPES = {
     "products": {
-        "label": "Catálogo de productos",
+        "label": "Catálogo unificado de productos",
         "permission": "products.create",
         "required": {"name"},
-        "description": "Crea productos nuevos. SKU puede quedar vacío, pero no se permiten duplicados.",
+        "description": "Una sola fila por producto: nombre, SKU/código de barras, marca, categoría, unidad, precio de venta y existencias (estos dos últimos son opcionales). SKU puede quedar vacío; no se permiten duplicados.",
     },
     "daily_sales": {
         "label": "Ventas diarias por producto",
@@ -347,7 +347,6 @@ def validate_import_row(import_type: str, row: dict[str, Any]) -> dict[str, Any]
         "price": str(_decimal(row["price"], "price", allow_zero=False)),
         "source": str(row.get("source") or "csv").strip()[:80] or "csv",
     }
-
 
 def _deduplicate_valid_rows(
     import_type: str,
@@ -697,8 +696,7 @@ def _write_daily_sales_with_provenance(
             }).execute()
             data = getattr(response, "data", None)
             if isinstance(data, list) and data:
-                data = data[0]
-            if not isinstance(data, dict) or data.get("accepted") is not True:
+                data = data[0]            if not isinstance(data, dict) or data.get("accepted") is not True:
                 raise RuntimeError("La función de importación devolvió una respuesta no válida.")
             processed += 1
         except Exception:
@@ -1047,8 +1045,7 @@ def _history(supabase, branch_id: int) -> list[dict]:
                 "does not exist" in message
                 or "42703" in message
                 or "schema cache" in message
-            )
-        )
+            )        )
         if not missing_coverage_schema:
             raise
         response = (
@@ -1397,8 +1394,7 @@ def _record_import_row_outcomes(
                 "error_code": error_code,
             }
             previous = outcomes.get(value)
-            if previous is None or status == "unknown":
-                outcomes[value] = candidate
+            if previous is None or status == "unknown":                outcomes[value] = candidate
 
     for item in validation_errors:
         if isinstance(item, dict):
@@ -1747,8 +1743,7 @@ def recover_csv_import(
     and lets PostgreSQL derive the terminal state from the complete child ledger.
     """
     original_import_id = int(original_import_id)
-    branch_id = int(branch_id)
-    metadata_response = (
+    branch_id = int(branch_id)    metadata_response = (
         supabase.table("csv_imports")
         .select("id,import_type,coverage_start,coverage_end")
         .eq("id", original_import_id)
@@ -2097,8 +2092,7 @@ def _execute_import(
         # Persist known validation/write failures when possible. Repeating this
         # call is safe: the database preserves terminal ledger outcomes.
         try:
-            _record_import_row_outcomes(
-                supabase, int(import_id), branch_id,
+            _record_import_row_outcomes(                supabase, int(import_id), branch_id,
                 validation_errors, write_errors,
             )
         except Exception:            pass
