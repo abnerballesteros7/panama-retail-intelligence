@@ -1,46 +1,44 @@
 # PRI Demo Center
 
-The public route `?demo=1` is gated by one shared email/password pair stored in Streamlit secrets. It does not create a Supabase client and does not read or write customer tables.
+La ruta pública `?demo=1` usa cuentas de acceso individuales, cada una vinculada a un tenant sintético. No crea cliente Supabase ni consulta o modifica tablas de clientes.
 
-## Streamlit secrets
+## Streamlit Secrets
+
+Configura una URL de conexión con el rol limitado `pri_demo_runtime`:
 
 ```toml
-PRI_DEMO_EMAIL = "demo@pri.local"
-PRI_DEMO_PASSWORD = "REPLACE_WITH_A_LONG_RANDOM_SECRET"
+PRI_DEMO_DATABASE_URL = "postgresql://pri_demo_runtime:REDACTED@HOST/pri_demo_center?sslmode=require"
+
+[PRI_DEMO_ACCOUNTS."demo@empresa.com"]
+password = "REEMPLAZAR_POR_UN_SECRETO_LARGO"
+tenant_slug = "pri-demo-shared"
 ```
 
-Set a unique password of at least 20 characters. Never commit the password to GitHub or share it in this document.
+El ejemplo usa el tenant sintético compartido solo para pruebas internas. Para cada prospecto se debe crear un tenant independiente y asignarle un `tenant_slug` distinto. Nunca asignes dos prospectos al mismo tenant. Usa claves únicas y distintas por cuenta; no reutilices la contraseña de otro prospecto. No guardes contraseñas ni URLs completas en GitHub, documentos, logs o mensajes.
 
-## Data isolation and persistence
+## Almacenamiento Neon
 
-The interactive Demo Center uses a dedicated SQLite database. It is separate from all Supabase projects and is populated only with synthetic starter records. The database path can be configured with `PRI_DEMO_DB_PATH`.
+Se provisionó un proyecto Neon separado llamado `PRI Demo Center`, PostgreSQL 17, base `pri_demo_center`. Contiene diez tablas tenant-scoped: `demo_tenants`, `demo_products`, `demo_inventory_movements`, `demo_sales`, `demo_sale_lines`, `demo_price_history`, `demo_imports`, `demo_import_errors`, `demo_lots` y `demo_lot_movements`.
 
-For durable persistence on Streamlit Community Cloud, mount or provision a persistent volume and point `PRI_DEMO_DB_PATH` to it. The default repository-local path is suitable for local development and testing only; Community Cloud local files must not be assumed to survive restarts or redeployments.
+Las tablas operativas tienen IDs `IDENTITY`. Las claves foráneas compuestas incluyen `tenant_id`, impidiendo relaciones entre registros de distintos tenants. El tenant inicial `pri-demo-shared` tiene cuatro productos sintéticos, cuatro movimientos iniciales y cuatro registros de precios.
 
-## Current interactive modules
+Se creó el rol `pri_demo_runtime` con permisos `read_write` limitados a la base `pri_demo_center` y al esquema `public`; no es un rol administrador. La contraseña no se incluye en el repositorio.
 
-- Summary and low-stock alerts
-- Product creation, editing, activation/deactivation and search
-- Sales tickets with automatic stock deduction
-- Inventory entries and exits with negative-stock protection
-- CSV product import with row-level validation feedback
-- Price updates and history storage
-- CSV exports for products, sales and movements
-- FoodTrace lot receiving, expiry tracking, transfers and dispatches, with movements reflected in general inventory
-- PRI AI natural-language analysis through the registered Qwen adapter, using only a bounded synthetic snapshot from the DemoStore; no Supabase client, customer tables, or write tools are available in this route
-- Reset to the synthetic baseline
+## Estado de integración
 
-## PRI AI Demo configuration
+- `src/demo_store_postgres.py` implementa operaciones tenant-scoped para productos, ventas, inventario, CSV, precios, reportes y FoodTrace.
+- `src/demo_store.py` selecciona PostgreSQL cuando se configura `PRI_DEMO_DATABASE_URL`; requiere tenant autenticado y falla de forma cerrada si no hay almacenamiento persistente.
+- `src/demo_auth.py` lee credenciales individuales desde `PRI_DEMO_ACCOUNTS` y guarda el tenant asociado en la sesión.
+- SQLite se conserva solo para desarrollo local y pruebas cuando se define explícitamente `PRI_DEMO_DB_PATH`; no se usa como fallback público.
 
-The conversational demo assistant reuses `QWEN_API_KEY` and `QWEN_BASE_URL` from Streamlit Secrets and the registered model `@cf/qwen/qwen3.8-27b`. It does not load the production global model setting or call the authenticated PRI AI orchestrator. Provider quota and availability still apply; no unlimited usage is promised. If the provider is not configured, the assistant reports that it is unavailable.
+## Pendiente antes de compartir con prospectos
 
-## Dedicated Neon database (provisioned; application integration pending)
+- Configurar `PRI_DEMO_DATABASE_URL` y cuentas/tenants individuales en Streamlit Secrets.
+- Crear un tenant por prospecto antes de darle credenciales. El tenant inicial compartido no debe usarse para demostraciones simultáneas con clientes distintos.
+- Ejecutar pruebas reproducibles en un entorno con PostgreSQL y verificar CSV → venta → inventario → reporte → indicadores.
+- Verificar el despliegue y el aislamiento real entre dos tenants.
+- Añadir administración demostrativa de sucursales, usuarios y roles, o retirar ese alcance de la presentación inicial.
 
-A separate Neon project named `PRI Demo Center` has been provisioned for demo-only data. Its database is `pri_demo_center` (PostgreSQL 17, AWS us-east-1). It contains the tenant-scoped tables `demo_tenants`, `demo_products`, `demo_inventory_movements`, `demo_sales`, `demo_sale_lines`, `demo_price_history`, `demo_imports`, `demo_import_errors`, `demo_lots`, and `demo_lot_movements`.
+## PRI AI Demo
 
-The initial synthetic tenant is `pri-demo-shared` and currently has four synthetic products, four opening inventory movements, and four price-history records. Operational table IDs use PostgreSQL `GENERATED BY DEFAULT AS IDENTITY`. Composite foreign keys include `tenant_id` so related rows cannot cross tenant boundaries.
-
-**Important:** this database is provisioned but the application has not yet been switched to it. `src/demo_store.py` still uses SQLite. Do not configure `PRI_DEMO_DATABASE_URL` or advertise durable multi-prospect isolation until the PostgreSQL store adapter, tenant-bound authentication, and end-to-end tests are complete. The SQLite fallback is not durable storage on Streamlit Community Cloud.
-
-The Neon connection string is a privileged secret. Retrieve it only for configuring the app, store it in Streamlit Secrets as `PRI_DEMO_DATABASE_URL`, and never commit it, print it in logs, or include it in support messages. A restricted runtime database role should be used for the deployed app rather than the project owner role.
-A Neon runtime role named `pri_demo_runtime` has been created with `read_write` access scoped to the `pri_demo_center` database and `public` schema. It is not an admin role. Its password is intentionally not stored in this repository or documentation. The app still requires the tenant-aware PostgreSQL adapter and tenant-specific authentication before this role is used by Streamlit.
+PRI AI usa el adaptador Qwen registrado, modelo `@cf/qwen/qwen3.8-27b`, mediante `QWEN_API_KEY` y `QWEN_BASE_URL` en Streamlit Secrets. Solo recibe un snapshot acotado de los datos del tenant de demostración actual; no recibe credenciales, no consulta Supabase, no usa internet ni dispone de herramientas de escritura. La disponibilidad y cuota del proveedor pueden variar; no se promete uso ilimitado.
