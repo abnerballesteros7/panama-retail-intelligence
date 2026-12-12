@@ -1,4 +1,4 @@
-"""Permission-aware CSV imports for PRI customer workspaces.
+"""Permission-aware CSV and XLSX imports for PRI customer workspaces.
 
 Files are processed in memory and are not retained in object storage.
 Every database operation uses the authenticated Supabase client and RLS.
@@ -2175,7 +2175,7 @@ def _has_valid_coverage_selection(provenance_ready: bool, coverage_range: Any) -
 def render_imports_page(supabase, principal: dict,
                         selected_branches: list[dict[str, Any]]) -> None:
     """Render CSV upload, permission-aware processing and import history."""
-    st.subheader("Importación de datos CSV")
+    st.subheader("Importación de datos")
     readable = [
         branch for branch in selected_branches
         if isinstance(branch, dict)

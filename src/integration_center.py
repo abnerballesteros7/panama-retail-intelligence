@@ -75,7 +75,7 @@ def _connector_tools(scope: dict[str, Any]) -> None:
     branch_id = str(scope.get("id") or "scope")
     with st.form(f"pri_global_connector_request_{branch_id}"):
         family = st.selectbox("Tipo de sistema", list(CONNECTORS), key=f"pri_global_family_{branch_id}")
-        provider = st.selectbox("Proveedor / tecnología", CONNECTORS[family], key=f"pri_global_provider_{branch_id}")
+        provider = st.selectbox("Proveedor / tecnología", CONNECTORS[family], key=f"pri_global_provider_{branch_id}_{family}")
         datasets = st.multiselect("Información requerida", DATASETS, key=f"pri_global_data_{branch_id}")
         frequency = st.selectbox("Frecuencia deseada", ["Manual", "Cada hora", "Diaria", "Casi en tiempo real (si el proveedor lo permite)"], key=f"pri_global_frequency_{branch_id}")
         submitted = st.form_submit_button("Preparar ficha técnica")
