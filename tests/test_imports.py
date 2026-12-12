@@ -247,8 +247,7 @@ class ImportCsvTests(unittest.TestCase):
         self.assertEqual(frame.iloc[0].to_dict(), {
             "sku": "A-1", "name": "Arroz", "category": "Abarrotes",
         })
-    def test_parses_semicolon_csv_and_bom(self):
-        frame = parse_csv_bytes(
+    def test_parses_semicolon_csv_and_bom(self):        frame = parse_csv_bytes(
             "\ufeffCódigo;Fecha;Cantidad;Total\nA-1;2026-11-30;2;5.00\n".encode("utf-8")
         )
         self.assertEqual(list(frame.columns), ["sku", "sale_date", "quantity_sold", "total_amount"])
@@ -291,6 +290,21 @@ class ImportValidationTests(unittest.TestCase):
     def test_products_require_name(self):
         with self.assertRaises(ValueError):
             validate_import_row("products", {"name": " "})
+
+    def test_products_accept_price_and_stock_in_same_row(self):
+        result = validate_import_row("products", {
+            "name": "Arroz", "price": "1.50",
+            "stock_quantity": "12", "minimum_stock": "3",
+        })
+        self.assertEqual(result["price"], "1.50")
+        self.assertEqual(result["stock_quantity"], "12")
+        self.assertEqual(result["minimum_stock"], "3")
+
+    def test_products_reject_minimum_stock_without_stock_snapshot(self):
+        with self.assertRaisesRegex(ValueError, "stock_quantity"):
+            validate_import_row("products", {
+                "name": "Arroz", "minimum_stock": "3",
+            })
 
     def test_dataframe_returns_row_errors(self):
         frame = pd.DataFrame([
@@ -497,8 +511,7 @@ class InventoryRowProvenanceTests(unittest.TestCase):
     def test_inventory_snapshot_uses_atomic_rpc_and_counts_duplicate_as_processed(self):
         supabase = Mock()
         supabase.rpc.return_value.execute.return_value = SimpleNamespace(            data={"accepted": True, "duplicate": True, "target_record_id": 801}
-        )
-        records = [{
+        )        records = [{
             "row_number": 9,
             "values": {"sku": "A-1", "stock_quantity": "12", "minimum_stock": "3"},
         }]
