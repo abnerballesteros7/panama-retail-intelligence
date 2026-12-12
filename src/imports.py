@@ -130,6 +130,38 @@ def normalize_headers(columns: list[Any]) -> list[str]:
     return normalized
 
 
+def _parse_import_upload(uploaded) -> pd.DataFrame:
+    """Parse CSV/XLSX/XLS/PDF into the same canonical frame used by CSV imports."""
+    from pathlib import PurePath
+
+    suffix = PurePath(str(uploaded.name)).suffix.casefold()
+    raw = uploaded.getvalue()
+    if not raw:
+        raise ValueError("El archivo está vacío.")
+    if len(raw) > MAX_FILE_BYTES:
+        raise ValueError("El archivo supera el límite de 10 MB.")
+    if suffix == ".csv":
+        return parse_csv_bytes(raw)
+    if suffix in {".xlsx", ".xls"}:
+        try:
+            frame = pd.read_excel(BytesIO(raw), dtype=str)
+        except ImportError as error:
+            raise ValueError("Falta el motor Excel requerido (openpyxl para XLSX o xlrd para XLS).") from error
+        except Exception as error:
+            raise ValueError("No se pudo leer la primera hoja del libro Excel.") from error
+    elif suffix == ".pdf":
+        from src.integration_center import _read_upload
+        frame = _read_upload(uploaded)
+    else:
+        raise ValueError("Formato no admitido. Usa CSV, XLSX, XLS o PDF.")
+    if frame.empty:
+        raise ValueError("El documento no contiene filas de datos.")
+    if len(frame) > MAX_ROWS:
+        raise ValueError(f"El archivo supera el límite de {MAX_ROWS:,} filas.")
+    frame.columns = normalize_headers(list(frame.columns))
+    return frame
+
+
 def parse_csv_bytes(content: bytes) -> pd.DataFrame:
     """Parse a bounded CSV payload and reject duplicate source headers before pandas mangles them."""
     if not isinstance(content, bytes) or not content:
@@ -2148,6 +2180,10 @@ def render_imports_page(supabase, principal: dict,
         st.info("Tu rol no tiene permiso para consultar importaciones en este alcance.")
         return
 
+    from src.integration_center import render_integrated_data_center
+    render_integrated_data_center(supabase, principal, readable)
+    st.divider()
+
     branch_by_label = {
         f"{branch.get('name') or 'Sucursal'} · #{branch['id']}": branch
         for branch in readable
@@ -2182,8 +2218,8 @@ def render_imports_page(supabase, principal: dict,
             )
             st.caption(IMPORT_TYPES[selected_type]["description"])
             uploaded = st.file_uploader(
-                "Archivo CSV",
-                type=["csv"],
+                "Archivo CSV, Excel o PDF con texto seleccionable",
+                type=["csv", "xlsx", "xls", "pdf"],
                 max_upload_size=10,
                 key=f"pri_import_file_{branch_id}_{selected_type}",
             )
@@ -2197,7 +2233,7 @@ def render_imports_page(supabase, principal: dict,
                             "Verifica las migraciones de procedencia y la caché de API de Supabase. "
                             "No se procesará ninguna fila."
                         )
-                    frame = parse_csv_bytes(uploaded.getvalue())
+                    frame = _parse_import_upload(uploaded)
                     valid, validation_errors = validate_dataframe(selected_type, frame)
                     coverage_start = None
                     coverage_end = None

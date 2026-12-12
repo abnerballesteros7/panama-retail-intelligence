@@ -28,6 +28,7 @@ from src.imports import (
     recover_csv_import,
     _reconcile_rpc_outcome,
     normalize_headers,
+    _parse_import_upload,
     parse_csv_bytes,
     validate_dataframe,
     validate_import_row,
@@ -1487,3 +1488,31 @@ class CsvRecoveryUiReadinessTests(unittest.TestCase):
         missing_rpc.code = "PGRST202"
         supabase.rpc.return_value.execute.side_effect = [first_error, missing_rpc]
         self.assertFalse(_supports_csv_recovery(supabase))
+
+
+class UniversalImportUploadTests(unittest.TestCase):
+    def test_excel_upload_normalizes_headers_into_existing_import_contract(self):
+        uploaded = SimpleNamespace(name="inventario.xlsx", getvalue=lambda: b"excel-bytes")
+        frame = pd.DataFrame([{"Código": "A-1", "Existencia actual": "12"}])
+        with patch("src.imports.pd.read_excel", return_value=frame):
+            parsed = _parse_import_upload(uploaded)
+        self.assertEqual(list(parsed.columns), ["sku", "stock_quantity"])
+
+    def test_pdf_upload_uses_bounded_text_table_reader_and_canonical_headers(self):
+        uploaded = SimpleNamespace(name="inventario.pdf", getvalue=lambda: b"pdf-bytes")
+        frame = pd.DataFrame([{"Código": "A-1", "Existencia": "12"}])
+        with patch("src.integration_center._read_upload", return_value=frame):
+            parsed = _parse_import_upload(uploaded)
+        self.assertEqual(list(parsed.columns), ["sku", "stock_quantity"])
+
+    def test_excel_upload_rejects_duplicate_canonical_headers(self):
+        uploaded = SimpleNamespace(name="inventario.xlsx", getvalue=lambda: b"excel-bytes")
+        frame = pd.DataFrame([{"SKU": "A-1", "Código": "A-1"}])
+        with patch("src.imports.pd.read_excel", return_value=frame):
+            with self.assertRaisesRegex(ValueError, "columnas duplicadas"):
+                _parse_import_upload(uploaded)
+
+    def test_upload_rejects_unsupported_extension(self):
+        uploaded = SimpleNamespace(name="datos.docx", getvalue=lambda: b"data")
+        with self.assertRaisesRegex(ValueError, "Formato no admitido"):
+            _parse_import_upload(uploaded)
