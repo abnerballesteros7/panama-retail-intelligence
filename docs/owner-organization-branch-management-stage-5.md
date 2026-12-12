@@ -9,7 +9,7 @@ The customer workspace now exposes an organization settings page to authenticate
 - Updating active branch names and contact emails.
 - Deactivating a branch without deleting its commercial history.
 
-The interface intentionally does not expose organization creation, organization deletion, plan changes, user invitations, account creation, memberships, user access assignments, or platform roles.
+The Owner can now create additional organizations from the "Mis organizaciones" page. The database creates each tenant on the free plan, initializes its standard roles/modules, and assigns the authenticated creator as its Owner. Organization deletion, plan changes, module entitlements, account creation outside the existing invitation workflow, and platform roles remain reserved to the Super Admin.
 
 ## Authorization
 
@@ -17,7 +17,9 @@ The interface intentionally does not expose organization creation, organization 
 - The application filters organizations by `organization.manage` and branches by `branches.manage`.
 - PostgreSQL RLS remains the final authorization boundary for organization updates and branch inserts/updates.
 - The organization ID is taken from the current authorized principal; branch updates additionally filter by both branch ID and organization ID.
-- The Super Admin remains the only role allowed to create/delete organizations and manage platform user accounts.
+- An existing active Owner may create a new organization only for themselves; the database derives the creator from `auth.uid()` and does not accept a client-supplied user ID.
+- New organizations are always created on the `free` plan. Existing triggers initialize default roles and baseline modules; no paid plan or optional module is granted.
+- The Super Admin remains the only role allowed to delete organizations, change plans, manage module entitlements, and manage platform user accounts.
 
 ## Data behavior
 
