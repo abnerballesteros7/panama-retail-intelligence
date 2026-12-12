@@ -1,10 +1,5 @@
 import streamlit as st
 
-from src.login_view import show_login
-from src.super_admin import show_super_admin
-from src.pri_ai import mostrar_pri_ai
-from src.auth import logout, validate_session
-
 # ==========================================================
 # CONFIGURACIÓN
 # ==========================================================
@@ -26,6 +21,13 @@ if st.query_params.get("demo") == "1":
     from src.commercial_demo import show_commercial_demo
     show_commercial_demo(public_mode=True)
     st.stop()
+
+# Importar los módulos autenticados únicamente después de descartar la ruta
+# pública de demostración.
+from src.login_view import show_login
+from src.super_admin import show_super_admin
+from src.pri_ai import mostrar_pri_ai
+from src.auth import logout, validate_session
 
 # ==========================================================
 # SESIÓN Y AUTENTICACIÓN
