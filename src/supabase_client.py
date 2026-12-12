@@ -1,6 +1,6 @@
 
 import streamlit as st
-from supabase import AuthClientOptions, create_client
+from supabase import ClientOptions, create_client
 
 
 def get_supabase_client():
@@ -86,6 +86,6 @@ def get_supabase_recovery_client():
         st.session_state["supabase_recovery_client"] = create_client(
             st.secrets["SUPABASE_URL"],
             st.secrets["SUPABASE_KEY"],
-            auth=AuthClientOptions(flow_type="implicit"),
+            options=ClientOptions(flow_type="implicit"),
         )
     return st.session_state["supabase_recovery_client"]
