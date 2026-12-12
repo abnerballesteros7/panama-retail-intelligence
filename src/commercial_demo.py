@@ -268,30 +268,41 @@ def _apply_visual_theme() -> None:
     )
 
 
-def show_commercial_demo() -> None:
-    """Render a read-only commercial preview for the platform Super Admin."""
+def show_commercial_demo(*, public_mode: bool = False) -> None:
+    """Render a read-only commercial preview using local synthetic data only."""
     _apply_visual_theme()
 
-    st.sidebar.caption("PRI · VISTA PREVIA COMERCIAL")
-    if st.sidebar.button(
-        "← Volver al Centro de Control",
-        key="pri_demo_back_to_control",
-        use_container_width=True,
-    ):
-        st.session_state["pri_commercial_demo_open"] = False
-        st.rerun()
+    if public_mode:
+        st.sidebar.caption("PRI · DEMO CENTER")
+        st.sidebar.info("Entorno público de demostración. No introduzcas información confidencial.")
+        if st.sidebar.button(
+            "← Volver al acceso PRI",
+            key="pri_public_demo_back",
+            use_container_width=True,
+        ):
+            st.query_params.clear()
+            st.rerun()
+    else:
+        st.sidebar.caption("PRI · VISTA PREVIA COMERCIAL")
+        if st.sidebar.button(
+            "← Volver al Centro de Control",
+            key="pri_demo_back_to_control",
+            use_container_width=True,
+        ):
+            st.session_state["pri_commercial_demo_open"] = False
+            st.rerun()
 
     st.markdown(
         """
         <div class="pri-eyebrow">PRI / BUSINESS INTELLIGENCE</div>
-        <div class="pri-title">Dashboard ejecutivo</div>
+        <div class="pri-title">PRI Demo Center</div>
         <div class="pri-subtitle">
-            Una visión clara del rendimiento comercial, ventas y productos.
+            Explora cómo PRI convierte información operativa en indicadores para tomar decisiones.
         </div>
         <div class="pri-demo-strip">
             <span class="pri-demo-dot"></span>
             <span><strong>MODO DEMOSTRACIÓN</strong> · Datos sintéticos de ejemplo.
-            No representan a Super Carnes ni a ningún cliente de PRI.</span>
+            No representan a ningún cliente ni operación real de PRI.</span>
         </div>
         """,
         unsafe_allow_html=True,
