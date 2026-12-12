@@ -2137,6 +2137,10 @@ def _has_valid_coverage_selection(provenance_ready: bool, coverage_range: Any) -
 def render_imports_page(supabase, principal: dict,
                         selected_branches: list[dict[str, Any]]) -> None:
     """Render CSV upload, permission-aware processing and import history."""
+    from src.integration_center import render_integrated_data_center
+    render_integrated_data_center(supabase, principal, selected_branches)
+    st.divider()
+
     st.subheader("Importación de datos CSV")
     readable = [
         branch for branch in selected_branches
