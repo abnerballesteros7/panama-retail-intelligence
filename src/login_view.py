@@ -1,7 +1,7 @@
 import streamlit as st
 
 from src.auth import _get_verified_auth_user, _load_authorized_profile, login
-from src.supabase_client import get_supabase_client
+from src.supabase_client import get_supabase_client, get_supabase_recovery_client
 from src.turnstile import show_turnstile
 
 
@@ -80,7 +80,23 @@ def _limpiar_estado_autenticacion():
 
 
 def _procesar_enlace_autenticacion(callback_tokens=None):
-    supabase = get_supabase_client()
+    callback_type = (
+        callback_tokens.get("type")
+        if isinstance(callback_tokens, dict)
+        else None
+    )
+    recovery_callback = (
+        callback_type == "recovery"
+        or st.query_params.get("pri_auth_type") == "recovery"
+        or st.query_params.get("type") == "recovery"
+    )
+    # Recovery uses its own implicit-flow client so the callback does not
+    # depend on a PKCE verifier stored in the browser session that requested it.
+    supabase = (
+        get_supabase_recovery_client()
+        if recovery_callback
+        else get_supabase_client()
+    )
 
     if st.session_state.get("pri_auth_verified"):
         return True
@@ -195,8 +211,12 @@ def _procesar_enlace_autenticacion(callback_tokens=None):
 
 
 def _mostrar_configuracion_password():
-    supabase = get_supabase_client()
     tipo = st.session_state.get("pri_auth_type", "invite")
+    supabase = (
+        get_supabase_recovery_client()
+        if tipo == "recovery"
+        else get_supabase_client()
+    )
 
     if tipo == "recovery":
         st.markdown("## Restablecer contraseña")
@@ -257,6 +277,12 @@ def _mostrar_configuracion_password():
                     raise PermissionError(
                         "La cuenta actualizada no coincide con la sesión verificada."
                     )
+
+                # Keep the verified recovery session as the active client for
+                # this Streamlit session; the regular PKCE client cannot adopt
+                # implicit-grant tokens.
+                if tipo == "recovery":
+                    st.session_state["supabase_client"] = supabase
 
                 st.session_state["user"] = {
                     "id": str(usuario.id),
@@ -338,7 +364,7 @@ def _mostrar_recuperacion_password(captcha_token=None):
                 return
 
             try:
-                supabase = get_supabase_client()
+                supabase = get_supabase_recovery_client()
                 _request_password_recovery(
                     supabase,
                     correo_limpio,
@@ -411,7 +437,7 @@ def _mostrar_recuperacion_password(captcha_token=None):
             return
 
         try:
-            supabase = get_supabase_client()
+            supabase = get_supabase_recovery_client()
             respuesta = supabase.auth.verify_otp({
                 "email": correo_guardado,
                 "token": codigo_limpio,
