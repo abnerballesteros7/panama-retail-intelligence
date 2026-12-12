@@ -1,4 +1,4 @@
-"""Interactive Demo Center backed only by the isolated synthetic SQLite store."""
+"""Interactive Demo Center backed by isolated synthetic demo storage."""
 from __future__ import annotations
 
 import pandas as pd
