@@ -1,7 +1,6 @@
 """Interactive Demo Center backed only by the isolated synthetic SQLite store."""
 from __future__ import annotations
 
-import io
 import pandas as pd
 import streamlit as st
 
@@ -166,11 +165,15 @@ def show_demo_center() -> None:
                                         value=float(item["price"] or 0), step=0.01)
                 submit_sale = st.form_submit_button("Registrar venta y generar ticket", use_container_width=True)
             if submit_sale:
-                result = _run(lambda: store.register_sale([
-                    {"product_id": item["id"], "quantity": quantity, "unit_price": price}
-                ]), "Venta registrada. Inventario actualizado.")
-                if result:
-                    st.code(str(result))
+                try:
+                    ticket = store.register_sale([
+                        {"product_id": item["id"], "quantity": quantity, "unit_price": price}
+                    ])
+                    st.success("Venta registrada. Inventario actualizado.")
+                    st.code(f"Ticket: {ticket}")
+                    st.rerun()
+                except DemoStoreError as exc:
+                    st.error(str(exc))
         else:
             st.info("No hay existencias disponibles para vender.")
         st.subheader("Historial de tickets")
