@@ -1,6 +1,6 @@
-"""Dedicated Streamlit entrypoint for the PRI-Don-Rafa deployment.
+"""Dedicated Streamlit entrypoint for the PRI-Lácteos-Rafa deployment.
 
-This app shares PRI application code but must use Don Rafa's isolated
+This app shares PRI application code but must use Lácteos Rafa's isolated
 Supabase project and its own public app URL, configured in Streamlit Secrets.
 """
 from pathlib import Path
@@ -10,7 +10,7 @@ import streamlit as st
 
 
 EXPECTED_SUPABASE_URL = "https://flzjzdyvpqussxtzdhaa.supabase.co"
-EXPECTED_APP_URL = "https://pri-don-rafa.streamlit.app"
+EXPECTED_APP_URL = "https://pri-lacteos-rafa.streamlit.app"
 
 
 def _normalized_url(value: object) -> str:
@@ -22,25 +22,25 @@ configured_app_url = _normalized_url(st.secrets.get("APP_URL"))
 
 if configured_supabase_url != EXPECTED_SUPABASE_URL:
     st.set_page_config(
-        page_title="PRI-Don-Rafa | Configuración",
+        page_title="PRI-Lácteos-Rafa | Configuración",
         page_icon="🥛",
         layout="wide",
     )
     st.error(
-        "PRI-Don-Rafa no se inició: configura SUPABASE_URL con el "
-        "proyecto independiente autorizado para Don Rafa."
+        "PRI-Lácteos-Rafa no se inició: configura SUPABASE_URL con el "
+        "proyecto independiente autorizado para Lácteos Rafa."
     )
     st.stop()
 
 if configured_app_url != EXPECTED_APP_URL:
     st.set_page_config(
-        page_title="PRI-Don-Rafa | Configuración",
+        page_title="PRI-Lácteos-Rafa | Configuración",
         page_icon="🥛",
         layout="wide",
     )
     st.error(
-        "PRI-Don-Rafa no se inició: configura APP_URL como "
-        "https://pri-don-rafa.streamlit.app."
+        "PRI-Lácteos-Rafa no se inició: configura APP_URL como "
+        "https://pri-lacteos-rafa.streamlit.app."
     )
     st.stop()
 
