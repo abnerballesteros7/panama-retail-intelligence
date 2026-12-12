@@ -61,6 +61,7 @@ class LoginLinkFlowTests(unittest.TestCase):
 
         with (
             patch("src.login_view.get_supabase_client", return_value=supabase),
+            patch("src.login_view.get_supabase_recovery_client", return_value=supabase),
             patch("src.login_view.st.session_state", state),
             patch("src.login_view.st.query_params", query_params),
             patch("src.login_view.st.error"),
