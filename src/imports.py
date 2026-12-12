@@ -180,6 +180,44 @@ def parse_csv_bytes(content: bytes) -> pd.DataFrame:
     return frame
 
 
+
+
+def parse_import_file(file_name: str, content: bytes) -> pd.DataFrame:
+    """Parse CSV or XLSX through the same canonical validation pipeline."""
+    if not isinstance(content, bytes) or not content:
+        raise ValueError("El archivo está vacío.")
+    if len(content) > MAX_FILE_BYTES:
+        raise ValueError("El archivo supera el límite de 10 MB.")
+    suffix = str(file_name or "").lower().rsplit(".", 1)[-1]
+    if suffix == "csv":
+        return parse_csv_bytes(content)
+    if suffix != "xlsx":
+        raise ValueError("Formato no admitido para importación operativa. Usa CSV o Excel XLSX.")
+
+    try:
+        from openpyxl import load_workbook
+        workbook = load_workbook(BytesIO(content), read_only=True, data_only=True)
+        try:
+            sheet = workbook.active
+            header = next(sheet.iter_rows(min_row=1, max_row=1, values_only=True), None)
+            if not header:
+                raise ValueError("El libro Excel no contiene encabezados.")
+            normalize_headers(list(header))
+        finally:
+            workbook.close()
+        frame = pd.read_excel(BytesIO(content), dtype=str, engine="openpyxl", nrows=MAX_ROWS + 1)
+    except ValueError:
+        raise
+    except Exception as error:
+        raise ValueError("No se pudo interpretar el archivo Excel XLSX o su primera hoja.") from error
+
+    if frame.empty:
+        raise ValueError("El archivo Excel no contiene filas de datos.")
+    if len(frame) > MAX_ROWS:
+        raise ValueError(f"El archivo supera el límite de {MAX_ROWS:,} filas.")
+    frame.columns = normalize_headers(list(frame.columns))
+    return frame
+
 def _decimal(value: Any, field: str, *, allow_zero: bool = True) -> Decimal:
     try:
         number = Decimal(str(value).strip())
@@ -1125,7 +1163,7 @@ def _render_recovery_controls(
                 if uploaded is None:
                     continue
                 try:
-                    frame = parse_csv_bytes(uploaded.getvalue())
+                    frame = parse_import_file(uploaded.name, uploaded.getvalue())
                     valid, validation_errors = validate_dataframe(import_type, frame)
                 except ValueError as error:
                     st.error(str(error))
@@ -2164,6 +2202,11 @@ def render_imports_page(supabase, principal: dict,
         st.caption(f"Sucursal: {branch.get('name') or 'Sucursal'} · #{branch['id']}")
     branch_id = int(branch["id"])
 
+    # Shared integration tools are rendered inside the existing Importaciones
+    # workspace for every organization; tenant scoping remains the selected branch.
+    from src.integration_center import render_global_integration_center
+    render_global_integration_center(branch)
+
     can_log = has_permission(principal, "imports.create", branch_id=branch_id)
     allowed_types = [
         key for key, spec in IMPORT_TYPES.items()
@@ -2182,10 +2225,11 @@ def render_imports_page(supabase, principal: dict,
             )
             st.caption(IMPORT_TYPES[selected_type]["description"])
             uploaded = st.file_uploader(
-                "Archivo CSV",
-                type=["csv"],
+                "Archivo CSV o Excel (.xlsx)",
+                type=["csv", "xlsx"],
                 max_upload_size=10,
                 key=f"pri_import_file_{branch_id}_{selected_type}",
+                help="CSV y Excel XLSX se procesan con los mismos validadores, permisos y controles de idempotencia.",
             )
             if uploaded is not None:
                 try:
