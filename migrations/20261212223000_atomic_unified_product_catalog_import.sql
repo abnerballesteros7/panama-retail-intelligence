@@ -1,5 +1,29 @@
 BEGIN;
 
+ALTER TABLE public.csv_import_rows
+    DROP CONSTRAINT IF EXISTS csv_import_rows_inventory_provenance_check;
+ALTER TABLE public.csv_import_rows
+    ADD CONSTRAINT csv_import_rows_inventory_provenance_check
+    CHECK (
+        (
+            inventory_product_id IS NULL
+            AND inventory_movement_id IS NULL
+            AND inventory_baseline_version IS NULL
+            AND inventory_post_version IS NULL
+        )
+        OR (
+            target_table IN ('inventory', 'products')
+            AND status = 'committed'
+            AND inventory_product_id IS NOT NULL
+            AND inventory_baseline_version IS NOT NULL
+            AND inventory_post_version IS NOT NULL
+            AND inventory_baseline_version >= 0
+            AND inventory_post_version >= inventory_baseline_version
+            AND (inventory_movement_id IS NULL OR inventory_movement_id > 0)
+        )
+    );
+
+
 -- One source row creates the product and any supplied sale price / stock snapshot
 -- in one PostgreSQL transaction. The existing csv_import_rows row is the
 -- idempotency key for the entire catalog row.
@@ -36,6 +60,10 @@ DECLARE
     v_barcode text := nullif(btrim(p_barcode), '');
     v_barcode_key text;
     v_minimum_stock numeric := coalesce(p_minimum_stock, 0);
+    v_baseline_version bigint;
+    v_post_version bigint;
+    v_fingerprint text;
+    v_payload jsonb;
 BEGIN
     IF v_actor IS NULL
        OR p_import_id IS NULL OR p_supermarket_id IS NULL
@@ -72,13 +100,30 @@ BEGIN
         RAISE EXCEPTION 'Import record, actor, status or branch mismatch' USING ERRCODE = '42501';
     END IF;
 
+    v_payload := pg_catalog.jsonb_build_object(
+        'name', btrim(p_name),
+        'sku', v_sku,
+        'barcode', v_barcode,
+        'brand', nullif(btrim(p_brand), ''),
+        'category', nullif(btrim(p_category), ''),
+        'unit', nullif(btrim(p_unit), ''),
+        'price', p_price,
+        'stock_quantity', p_stock_quantity,
+        'minimum_stock', p_minimum_stock
+    );
+    v_fingerprint := private.pri_import_row_hmac(
+        p_supermarket_id, 'products', v_payload
+    );
+
     SELECT * INTO v_existing
       FROM public.csv_import_rows r
      WHERE r.import_id = p_import_id
        AND r.source_row_number = p_source_row_number;
 
     IF FOUND THEN
-        IF v_existing.status = 'committed' AND v_existing.target_table = 'products' THEN
+        IF v_existing.status = 'committed'
+           AND v_existing.target_table = 'products'
+           AND v_existing.row_fingerprint IS NOT DISTINCT FROM v_fingerprint THEN
             RETURN jsonb_build_object(
                 'accepted', true, 'duplicate', true,
                 'import_id', p_import_id,
@@ -137,6 +182,13 @@ BEGIN
         VALUES (p_supermarket_id, v_product_id, 0, 0)
         ON CONFLICT (supermarket_id, product_id) DO NOTHING;
 
+        SELECT COALESCE(v.version, 0)
+          INTO v_baseline_version
+          FROM private.pri_inventory_state_versions v
+         WHERE v.supermarket_id = p_supermarket_id
+           AND v.product_id = v_product_id;
+        v_baseline_version := COALESCE(v_baseline_version, 0);
+
         SELECT i.id, i.stock_quantity
           INTO v_inventory_id, v_stock_before
           FROM public.inventory i
@@ -152,27 +204,48 @@ BEGIN
         IF v_delta <> 0 THEN
             INSERT INTO public.inventory_movements (
                 supermarket_id, product_id, movement_type, quantity_delta,
-                reason, reference, created_by
+                reason, reference, created_by,
+                csv_import_id, csv_source_row_number, idempotency_key
             ) VALUES (
                 p_supermarket_id, v_product_id, 'adjustment', v_delta,
-                'Saldo inicial mediante importación unificada de catálogo',
-                format('Catalog import %s row %s', p_import_id, p_source_row_number),
-                v_actor
+                'Ajuste de saldo mediante importación CSV',
+                pg_catalog.format('CSV import %s row %s', p_import_id, p_source_row_number),
+                v_actor,
+                p_import_id, p_source_row_number,
+                pg_catalog.format('csv-inventory:%s:%s', p_import_id, p_source_row_number)
             ) RETURNING id INTO v_movement_id;
         END IF;
 
         UPDATE public.inventory
            SET minimum_stock = v_minimum_stock,
-               updated_at = now()
+               updated_at = pg_catalog.now()
          WHERE id = v_inventory_id;
+
+        SELECT COALESCE(v.version, 0)
+          INTO v_post_version
+          FROM private.pri_inventory_state_versions v
+         WHERE v.supermarket_id = p_supermarket_id
+           AND v.product_id = v_product_id;
+        v_post_version := COALESCE(v_post_version, v_baseline_version);
+    END IF;
+
+    IF p_stock_quantity IS NOT NULL THEN
     END IF;
 
     INSERT INTO public.csv_import_rows (
         import_id, supermarket_id, source_row_number,
-        status, target_table, target_record_id, created_by
+        row_fingerprint, fingerprint_key_version,
+        status, target_table, target_record_id, created_by,
+        inventory_product_id, inventory_movement_id,
+        inventory_baseline_version, inventory_post_version
     ) VALUES (
         p_import_id, p_supermarket_id, p_source_row_number,
-        'committed', 'products', v_product_id, v_actor
+        v_fingerprint, 1,
+        'committed', 'products', v_product_id, v_actor,
+        CASE WHEN p_stock_quantity IS NOT NULL THEN v_product_id END,
+        CASE WHEN p_stock_quantity IS NOT NULL THEN v_movement_id END,
+        CASE WHEN p_stock_quantity IS NOT NULL THEN v_baseline_version END,
+        CASE WHEN p_stock_quantity IS NOT NULL THEN v_post_version END
     );
 
     RETURN jsonb_build_object(
