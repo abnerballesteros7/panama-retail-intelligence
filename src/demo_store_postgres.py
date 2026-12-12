@@ -15,8 +15,7 @@ import psycopg
 from psycopg.rows import dict_row
 
 
-class DemoStoreError(ValueError):
-    """Raised when a demo operation violates its business rules."""
+from src.demo_store import DemoStoreError
 
 
 class PostgresDemoStore:
