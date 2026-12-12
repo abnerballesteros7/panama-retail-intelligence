@@ -67,6 +67,24 @@ CREATE TABLE IF NOT EXISTS demo_import_errors (
     row_number INTEGER NOT NULL,
     message TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS demo_lots (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    product_id INTEGER NOT NULL REFERENCES demo_products(id),
+    lot_code TEXT NOT NULL UNIQUE,
+    supplier TEXT NOT NULL DEFAULT '',
+    received_on TEXT NOT NULL,
+    expires_on TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS demo_lot_movements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    lot_id INTEGER NOT NULL REFERENCES demo_lots(id),
+    quantity_delta REAL NOT NULL CHECK (quantity_delta != 0),
+    movement_type TEXT NOT NULL CHECK (movement_type IN ('received', 'transfer_in', 'transfer_out', 'dispatch', 'adjustment')),
+    destination TEXT NOT NULL DEFAULT '',
+    reason TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 CREATE INDEX IF NOT EXISTS idx_demo_movements_product ON demo_inventory_movements(product_id);
 CREATE INDEX IF NOT EXISTS idx_demo_sales_created ON demo_sales(created_at);
 CREATE INDEX IF NOT EXISTS idx_demo_prices_product ON demo_price_history(product_id, created_at);
@@ -129,7 +147,7 @@ class DemoStore:
         """Restore the synthetic starting scenario; no production data is touched."""
         with self.connect() as db:
             for table in (
-                "demo_import_errors", "demo_imports", "demo_sale_lines",
+                "demo_lot_movements", "demo_lots", "demo_import_errors", "demo_imports", "demo_sale_lines",
                 "demo_sales", "demo_price_history", "demo_inventory_movements",
                 "demo_products",
             ):
@@ -350,6 +368,107 @@ class DemoStore:
             )
         return {"import_id": import_id, "processed": processed, "failed": len(errors),
                 "errors": [{"row": row, "message": message} for row, message in errors]}
+
+
+    def create_lot(
+        self, product_id: int, lot_code: str, supplier: str,
+        received_on: str, expires_on: str, quantity: float,
+    ) -> int:
+        from datetime import date
+        code = str(lot_code).strip()
+        if not code:
+            raise DemoStoreError("El código de lote es obligatorio.")
+        try:
+            received = date.fromisoformat(str(received_on))
+            expires = date.fromisoformat(str(expires_on))
+        except ValueError:
+            raise DemoStoreError("Las fechas del lote no son válidas.") from None
+        if expires < received:
+            raise DemoStoreError("El vencimiento no puede ser anterior a la recepción.")
+        amount = self._number(quantity, "Cantidad recibida", allow_zero=False)
+        with self.connect() as db:
+            if not db.execute("SELECT 1 FROM demo_products WHERE id=? AND is_active=1", (product_id,)).fetchone():
+                raise DemoStoreError("Producto no encontrado o inactivo.")
+            try:
+                cursor = db.execute(
+                    """INSERT INTO demo_lots(product_id,lot_code,supplier,received_on,expires_on)
+                       VALUES(?,?,?,?,?)""",
+                    (product_id, code, str(supplier).strip(), received.isoformat(), expires.isoformat()),
+                )
+            except sqlite3.IntegrityError as exc:
+                raise DemoStoreError("Ya existe un lote con ese código.") from exc
+            lot_id = int(cursor.lastrowid)
+            db.execute(
+                """INSERT INTO demo_lot_movements
+                   (lot_id,quantity_delta,movement_type,reason)
+                   VALUES(?,?,?,?)""",
+                (lot_id, amount, "received", "Recepción inicial del lote"),
+            )
+            db.execute(
+                """INSERT INTO demo_inventory_movements
+                   (product_id,movement_type,quantity_delta,reason)
+                   VALUES(?,?,?,?)""",
+                (product_id, "in", amount, f"Recepción lote {code}"),
+            )
+            return lot_id
+
+    def move_lot(self, lot_id: int, quantity_delta: float, movement_type: str,
+                 destination: str = "", reason: str = "") -> None:
+        allowed = {"transfer_in", "transfer_out", "dispatch", "adjustment"}
+        if movement_type not in allowed:
+            raise DemoStoreError("Tipo de movimiento de lote no válido.")
+        amount = self._number(abs(float(quantity_delta)), "Cantidad", allow_zero=False)
+        delta = amount if float(quantity_delta) > 0 else -amount
+        if movement_type in {"transfer_out", "dispatch"}:
+            delta = -abs(delta)
+        elif movement_type in {"transfer_in"}:
+            delta = abs(delta)
+        if not str(reason).strip():
+            raise DemoStoreError("Indica el motivo del movimiento.")
+        with self.connect() as db:
+            lot = db.execute("SELECT product_id FROM demo_lots WHERE id=?", (lot_id,)).fetchone()
+            if not lot:
+                raise DemoStoreError("Lote no encontrado.")
+            balance = float(db.execute(
+                "SELECT COALESCE(SUM(quantity_delta),0) FROM demo_lot_movements WHERE lot_id=?",
+                (lot_id,),
+            ).fetchone()[0])
+            if balance + delta < 0:
+                raise DemoStoreError("El movimiento supera la existencia disponible del lote.")
+            db.execute(
+                """INSERT INTO demo_lot_movements
+                   (lot_id,quantity_delta,movement_type,destination,reason)
+                   VALUES(?,?,?,?,?)""",
+                (lot_id, delta, movement_type, str(destination).strip(), str(reason).strip()),
+            )
+            db.execute(
+                """INSERT INTO demo_inventory_movements
+                   (product_id,movement_type,quantity_delta,reason)
+                   VALUES(?,?,?,?)""",
+                (lot["product_id"], "in" if delta > 0 else "out", delta,
+                 f"Lote {lot_id}: {reason.strip()}"),
+            )
+
+    def list_lots(self) -> list[dict[str, Any]]:
+        from datetime import date
+        with self.connect() as db:
+            rows = db.execute(
+                """SELECT l.*,p.sku,p.name,
+                   COALESCE(SUM(m.quantity_delta),0) AS balance
+                   FROM demo_lots l JOIN demo_products p ON p.id=l.product_id
+                   LEFT JOIN demo_lot_movements m ON m.lot_id=l.id
+                   GROUP BY l.id ORDER BY l.expires_on,l.lot_code"""
+            ).fetchall()
+        today = date.today()
+        result = []
+        for row in rows:
+            item = dict(row)
+            expiry = date.fromisoformat(item["expires_on"])
+            item["status"] = "Vencido" if expiry < today else (
+                "Por vencer" if (expiry - today).days <= 30 else "Vigente"
+            )
+            result.append(item)
+        return result
 
     def dashboard_summary(self) -> dict[str, Any]:
         with self.connect() as db:
