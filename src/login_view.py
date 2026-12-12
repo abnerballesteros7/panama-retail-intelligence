@@ -297,7 +297,10 @@ def _request_password_recovery(supabase, email, captcha_token):
         raise ValueError("Completa la verificación de seguridad.")
     supabase.auth.reset_password_for_email(
         email,
-        options={"captcha_token": captcha_token},
+        options={
+            "captcha_token": captcha_token,
+            "redirect_to": _obtener_url_pri(),
+        },
     )
 
 
@@ -346,13 +349,40 @@ def _mostrar_recuperacion_password(captcha_token=None):
                 _reset_turnstile_after_attempt()
                 st.rerun()
             except Exception as error:
+                error_text = str(error).lower()
                 print(
-                    f"Error al solicitar código de recuperación PRI: {error}"
+                    "Error al solicitar código de recuperación PRI "
+                    f"({type(error).__name__}): {error}"
                 )
-                st.session_state["pri_recovery_feedback"] = (
-                    "No se pudo solicitar el código en este momento. "
-                    "Espera un momento e inténtalo nuevamente."
-                )
+
+                if "captcha" in error_text or "turnstile" in error_text:
+                    feedback = (
+                        "Cloudflare rechazó la verificación de seguridad. "
+                        "No se envió ninguna solicitud de recuperación."
+                    )
+                elif "rate" in error_text or "too many" in error_text or "429" in error_text:
+                    feedback = (
+                        "Supabase limitó temporalmente las solicitudes de correo. "
+                        "No solicites más códigos por ahora."
+                    )
+                elif "smtp" in error_text or "email" in error_text or "mail" in error_text:
+                    feedback = (
+                        "El servicio de correo de recuperación rechazó el envío. "
+                        "El administrador debe revisar la configuración SMTP."
+                    )
+                elif "redirect" in error_text or "url" in error_text:
+                    feedback = (
+                        "La dirección de retorno de recuperación no es válida. "
+                        "El administrador debe revisar APP_URL en Streamlit."
+                    )
+                else:
+                    feedback = (
+                        "PRI no pudo iniciar la recuperación por un error de "
+                        "configuración o conexión. El detalle técnico quedó "
+                        "registrado para diagnosticarlo."
+                    )
+
+                st.session_state["pri_recovery_feedback"] = feedback
                 _reset_turnstile_after_attempt()
                 st.rerun()
         return
