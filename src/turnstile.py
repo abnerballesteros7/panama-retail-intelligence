@@ -1,4 +1,3 @@
-
 import streamlit as st
 
 
@@ -7,7 +6,7 @@ TURNSTILE_COMPONENT = st.components.v2.component(
     html="""
         <div id="pri-turnstile-container">
             <div id="pri-turnstile-widget"></div>
-            <div id="pri-turnstile-error"></div>
+            <div id="pri-turnstile-error" role="status" aria-live="polite"></div>
         </div>
     """,
     css="""
@@ -44,19 +43,19 @@ TURNSTILE_COMPONENT = st.components.v2.component(
     js="""
         export default function(component) {
             const { parentElement, data, setStateValue } = component;
-
-            const widget = parentElement.querySelector(
-                "#pri-turnstile-widget"
-            );
-
-            const errorBox = parentElement.querySelector(
-                "#pri-turnstile-error"
-            );
-
+            const widget = parentElement.querySelector("#pri-turnstile-widget");
+            const errorBox = parentElement.querySelector("#pri-turnstile-error");
             const siteKey = data?.site_key;
 
+            function reportError(message, code = "") {
+                const detail = code ? message + " (código: " + code + ")" : message;
+                errorBox.textContent = detail;
+                setStateValue("error", detail);
+                setStateValue("token", "");
+            }
+
             if (!siteKey) {
-                errorBox.textContent = "Falta configurar la Site Key.";
+                reportError("Falta configurar TURNSTILE_SITE_KEY en Streamlit.");
                 return;
             }
 
@@ -64,37 +63,46 @@ TURNSTILE_COMPONENT = st.components.v2.component(
                 return;
             }
 
-            widget.dataset.initialized = "true";
-
             function renderWidget() {
                 if (!window.turnstile) {
-                    errorBox.textContent =
-                        "No se pudo cargar la verificación de seguridad.";
+                    reportError("Cloudflare cargó el script, pero Turnstile no está disponible.");
                     return;
                 }
 
-                window.turnstile.render(widget, {
-                    sitekey: siteKey,
+                if (widget.dataset.rendered === "true") {
+                    return;
+                }
+                widget.dataset.rendered = "true";
 
-                    callback: function(token) {
-                        errorBox.textContent = "";
-                        setStateValue("token", token);
-                    },
-
-                    "expired-callback": function() {
-                        setStateValue("token", "");
-                    },
-
-                    "error-callback": function() {
-                        setStateValue("token", "");
-                        errorBox.textContent =
-                            "Error en la verificación. Inténtalo nuevamente.";
-                    }
-                });
+                try {
+                    window.turnstile.render(widget, {
+                        sitekey: siteKey,
+                        callback: function(token) {
+                            errorBox.textContent = "";
+                            setStateValue("error", "");
+                            setStateValue("token", token || "");
+                        },
+                        "expired-callback": function() {
+                            reportError("La verificación expiró. Vuelve a completarla.");
+                        },
+                        "timeout-callback": function() {
+                            reportError("La verificación tardó demasiado. Inténtalo otra vez.");
+                        },
+                        "error-callback": function(errorCode) {
+                            reportError(
+                                "Cloudflare rechazó o no pudo completar la verificación.",
+                                errorCode || ""
+                            );
+                        }
+                    });
+                } catch (error) {
+                    reportError("No se pudo inicializar el componente de seguridad.");
+                }
             }
 
             if (window.turnstile) {
                 renderWidget();
+                widget.dataset.initialized = "true";
                 return;
             }
 
@@ -103,48 +111,51 @@ TURNSTILE_COMPONENT = st.components.v2.component(
             );
 
             if (existingScript) {
+                existingScript.addEventListener("load", renderWidget, { once: true });
                 existingScript.addEventListener(
-                    "load",
-                    renderWidget,
+                    "error",
+                    function() {
+                        reportError("No se pudo conectar con Cloudflare.");
+                    },
                     { once: true }
                 );
                 return;
             }
 
+            widget.dataset.initialized = "true";
             const script = document.createElement("script");
-
-            script.src =
-                "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-
+            script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
             script.async = true;
             script.defer = true;
-
             script.onload = renderWidget;
-
             script.onerror = function() {
-                errorBox.textContent =
-                    "No se pudo conectar con Cloudflare.";
+                reportError("No se pudo conectar con Cloudflare.");
             };
-
             document.head.appendChild(script);
         }
-    """
+    """,
 )
 
 
 def show_turnstile():
-
     site_key = st.secrets.get("TURNSTILE_SITE_KEY")
-
     if not site_key:
-        st.error("No está configurada la Site Key de Turnstile.")
+        st.error(
+            "Falta configurar TURNSTILE_SITE_KEY en los secretos de esta "
+            "aplicación de Lácteos Rafa."
+        )
         return None
 
     result = TURNSTILE_COMPONENT(
         data={"site_key": site_key},
-        default={"token": ""},
+        default={"token": "", "error": ""},
         on_token_change=lambda: None,
-        key=f"pri_turnstile_{int(st.session_state.get('pri_turnstile_reset', 0))}"
+        on_error_change=lambda: None,
+        key=f"pri_turnstile_{int(st.session_state.get('pri_turnstile_reset', 0))}",
     )
 
-    return result.token
+    error = getattr(result, "error", "")
+    if error:
+        st.error(f"Verificación de seguridad: {error}")
+
+    return getattr(result, "token", None)
