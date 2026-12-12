@@ -1,6 +1,6 @@
 
 import streamlit as st
-from supabase import create_client
+from supabase import AuthClientOptions, create_client
 
 
 def get_supabase_client():
@@ -71,3 +71,21 @@ def get_supabase_admin_client_for_org_owner(organization_id: int):
             st.secrets["SUPABASE_URL"], st.secrets["SUPABASE_SERVICE_ROLE_KEY"]
         )
     return st.session_state["supabase_admin_client"]
+
+
+
+def get_supabase_recovery_client():
+    """Return a session-scoped implicit-flow client dedicated to password recovery.
+
+    Supabase PKCE callbacks require the original code verifier to survive
+    across the email round trip. Streamlit may create a new browser/server
+    session when the user opens the email link, so recovery uses implicit
+    callbacks instead. The normal sign-in client remains PKCE.
+    """
+    if "supabase_recovery_client" not in st.session_state:
+        st.session_state["supabase_recovery_client"] = create_client(
+            st.secrets["SUPABASE_URL"],
+            st.secrets["SUPABASE_KEY"],
+            auth=AuthClientOptions(flow_type="implicit"),
+        )
+    return st.session_state["supabase_recovery_client"]
