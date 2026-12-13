@@ -221,3 +221,16 @@
  .login-mobile-brand{display:none}
  .login-heading h2{line-height:1.1;letter-spacing:-.02em}
 }
+
+
+/* PRI Web · recuperación de contraseña */
+.recovery-screen{min-height:100svh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 50% 15%,#173b40 0%,#0b1826 48%,#09131f 100%)}
+.recovery-card{width:min(440px,100%);display:grid;gap:15px;padding:clamp(25px,5vw,42px);border:1px solid #2b4154;border-radius:15px;background:#101f2f;box-shadow:0 30px 100px #0006}
+.recovery-card .brand-mark{font-size:38px;margin-bottom:8px}
+.recovery-card .eyebrow{color:#69c9bb;font-size:10px;letter-spacing:1.4px}
+.recovery-card h1{margin:0;color:#f1f6fa;font:800 29px/1.12 Manrope,sans-serif;letter-spacing:-.02em}
+.recovery-card p{margin:0 0 5px;color:#9fb3c0;font-size:13px;line-height:1.6}
+.recovery-card label{display:grid;gap:8px;color:#c1ced9;font-size:12px}
+.recovery-card input{height:49px;width:100%;padding:0 13px;border:1px solid #30465b;border-radius:8px;background:#0b1928;color:#eef4f8;font:inherit}
+.recovery-card input:focus{border-color:#4dc9b0;box-shadow:0 0 0 3px rgba(77,201,176,.25);outline:none}
+.recovery-card .primary-btn{height:49px;margin-top:3px}
