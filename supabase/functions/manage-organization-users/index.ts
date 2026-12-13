@@ -15,7 +15,12 @@ async function ensureNotLastOwner(admin: any, userId: string, orgId: number) {
   const { data, error } = await admin.from("organization_members")
     .select("user_id").eq("organization_id", orgId).eq("role", "owner").eq("is_active", true);
   if (error) throw error;
-  if (!(data ?? []).some((row: any) => row.user_id !== userId)) {
+  const otherIds = [...new Set((data ?? []).map((row: any) => row.user_id).filter((id: string) => id !== userId))];
+  if (!otherIds.length) throw new Error("No puedes retirar o suspender al último Owner activo. Asigna otro Owner primero.");
+  const { data: activeProfiles, error: profileError } = await admin.from("profiles")
+    .select("id").in("id", otherIds).eq("is_active", true);
+  if (profileError) throw profileError;
+  if (!(activeProfiles ?? []).length) {
     throw new Error("No puedes retirar o suspender al último Owner activo. Asigna otro Owner primero.");
   }
 }
@@ -300,6 +305,7 @@ Deno.serve(async (req: Request) => {
       if (!userId || userId === actorId) return json({ error: "No puedes cambiar tu propio nivel de Super Admin desde este panel." }, 400);
       const { data: target, error: targetError } = await admin.from("profiles").select("role,is_active").eq("id", userId).maybeSingle();
       if (targetError || !target) return json({ error: "No se encontró el perfil." }, 404);
+      if (enabled && target.is_active !== true) return json({ error: "Solo puedes conceder privilegios a una cuenta activa." }, 409);
       if (target.role === "super_admin" && !enabled) await ensureNotLastSuperAdmin(admin, userId);
       let nextRole = "super_admin";
       if (!enabled) {
