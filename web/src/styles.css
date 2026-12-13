@@ -161,3 +161,25 @@
   body{overflow:auto}
   .login-layout{height:auto;min-height:100svh;max-height:none;overflow:visible}
 }
+
+
+/* PRI Web · mayor protagonismo para PRI Workspace */
+@media (min-width:761px){
+  .showcase-preview{max-width:760px;padding:clamp(16px,2.2vh,22px)}
+  .preview-top{padding-bottom:clamp(10px,1.5vh,15px)}
+  .preview-kicker{font-size:11px;letter-spacing:1.6px}
+  .preview-top b{font-size:20px}
+  .preview-modules{gap:11px;padding:clamp(11px,1.7vh,16px) 0}
+  .preview-module{padding:clamp(12px,1.7vh,16px) 14px;gap:12px}
+  .preview-icon{width:38px;height:38px}
+  .preview-module b{font-size:clamp(12px,1vw,14px)}
+  .preview-module small{font-size:clamp(9px,.8vw,11px)}
+  .preview-foot{padding-top:12px;font-size:11px}
+}
+@media (min-width:761px) and (max-height:700px){
+  .showcase-preview{padding:13px}
+  .preview-modules{padding:9px 0;gap:8px}
+  .preview-module{padding:9px 11px}
+  .preview-icon{width:32px;height:32px}
+  .preview-foot{padding-top:9px;font-size:10px}
+}
