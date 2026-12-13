@@ -150,12 +150,6 @@ export function SuperAdminCenter({ section, organizations: initialOrganizations,
     </div>
   </div>;
 
-  const comingSoon: Record<string, {description:string;icon: typeof Users}> = {
-    "Usuarios y accesos": {description:"Administración global de cuentas, roles y asignaciones. Se conectará a los controles de acceso existentes antes de habilitar cambios.",icon:Users},
-    "Módulos y licencias": {description:"Consulta y administración de módulos habilitados por organización. La vista de cambios requiere confirmaciones y auditoría.",icon:Blocks},
-    "Auditoría": {description:"Historial administrativo y eventos de seguridad. Se incorporará con filtros y trazabilidad de origen.",icon:Activity},
-    "Configuración global": {description:"Parámetros generales de la plataforma. Los cambios se habilitarán con validación y registro de auditoría.",icon:ShieldCheck},
-  };
   if (["Usuarios y accesos", "Módulos y licencias", "Auditoría", "Configuración global"].includes(section)) {
     return <SuperAdminDataCenter section={section} organizations={organizations} branches={branches}/>;
   }
