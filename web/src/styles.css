@@ -530,3 +530,22 @@ body{overflow:hidden}
 .nav-label{font-size:10.5px}
 .workspace-switch b{font-size:12.5px}
 @media(max-width:720px){.sidebar{width:280px}.main-area{margin-left:0}}
+
+
+/* Interactive organization workspace selector */
+.workspace-menu{position:relative;margin:18px 14px 12px;z-index:8}
+.workspace-menu>summary{list-style:none;cursor:pointer}
+.workspace-menu>summary::-webkit-details-marker{display:none}
+.workspace-switch{margin:0;width:100%;min-width:0;text-align:left;transition:border-color .18s,background .18s}
+.workspace-switch:hover,.workspace-menu[open]>.workspace-switch{background:#193047;border-color:#3b6470}
+.workspace-switch-copy{flex:1;min-width:0}
+.workspace-switch-copy small,.workspace-switch-copy b{display:block}
+.workspace-switch-copy b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.workspace-menu>summary>svg{flex-shrink:0;transition:transform .18s}
+.workspace-menu[open]>summary>svg{transform:rotate(180deg)}
+.workspace-options{position:absolute;top:calc(100% + 7px);left:0;right:0;padding:5px;background:#101f30;border:1px solid #30475c;border-radius:9px;box-shadow:0 14px 32px #0008;max-height: min(320px, 55vh);overflow:auto}
+.workspace-option{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border:0;border-radius:6px;background:transparent;color:#b9c8d6;text-align:left;font-size:11px;line-height:1.4}
+.workspace-option:hover{background:#1a3044;color:#f0f6fa}
+.workspace-option.selected{background:#183b43;color:#73d7c8;font-weight:600}
+.workspace-option span{min-width:0;overflow-wrap:anywhere}
+.workspace-option svg{flex-shrink:0}
