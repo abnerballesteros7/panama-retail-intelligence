@@ -21,9 +21,10 @@ type Production = {
   actual_output_quantity: number; waste_quantity: number; production_date: string;
   output_lot_id: number;
 };
-type Named = { id: number; name: string };
+type Named = { id: number; name: string; supplier_code?: string; customer_code?: string };
+type LotMovement = { lot_id: number; quantity_delta: number };
 
-function dateLabel(value: string | null | undefined) {
+function principalRoleCanManage(principal: Principal, organizationIds: number[]) {\n  return principal.organization_roles.some(role => organizationIds.includes(role.organization_id) && ["owner", "manager"].includes(role.role_slug));\n}\n\nfunction dateLabel(value: string | null | undefined) {
   if (!value) return "—";
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime()) ? value : new Intl.DateTimeFormat("es-PA", { dateStyle: "medium" }).format(parsed);
@@ -40,6 +41,24 @@ export function FoodTracePage({ principal, branches }: Props) {
   const [dispatches, setDispatches] = useState<Dispatch[]>([]);
   const [productions, setProductions] = useState<Production[]>([]);
   const [customers, setCustomers] = useState<Named[]>([]);
+  const [suppliers, setSuppliers] = useState<Named[]>([]);
+  const [movements, setMovements] = useState<LotMovement[]>([]);
+  const [selectedBranchId, setSelectedBranchId] = useState<number>(branches[0]?.id ?? 0);
+  const [operationMessage, setOperationMessage] = useState("");
+  const [operationError, setOperationError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [receiptItemId, setReceiptItemId] = useState("");
+  const [receiptSupplierId, setReceiptSupplierId] = useState("");
+  const [receiptLotCode, setReceiptLotCode] = useState("");
+  const [receiptQuantity, setReceiptQuantity] = useState("1");
+  const [receiptExpiry, setReceiptExpiry] = useState("");
+  const [dispatchLotId, setDispatchLotId] = useState("");
+  const [dispatchCustomerId, setDispatchCustomerId] = useState("");
+  const [dispatchCode, setDispatchCode] = useState("");
+  const [dispatchQuantity, setDispatchQuantity] = useState("1");
+  const [qualityLotId, setQualityLotId] = useState("");
+  const [qualityStatus, setQualityStatus] = useState("released");
+  const [qualityReason, setQualityReason] = useState("");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
@@ -56,20 +75,24 @@ export function FoodTracePage({ principal, branches }: Props) {
     if (showRefresh) setRefreshing(true); else setLoading(true);
     setError("");
     try {
-      const [lotResult, itemResult, dispatchResult, productionResult, customerResult] = await Promise.all([
+      const [lotResult, itemResult, dispatchResult, productionResult, customerResult, supplierResult, movementResult] = await Promise.all([
         supabase.from("foodtrace_lots").select("id,lot_code,supplier_lot_code,lot_origin,received_at,production_date,expiry_date,quality_status,item_id,branch_id").in("organization_id", organizationIds).in("branch_id", branchIds).order("received_at", { ascending: false }).limit(500),
         supabase.from("foodtrace_items").select("id,item_code,name,item_type,base_unit").in("organization_id", organizationIds).eq("is_active", true).order("name").limit(1000),
         supabase.from("foodtrace_dispatches").select("id,dispatch_code,quantity,dispatched_at,document_reference,lot_id,customer_id").in("organization_id", organizationIds).in("branch_id", branchIds).order("dispatched_at", { ascending: false }).limit(500),
         supabase.from("foodtrace_production_orders").select("id,order_code,status,planned_quantity,actual_output_quantity,waste_quantity,production_date,output_lot_id").in("organization_id", organizationIds).in("branch_id", branchIds).order("production_date", { ascending: false }).limit(500),
-        supabase.from("foodtrace_customers").select("id,name").in("organization_id", organizationIds).eq("is_active", true).order("name").limit(1000),
+        supabase.from("foodtrace_customers").select("id,name,customer_code").in("organization_id", organizationIds).eq("is_active", true).order("name").limit(1000),
+        supabase.from("foodtrace_suppliers").select("id,name,supplier_code").in("organization_id", organizationIds).eq("is_active", true).order("name").limit(1000),
+        supabase.from("foodtrace_lot_movements").select("lot_id,quantity_delta").in("organization_id", organizationIds).in("branch_id", branchIds).limit(5000),
       ]);
-      const failure = lotResult.error || itemResult.error || dispatchResult.error || productionResult.error || customerResult.error;
+      const failure = lotResult.error || itemResult.error || dispatchResult.error || productionResult.error || customerResult.error || supplierResult.error || movementResult.error;
       if (failure) throw failure;
       setLots((lotResult.data ?? []) as Lot[]);
       setItems((itemResult.data ?? []) as Item[]);
       setDispatches((dispatchResult.data ?? []) as Dispatch[]);
       setProductions((productionResult.data ?? []) as Production[]);
       setCustomers((customerResult.data ?? []) as Named[]);
+      setSuppliers((supplierResult.data ?? []) as Named[]);
+      setMovements((movementResult.data ?? []) as LotMovement[]);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo consultar FoodTrace. Verifica permisos y conexión.");
     } finally {
@@ -80,6 +103,11 @@ export function FoodTracePage({ principal, branches }: Props) {
   useEffect(() => { void load(); }, [organizationIds.join(","), branchIds.join(",")]);
 
   const itemById = new Map(items.map(item => [item.id, item]));
+  const selectedBranch = branches.find(branch => branch.id === selectedBranchId) ?? branches[0];
+  const canManage = principalRoleCanManage(principal, organizationIds);
+  const balanceByLot = new Map<number, number>();
+  for (const movement of movements) balanceByLot.set(movement.lot_id, (balanceByLot.get(movement.lot_id) ?? 0) + Number(movement.quantity_delta));
+  const availableLots = lots.filter(lot => lot.branch_id === selectedBranch?.id && lot.quality_status === "released" && (balanceByLot.get(lot.id) ?? 0) > 0 && (!lot.expiry_date || lot.expiry_date >= new Date().toISOString().slice(0,10)));
   const customerById = new Map(customers.map(item => [item.id, item.name]));
   const expiringSoon = lots.filter(lot => {
     if (!lot.expiry_date) return false;
@@ -90,7 +118,7 @@ export function FoodTracePage({ principal, branches }: Props) {
 
   return <div className="content">
     <div className="welcome-row"><div><div className="eyebrow">TRAZABILIDAD ALIMENTARIA</div><h1>PRI FoodTrace</h1><p>Seguimiento de materias primas, lotes, producción, calidad y distribución.</p></div><button className="outline-btn" onClick={() => void load(true)} disabled={refreshing}><RefreshCw size={15}/> {refreshing ? "Actualizando…" : "Actualizar"}</button></div>
-    {error && <div className="error-banner" role="alert">{error}</div>}
+    {error && <div className="error-banner" role="alert">{error}</div>}\n    {operationError && <div className="error-banner" role="alert">{operationError}</div>}\n    {operationMessage && <div className="success-banner" role="status">{operationMessage}</div>}\n    {branches.length > 1 && <label className="foodtrace-branch-select">Sucursal de operación<select value={selectedBranchId} onChange={event => setSelectedBranchId(Number(event.target.value))}>{branches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label>}
     <div className="kpi-grid">
       <div className="panel"><div className="panel-head"><Package size={17}/><span>Lotes recibidos</span></div><strong className="foodtrace-kpi">{loading ? "—" : lots.length}</strong><small>Máximo 500 registros recientes</small></div>
       <div className="panel"><div className="panel-head"><Factory size={17}/><span>Órdenes de producción</span></div><strong className="foodtrace-kpi">{loading ? "—" : productions.length}</strong><small>Órdenes visibles en tu alcance</small></div>
