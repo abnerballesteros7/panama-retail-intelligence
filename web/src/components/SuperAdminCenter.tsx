@@ -10,6 +10,7 @@ interface Props {
   organizations: Organization[];
   branches: Branch[];
   onNavigate: (section: string) => void;
+  principal: Principal;
 }
 
 const fmt = (value: number) => new Intl.NumberFormat("es-PA").format(value);
@@ -234,7 +235,9 @@ export function SuperAdminCenter({ section, organizations: initialOrganizations,
     </div>
   </div>;
 
-  if (["Usuarios y accesos", "Módulos y licencias", "Auditoría", "Configuración global"].includes(section)) {
+  if (section === "Usuarios y accesos") return <UserAccessCenter principal={principal}/>;
+
+  if (["Módulos y licencias", "Auditoría", "Configuración global"].includes(section)) {
     return <SuperAdminDataCenter section={section} organizations={organizations} branches={branches}/>;
   }
 
