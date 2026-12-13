@@ -42,6 +42,8 @@ export function ProductsPage({ principal, branches }: { principal: Principal; br
   const writable = useMemo(() => branches.filter(b => can(principal, "products.create", { branchId: b.id })
     && can(principal, "inventory.update", { branchId: b.id })
     && can(principal, "prices.create", { branchId: b.id })), [branches, principal]);
+  const priceReadable = useMemo(() => branches.filter(b => can(principal, "prices.read", { branchId: b.id })), [branches, principal]);
+  const priceReadableIds = useMemo(() => new Set(priceReadable.map(b => b.id)), [priceReadable]);
   const branchNames = useMemo(() => new Map(branches.map(b => [b.id, b.name])), [branches]);
 
   async function load() {
@@ -53,27 +55,37 @@ export function ProductsPage({ principal, branches }: { principal: Principal; br
     let queryError: Error | null = null;
     for (let from = 0; from < 50000; from += 1000) {
       const result = await supabase.from("products")
-        .select("id,supermarket_id,sku,barcode,name,brand,category,unit,cost_price,is_active,created_at,updated_at")
+        .select("id,supermarket_id,sku,barcode,name,brand,category,unit,is_active,created_at,updated_at")
         .in("supermarket_id", ids).order("name", { ascending: true }).range(from, from + 999);
       if (result.error) { queryError = result.error; break; }
-      const batch = (result.data ?? []) as Omit<Product, "sale_price">[];
-      rows.push(...batch.map(p => ({ ...p, sale_price: null })));
+      const batch = (result.data ?? []) as Omit<Product, "sale_price" | "cost_price">[];
+      rows.push(...batch.map(p => ({ ...p, cost_price: null, sale_price: null })));
       if (batch.length < 1000) break;
     }
     if (queryError) { setError("No se pudo consultar el catálogo autorizado. Revisa tu conexión y permisos."); setProducts([]); setLoading(false); return; }
-    const priceResult = await supabase.from("price_history")
-      .select("product_id,supermarket_id,price,recorded_at")
-      .in("supermarket_id", ids).order("recorded_at", { ascending: false }).limit(50000);
-    if (priceResult.error) {
-      setError("No se pudieron consultar los precios autorizados. Revisa el permiso prices.read.");
-      setProducts([]); setLoading(false); return;
-    }
+    const priceIds = priceReadable.map(b => b.id);
     const latest = new Map<string, number>();
-    for (const row of priceResult.data ?? []) {
-      const key = String(row.supermarket_id) + ":" + String(row.product_id);
-      if (!latest.has(key)) latest.set(key, Number(row.price));
+    const costs = new Map<string, number>();
+    if (priceIds.length) {
+      const [priceResult, costResult] = await Promise.all([
+        supabase.from("price_history").select("product_id,supermarket_id,price,recorded_at")
+          .in("supermarket_id", priceIds).order("recorded_at", { ascending: false }).limit(50000),
+        supabase.from("products").select("id,supermarket_id,cost_price").in("supermarket_id", priceIds).limit(50000),
+      ]);
+      if (priceResult.error || costResult.error) {
+        setError("No se pudieron consultar los precios autorizados. Revisa el permiso prices.read.");
+        setProducts([]); setLoading(false); return;
+      }
+      for (const row of priceResult.data ?? []) {
+        const key = String(row.supermarket_id) + ":" + String(row.product_id);
+        if (!latest.has(key)) latest.set(key, Number(row.price));
+      }
+      for (const row of costResult.data ?? []) costs.set(String(row.supermarket_id) + ":" + String(row.id), Number(row.cost_price));
     }
-    setProducts(rows.map(p => ({ ...p, sale_price: latest.get(p.supermarket_id + ":" + p.id) ?? null })));
+    setProducts(rows.map(p => ({ ...p,
+      cost_price: costs.get(p.supermarket_id + ":" + p.id) ?? null,
+      sale_price: latest.get(p.supermarket_id + ":" + p.id) ?? null,
+    })));
     setLoading(false);
   }
 
@@ -145,8 +157,8 @@ export function ProductsPage({ principal, branches }: { principal: Principal; br
     {!loading && !error && readable.length === 0 && <div className="panel empty-products"><b>Sin permiso de consulta</b><p>Tu cuenta no tiene products.read en las sucursales seleccionadas.</p></div>}
     <div className="products-controls"><label className="products-search"><Search size={17}/><input value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}} placeholder="Buscar nombre, SKU, código de barras o marca"/></label><label className="products-active"><input type="checkbox" checked={activeOnly} onChange={e=>{setActiveOnly(e.target.checked);setPage(0);}}/> Solo activos</label><button className="outline-btn" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/> Actualizar</button></div>
     {loading ? <div className="panel empty-products">Consultando catálogo autorizado…</div> : !error && readable.length > 0 && <div className="panel products-table-panel">
-      <div className="products-table-wrap"><table className="products-table"><thead><tr><th>Producto</th><th>SKU</th><th>Código de barras</th><th>Marca</th><th>Categoría</th><th>Unidad</th><th>Costo</th><th>Precio venta</th><th>Sucursal</th><th>Estado</th></tr></thead><tbody>
-      {visible.map(p=><tr key={p.id}><td><b>{p.name}</b></td><td>{p.sku || "—"}</td><td>{p.barcode || "—"}</td><td>{p.brand || "—"}</td><td>{p.category || "—"}</td><td>{p.unit || "—"}</td><td>{money(p.cost_price)}</td><td>{money(p.sale_price)}</td><td>{branchNames.get(p.supermarket_id) ?? ("Sucursal #" + p.supermarket_id)}</td><td><span className={p.is_active ? "status-pill active" : "status-pill"}>{p.is_active ? "Activo" : "Inactivo"}</span></td></tr>)}
+      <div className="products-table-wrap"><table className="products-table"><thead><tr><th>Producto</th><th>SKU</th><th>Código de barras</th><th>Marca</th><th>Categoría</th><th>Unidad</th>{priceReadable.length > 0 && <><th>Costo</th><th>Precio venta</th></>}<th>Sucursal</th><th>Estado</th></tr></thead><tbody>
+      {visible.map(p=><tr key={p.id}><td><b>{p.name}</b></td><td>{p.sku || "—"}</td><td>{p.barcode || "—"}</td><td>{p.brand || "—"}</td><td>{p.category || "—"}</td><td>{p.unit || "—"}</td>{priceReadableIds.has(p.supermarket_id) && <><td>{money(p.cost_price)}</td><td>{money(p.sale_price)}</td></>}<td>{branchNames.get(p.supermarket_id) ?? ("Sucursal #" + p.supermarket_id)}</td><td><span className={p.is_active ? "status-pill active" : "status-pill"}>{p.is_active ? "Activo" : "Inactivo"}</span></td></tr>)}
       </tbody></table></div>
       {!visible.length && <div className="empty-products">No hay productos que coincidan con tu búsqueda.</div>}
       <div className="products-pagination"><span>Mostrando {filtered.length ? page*pageSize+1 : 0}–{Math.min((page+1)*pageSize,filtered.length)} de {filtered.length.toLocaleString("es-PA")}</span><div><button className="outline-btn" disabled={page===0} onClick={()=>setPage(p=>p-1)}>Anterior</button><span>Página {page+1} de {pageCount}</span><button className="outline-btn" disabled={page+1>=pageCount} onClick={()=>setPage(p=>p+1)}>Siguiente</button></div></div>
