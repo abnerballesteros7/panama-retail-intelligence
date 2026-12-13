@@ -11,6 +11,22 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const allowedRoles = new Set(["owner", "manager", "analyst", "employee"]);
 const ownerRoles = new Set(["manager", "analyst", "employee"]);
 
+async function ensureNotLastOwner(admin: any, userId: string, orgId: number) {
+  const { data, error } = await admin.from("organization_members")
+    .select("user_id").eq("organization_id", orgId).eq("role", "owner").eq("is_active", true);
+  if (error) throw error;
+  if (!(data ?? []).some((row: any) => row.user_id !== userId)) {
+    throw new Error("No puedes retirar o suspender al último Owner activo. Asigna otro Owner primero.");
+  }
+}
+
+async function ensureNotLastSuperAdmin(admin: any, userId: string) {
+  const { count, error } = await admin.from("profiles").select("id", { count: "exact", head: true })
+    .eq("role", "super_admin").eq("is_active", true);
+  if (error) throw error;
+  if ((count ?? 0) <= 1) throw new Error("No puedes retirar o suspender al último Super Admin activo.");
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "Método no permitido." }, 405);
@@ -48,9 +64,9 @@ Deno.serve(async (req: Request) => {
     async function authorizeOrganization(): Promise<boolean> {
       if (isSuperAdmin) return true;
       const { data: membership, error } = await admin.from("organization_members")
-        .select("role_id,is_active").eq("organization_id", orgId)
+        .select("role,role_id,is_active").eq("organization_id", orgId)
         .eq("user_id", actorId).eq("is_active", true).maybeSingle();
-      if (error || !membership) return false;
+      if (error || !membership || membership.role !== "owner" || profile.role !== "owner") return false;
       const { data: role } = await admin.from("roles").select("slug")
         .eq("id", membership.role_id).eq("organization_id", orgId).maybeSingle();
       if (role?.slug !== "owner") return false;
@@ -134,6 +150,7 @@ Deno.serve(async (req: Request) => {
       if (!role || !allowedRoles.has(role.slug) || (!isSuperAdmin && !ownerRoles.has(role.slug))) {
         return json({ error: "No puedes asignar ese rol." }, 403);
       }
+      if (role.slug !== "owner" && branchIds.length === 0) return json({ error: "Asigna al menos una sucursal activa." }, 400);
       const { data: selectedBranches, error: branchError } = branchIds.length
         ? await admin.from("Supermarkets").select("id").eq("organization_id", orgId).eq("is_active", true).in("id", branchIds)
         : { data: [], error: null };
@@ -179,6 +196,7 @@ Deno.serve(async (req: Request) => {
         .select("id,user_id,role,role_id,is_active").eq("id", membershipId)
         .eq("organization_id", orgId).maybeSingle();
       if (membershipError || !membership) return json({ error: "No se encontró la membresía." }, 404);
+      if (membership.user_id === actorId) return json({ error: "No puedes modificar tu propio rol o acceso desde esta pantalla." }, 403);
       const { data: currentRole } = await admin.from("roles").select("slug")
         .eq("id", membership.role_id).maybeSingle();
       if (!isSuperAdmin && currentRole?.slug === "owner") return json({ error: "No puedes administrar la cuenta Owner." }, 403);
@@ -187,21 +205,25 @@ Deno.serve(async (req: Request) => {
         const { data: nextRole } = await admin.from("roles").select("id,slug")
           .eq("id", nextRoleId).eq("organization_id", orgId).maybeSingle();
         if (!nextRole || !allowedRoles.has(nextRole.slug) || (!isSuperAdmin && !ownerRoles.has(nextRole.slug))) return json({ error: "No puedes asignar ese rol." }, 403);
+        if (membership.role === "owner" && nextRole.slug !== "owner") await ensureNotLastOwner(admin, membership.user_id, orgId);
+        const { data: otherMemberships, error: otherError } = await admin.from("organization_members")
+          .select("id,role").eq("user_id", membership.user_id).eq("is_active", true);
+        if (otherError) throw otherError;
+        if ((otherMemberships ?? []).some((m: any) => m.id !== membershipId && m.role !== nextRole.slug)) {
+          return json({ error: "Este usuario tiene otro rol activo en otra organización. El modelo actual requiere un rol global coherente para sus membresías." }, 409);
+        }
         const { error } = await admin.from("organization_members").update({ role: nextRole.slug, role_id: nextRoleId, updated_at: new Date().toISOString() }).eq("id", membershipId);
         if (error) throw error;
-        await writeAudit(admin, actorId, orgId, membership.user_id, "UPDATE_ROLE", { role: membership.role }, { role: nextRole.slug });
-      } else {
+        const { error: profileUpdateError } = await admin.from("profiles")
+          .update({ role: nextRole.slug, updated_at: new Date().toISOString() }).eq("id", membership.user_id);
+        if (profileUpdateError) throw profileUpdateError;
+        await writeAudit(admin, actorId, orgId, membership.user_id, "UPDATE_ROLE", { role: membership.role }, { role: nextRole.slug });      } else {
         const nextActive = body.is_active === true;
+        if (!nextActive && membership.role === "owner") await ensureNotLastOwner(admin, membership.user_id, orgId);
         const { error } = await admin.from("organization_members").update({ is_active: nextActive, updated_at: new Date().toISOString() }).eq("id", membershipId);
         if (error) throw error;
-        const { data: orgBranches, error: orgBranchesError } = await admin.from("Supermarkets").select("id").eq("organization_id", orgId);
-        if (orgBranchesError) throw orgBranchesError;
-        const scopedBranchIds = (orgBranches ?? []).map((b: any) => b.id);
-        if (scopedBranchIds.length) {
-          const { error: accessError } = await admin.from("user_supermarket_access").update({ is_active: nextActive })
-            .eq("user_id", membership.user_id).in("supermarket_id", scopedBranchIds);
-          if (accessError) throw accessError;
-        }
+        // Keep the original branch assignments intact. Membership status already gates access;
+        // reactivating must not grant branches that were never assigned.
         await writeAudit(admin, actorId, orgId, membership.user_id, nextActive ? "ACTIVATE_MEMBERSHIP" : "SUSPEND_MEMBERSHIP", { is_active: membership.is_active }, { is_active: nextActive });
       }
       return json({ success: true });
@@ -214,16 +236,18 @@ Deno.serve(async (req: Request) => {
       if (!userId || userId === actorId) return json({ error: "No puedes cambiar tu propio nivel de Super Admin desde este panel." }, 400);
       const { data: target, error: targetError } = await admin.from("profiles").select("role,is_active").eq("id", userId).maybeSingle();
       if (targetError || !target) return json({ error: "No se encontró el perfil." }, 404);
-      if (target.role === "super_admin" && !enabled) {
-        const { count, error } = await admin.from("profiles").select("id", { count: "exact", head: true }).eq("role", "super_admin").eq("is_active", true);
-        if (error) throw error;
-        if ((count ?? 0) <= 1) return json({ error: "No puedes retirar los privilegios del último Super Admin activo." }, 409);
-      }
+      if (target.role === "super_admin" && !enabled) await ensureNotLastSuperAdmin(admin, userId);
       let nextRole = "super_admin";
       if (!enabled) {
-        const { data: targetMembership } = await admin.from("organization_members").select("role")
-          .eq("user_id", userId).eq("organization_id", orgId).eq("is_active", true).maybeSingle();
-        nextRole = targetMembership?.role ?? "employee";
+        const { data: targetMemberships, error: membershipError } = await admin.from("organization_members")
+          .select("organization_id,role").eq("user_id", userId).eq("is_active", true).order("organization_id");
+        if (membershipError) throw membershipError;
+        const roles = [...new Set((targetMemberships ?? []).map((m: any) => m.role))];
+        if (roles.length > 1) return json({ error: "Esta cuenta tiene roles distintos en varias organizaciones. Revisa su identidad antes de retirar Super Admin." }, 409);
+        nextRole = roles[0] ?? "employee";
+        for (const membership of targetMemberships ?? []) {
+          if (membership.role === "owner") await ensureNotLastOwner(admin, userId, membership.organization_id);
+        }
       }
       const { error } = await admin.from("profiles").update({ role: enabled ? "super_admin" : nextRole, updated_at: new Date().toISOString() }).eq("id", userId);
       if (error) throw error;
@@ -239,10 +263,12 @@ Deno.serve(async (req: Request) => {
       const nextActive = body.is_active === true;
       const { data: target } = await admin.from("profiles").select("role,is_active").eq("id", userId).maybeSingle();
       if (!target) return json({ error: "No se encontró el perfil." }, 404);
-      if (target.role === "super_admin" && !nextActive) {
-        const { count, error } = await admin.from("profiles").select("id", { count: "exact", head: true }).eq("role", "super_admin").eq("is_active", true);
-        if (error) throw error;
-        if ((count ?? 0) <= 1) return json({ error: "No puedes suspender al último Super Admin activo." }, 409);
+      if (target.role === "super_admin" && !nextActive) await ensureNotLastSuperAdmin(admin, userId);
+      if (!nextActive) {
+        const { data: ownerMemberships, error: ownerError } = await admin.from("organization_members")
+          .select("organization_id").eq("user_id", userId).eq("role", "owner").eq("is_active", true);
+        if (ownerError) throw ownerError;
+        for (const membership of ownerMemberships ?? []) await ensureNotLastOwner(admin, userId, membership.organization_id);
       }
       const { error } = await admin.from("profiles").update({ is_active: nextActive, updated_at: new Date().toISOString() }).eq("id", userId);
       if (error) throw error;
