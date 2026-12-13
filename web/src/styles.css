@@ -276,7 +276,7 @@
 .kpi-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;min-height:27px;font-size:11px;color:#a0b2c2}
 .kpi-foot span{float:none;color:inherit}
 .kpi-empty-copy{color:#a8bac9;line-height:1.35}
-.kpi-import-link{display:inline-flex;align-items:center;gap:4px;padding:0;border:0;background:transparent;color:#6bd3c4;font:600 11px inherit;white-space:nowrap;cursor:pointer}
+.kpi-import-link{display:inline-flex;align-items:center;gap:4px;padding:0;border:0;background:transparent;color:#6bd3c4;font:600 11px "DM Sans",sans-serif;white-space:nowrap;cursor:pointer}
 .kpi-import-link:hover{text-decoration:underline;color:#a2eee3}
 .kpi-icon.warning{color:#8297a9;background:#172a3a}
 .empty-chart{height:auto;min-height:166px;padding:14px 8px}
