@@ -65,23 +65,42 @@ function Login({ onLogin }: { onLogin: (email: string, password: string, captcha
       if (target && window.turnstile) window.turnstile.reset(target);
     } finally { setBusy(false); }
   }
-  return <main className="login-shell">
-    <div className="login-glow" />
-    <section className="login-card">
-      <div className="brand-mark">PRI<span>·</span></div>
-      <div className="eyebrow">PANAMA RETAIL INTELLIGENCE</div>
-      <h1>Tu operación,<br/><em>bajo control.</em></h1>
-      <p className="login-copy">Inteligencia y control para cada parte de tu negocio.</p>
-      <form onSubmit={submit} className="login-form">
-        <label>Correo electrónico<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="nombre@empresa.com"/></label>
-        <label>Contraseña<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="Tu contraseña"/></label>
-        <div className="turnstile-wrap"><div id="pri-turnstile"/>{!siteKey && <small>Falta configurar VITE_TURNSTILE_SITE_KEY.</small>}</div>
-        {error && <div className="error-banner"><AlertTriangle size={16}/>{error}</div>}
-        <button className="primary-btn" disabled={busy || !siteKey || !captchaToken}>{busy ? "Verificando acceso…" : "Iniciar sesión"} <span>→</span></button>
-      </form>
-      <div className="login-security"><ShieldCheck size={15}/> Acceso protegido por Supabase Auth y permisos PRI</div>
+  return <main className="login-shell login-layout">
+    <section className="login-showcase">
+      <div className="showcase-orbit orbit-one"/><div className="showcase-orbit orbit-two"/>
+      <div className="showcase-brand"><div className="brand-mark">PRI<span>·</span></div><div><b>PANAMA RETAIL</b><small>INTELLIGENCE</small></div></div>
+      <div className="showcase-copy">
+        <div className="eyebrow"><span className="live-dot"/> INTELIGENCIA PARA EL RETAIL</div>
+        <h1>Tu negocio.<br/><em>Una visión más clara.</em></h1>
+        <p>Conecta las operaciones de tu empresa en un solo espacio: productos, inventario, ventas e inteligencia comercial.</p>
+      </div>
+      <div className="showcase-preview">
+        <div className="preview-top"><div><span className="preview-kicker">PRI WORKSPACE</span><b>Centro de operaciones</b></div><span className="preview-status"><i/> PLATAFORMA</span></div>
+        <div className="preview-modules">
+          <div className="preview-module"><span className="preview-icon"><Boxes size={17}/></span><span><b>Inventario</b><small>Existencias y movimientos</small></span><ArrowUpRight size={15}/></div>
+          <div className="preview-module"><span className="preview-icon"><Package size={17}/></span><span><b>Productos</b><small>Catálogo centralizado</small></span><ArrowUpRight size={15}/></div>
+          <div className="preview-module"><span className="preview-icon"><TrendingUp size={17}/></span><span><b>Ventas</b><small>Rendimiento comercial</small></span><ArrowUpRight size={15}/></div>
+          <div className="preview-module"><span className="preview-icon"><Activity size={17}/></span><span><b>PRI Intelligence</b><small>Análisis para decidir mejor</small></span><ArrowUpRight size={15}/></div>
+        </div>
+        <div className="preview-foot"><ShieldCheck size={15}/> Acceso por organización, sucursal y permisos</div>
+      </div>
+      <div className="showcase-bottom"><span>CONTROL OPERATIVO</span><i/><span>DATOS PROTEGIDOS</span><i/><span>DECISIONES INFORMADAS</span></div>
     </section>
-    <footer className="login-footer">PRI · PANAMA RETAIL INTELLIGENCE <span>PLATAFORMA EMPRESARIAL</span></footer>
+    <section className="login-panel">
+      <div className="login-card">
+        <div className="login-mobile-brand"><div className="brand-mark">PRI<span>·</span></div></div>
+        <div className="login-heading"><div className="eyebrow">BIENVENIDO DE NUEVO</div><h2>Inicia sesión</h2><p>Accede al espacio de trabajo de tu organización.</p></div>
+        <form onSubmit={submit} className="login-form">
+          <label>Correo electrónico<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="nombre@empresa.com"/></label>
+          <label>Contraseña<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="Tu contraseña"/></label>
+          <div className="turnstile-wrap"><div id="pri-turnstile"/>{!siteKey && <small>Falta configurar VITE_TURNSTILE_SITE_KEY.</small>}</div>
+          {error && <div className="error-banner"><AlertTriangle size={16}/>{error}</div>}
+          <button className="primary-btn" disabled={busy || !siteKey || !captchaToken}>{busy ? "Verificando acceso…" : "Entrar a PRI"} <span>→</span></button>
+        </form>
+        <div className="login-security"><ShieldCheck size={15}/> Acceso protegido por Supabase Auth y permisos PRI</div>
+      </div>
+      <footer className="login-panel-footer"><span>PRI · PANAMA RETAIL INTELLIGENCE</span><span>PLATAFORMA EMPRESARIAL</span></footer>
+    </section>
   </main>;
 }
 
