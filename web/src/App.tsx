@@ -8,14 +8,10 @@ import {
   ShieldCheck, TrendingUp, X,
 } from "lucide-react";
 import { supabase, supabaseConfigured } from "./lib/supabase";
+import { can, resolvePrincipal } from "./lib/workspace";
+import type { Principal } from "./lib/workspace";
 
-type Profile = {
-  id: string;
-  full_name: string | null;
-  role: string;
-  is_active: boolean;
-  supermarket_id: number | null;
-};
+type Profile = Principal;
 
 const nav = [
   { label: "General", items: [{ name: "Panel principal", icon: LayoutDashboard }] },
@@ -62,6 +58,7 @@ function Login({ onLogin }: { onLogin: (email: string, password: string) => Prom
 function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [selectedBranchId, setSelectedBranchId] = useState<number | "all">("all");
   const [loading, setLoading] = useState(true);
   const [profileError, setProfileError] = useState("");
   const [active, setActive] = useState("Panel principal");
@@ -83,16 +80,18 @@ function App() {
     async function loadProfile(user: User) {
       if (!supabase) return;
       setProfileError("");
-      const { data, error } = await supabase.from("profiles")
-        .select("id,full_name,role,is_active,supermarket_id")
-        .eq("id", user.id).maybeSingle();
-      if (!alive) return;
-      if (error) { setProfile(null); setProfileError("No fue posible validar tu perfil PRI. Contacta al administrador."); return; }
-      if (!data || !data.is_active) { setProfile(null); setProfileError("La cuenta no tiene un perfil PRI activo."); return; }
-      setProfile(data as Profile);
+      try {
+        const resolved = await resolvePrincipal(user);
+        if (alive) setProfile(resolved);
+      } catch (err) {
+        if (!alive) return;
+        setProfile(null);
+        setProfileError(err instanceof Error ? err.message : "No fue posible verificar tu autorización PRI.");
+        await supabase.auth.signOut();
+      }
     }
     if (session?.user) void loadProfile(session.user);
-    else { setProfile(null); setProfileError(""); }
+    else { setProfile(null); setProfileError(""); setSelectedBranchId("all"); }
     return () => { alive = false; };
   }, [session]);
 
@@ -112,16 +111,22 @@ function App() {
   if (!session) return <Login onLogin={login}/>;
   if (!profile) return <main className="setup-screen"><ShieldCheck size={34}/><h1>Acceso no validado</h1><p>{profileError || "No encontramos un perfil activo asociado a tu cuenta."}</p><button className="secondary-btn" onClick={logout}>Cerrar sesión</button></main>;
 
-  const roleLabel = profile.role === "super_admin" ? "Super Admin" : profile.role;
+  const roleLabel = profile.role_label;
   const displayName = profile.full_name || session.user.email?.split("@")[0] || "Usuario PRI";
   const initials = displayName.split(" ").slice(0,2).map(s=>s[0]).join("").toUpperCase();
+  const visibleBranches = selectedBranchId === "all" ? profile.branches : profile.branches.filter(b => b.id === selectedBranchId);
+  const hasPermission = (permission: string) => profile.is_super_admin || visibleBranches.some(branch => can(profile, permission, { branchId: branch.id }));
+  const visibleNav = nav.map(group => ({ ...group, items: group.items.filter(item => {
+    const required: Record<string, string> = { Inventario: "inventory.read", Productos: "products.read", Ventas: "sales.read", Precios: "prices.read", Importaciones: "imports.read", Análisis: "intelligence.evaluations.read", Reportes: "reports.read" };
+    return item.name === "Panel principal" || (required[item.name] ? hasPermission(required[item.name]) : false);
+  }) })).filter(group => group.items.length > 0);
 
   return <div className="app-shell">
     {mobileOpen && <button className="mobile-scrim" onClick={()=>setMobileOpen(false)} aria-label="Cerrar menú"/>}
     <aside className={mobileOpen ? "sidebar open" : "sidebar"}>
       <div className="sidebar-brand"><div className="brand-mark">PRI<span>·</span></div><div><b>PANAMA RETAIL</b><small>INTELLIGENCE</small></div><button className="icon-btn mobile-close" onClick={()=>setMobileOpen(false)}><X size={18}/></button></div>
-      <div className="workspace-switch"><div className="workspace-icon"><Building2 size={17}/></div><div><small>ESPACIO DE TRABAJO</small><b>Mi organización</b></div><ChevronDown size={15}/></div>
-      <div className="nav-scroll">{nav.map(group=><div className="nav-group" key={group.label}><div className="nav-label">{group.label}</div>{group.items.map(item=>{const Icon=item.icon;return <button key={item.name} className={active===item.name?"nav-item selected":"nav-item"} onClick={()=>{setActive(item.name);setMobileOpen(false);if(item.name!=="Panel principal")setNotice("Este módulo se conectará en la siguiente etapa de migración funcional.");}}><Icon size={17}/><span>{item.name}</span>{active===item.name&&<i/>}</button>;})}</div>)}</div>
+      <div className="workspace-switch"><div className="workspace-icon"><Building2 size={17}/></div><div><small>ORGANIZACIONES</small><b>{profile.organizations.length === 1 ? profile.organizations[0].name : `${profile.organizations.length} organizaciones`}</b></div><ChevronDown size={15}/></div>
+      <div className="nav-scroll">{visibleNav.map(group=><div className="nav-group" key={group.label}><div className="nav-label">{group.label}</div>{group.items.map(item=>{const Icon=item.icon;return <button key={item.name} className={active===item.name?"nav-item selected":"nav-item"} onClick={()=>{setActive(item.name);setMobileOpen(false);if(item.name!=="Panel principal")setNotice("La autorización está verificada. La pantalla operativa se habilitará al completar su migración funcional.");}}><Icon size={17}/><span>{item.name}</span>{active===item.name&&<i/>}</button>;})}</div>)}</div>
       <div className="sidebar-bottom"><div className="help-card"><CircleHelp size={17}/><div><b>¿Necesitas ayuda?</b><small>Centro de soporte PRI</small></div></div><div className="user-mini"><div className="avatar">{initials}</div><div className="user-mini-info"><b>{displayName}</b><small>{roleLabel}</small></div><button className="icon-btn" onClick={logout} title="Cerrar sesión"><LogOut size={17}/></button></div></div>
     </aside>
     <main className="main-area">
@@ -129,13 +134,14 @@ function App() {
       <div className="content">
         <div className="welcome-row"><div><div className="eyebrow">PANEL DE CONTROL <span className="live-dot"/> SESIÓN ACTIVA</div><h1>Buenos días, {displayName.split(" ")[0]}.</h1><p>Este es el resumen de tu espacio de trabajo.</p></div><div className="date-chip">{new Intl.DateTimeFormat("es-PA",{dateStyle:"full"}).format(new Date())}</div></div>
         {notice && <div className="notice"><span>{notice}</span><button onClick={()=>setNotice("")}><X size={15}/></button></div>}
-        <div className="security-strip"><ShieldCheck size={17}/><span>Sesión autenticada</span><b>·</b><span>Perfil activo</span><b>·</b><span>Consultas protegidas por RLS de Supabase</span><CheckCircle2 size={16}/></div>
+        <div className="security-strip"><ShieldCheck size={17}/><span>Sesión autenticada</span><b>·</b><span>Membresía verificada</span><b>·</b><span>Permisos y RLS activos</span><CheckCircle2 size={16}/></div>
+        <div className="scope-toolbar"><label>Alcance operativo<select value={selectedBranchId} onChange={e=>setSelectedBranchId(e.target.value === "all" ? "all" : Number(e.target.value))}><option value="all">Todas mis sucursales ({profile.branches.length})</option>{profile.branches.map(branch=><option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label><span>{profile.organizations.map(org=>org.name).join(" · ")}</span></div>
         <section className="section-heading"><div><h2>Vista general</h2><p>Indicadores operativos de tu organización</p></div><button className="outline-btn" onClick={()=>setNotice("Los indicadores aparecerán cuando se conecten las consultas autorizadas de cada módulo.")}><Settings2 size={15}/> Configurar vista</button></section>
         <div className="kpi-grid">
           <article className="kpi-card"><div className="kpi-top"><span>Ventas netas</span><span className="kpi-icon"><TrendingUp size={17}/></span></div><div className="kpi-value">—</div><div className="kpi-foot">Sin datos consultados <span>Real</span></div></article>
           <article className="kpi-card"><div className="kpi-top"><span>Productos activos</span><span className="kpi-icon"><Package size={17}/></span></div><div className="kpi-value">—</div><div className="kpi-foot">Sin datos consultados <span>Real</span></div></article>
           <article className="kpi-card"><div className="kpi-top"><span>Alertas de inventario</span><span className="kpi-icon warning"><AlertTriangle size={17}/></span></div><div className="kpi-value">—</div><div className="kpi-foot">Sin datos consultados <span>Real</span></div></article>
-          <article className="kpi-card"><div className="kpi-top"><span>Organización</span><span className="kpi-icon"><Building2 size={17}/></span></div><div className="kpi-value org-value">{profile.supermarket_id ? "Asignada" : profile.role==="super_admin" ? "Plataforma" : "Pendiente"}</div><div className="kpi-foot">Contexto por validar <span>Seguro</span></div></article>
+          <article className="kpi-card"><div className="kpi-top"><span>Organización</span><span className="kpi-icon"><Building2 size={17}/></span></div><div className="kpi-value org-value">{profile.is_super_admin ? "Plataforma" : `${visibleBranches.length} sucursales`}</div><div className="kpi-foot">Contexto por validar <span>Seguro</span></div></article>
         </div>
         <div className="dashboard-grid"><section className="panel chart-panel"><div className="panel-head"><div><h3>Actividad comercial</h3><p>Ventas registradas por período</p></div><span className="panel-tag">DATOS REALES · PENDIENTE</span></div><div className="empty-chart"><div className="empty-chart-icon"><FileChartColumn size={23}/></div><b>Aún no hay indicadores conectados</b><p>Los gráficos se habilitarán al integrar las consultas de ventas con los permisos de tu organización.</p></div></section><section className="panel activity-panel"><div className="panel-head"><div><h3>Actividad reciente</h3><p>Eventos de tu espacio</p></div><button className="icon-btn"><ArrowUpRight size={16}/></button></div><div className="empty-activity"><Activity size={21}/><span>Sin eventos consultados</span></div></section></div>
         <div className="footer-note"><LockKeyhole size={14}/> PRI protege los datos mediante autenticación y políticas de acceso de la base de datos.</div>
