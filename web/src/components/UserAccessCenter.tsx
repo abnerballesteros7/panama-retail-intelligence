@@ -1,0 +1,101 @@
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { AlertCircle, Mail, Power, RefreshCw, Search, ShieldCheck, UserPlus } from "lucide-react";
+import { supabase } from "../lib/supabase";
+import type { Principal } from "../lib/workspace";
+
+type ManagedUser = {
+  id: number; organization_id: number; user_id: string; role: string; role_id: number;
+  is_active: boolean; created_at: string; email: string; branches: number[];
+  profile: { id: string; full_name: string | null; role: string | null; is_active: boolean } | null;
+};
+type Role = { id: number; name: string; slug: string; is_system: boolean };
+type Branch = { id: number; name: string; is_active: boolean };
+
+export function UserAccessCenter({ principal }: { principal: Principal }) {
+  const ownerOrgIds = principal.organization_roles.filter(r => r.role_slug === "owner").map(r => r.organization_id);
+  const availableOrganizations = principal.is_super_admin
+    ? principal.organizations
+    : principal.organizations.filter(o => ownerOrgIds.includes(o.id));
+  const [organizationId, setOrganizationId] = useState<number>(availableOrganizations[0]?.id ?? 0);
+  const [users, setUsers] = useState<ManagedUser[]>([]);
+  const [roles, setRoles] = useState<Role[]>([]);
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [query, setQuery] = useState("");
+  const [showInvite, setShowInvite] = useState(false);
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [roleId, setRoleId] = useState("");
+  const [branchIds, setBranchIds] = useState<number[]>([]);
+
+  const selectedOrganization = availableOrganizations.find(o => o.id === organizationId);
+  const allowedRoles = useMemo(() => roles.filter(r => principal.is_super_admin
+    ? ["owner", "manager", "analyst", "employee"].includes(r.slug)
+    : ["manager", "analyst", "employee"].includes(r.slug)), [roles, principal.is_super_admin]);
+  const filteredUsers = useMemo(() => users.filter(u => [
+    u.profile?.full_name ?? "", u.email, u.role, u.user_id,
+  ].some(v => v.toLocaleLowerCase("es").includes(query.trim().toLocaleLowerCase("es")))), [users, query]);
+
+  async function load() {
+    if (!supabase || !organizationId) { setLoading(false); return; }
+    setLoading(true); setError("");
+    const { data, error: invokeError } = await supabase.functions.invoke("manage-organization-users", {
+      body: { action: "list", organization_id: organizationId },
+    });
+    if (invokeError || data?.error) {
+      setError(data?.error || invokeError?.message || "No se pudo cargar el directorio.");
+    } else {
+      setUsers((data.users ?? []) as ManagedUser[]);
+      setRoles((data.roles ?? []) as Role[]);
+      setBranches((data.branches ?? []) as Branch[]);
+      setRoleId(current => current || String((data.roles ?? []).find((r: Role) => principal.is_super_admin ? r.slug === "employee" : r.slug === "employee")?.id ?? ""));
+    }
+    setLoading(false);
+  }
+  useEffect(() => { void load(); }, [organizationId]);
+
+  async function runAction(body: Record<string, unknown>, success: string) {
+    if (!supabase || saving) return;
+    setSaving(true); setError(""); setNotice("");
+    const { data, error: invokeError } = await supabase.functions.invoke("manage-organization-users", { body: { ...body, organization_id: organizationId } });
+    if (invokeError || data?.error) setError(data?.error || invokeError?.message || "No se pudo completar la operación.");
+    else { setNotice(success); await load(); }
+    setSaving(false);
+  }
+
+  async function invite(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!fullName.trim() || !email.trim() || !roleId) { setError("Completa nombre, correo y rol."); return; }
+    await runAction({ action: "invite", full_name: fullName.trim(), email: email.trim(), role_id: Number(roleId), branch_ids: branchIds },
+      "Invitación enviada y usuario vinculado a la organización.");
+    setFullName(""); setEmail(""); setBranchIds([]); setShowInvite(false);
+  }
+
+  if (!availableOrganizations.length) return <div className="content admin-page"><section className="admin-panel admin-card-empty">No tienes permisos de Owner para administrar usuarios.</section></div>;
+
+  return <div className="content admin-page">
+    <div className="admin-page-heading"><div><div className="eyebrow">{principal.is_super_admin ? "CENTRO DE CONTROL / SEGURIDAD" : "ORGANIZACIÓN / ADMINISTRACIÓN"}</div><h1>Usuarios y accesos</h1><p>{principal.is_super_admin ? "Administra membresías y accesos de las organizaciones de PRI." : "Invita y administra colaboradores de tu organización. No puedes crear Owners ni Super Admins."}</p></div><button className="admin-primary-action" onClick={()=>{setShowInvite(v=>!v);setError("");setNotice("");}}><UserPlus size={16}/>{showInvite ? "Cerrar formulario" : "Invitar usuario"}</button></div>
+    {availableOrganizations.length > 1 && <div className="scope-toolbar"><label>Organización<select value={organizationId} onChange={e=>setOrganizationId(Number(e.target.value))}>{availableOrganizations.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select></label><span>Los cambios se limitan a la organización seleccionada.</span></div>}
+    {error && <div className="admin-form-message error" role="alert"><AlertCircle size={15}/>{error}</div>}
+    {notice && <div className="admin-form-message success" role="status"><ShieldCheck size={15}/>{notice}</div>}
+    {showInvite && <form className="admin-create-form" onSubmit={invite}>
+      <div className="admin-form-heading"><div><h2>Invitar colaborador</h2><p>Recibirá un correo para activar su cuenta y definir su contraseña.</p></div></div>
+      <div className="admin-form-grid">
+        <label>Nombre completo<input required maxLength={120} value={fullName} onChange={e=>setFullName(e.target.value)} placeholder="Nombre y apellido"/></label>
+        <label>Correo electrónico<input required type="email" maxLength={254} value={email} onChange={e=>setEmail(e.target.value)} placeholder="usuario@empresa.com"/></label>
+        <label>Rol<select required value={roleId} onChange={e=>setRoleId(e.target.value)}><option value="">Selecciona un rol</option>{allowedRoles.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
+        <fieldset className="admin-branch-picker"><legend>Sucursales asignadas</legend>{branches.filter(b=>b.is_active).length ? branches.filter(b=>b.is_active).map(b=><label key={b.id}><input type="checkbox" checked={branchIds.includes(b.id)} onChange={e=>setBranchIds(ids=>e.target.checked?[...ids,b.id]:ids.filter(id=>id!==b.id))}/>{b.name}</label>) : <span>Esta organización no tiene sucursales activas.</span>}</fieldset>
+      </div>
+      <button className="admin-primary-action" disabled={saving || !roleId}><Mail size={15}/>{saving ? "Enviando…" : "Enviar invitación"}</button>
+    </form>}
+    <div className="admin-stat-grid"><article className="admin-stat"><span>Usuarios registrados</span><strong>{users.length}</strong></article><article className="admin-stat"><span>Membresías activas</span><strong>{users.filter(u=>u.is_active && u.profile?.is_active).length}</strong></article><article className="admin-stat"><span>Usuarios suspendidos</span><strong>{users.filter(u=>!u.is_active || !u.profile?.is_active).length}</strong></article></div>
+    <div className="products-controls"><label className="products-search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar por nombre, correo o rol…"/></label><button className="admin-secondary-action" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/> Actualizar</button></div>
+    <section className="admin-panel"><div className="admin-panel-head"><div><h2>{selectedOrganization?.name ?? "Directorio"}</h2><p>{filteredUsers.length} usuarios en esta organización</p></div></div>
+      {loading ? <div className="admin-card-empty">Cargando usuarios…</div> : filteredUsers.length ? <div className="products-table-wrap"><table className="products-table"><thead><tr><th>Usuario</th><th>Correo</th><th>Rol</th><th>Sucursales</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>{filteredUsers.map(u=><tr key={u.id}><td><b>{u.profile?.full_name || "Sin nombre"}</b><div className="admin-user-id">{u.user_id.slice(0,8)}…</div></td><td>{u.email || "Correo no disponible"}</td><td><select aria-label={"Rol de "+(u.profile?.full_name || u.email)} value={String(u.role_id)} disabled={saving || (!principal.is_super_admin && u.role==="owner")} onChange={e=>void runAction({action:"update_role",membership_id:u.id,role_id:Number(e.target.value)},"Rol actualizado correctamente.")}>{allowedRoles.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></td><td>{u.branches.map(id=>branches.find(b=>b.id===id)?.name ?? "#"+id).join(", ") || "Todas / sin asignación"}</td><td><span className={u.is_active && u.profile?.is_active ? "status-pill active" : "status-pill"}>{u.is_active && u.profile?.is_active ? "Activo" : "Suspendido"}</span></td><td><button className={u.is_active ? "admin-danger-action" : "admin-secondary-action"} disabled={saving || (!principal.is_super_admin && u.role==="owner")} onClick={()=>{if(window.confirm(u.is_active ? "¿Suspender el acceso de este usuario a la organización?" : "¿Reactivar el acceso de este usuario?"))void runAction({action:"set_membership_active",membership_id:u.id,is_active:!u.is_active},u.is_active?"Acceso suspendido.":"Acceso reactivado.");}}><Power size={14}/>{u.is_active?"Suspender":"Reactivar"}</button></td></tr>)}</tbody></table></div> : <div className="admin-card-empty">No hay usuarios que coincidan con la búsqueda.</div>}
+    </section>
+    <div className="footer-note"><ShieldCheck size={14}/> Los permisos se verifican en el servidor. Los Owners solo pueden administrar usuarios de su propia organización.</div>
+  </div>;
+}
