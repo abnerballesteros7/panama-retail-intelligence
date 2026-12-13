@@ -189,6 +189,62 @@ Deno.serve(async (req: Request) => {
       }
     }
 
+    if (action === "update_user") {
+      const membershipId = Number(body.membership_id);
+      const fullName = String(body.full_name ?? "").trim();
+      const branchValues = body.branch_ids;
+      if (!Number.isSafeInteger(membershipId) || membershipId <= 0) return json({ error: "Membresía no válida." }, 400);
+      if (fullName.length < 2 || fullName.length > 120) return json({ error: "El nombre debe tener entre 2 y 120 caracteres." }, 400);
+      if (!Array.isArray(branchValues) || branchValues.length > 500) return json({ error: "La selección de sucursales no es válida." }, 400);
+      const branchIds = [...new Set(branchValues.map(Number))];
+      if (branchIds.some((id: number) => !Number.isSafeInteger(id) || id <= 0)) return json({ error: "Una sucursal seleccionada no es válida." }, 400);
+      const { data: membership, error: membershipError } = await admin.from("organization_members")
+        .select("id,user_id,role,is_active").eq("id", membershipId).eq("organization_id", orgId).maybeSingle();
+      if (membershipError || !membership) return json({ error: "No se encontró la membresía." }, 404);
+      if (membership.user_id === actorId) return json({ error: "No puedes editar tu propia cuenta desde esta pantalla." }, 403);
+      if (!isSuperAdmin && membership.role === "owner") return json({ error: "No puedes editar la cuenta Owner." }, 403);
+      const { data: selectedBranches, error: branchError } = branchIds.length
+        ? await admin.from("Supermarkets").select("id").eq("organization_id", orgId).eq("is_active", true).in("id", branchIds)
+        : { data: [], error: null };
+      if (branchError) throw branchError;
+      if (membership.role !== "owner" && (branchIds.length === 0 || (selectedBranches ?? []).length !== branchIds.length)) {
+        return json({ error: "Asigna al menos una sucursal activa de esta organización." }, 400);
+      }
+      const { data: profile, error: profileError } = await admin.from("profiles")
+        .select("full_name").eq("id", membership.user_id).single();
+      if (profileError || !profile) throw new Error("No se pudo cargar el perfil del usuario.");
+      const { error: updateProfileError } = await admin.from("profiles")
+        .update({ full_name: fullName, updated_at: new Date().toISOString() }).eq("id", membership.user_id);
+      if (updateProfileError) throw updateProfileError;
+
+      if (membership.role !== "owner") {
+        const { data: organizationBranches, error: organizationBranchesError } = await admin.from("Supermarkets")
+          .select("id").eq("organization_id", orgId);
+        if (organizationBranchesError) throw organizationBranchesError;
+        const orgBranchIds = (organizationBranches ?? []).map((b: any) => b.id);
+        const { data: existingAccess, error: existingAccessError } = await admin.from("user_supermarket_access")
+          .select("supermarket_id").eq("user_id", membership.user_id).in("supermarket_id", orgBranchIds);
+        if (existingAccessError) throw existingAccessError;
+        const existingIds = (existingAccess ?? []).map((a: any) => a.supermarket_id);
+        const toDeactivate = existingIds.filter((id: number) => !branchIds.includes(id));
+        if (toDeactivate.length) {
+          const { error: deactivateError } = await admin.from("user_supermarket_access")
+            .update({ is_active: false }).eq("user_id", membership.user_id).in("supermarket_id", toDeactivate);
+          if (deactivateError) throw deactivateError;
+        }
+        if (branchIds.length) {
+          const { error: upsertError } = await admin.from("user_supermarket_access").upsert(
+            branchIds.map((id: number) => ({ user_id: membership.user_id, supermarket_id: id, is_active: true })),
+            { onConflict: "user_id,supermarket_id" },
+          );
+          if (upsertError) throw upsertError;
+        }
+      }
+      await writeAudit(admin, actorId, orgId, membership.user_id, "UPDATE_USER",
+        { full_name: profile.full_name }, { full_name: fullName, branch_ids: membership.role === "owner" ? "all" : branchIds });
+      return json({ success: true });
+    }
+
     if (action === "update_role" || action === "set_membership_active") {
       const membershipId = Number(body.membership_id);
       if (!Number.isSafeInteger(membershipId) || membershipId <= 0) return json({ error: "Membresía no válida." }, 400);
