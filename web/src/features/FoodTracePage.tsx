@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, CalendarClock, ClipboardCheck, Factory, Package, RefreshCw, Truck } from "lucide-react";
 import { supabase } from "../lib/supabase";
-import type { Branch, Principal } from "../lib/workspace";
+import type { Branch } from "../lib/workspace";
 
-type Props = { principal: Principal; branches: Branch[] };
+type Props = { branches: Branch[] };
 
 type Lot = {
   id: number; lot_code: string; supplier_lot_code: string | null;
@@ -40,7 +40,6 @@ export function FoodTracePage({ principal, branches }: Props) {
   const [dispatches, setDispatches] = useState<Dispatch[]>([]);
   const [productions, setProductions] = useState<Production[]>([]);
   const [customers, setCustomers] = useState<Named[]>([]);
-  const [suppliers, setSuppliers] = useState<Named[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
@@ -51,28 +50,26 @@ export function FoodTracePage({ principal, branches }: Props) {
   async function load(showRefresh = false) {
     if (!supabase) { setError("La conexión de PRI no está configurada."); setLoading(false); return; }
     if (!organizationIds.length || !branchIds.length) {
-      setLots([]); setItems([]); setDispatches([]); setProductions([]); setCustomers([]); setSuppliers([]);
+      setLots([]); setItems([]); setDispatches([]); setProductions([]); setCustomers([]);
       setLoading(false); return;
     }
     if (showRefresh) setRefreshing(true); else setLoading(true);
     setError("");
     try {
-      const [lotResult, itemResult, dispatchResult, productionResult, customerResult, supplierResult] = await Promise.all([
+      const [lotResult, itemResult, dispatchResult, productionResult, customerResult] = await Promise.all([
         supabase.from("foodtrace_lots").select("id,lot_code,supplier_lot_code,lot_origin,received_at,production_date,expiry_date,quality_status,item_id,branch_id").in("organization_id", organizationIds).in("branch_id", branchIds).order("received_at", { ascending: false }).limit(500),
         supabase.from("foodtrace_items").select("id,item_code,name,item_type,base_unit").in("organization_id", organizationIds).eq("is_active", true).order("name").limit(1000),
         supabase.from("foodtrace_dispatches").select("id,dispatch_code,quantity,dispatched_at,document_reference,lot_id,customer_id").in("organization_id", organizationIds).in("branch_id", branchIds).order("dispatched_at", { ascending: false }).limit(500),
         supabase.from("foodtrace_production_orders").select("id,order_code,status,planned_quantity,actual_output_quantity,waste_quantity,production_date,output_lot_id").in("organization_id", organizationIds).in("branch_id", branchIds).order("production_date", { ascending: false }).limit(500),
         supabase.from("foodtrace_customers").select("id,name").in("organization_id", organizationIds).eq("is_active", true).order("name").limit(1000),
-        supabase.from("foodtrace_suppliers").select("id,name").in("organization_id", organizationIds).eq("is_active", true).order("name").limit(1000),
       ]);
-      const failure = lotResult.error || itemResult.error || dispatchResult.error || productionResult.error || customerResult.error || supplierResult.error;
+      const failure = lotResult.error || itemResult.error || dispatchResult.error || productionResult.error || customerResult.error;
       if (failure) throw failure;
       setLots((lotResult.data ?? []) as Lot[]);
       setItems((itemResult.data ?? []) as Item[]);
       setDispatches((dispatchResult.data ?? []) as Dispatch[]);
       setProductions((productionResult.data ?? []) as Production[]);
       setCustomers((customerResult.data ?? []) as Named[]);
-      setSuppliers((supplierResult.data ?? []) as Named[]);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo consultar FoodTrace. Verifica permisos y conexión.");
     } finally {
