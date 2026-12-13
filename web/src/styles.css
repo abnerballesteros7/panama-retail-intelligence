@@ -242,3 +242,21 @@
  .login-mobile-brand .brand-mark{font-size:38px}
  .login-heading{margin-bottom:24px}
 }
+
+
+/* PRI Web · mantener el campo de correo oscuro con autocompletado del navegador */
+.login-panel .login-form input[type="email"]:-webkit-autofill,
+.login-panel .login-form input[type="email"]:-webkit-autofill:hover,
+.login-panel .login-form input[type="email"]:-webkit-autofill:focus,
+.login-panel .login-form input[type="email"]:autofill {
+  -webkit-text-fill-color: #eef4f8 !important;
+  -webkit-box-shadow: 0 0 0 1000px #0b1928 inset !important;
+  box-shadow: 0 0 0 1000px #0b1928 inset !important;
+  caret-color: #eef4f8;
+  border-color: #30465b;
+}
+.login-panel .login-form input[type="email"]:-webkit-autofill:focus,
+.login-panel .login-form input[type="email"]:autofill:focus {
+  border-color: #5bc9b9;
+  box-shadow: 0 0 0 1000px #0b1928 inset, 0 0 0 3px rgba(85,197,180,.16) !important;
+}
