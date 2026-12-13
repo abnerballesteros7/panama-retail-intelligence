@@ -78,13 +78,14 @@ Deno.serve(async (req: Request) => {
       const userIds = [...new Set((memberships ?? []).map((m: any) => m.user_id))];
       const [{ data: profiles, error: profilesError }, { data: access, error: accessError }] = await Promise.all([
         userIds.length ? admin.from("profiles").select("id,full_name,role,is_active,created_at").in("id", userIds) : Promise.resolve({ data: [], error: null }),
-        userIds.length ? admin.from("user_supermarket_access").select("user_id,supermarket_id,is_active").in("user_id", userIds) : Promise.resolve({ data: [], error: null }),
+        userIds.length && (branches ?? []).length ? admin.from("user_supermarket_access").select("user_id,supermarket_id,is_active").in("user_id", userIds).in("supermarket_id", (branches ?? []).map((b: any) => b.id)) : Promise.resolve({ data: [], error: null }),
       ]);
       if (profilesError || accessError) throw profilesError ?? accessError;
       const emailById = new Map<string, string>();
-      for (const id of userIds) {
-        const { data } = await admin.auth.admin.getUserById(id);
-        if (data.user?.email) emailById.set(id, data.user.email);
+      for (let offset = 0; offset < userIds.length; offset += 25) {
+        const batch = userIds.slice(offset, offset + 25);
+        const results = await Promise.all(batch.map(async (id: string) => ({ id, result: await admin.auth.admin.getUserById(id) })));
+        for (const item of results) if (item.result.data.user?.email) emailById.set(item.id, item.result.data.user.email);
       }
       const profileById = new Map((profiles ?? []).map((p: any) => [p.id, p]));
       const users = (memberships ?? []).map((m: any) => ({
@@ -97,6 +98,9 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "invite") {
+      const { data: orgState, error: orgStateError } = await admin.from("organizations").select("is_active").eq("id", orgId).maybeSingle();
+      if (orgStateError) throw orgStateError;
+      if (orgState?.is_active !== true) return json({ error: "No puedes invitar usuarios a una organización suspendida." }, 409);
       const fullName = String(body.full_name ?? "").trim();
       const email = String(body.email ?? "").trim().toLowerCase();
       const roleId = Number(body.role_id);
@@ -182,6 +186,31 @@ Deno.serve(async (req: Request) => {
       return json({ success: true });
     }
 
+    if (action === "set_platform_admin") {
+      if (!isSuperAdmin) return json({ error: "Solo un Super Admin puede conceder o retirar privilegios de plataforma." }, 403);
+      const userId = String(body.user_id ?? "");
+      const enabled = body.enabled === true;
+      if (!userId || userId === actorId) return json({ error: "No puedes cambiar tu propio nivel de Super Admin desde este panel." }, 400);
+      const { data: target, error: targetError } = await admin.from("profiles").select("role,is_active").eq("id", userId).maybeSingle();
+      if (targetError || !target) return json({ error: "No se encontró el perfil." }, 404);
+      if (target.role === "super_admin" && !enabled) {
+        const { count, error } = await admin.from("profiles").select("id", { count: "exact", head: true }).eq("role", "super_admin").eq("is_active", true);
+        if (error) throw error;
+        if ((count ?? 0) <= 1) return json({ error: "No puedes retirar los privilegios del último Super Admin activo." }, 409);
+      }
+      let nextRole = "super_admin";
+      if (!enabled) {
+        const { data: targetMembership } = await admin.from("organization_members").select("role")
+          .eq("user_id", userId).eq("organization_id", orgId).eq("is_active", true).maybeSingle();
+        nextRole = targetMembership?.role ?? "employee";
+      }
+      const { error } = await admin.from("profiles").update({ role: enabled ? "super_admin" : nextRole, updated_at: new Date().toISOString() }).eq("id", userId);
+      if (error) throw error;
+      await writeAudit(admin, actorId, orgId, userId, enabled ? "GRANT_SUPER_ADMIN" : "REVOKE_SUPER_ADMIN",
+        { role: target.role }, { role: enabled ? "super_admin" : nextRole }, "profiles");
+      return json({ success: true });
+    }
+
     if (action === "set_profile_active") {
       if (!isSuperAdmin) return json({ error: "Solo el Super Admin puede suspender cuentas globales." }, 403);
       const userId = String(body.user_id ?? "");
@@ -196,7 +225,7 @@ Deno.serve(async (req: Request) => {
       }
       const { error } = await admin.from("profiles").update({ is_active: nextActive, updated_at: new Date().toISOString() }).eq("id", userId);
       if (error) throw error;
-      await writeAudit(admin, actorId, orgId, userId, nextActive ? "ACTIVATE_PROFILE" : "SUSPEND_PROFILE", { is_active: target.is_active }, { is_active: nextActive });
+      await writeAudit(admin, actorId, orgId, userId, nextActive ? "ACTIVATE_PROFILE" : "SUSPEND_PROFILE", { is_active: target.is_active }, { is_active: nextActive }, "profiles");
       return json({ success: true });
     }
 
@@ -212,11 +241,11 @@ async function branchesRequired(orgId: number, admin: any): Promise<boolean> {
   return (count ?? 0) > 0;
 }
 
-async function writeAudit(admin: any, actorId: string, orgId: number, userId: string, action: string, oldValues: unknown, newValues: unknown) {
+async function writeAudit(admin: any, actorId: string, orgId: number, userId: string, action: string, oldValues: unknown, newValues: unknown, tableName = "organization_members") {
   const { data: branch } = await admin.from("Supermarkets").select("id").eq("organization_id", orgId).order("id").limit(1).maybeSingle();
   const { error } = await admin.from("audit_logs").insert({
     supermarket_id: branch?.id ?? null, user_id: actorId, action,
-    table_name: "organization_members", record_id: userId,
+    table_name: tableName, record_id: userId,
     old_values: oldValues, new_values: newValues,
   });
   if (error) throw error;
