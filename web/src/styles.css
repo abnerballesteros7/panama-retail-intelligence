@@ -500,3 +500,23 @@ body{overflow:hidden}
 .admin-card-empty span{color:#9bb0bd;font-size:12px}
 @media(max-width:1100px){.admin-org-card-grid,.admin-branch-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-org-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:680px){.admin-org-card-grid,.admin-branch-grid{grid-template-columns:1fr;padding:13px}.admin-org-detail-grid{grid-template-columns:1fr 1fr}.admin-detail-card{padding:13px}.admin-detail-card strong{font-size:13px}}
+
+
+/* Super Admin creation forms */
+.admin-primary-action{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:42px;padding:0 16px;border:1px solid rgba(85,197,180,.38);border-radius:10px;background:linear-gradient(135deg,#1d806f,#17695f);color:#f2fffc;font:600 13px Inter, sans-serif;cursor:pointer;transition:filter .18s ease,transform .18s ease}
+.admin-primary-action:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
+.admin-primary-action:disabled{opacity:.55;cursor:not-allowed}
+.admin-create-form{margin:18px 0 22px;padding:22px;border:1px solid #244353;border-radius:16px;background:linear-gradient(145deg,#102535,#0d1e2b);box-shadow:0 12px 32px rgba(0,0,0,.12)}
+.admin-form-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:18px}
+.admin-form-heading h2{margin:0 0 5px;font-size:18px;color:#eaf4f7}
+.admin-form-heading p{margin:0;color:#9fb3c0;font-size:13px}
+.admin-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin-bottom:18px}
+.admin-form-grid label{display:flex;flex-direction:column;gap:7px;color:#c8d8df;font-size:12px;font-weight:600}
+.admin-form-grid input,.admin-form-grid select{width:100%;min-height:42px;padding:0 12px;border:1px solid #2a4858;border-radius:9px;background:#0a1925;color:#edf5f8;font:400 13px Inter,sans-serif;outline:none}
+.admin-form-grid input:focus,.admin-form-grid select:focus{border-color:#55c5b4;box-shadow:0 0 0 3px rgba(85,197,180,.13)}
+.admin-form-grid input::placeholder{color:#718b99}
+.admin-form-message{margin:14px 0;padding:12px 14px;border:1px solid;border-radius:10px;font-size:13px}
+.admin-form-message.error{border-color:rgba(235,115,115,.35);background:rgba(150,45,45,.12);color:#ffb6b6}
+.admin-form-message.success{border-color:rgba(85,197,180,.3);background:rgba(35,125,108,.12);color:#9ce5d8}
+.admin-form-hint{margin:10px 0 0;color:#9fb3c0;font-size:12px}
+@media(max-width:760px){.admin-form-grid{grid-template-columns:1fr}.admin-create-form{padding:16px}.admin-page-heading>.admin-primary-action{white-space:nowrap}}
