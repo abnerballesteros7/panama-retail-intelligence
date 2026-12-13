@@ -22,7 +22,7 @@ export function SuperAdminCenter({ section, organizations, branches, onNavigate 
   ), [organizations, normalizedQuery]);
   const filteredBranches = useMemo(() => branches.filter(item =>
     !normalizedQuery || [item.name, organizationName(item.organization_id), item.contact_email ?? "", String(item.id)].some(value => value.toLocaleLowerCase("es").includes(normalizedQuery))
-  ), [branches, normalizedQuery]);
+  ), [branches, organizations, normalizedQuery]);
 
   if (section === "Organizaciones") return <div className="content admin-page">
     <div className="admin-page-heading"><div><div className="eyebrow">CENTRO DE CONTROL / DIRECTORIO</div><h1>Organizaciones</h1><p>Empresas registradas en PRI y su estado actual.</p></div><span className="admin-readonly"><ShieldCheck size={15}/> Vista administrativa</span></div>
