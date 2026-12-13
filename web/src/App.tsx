@@ -17,11 +17,13 @@ import { EmptyState } from "./components/EmptyState";
 import { SecurityStatusBar } from "./components/SecurityStatusBar";
 import { getShortcutLabel } from "./lib/format";
 import { SuperAdminCenter } from "./components/SuperAdminCenter";
+import { UserAccessCenter } from "./components/UserAccessCenter";
 
 type Profile = Principal;
 
 const nav = [
   { label: "General", items: [{ name: "Panel principal", icon: LayoutDashboard }] },
+  { label: "Administración", items: [{ name: "Usuarios y accesos", icon: Users }] },
   { label: "Centro de control", items: [
     { name: "Resumen de plataforma", icon: ShieldCheck },
     { name: "Organizaciones", icon: Building2 },
@@ -242,6 +244,7 @@ function App() {
   const moduleEnabled = (moduleKey: string) => profile.is_super_admin || (scopedOrganizationIds.length > 0 && scopedOrganizationIds.every(id => profile.enabled_modules_by_organization[String(id)]?.includes(moduleKey)));
   const visibleNav = nav.map(group => ({ ...group, items: group.items.filter(item => {
     if (group.label === "Centro de control") return profile.is_super_admin;
+    if (group.label === "Administración") return !profile.is_super_admin && profile.organization_roles.some(role => role.role_slug === "owner");
     const required: Record<string, string> = { Inventario: "inventory.read", Productos: "products.read", Ventas: "sales.read", Precios: "prices.read", Importaciones: "imports.read", Análisis: "intelligence.evaluations.read", Reportes: "reports.read" };
     const module = item.name === "Análisis" ? "pri_intelligence" : ["Inventario","Productos","Ventas","Precios","Importaciones","Reportes"].includes(item.name) ? "retail_core" : null;
     return item.name === "Panel principal" || (required[item.name] ? hasPermission(required[item.name]) && (!module || moduleEnabled(module)) : false);
@@ -277,7 +280,7 @@ function App() {
     </aside>
     <main className="main-area">
       <header className="topbar"><button className="icon-btn menu-toggle" onClick={()=>setMobileOpen(true)}><Menu size={19}/></button><div className="breadcrumbs">PRI <span>/</span> {active}</div><div className="top-actions"><div className="search-box"><Search size={16}/><span>Buscar en PRI</span><kbd>{getShortcutLabel()}</kbd></div><button className="icon-btn" title="Notificaciones"><Bell size={18}/><i className="notification-dot"/></button><div className="top-avatar">{initials}</div></div></header>
-      {isAdminSection ? <SuperAdminCenter section={active} organizations={profile.organizations} branches={profile.branches} onNavigate={setActive}/> : active === "Productos" && moduleEnabled("retail_core") && hasPermission("products.read") ? <ProductsPage principal={profile} branches={visibleBranches}/> : active === "Importaciones" && canImport ? <div className="content import-page"><div className="welcome-row"><div><div className="eyebrow">OPERACIONES</div><h1>Importaciones</h1><p>Prepara los datos de tu organización para comenzar a trabajar en PRI.</p></div></div><section className="panel import-placeholder"><div className="empty-chart-icon"><ClipboardList size={23}/></div><h2>Centro de importaciones</h2><p>La conexión de carga y validación de archivos todavía está en preparación para esta versión web. No se ha importado ni modificado ningún dato.</p></section></div> : <div className="content">
+      {isAdminSection ? <SuperAdminCenter section={active} organizations={profile.organizations} branches={profile.branches} onNavigate={setActive} principal={profile}/> : active === "Usuarios y accesos" && !profile.is_super_admin ? <UserAccessCenter principal={profile}/> : active === "Productos" && moduleEnabled("retail_core") && hasPermission("products.read") ? <ProductsPage principal={profile} branches={visibleBranches}/> : active === "Importaciones" && canImport ? <div className="content import-page"><div className="welcome-row"><div><div className="eyebrow">OPERACIONES</div><h1>Importaciones</h1><p>Prepara los datos de tu organización para comenzar a trabajar en PRI.</p></div></div><section className="panel import-placeholder"><div className="empty-chart-icon"><ClipboardList size={23}/></div><h2>Centro de importaciones</h2><p>La conexión de carga y validación de archivos todavía está en preparación para esta versión web. No se ha importado ni modificado ningún dato.</p></section></div> : <div className="content">
         <DashboardHeader
           firstName={displayName.split(" ")[0]}
           scopeSelector={

@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, Blocks, Building2, CheckCircle2, CircleX, Pencil, Power, Search, ShieldCheck, Store, Users, X } from "lucide-react";
-import type { Organization, Branch } from "../lib/workspace";
+import type { Organization, Branch, Principal } from "../lib/workspace";
+import { UserAccessCenter } from "./UserAccessCenter";
 import { supabase } from "../lib/supabase";
 import { SuperAdminDataCenter } from "./SuperAdminDataCenter";
 
@@ -9,12 +10,13 @@ interface Props {
   organizations: Organization[];
   branches: Branch[];
   onNavigate: (section: string) => void;
+  principal: Principal;
 }
 
 const fmt = (value: number) => new Intl.NumberFormat("es-PA").format(value);
 const makeSlug = (value: string) => value.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-export function SuperAdminCenter({ section, organizations: initialOrganizations, branches: initialBranches, onNavigate }: Props) {
+export function SuperAdminCenter({ section, organizations: initialOrganizations, branches: initialBranches, onNavigate, principal }: Props) {
   const [organizationRows, setOrganizationRows] = useState(initialOrganizations);
   const [branchRows, setBranchRows] = useState(initialBranches);
   const [showOrganizationForm, setShowOrganizationForm] = useState(false);
@@ -233,7 +235,9 @@ export function SuperAdminCenter({ section, organizations: initialOrganizations,
     </div>
   </div>;
 
-  if (["Usuarios y accesos", "Módulos y licencias", "Auditoría", "Configuración global"].includes(section)) {
+  if (section === "Usuarios y accesos") return <UserAccessCenter principal={principal}/>;
+
+  if (["Módulos y licencias", "Auditoría", "Configuración global"].includes(section)) {
     return <SuperAdminDataCenter section={section} organizations={organizations} branches={branches}/>;
   }
 
