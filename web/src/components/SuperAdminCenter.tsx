@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Activity, ArrowLeft, ArrowRight, Blocks, Building2, CheckCircle2, CircleX, Search, ShieldCheck, Store, Users } from "lucide-react";
 import type { Organization, Branch } from "../lib/workspace";
+import { supabase } from "../lib/supabase";
 
 interface Props {
   section: string;
@@ -11,7 +12,55 @@ interface Props {
 
 const fmt = (value: number) => new Intl.NumberFormat("es-PA").format(value);
 
-export function SuperAdminCenter({ section, organizations, branches, onNavigate }: Props) {
+export function SuperAdminCenter({ section, organizations: initialOrganizations, branches: initialBranches, onNavigate }: Props) {
+  const [organizationRows, setOrganizationRows] = useState(initialOrganizations);
+  const [branchRows, setBranchRows] = useState(initialBranches);
+  const [showOrganizationForm, setShowOrganizationForm] = useState(false);
+  const [showBranchForm, setShowBranchForm] = useState(false);
+  const [organizationNameInput, setOrganizationNameInput] = useState("");
+  const [organizationSlugInput, setOrganizationSlugInput] = useState("");
+  const [organizationEmailInput, setOrganizationEmailInput] = useState("");
+  const [branchNameInput, setBranchNameInput] = useState("");
+  const [branchEmailInput, setBranchEmailInput] = useState("");
+  const [branchOrganizationInput, setBranchOrganizationInput] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [formNotice, setFormNotice] = useState("");
+  const organizations = organizationRows;
+  const branches = branchRows;
+
+  async function createOrganization(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!supabase) { setFormError("La conexión de PRI no está configurada."); return; }
+    const name = organizationNameInput.trim();
+    const slug = organizationSlugInput.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    if (!name || !slug) { setFormError("Indica el nombre y un identificador válido."); return; }
+    setSaving(true); setFormError(""); setFormNotice("");
+    try {
+      const { data, error } = await supabase.from("organizations").insert({ name, slug, contact_email: organizationEmailInput.trim() || null, is_active: true }).select("id,name,slug,contact_email,is_active").single();
+      if (error) throw error;
+      setOrganizationRows(current => [...current, data as Organization].sort((a,b) => a.name.localeCompare(b.name, "es")));
+      setOrganizationNameInput(""); setOrganizationSlugInput(""); setOrganizationEmailInput(""); setShowOrganizationForm(false);
+      setFormNotice("Organización creada. PRI inicializó sus módulos y roles predeterminados mediante los procesos configurados en la base de datos.");
+    } catch (error) { setFormError(error instanceof Error ? error.message : "No se pudo crear la organización."); }
+    finally { setSaving(false); }
+  }
+
+  async function createBranch(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!supabase) { setFormError("La conexión de PRI no está configurada."); return; }
+    const name = branchNameInput.trim(); const organizationId = Number(branchOrganizationInput);
+    if (!name || !Number.isSafeInteger(organizationId) || !organizations.some(org => org.id === organizationId)) { setFormError("Selecciona una organización válida e indica el nombre de la sucursal."); return; }
+    setSaving(true); setFormError(""); setFormNotice("");
+    try {
+      const { data, error } = await supabase.from("Supermarkets").insert({ name, organization_id: organizationId, contact_email: branchEmailInput.trim() || null, is_active: true }).select("id,name,organization_id,contact_email,is_active").single();
+      if (error) throw error;
+      setBranchRows(current => [...current, data as Branch].sort((a,b) => a.name.localeCompare(b.name, "es")));
+      setBranchNameInput(""); setBranchEmailInput(""); setBranchOrganizationInput(""); setShowBranchForm(false);
+      setFormNotice("Sucursal creada y asociada a la organización seleccionada.");
+    } catch (error) { setFormError(error instanceof Error ? error.message : "No se pudo crear la sucursal."); }
+    finally { setSaving(false); }
+  }
   const [query, setQuery] = useState("");
   const [selectedOrganizationId, setSelectedOrganizationId] = useState<number | null>(null);
   const activeOrganizations = organizations.filter(item => item.is_active).length;
@@ -28,7 +77,16 @@ export function SuperAdminCenter({ section, organizations, branches, onNavigate 
   const selectedBranches = selectedOrganization ? branches.filter(item => item.organization_id === selectedOrganization.id) : [];
 
   if (section === "Organizaciones") return <div className="content admin-page">
-    <div className="admin-page-heading"><div><div className="eyebrow">CENTRO DE CONTROL / DIRECTORIO</div><h1>{selectedOrganization ? selectedOrganization.name : "Organizaciones"}</h1><p>{selectedOrganization ? "Ficha de organización y sucursales asociadas." : "Selecciona una empresa para consultar su ficha y sus sucursales."}</p></div><span className="admin-readonly"><ShieldCheck size={15}/> Vista administrativa</span></div>
+    <div className="admin-page-heading"><div><div className="eyebrow">CENTRO DE CONTROL / DIRECTORIO</div><h1>{selectedOrganization ? selectedOrganization.name : "Organizaciones"}</h1><p>{selectedOrganization ? "Ficha de organización y sucursales asociadas." : "Selecciona una empresa para consultar su ficha y sus sucursales."}</p></div>{!selectedOrganization && <button className="admin-primary-action" onClick={() => {setShowOrganizationForm(value=>!value);setFormError("");setFormNotice("");}}><Building2 size={16}/> Crear organización</button>}</div>
+{formError && <div className="admin-form-message error" role="alert">{formError}</div>}
+{formNotice && <div className="admin-form-message success" role="status">{formNotice}</div>}
+{showOrganizationForm && section === "Organizaciones" && <form className="admin-create-form" onSubmit={createOrganization}>
+<div className="admin-form-heading"><div><h2>Nueva organización</h2><p>Registra una empresa en la plataforma PRI.</p></div><button type="button" className="admin-back-button" onClick={()=>setShowOrganizationForm(false)}>Cancelar</button></div>
+<div className="admin-form-grid">
+<label>Nombre de la organización<input required maxLength={120} value={organizationNameInput} onChange={e=>{setOrganizationNameInput(e.target.value);if(!organizationSlugInput)setOrganizationSlugInput(e.target.value);}} placeholder="Ej. Grupo Comercial"/></label>
+<label>Identificador (slug)<input required maxLength={80} value={organizationSlugInput} onChange={e=>setOrganizationSlugInput(e.target.value)} placeholder="grupo-comercial"/></label>
+<label>Correo de contacto<input type="email" maxLength={254} value={organizationEmailInput} onChange={e=>setOrganizationEmailInput(e.target.value)} placeholder="contacto@empresa.com"/></label>
+</div><button className="admin-primary-action" disabled={saving}>{saving ? "Creando…" : "Crear organización"}</button></form>}
     {selectedOrganization ? <>
       <button className="admin-back-button" onClick={() => setSelectedOrganizationId(null)}><ArrowLeft size={16}/> Volver a organizaciones</button>
       <div className="admin-org-detail-grid">
@@ -65,7 +123,17 @@ export function SuperAdminCenter({ section, organizations, branches, onNavigate 
   </div>;
 
   if (section === "Sucursales") return <div className="content admin-page">
-    <div className="admin-page-heading"><div><div className="eyebrow">CENTRO DE CONTROL / OPERACIONES</div><h1>Sucursales</h1><p>Vista global de las sucursales registradas en las organizaciones de PRI.</p></div><span className="admin-readonly"><ShieldCheck size={15}/> Vista administrativa</span></div>
+    <div className="admin-page-heading"><div><div className="eyebrow">CENTRO DE CONTROL / OPERACIONES</div><h1>Sucursales</h1><p>Vista global de las sucursales registradas en las organizaciones de PRI.</p></div><button className="admin-primary-action" onClick={() => {setShowBranchForm(value=>!value);setFormError("");setFormNotice("");}}><Store size={16}/> Crear sucursal</button></div>
+{formError && <div className="admin-form-message error" role="alert">{formError}</div>}
+{formNotice && <div className="admin-form-message success" role="status">{formNotice}</div>}
+{showBranchForm && <form className="admin-create-form" onSubmit={createBranch}>
+<div className="admin-form-heading"><div><h2>Nueva sucursal</h2><p>Asocia la sucursal a una organización existente.</p></div><button type="button" className="admin-back-button" onClick={()=>setShowBranchForm(false)}>Cancelar</button></div>
+<div className="admin-form-grid">
+<label>Organización<select required value={branchOrganizationInput} onChange={e=>setBranchOrganizationInput(e.target.value)}><option value="">Selecciona una organización</option>{organizations.filter(org=>org.is_active).map(org=><option key={org.id} value={org.id}>{org.name}</option>)}</select></label>
+<label>Nombre de la sucursal<input required maxLength={120} value={branchNameInput} onChange={e=>setBranchNameInput(e.target.value)} placeholder="Ej. Sucursal central"/></label>
+<label>Correo de contacto<input type="email" maxLength={254} value={branchEmailInput} onChange={e=>setBranchEmailInput(e.target.value)} placeholder="sucursal@empresa.com"/></label>
+</div><button className="admin-primary-action" disabled={saving || !organizations.some(org=>org.is_active)}>{saving ? "Creando…" : "Crear sucursal"}</button>
+{!organizations.some(org=>org.is_active) && <p className="admin-form-hint">Primero debes crear o activar una organización.</p>}</form>}
     <div className="admin-stat-grid">
       <article className="admin-stat"><span>Total de sucursales</span><strong>{fmt(branches.length)}</strong></article>
       <article className="admin-stat"><span>Activas</span><strong>{fmt(activeBranches)}</strong></article>
