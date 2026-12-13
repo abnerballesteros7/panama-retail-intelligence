@@ -24,3 +24,5 @@
 .products-pagination>div{display:flex;align-items:center;gap:12px}
 .empty-products{padding:36px;text-align:center;color:#91a5b7}
 @media(max-width:720px){.products-controls{align-items:stretch;flex-direction:column}.products-search{min-width:0}.products-pagination{align-items:stretch;flex-direction:column}.products-pagination>div{justify-content:space-between}}
+
+.turnstile-wrap{display:flex;justify-content:center;min-height:66px;margin:12px 0}.turnstile-wrap small{color:#f0b66a;font-size:12px}

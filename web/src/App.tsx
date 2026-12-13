@@ -26,16 +26,44 @@ const nav = [
   ]},
 ];
 
-function Login({ onLogin }: { onLogin: (email: string, password: string) => Promise<void> }) {
+function Login({ onLogin }: { onLogin: (email: string, password: string, captchaToken: string) => Promise<void> }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [captchaToken, setCaptchaToken] = useState("");
+  const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined;
+  useEffect(() => {
+    if (!siteKey) return;
+    let widgetId: string | undefined;
+    const render = () => {
+      const target = document.getElementById("pri-turnstile");
+      if (!target || !window.turnstile || widgetId) return;
+      widgetId = window.turnstile.render(target, {
+        sitekey: siteKey, theme: "dark",
+        callback: token => setCaptchaToken(token),
+        "expired-callback": () => setCaptchaToken(""),
+        "error-callback": () => setCaptchaToken(""),
+      });
+    };
+    const script = document.querySelector<HTMLScriptElement>("script[data-pri-turnstile]");
+    if (window.turnstile) render();
+    else script?.addEventListener("load", render);
+    return () => {
+      script?.removeEventListener("load", render);
+      if (widgetId && window.turnstile) window.turnstile.remove(widgetId);
+    };
+  }, [siteKey]);
   async function submit(e: FormEvent) {
     e.preventDefault(); setBusy(true); setError("");
-    try { await onLogin(email.trim(), password); }
-    catch (err) { setError(err instanceof Error ? err.message : "No se pudo iniciar sesión."); }
-    finally { setBusy(false); }
+    if (!captchaToken) { setError("Completa la verificación de seguridad para continuar."); setBusy(false); return; }
+    try { await onLogin(email.trim(), password, captchaToken); }
+    catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo iniciar sesión.");
+      setCaptchaToken("");
+      const target = document.getElementById("pri-turnstile");
+      if (target && window.turnstile) window.turnstile.reset(target);
+    } finally { setBusy(false); }
   }
   return <main className="login-shell">
     <div className="login-glow" />
@@ -47,8 +75,9 @@ function Login({ onLogin }: { onLogin: (email: string, password: string) => Prom
       <form onSubmit={submit} className="login-form">
         <label>Correo electrónico<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="nombre@empresa.com"/></label>
         <label>Contraseña<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="Tu contraseña"/></label>
+        <div className="turnstile-wrap"><div id="pri-turnstile"/>{!siteKey && <small>Falta configurar VITE_TURNSTILE_SITE_KEY.</small>}</div>
         {error && <div className="error-banner"><AlertTriangle size={16}/>{error}</div>}
-        <button className="primary-btn" disabled={busy}>{busy ? "Verificando acceso…" : "Iniciar sesión"} <span>→</span></button>
+        <button className="primary-btn" disabled={busy || !siteKey || !captchaToken}>{busy ? "Verificando acceso…" : "Iniciar sesión"} <span>→</span></button>
       </form>
       <div className="login-security"><ShieldCheck size={15}/> Acceso protegido por Supabase Auth y permisos PRI</div>
     </section>
@@ -96,9 +125,9 @@ function App() {
     return () => { alive = false; };
   }, [session]);
 
-  async function login(email: string, password: string) {
+  async function login(email: string, password: string, captchaToken: string) {
     if (!supabase) throw new Error("La conexión de PRI no está configurada.");
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { error } = await supabase.auth.signInWithPassword({ email, password, options: { captchaToken } });
     if (error) throw error;
   }
   async function logout() {
