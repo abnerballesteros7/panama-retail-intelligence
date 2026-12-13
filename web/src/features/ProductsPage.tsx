@@ -101,7 +101,7 @@ export function ProductsPage({ principal, branches }: { principal: Principal; br
     setLoading(false);
   }
 
-  useEffect(() => { void load(); }, [readable]);
+  useEffect(() => { void load(); }, [readable, priceReadable, stockReadable]);
   useEffect(() => {
     if (!writable.some(b => String(b.id) === branchId)) setBranchId(String(writable[0]?.id ?? ""));
   }, [writable, branchId]);
