@@ -25,7 +25,11 @@ type Production = {
 type Named = { id: number; name: string; supplier_code?: string; customer_code?: string };
 type LotMovement = { lot_id: number; quantity_delta: number };
 
-function principalRoleCanManage(principal: Principal, organizationIds: number[]) {\n  return principal.organization_roles.some(role => organizationIds.includes(role.organization_id) && ["owner", "manager"].includes(role.role_slug));\n}\n\nfunction dateLabel(value: string | null | undefined) {
+function principalRoleCanManage(principal: Principal, organizationIds: number[]) {
+  return principal.organization_roles.some(role => organizationIds.includes(role.organization_id) && ["owner", "manager"].includes(role.role_slug));
+}
+
+function dateLabel(value: string | null | undefined) {
   if (!value) return "—";
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime()) ? value : new Intl.DateTimeFormat("es-PA", { dateStyle: "medium" }).format(parsed);
@@ -72,13 +76,13 @@ export function FoodTracePage({ principal, branches }: Props) {
   async function load(showRefresh = false) {
     if (!supabase) { setError("La conexión de PRI no está configurada."); setLoading(false); return; }
     if (!organizationIds.length || !branchIds.length) {
-      setLots([]); setItems([]); setDispatches([]); setProductions([]); setCustomers([]);
+      setLots([]); setItems([]); setDispatches([]); setProductions([]); setCustomers([]); setSuppliers([]); setMovements([]);
       setLoading(false); return;
     }
     if (showRefresh) setRefreshing(true); else setLoading(true);
     setError("");
     try {
-      const [lotResult, itemResult, dispatchResult, productionResult, customerResult, supplierResult, movementResult] = await Promise.all([
+      const [lotResult, itemResult, dispatchResult, productionResult, customerResult, supplierResult] = await Promise.all([
         supabase.from("foodtrace_lots").select("id,lot_code,supplier_lot_code,lot_origin,received_at,production_date,expiry_date,quality_status,item_id,branch_id").in("organization_id", organizationIds).in("branch_id", branchIds).order("received_at", { ascending: false }).limit(500),
         supabase.from("foodtrace_items").select("id,item_code,name,item_type,base_unit").in("organization_id", organizationIds).eq("is_active", true).order("name").limit(1000),
         supabase.from("foodtrace_dispatches").select("id,dispatch_code,quantity,dispatched_at,document_reference,lot_id,customer_id").in("organization_id", organizationIds).in("branch_id", branchIds).order("dispatched_at", { ascending: false }).limit(500),
@@ -131,7 +135,10 @@ export function FoodTracePage({ principal, branches }: Props) {
 
   return <div className="content">
     <div className="welcome-row"><div><div className="eyebrow">TRAZABILIDAD ALIMENTARIA</div><h1>PRI FoodTrace</h1><p>Seguimiento de materias primas, lotes, producción, calidad y distribución.</p></div><button className="outline-btn" onClick={() => void load(true)} disabled={refreshing}><RefreshCw size={15}/> {refreshing ? "Actualizando…" : "Actualizar"}</button></div>
-    {error && <div className="error-banner" role="alert">{error}</div>}\n    {operationError && <div className="error-banner" role="alert">{operationError}</div>}\n    {operationMessage && <div className="success-banner" role="status">{operationMessage}</div>}\n    {branches.length > 1 && <label className="foodtrace-branch-select">Sucursal de operación<select value={selectedBranchId} onChange={event => setSelectedBranchId(Number(event.target.value))}>{branches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label>}
+    {error && <div className="error-banner" role="alert">{error}</div>}
+    {operationError && <div className="error-banner" role="alert">{operationError}</div>}
+    {operationMessage && <div className="success-banner" role="status">{operationMessage}</div>}
+    {branches.length > 1 && <label className="foodtrace-branch-select">Sucursal de operación<select value={selectedBranchId} onChange={event => setSelectedBranchId(Number(event.target.value))}>{branches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label>}
     <div className="kpi-grid">
       <div className="panel"><div className="panel-head"><Package size={17}/><span>Lotes recibidos</span></div><strong className="foodtrace-kpi">{loading ? "—" : lots.length}</strong><small>Máximo 500 registros recientes</small></div>
       <div className="panel"><div className="panel-head"><Factory size={17}/><span>Órdenes de producción</span></div><strong className="foodtrace-kpi">{loading ? "—" : productions.length}</strong><small>Órdenes visibles en tu alcance</small></div>
