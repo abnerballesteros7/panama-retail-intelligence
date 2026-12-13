@@ -77,7 +77,6 @@ export function SuperAdminCenter({ section, organizations, branches, onNavigate 
         <div className="admin-branch-card-top"><span className="admin-branch-icon"><Store size={21}/></span><span className={branch.is_active ? "admin-status active" : "admin-status inactive"}>{branch.is_active ? <CheckCircle2 size={13}/> : <CircleX size={13}/>} {branch.is_active ? "Activa" : "Inactiva"}</span></div>
         <h3>{branch.name}</h3><p>{organizationName(branch.organization_id)}</p>
         <div className="admin-branch-meta"><span>Sucursal #{branch.id}</span><span>{branch.contact_email || "Sin correo registrado"}</span></div>
-        <button className="admin-branch-org-link" onClick={() => {setSelectedOrganizationId(branch.organization_id);onNavigate("Organizaciones");}}>Ver organización <ArrowRight size={14}/></button>
       </article>)}</div> : <div className="admin-card-empty"><Store size={28}/><b>No hay sucursales que coincidan con la búsqueda.</b><span>Prueba con otro nombre o revisa las organizaciones registradas.</span></div>}
     </div>
   </div>;
@@ -107,7 +106,7 @@ export function SuperAdminCenter({ section, organizations, branches, onNavigate 
       <button onClick={()=>onNavigate("Sucursales")}><Store size={19}/><span><b>Administrar sucursales</b><small>Consultar todas las ubicaciones registradas</small></span></button>
     </div>
     <section className="admin-panel"><div className="admin-panel-head"><div><h2>Organizaciones recientes</h2><p>Datos consultados desde Supabase</p></div></div><div className="admin-org-list">
-      {organizations.slice(0,6).map(org=><button className="admin-org-row admin-org-row-button" key={org.id} onClick={()=>{setSelectedOrganizationId(org.id);onNavigate("Organizaciones");}}><span className="admin-org-icon"><Building2 size={17}/></span><span className="admin-org-name"><b>{org.name}</b><small>{fmt(branches.filter(branch=>branch.organization_id===org.id).length)} sucursales</small></span><span className={org.is_active?"admin-status active":"admin-status inactive"}>{org.is_active?"Activa":"Inactiva"}</span><ArrowRight size={16}/></button>)}
+      {organizations.slice(0,6).map(org=><div className="admin-org-row" key={org.id}><span className="admin-org-icon"><Building2 size={17}/></span><span className="admin-org-name"><b>{org.name}</b><small>{fmt(branches.filter(branch=>branch.organization_id===org.id).length)} sucursales</small></span><span className={org.is_active?"admin-status active":"admin-status inactive"}>{org.is_active?"Activa":"Inactiva"}</span></div>)}
       {!organizations.length && <p className="admin-empty">No hay organizaciones visibles para esta cuenta.</p>}
     </div></section>
   </div>;
