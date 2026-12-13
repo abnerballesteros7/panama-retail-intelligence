@@ -2,6 +2,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { Activity, ArrowLeft, ArrowRight, Blocks, Building2, CheckCircle2, CircleX, Search, ShieldCheck, Store, Users } from "lucide-react";
 import type { Organization, Branch } from "../lib/workspace";
 import { supabase } from "../lib/supabase";
+import { SuperAdminDataCenter } from "./SuperAdminDataCenter";
 
 interface Props {
   section: string;
@@ -155,10 +156,8 @@ export function SuperAdminCenter({ section, organizations: initialOrganizations,
     "Auditoría": {description:"Historial administrativo y eventos de seguridad. Se incorporará con filtros y trazabilidad de origen.",icon:Activity},
     "Configuración global": {description:"Parámetros generales de la plataforma. Los cambios se habilitarán con validación y registro de auditoría.",icon:ShieldCheck},
   };
-  const placeholder = comingSoon[section];
-  if (placeholder) {
-    const Icon = placeholder.icon;
-    return <div className="content admin-page"><div className="admin-page-heading"><div><div className="eyebrow">CENTRO DE CONTROL</div><h1>{section}</h1><p>{placeholder.description}</p></div><span className="admin-readonly"><ShieldCheck size={15}/> Solo Super Admin</span></div><section className="admin-panel admin-coming"><Icon size={32}/><h2>Administración segura en preparación</h2><p>Esta sección todavía no ejecuta cambios. No se han modificado datos ni permisos.</p></section></div>;
+  if (["Usuarios y accesos", "Módulos y licencias", "Auditoría", "Configuración global"].includes(section)) {
+    return <SuperAdminDataCenter section={section} organizations={organizations} branches={branches}/>;
   }
 
   return <div className="content admin-page">
