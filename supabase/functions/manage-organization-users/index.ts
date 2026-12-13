@@ -206,17 +206,25 @@ Deno.serve(async (req: Request) => {
           .eq("id", nextRoleId).eq("organization_id", orgId).maybeSingle();
         if (!nextRole || !allowedRoles.has(nextRole.slug) || (!isSuperAdmin && !ownerRoles.has(nextRole.slug))) return json({ error: "No puedes asignar ese rol." }, 403);
         if (membership.role === "owner" && nextRole.slug !== "owner") await ensureNotLastOwner(admin, membership.user_id, orgId);
-        const { data: otherMemberships, error: otherError } = await admin.from("organization_members")
-          .select("id,role").eq("user_id", membership.user_id).eq("is_active", true);
-        if (otherError) throw otherError;
-        if ((otherMemberships ?? []).some((m: any) => m.id !== membershipId && m.role !== nextRole.slug)) {
-          return json({ error: "Este usuario tiene otro rol activo en otra organización. El modelo actual requiere un rol global coherente para sus membresías." }, 409);
+        const { data: targetProfile, error: targetProfileError } = await admin.from("profiles")
+          .select("role").eq("id", membership.user_id).single();
+        if (targetProfileError || !targetProfile) throw new Error("No se pudo cargar el perfil del usuario.");
+        if (targetProfile.role !== "super_admin") {
+          const { data: otherMemberships, error: otherError } = await admin.from("organization_members")
+            .select("id,role").eq("user_id", membership.user_id).eq("is_active", true);
+          if (otherError) throw otherError;
+          if ((otherMemberships ?? []).some((m: any) => m.id !== membershipId && m.role !== nextRole.slug)) {
+            return json({ error: "Este usuario tiene otro rol activo en otra organización. El modelo actual requiere un rol global coherente para sus membresías." }, 409);
+          }
         }
         const { error } = await admin.from("organization_members").update({ role: nextRole.slug, role_id: nextRoleId, updated_at: new Date().toISOString() }).eq("id", membershipId);
         if (error) throw error;
-        const { error: profileUpdateError } = await admin.from("profiles")
-          .update({ role: nextRole.slug, updated_at: new Date().toISOString() }).eq("id", membership.user_id);
-        if (profileUpdateError) throw profileUpdateError;
+        // Do not demote a platform Super Admin when only changing an organization membership.
+        if (targetProfile.role !== "super_admin") {
+          const { error: profileUpdateError } = await admin.from("profiles")
+            .update({ role: nextRole.slug, updated_at: new Date().toISOString() }).eq("id", membership.user_id);
+          if (profileUpdateError) throw profileUpdateError;
+        }
         await writeAudit(admin, actorId, orgId, membership.user_id, "UPDATE_ROLE", { role: membership.role }, { role: nextRole.slug });      } else {
         const nextActive = body.is_active === true;
         if (!nextActive && membership.role === "owner") await ensureNotLastOwner(admin, membership.user_id, orgId);
