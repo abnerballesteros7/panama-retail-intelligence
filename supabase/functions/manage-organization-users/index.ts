@@ -183,8 +183,8 @@ Deno.serve(async (req: Request) => {
           );
           if (aError) throw aError;
         }
-        await writeAudit(admin, actorId, orgId, newUserId, "INVITE", null, { email, role: role.slug, branch_ids: branchIds });
-        return json({ success: true, user_id: newUserId });
+        const auditWarning = await writeAudit(admin, actorId, orgId, newUserId, "INVITE", null, { email, role: role.slug, branch_ids: branchIds });
+        return json({ success: true, user_id: newUserId, ...(auditWarning ? { audit_warning: auditWarning } : {}) });
       } catch (error) {
         await admin.from("user_supermarket_access").delete().eq("user_id", newUserId);
         await admin.from("organization_members").delete().eq("user_id", newUserId);
@@ -245,9 +245,9 @@ Deno.serve(async (req: Request) => {
           if (upsertError) throw upsertError;
         }
       }
-      await writeAudit(admin, actorId, orgId, membership.user_id, "UPDATE_USER",
+      const auditWarning = await writeAudit(admin, actorId, orgId, membership.user_id, "UPDATE_USER",
         { full_name: profile.full_name }, { full_name: fullName, branch_ids: membership.role === "owner" ? "all" : branchIds });
-      return json({ success: true });
+      return json({ success: true, ...(auditWarning ? { audit_warning: auditWarning } : {}) });
     }
 
     if (action === "update_role" || action === "set_membership_active") {
@@ -286,14 +286,17 @@ Deno.serve(async (req: Request) => {
             .update({ role: nextRole.slug, updated_at: new Date().toISOString() }).eq("id", membership.user_id);
           if (profileUpdateError) throw profileUpdateError;
         }
-        await writeAudit(admin, actorId, orgId, membership.user_id, "UPDATE_ROLE", { role: membership.role }, { role: nextRole.slug });      } else {
+        const auditWarning = await writeAudit(admin, actorId, orgId, membership.user_id, "UPDATE_ROLE", { role: membership.role }, { role: nextRole.slug });
+        if (auditWarning) return json({ success: true, audit_warning: auditWarning });
+      } else {
         const nextActive = body.is_active === true;
         if (!nextActive && membership.role === "owner") await ensureNotLastOwner(admin, membership.user_id, orgId);
         const { error } = await admin.from("organization_members").update({ is_active: nextActive, updated_at: new Date().toISOString() }).eq("id", membershipId);
         if (error) throw error;
         // Keep the original branch assignments intact. Membership status already gates access;
         // reactivating must not grant branches that were never assigned.
-        await writeAudit(admin, actorId, orgId, membership.user_id, nextActive ? "ACTIVATE_MEMBERSHIP" : "SUSPEND_MEMBERSHIP", { is_active: membership.is_active }, { is_active: nextActive });
+        const auditWarning = await writeAudit(admin, actorId, orgId, membership.user_id, nextActive ? "ACTIVATE_MEMBERSHIP" : "SUSPEND_MEMBERSHIP", { is_active: membership.is_active }, { is_active: nextActive });
+        if (auditWarning) return json({ success: true, audit_warning: auditWarning });
       }
       return json({ success: true });
     }
@@ -321,9 +324,9 @@ Deno.serve(async (req: Request) => {
       }
       const { error } = await admin.from("profiles").update({ role: enabled ? "super_admin" : nextRole, updated_at: new Date().toISOString() }).eq("id", userId);
       if (error) throw error;
-      await writeAudit(admin, actorId, orgId, userId, enabled ? "GRANT_SUPER_ADMIN" : "REVOKE_SUPER_ADMIN",
+      const auditWarning = await writeAudit(admin, actorId, orgId, userId, enabled ? "GRANT_SUPER_ADMIN" : "REVOKE_SUPER_ADMIN",
         { role: target.role }, { role: enabled ? "super_admin" : nextRole }, "profiles");
-      return json({ success: true });
+      return json({ success: true, ...(auditWarning ? { audit_warning: auditWarning } : {}) });
     }
 
     if (action === "set_profile_active") {
@@ -342,8 +345,8 @@ Deno.serve(async (req: Request) => {
       }
       const { error } = await admin.from("profiles").update({ is_active: nextActive, updated_at: new Date().toISOString() }).eq("id", userId);
       if (error) throw error;
-      await writeAudit(admin, actorId, orgId, userId, nextActive ? "ACTIVATE_PROFILE" : "SUSPEND_PROFILE", { is_active: target.is_active }, { is_active: nextActive }, "profiles");
-      return json({ success: true });
+      const auditWarning = await writeAudit(admin, actorId, orgId, userId, nextActive ? "ACTIVATE_PROFILE" : "SUSPEND_PROFILE", { is_active: target.is_active }, { is_active: nextActive }, "profiles");
+      return json({ success: true, ...(auditWarning ? { audit_warning: auditWarning } : {}) });
     }
 
     return json({ error: "Acción no reconocida." }, 400);
@@ -352,12 +355,17 @@ Deno.serve(async (req: Request) => {
   }
 });
 
-async function writeAudit(admin: any, actorId: string, orgId: number, userId: string, action: string, oldValues: unknown, newValues: unknown, tableName = "organization_members") {
-  const { data: branch } = await admin.from("Supermarkets").select("id").eq("organization_id", orgId).order("id").limit(1).maybeSingle();
-  const { error } = await admin.from("audit_logs").insert({
-    supermarket_id: branch?.id ?? null, user_id: actorId, action,
-    table_name: tableName, record_id: userId,
-    old_values: oldValues, new_values: newValues,
-  });
-  if (error) throw error;
+async function writeAudit(admin: any, actorId: string, orgId: number, userId: string, action: string, oldValues: unknown, newValues: unknown, tableName = "organization_members"): Promise<string | null> {
+  try {
+    const { data: branch, error: branchError } = await admin.from("Supermarkets").select("id").eq("organization_id", orgId).order("id").limit(1).maybeSingle();
+    if (branchError) return `No se pudo determinar la sucursal para auditoría: ${branchError.message}`;
+    const { error } = await admin.from("audit_logs").insert({
+      supermarket_id: branch?.id ?? null, user_id: actorId, action,
+      table_name: tableName, record_id: userId,
+      old_values: oldValues, new_values: newValues,
+    });
+    return error ? `La operación se aplicó, pero no se pudo guardar su auditoría: ${error.message}` : null;
+  } catch (error) {
+    return `La operación se aplicó, pero falló la auditoría: ${error instanceof Error ? error.message : "error desconocido"}`;
+  }
 }

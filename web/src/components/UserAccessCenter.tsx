@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, useRef, type FormEvent } from "react";
 import { AlertCircle, Mail, Pencil, Power, RefreshCw, Search, ShieldCheck, UserPlus } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import type { Principal } from "../lib/workspace";
@@ -33,6 +33,7 @@ export function UserAccessCenter({ principal }: { principal: Principal }) {
   const [editingUser, setEditingUser] = useState<ManagedUser | null>(null);
   const [editFullName, setEditFullName] = useState("");
   const [editBranchIds, setEditBranchIds] = useState<number[]>([]);
+  const loadRequestRef = useRef(0);
 
   const selectedOrganization = availableOrganizations.find(o => o.id === organizationId);
   const allowedRoles = useMemo(() => roles.filter(r => principal.is_super_admin
@@ -43,11 +44,16 @@ export function UserAccessCenter({ principal }: { principal: Principal }) {
   ].some(v => v.toLocaleLowerCase("es").includes(query.trim().toLocaleLowerCase("es")))), [users, query]);
 
   async function load() {
-    if (!supabase || !organizationId) { setLoading(false); return; }
+    const requestId = ++loadRequestRef.current;
+    const requestedOrganizationId = organizationId;
+    setUsers([]); setRoles([]); setBranches([]);
+    setEditingUser(null);
+    if (!supabase || !requestedOrganizationId) { setLoading(false); return; }
     setLoading(true); setError("");
     const { data, error: invokeError } = await supabase.functions.invoke("manage-organization-users", {
-      body: { action: "list", organization_id: organizationId },
+      body: { action: "list", organization_id: requestedOrganizationId },
     });
+    if (requestId !== loadRequestRef.current) return;
     if (invokeError || data?.error) {
       setError(data?.error || invokeError?.message || "No se pudo cargar el directorio.");
     } else {
@@ -69,7 +75,7 @@ export function UserAccessCenter({ principal }: { principal: Principal }) {
       setSaving(false);
       return false;
     }
-    setNotice(success);
+    setNotice(data?.audit_warning ? `${success} Advertencia: ${data.audit_warning}` : success);
     await load();
     setSaving(false);
     return true;
