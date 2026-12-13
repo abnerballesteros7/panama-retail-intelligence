@@ -562,3 +562,15 @@ body{overflow:hidden}
 .admin-card-actions{margin-top:14px;padding-top:12px;border-top:1px solid #294052}
 .admin-card-actions button{flex:1}
 @media(max-width:680px){.admin-detail-actions{align-items:stretch;flex-direction:column}.admin-detail-actions>div{width:100%}.admin-detail-actions>div button{flex:1}}
+
+
+.admin-branch-picker{min-width:0;margin:0;padding:12px 14px;border:1px solid #2a4056;border-radius:9px;background:#0b1727;display:flex;flex-wrap:wrap;gap:10px 16px}
+.admin-branch-picker legend{padding:0 5px;color:#a9bac9;font-size:11px}
+.admin-branch-picker label{display:flex;align-items:center;gap:7px;color:#d0dce5;font-size:12px}
+.admin-branch-picker input{accent-color:#55c5b4}
+.admin-branch-picker>span{font-size:11px;color:#8296aa}
+.admin-user-id{margin-top:4px;color:#72879b;font-size:10px}
+.products-table td select{max-width:170px;padding:7px 9px;border:1px solid #30465b;border-radius:7px;background:#0b1727;color:#e6eef5;font:inherit;font-size:12px}
+.admin-form-message{display:flex;align-items:center;gap:8px;padding:11px 13px;margin:12px 0;border-radius:8px;font-size:12px}
+.admin-form-message.error{background:#3b2428;border:1px solid #694047;color:#f0b0b0}
+.admin-form-message.success{background:#102f30;border:1px solid #24534f;color:#8ed8ca}
