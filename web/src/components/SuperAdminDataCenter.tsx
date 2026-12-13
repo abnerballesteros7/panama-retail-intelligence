@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Activity, Blocks, RefreshCw, Search, ShieldCheck, Users, AlertCircle } from "lucide-react";
+import { RefreshCw, Search, ShieldCheck, AlertCircle } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import type { Organization, Branch } from "../lib/workspace";
 
