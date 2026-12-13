@@ -549,3 +549,16 @@ body{overflow:hidden}
 .workspace-option.selected{background:#183b43;color:#73d7c8;font-weight:600}
 .workspace-option span{min-width:0;overflow-wrap:anywhere}
 .workspace-option svg{flex-shrink:0}
+
+
+/* Super Admin CRUD actions */
+.admin-detail-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.admin-detail-actions>div,.admin-card-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.admin-secondary-action,.admin-danger-action{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:8px 11px;border:1px solid #345064;border-radius:8px;background:#142b3d;color:#c5d8e2;font:600 12px Inter,sans-serif;cursor:pointer;transition:border-color .16s,background .16s}
+.admin-secondary-action:hover:not(:disabled){border-color:#55c5b4;background:#19394a;color:#9ce5d8}
+.admin-danger-action{border-color:#704449;background:#35252d;color:#e6b0b3}
+.admin-danger-action:hover:not(:disabled){border-color:#bd7479;background:#482b33;color:#ffd0d1}
+.admin-secondary-action:disabled,.admin-danger-action:disabled{opacity:.5;cursor:not-allowed}
+.admin-card-actions{margin-top:14px;padding-top:12px;border-top:1px solid #294052}
+.admin-card-actions button{flex:1}
+@media(max-width:680px){.admin-detail-actions{align-items:stretch;flex-direction:column}.admin-detail-actions>div{width:100%}.admin-detail-actions>div button{flex:1}}
