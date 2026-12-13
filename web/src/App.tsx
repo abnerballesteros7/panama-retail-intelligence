@@ -43,7 +43,7 @@ function Login({ onLogin }: { onLogin: (email: string, password: string, captcha
       const target = document.getElementById("pri-turnstile");
       if (!target || !window.turnstile || widgetId) return;
       widgetId = window.turnstile.render(target, {
-        sitekey: siteKey, theme: "dark", size: "compact",
+        sitekey: siteKey, theme: "dark", size: "flexible", appearance: "interaction-only",
         callback: token => setCaptchaToken(token),
         "expired-callback": () => setCaptchaToken(""),
         "error-callback": () => setCaptchaToken(""),
