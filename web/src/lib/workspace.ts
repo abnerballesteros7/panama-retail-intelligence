@@ -34,6 +34,7 @@ export type Principal = {
   organization_roles: OrganizationRole[];
   permissions_by_branch: Record<string, string[]>;
   permissions_by_organization: Record<string, string[]>;
+  enabled_modules_by_organization: Record<string, string[]>;
 };
 
 const ORG_PERMISSIONS = new Set(["organization.manage", "branches.manage", "roles.manage"]);
@@ -74,7 +75,7 @@ export async function resolvePrincipal(user: User): Promise<Principal> {
     user_id: user.id, email: user.email ?? "", full_name: profile.full_name || "Usuario PRI",
     platform_role: platformRole, role_label: ROLE_LABELS[platformRole],
     is_super_admin: platformRole === "super_admin", organizations: [], branches: [],
-    organization_roles: [], permissions_by_branch: {}, permissions_by_organization: {},
+    organization_roles: [], permissions_by_branch: {}, permissions_by_organization: {}, enabled_modules_by_organization: {},
   };
   if (principal.is_super_admin) {
     const [organizations, branches] = await Promise.all([
@@ -83,6 +84,15 @@ export async function resolvePrincipal(user: User): Promise<Principal> {
     ]);
     principal.organizations = organizations;
     principal.branches = branches;
+    const moduleRows = organizations.length ? await allRows<{organization_id:number;module_key:string;is_enabled:boolean}>(
+      "organization_modules", "organization_id,module_key,is_enabled", q => q.in("organization_id", organizations.map(o => o.id))
+    ) : [];
+    for (const org of organizations) principal.enabled_modules_by_organization[String(org.id)] = [];
+    for (const row of moduleRows) {
+      if (!principal.enabled_modules_by_organization[String(row.organization_id)] || !["retail_core","foodtrace","pri_intelligence"].includes(row.module_key))
+        return fail("La configuración de módulos contiene datos no válidos.");
+      if (row.is_enabled === true) principal.enabled_modules_by_organization[String(row.organization_id)].push(row.module_key);
+    }
     return principal;
   }
 
@@ -152,6 +162,15 @@ export async function resolvePrincipal(user: User): Promise<Principal> {
     const role = roleByOrg.get(branch.organization_id);
     const keys = permissionsByRole.get(role?.id ?? -1) ?? new Set<string>();
     principal.permissions_by_branch[String(branch.id)] = [...keys].filter(k => !ORG_PERMISSIONS.has(k)).sort();
+  }
+  const moduleRows = await allRows<{organization_id:number;module_key:string;is_enabled:boolean}>(
+    "organization_modules", "organization_id,module_key,is_enabled", q => q.in("organization_id", [...activeOrgIds])
+  );
+  for (const org of activeOrganizations) principal.enabled_modules_by_organization[String(org.id)] = [];
+  for (const row of moduleRows) {
+    if (!principal.enabled_modules_by_organization[String(row.organization_id)] || !["retail_core","foodtrace","pri_intelligence"].includes(row.module_key))
+      return fail("La configuración de módulos contiene datos no válidos.");
+    if (row.is_enabled === true) principal.enabled_modules_by_organization[String(row.organization_id)].push(row.module_key);
   }
   return principal;
 }

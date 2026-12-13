@@ -146,9 +146,13 @@ function App() {
   const initials = displayName.split(" ").slice(0,2).map(s=>s[0]).join("").toUpperCase();
   const visibleBranches = selectedBranchId === "all" ? profile.branches : profile.branches.filter(b => b.id === selectedBranchId);
   const hasPermission = (permission: string) => profile.is_super_admin || visibleBranches.some(branch => can(profile, permission, { branchId: branch.id }));
+  const scopeOrganizationIds = [...new Set(visibleBranches.map(branch => branch.organization_id))];
+  const scopedOrganizationIds = scopeOrganizationIds.length ? scopeOrganizationIds : profile.organizations.map(org => org.id);
+  const moduleEnabled = (moduleKey: string) => profile.is_super_admin || (scopedOrganizationIds.length > 0 && scopedOrganizationIds.every(id => profile.enabled_modules_by_organization[String(id)]?.includes(moduleKey)));
   const visibleNav = nav.map(group => ({ ...group, items: group.items.filter(item => {
     const required: Record<string, string> = { Inventario: "inventory.read", Productos: "products.read", Ventas: "sales.read", Precios: "prices.read", Importaciones: "imports.read", Análisis: "intelligence.evaluations.read", Reportes: "reports.read" };
-    return item.name === "Panel principal" || (required[item.name] ? hasPermission(required[item.name]) : false);
+    const module = item.name === "Análisis" ? "pri_intelligence" : ["Inventario","Productos","Ventas","Precios","Importaciones","Reportes"].includes(item.name) ? "retail_core" : null;
+    return item.name === "Panel principal" || (required[item.name] ? hasPermission(required[item.name]) && (!module || moduleEnabled(module)) : false);
   }) })).filter(group => group.items.length > 0);
 
   return <div className="app-shell">
@@ -161,7 +165,7 @@ function App() {
     </aside>
     <main className="main-area">
       <header className="topbar"><button className="icon-btn menu-toggle" onClick={()=>setMobileOpen(true)}><Menu size={19}/></button><div className="breadcrumbs">PRI <span>/</span> {active}</div><div className="top-actions"><div className="search-box"><Search size={16}/><span>Buscar en PRI</span><kbd>⌘ K</kbd></div><button className="icon-btn" title="Notificaciones"><Bell size={18}/><i className="notification-dot"/></button><div className="top-avatar">{initials}</div></div></header>
-      {active === "Productos" ? <ProductsPage principal={profile} branches={visibleBranches}/> : <div className="content">
+      {active === "Productos" && moduleEnabled("retail_core") && hasPermission("products.read") ? <ProductsPage principal={profile} branches={visibleBranches}/> : <div className="content">
         <div className="welcome-row"><div><div className="eyebrow">PANEL DE CONTROL <span className="live-dot"/> SESIÓN ACTIVA</div><h1>Buenos días, {displayName.split(" ")[0]}.</h1><p>Este es el resumen de tu espacio de trabajo.</p></div><div className="date-chip">{new Intl.DateTimeFormat("es-PA",{dateStyle:"full"}).format(new Date())}</div></div>
         {notice && <div className="notice"><span>{notice}</span><button onClick={()=>setNotice("")}><X size={15}/></button></div>}
         <div className="security-strip"><ShieldCheck size={17}/><span>Sesión autenticada</span><b>·</b><span>Membresía verificada</span><b>·</b><span>Permisos y RLS activos</span><CheckCircle2 size={16}/></div>
