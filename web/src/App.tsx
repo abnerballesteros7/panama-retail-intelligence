@@ -202,7 +202,7 @@ function App() {
       }
     }
     if (session?.user) void loadProfile(session.user);
-    else { setProfile(null); setProfileError(""); setSelectedBranchId("all"); }
+    else { setProfile(null); setProfileError(""); setSelectedOrganizationId("all"); setSelectedBranchId("all"); }
     return () => { alive = false; };
   }, [session]);
 
