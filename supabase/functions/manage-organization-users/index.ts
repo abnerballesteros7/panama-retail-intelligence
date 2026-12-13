@@ -54,10 +54,11 @@ Deno.serve(async (req: Request) => {
       const { data: role } = await admin.from("roles").select("slug")
         .eq("id", membership.role_id).eq("organization_id", orgId).maybeSingle();
       if (role?.slug !== "owner") return false;
-      const { data: permission } = await admin.from("role_permissions")
-        .select("permission_id,permissions!inner(permission_key)")
-        .eq("role_id", membership.role_id).eq("permissions.permission_key", "organization.manage")
-        .maybeSingle();
+      const { data: permissionDef } = await admin.from("permissions").select("id")
+        .eq("permission_key", "organization.manage").maybeSingle();
+      if (!permissionDef) return false;
+      const { data: permission } = await admin.from("role_permissions").select("permission_id")
+        .eq("role_id", membership.role_id).eq("permission_id", permissionDef.id).maybeSingle();
       if (!permission) return false;
       const { data: org } = await admin.from("organizations").select("is_active")
         .eq("id", orgId).maybeSingle();
@@ -113,9 +114,6 @@ Deno.serve(async (req: Request) => {
         : { data: [], error: null };
       if (branchError) throw branchError;
       if ((selectedBranches ?? []).length !== branchIds.length) return json({ error: "Una sucursal no pertenece a esta organización o está inactiva." }, 400);
-      if (role.slug !== "owner" && (branchesRequired(orgId, admin)) && branchIds.length === 0) {
-        return json({ error: "Asigna al menos una sucursal a este usuario." }, 400);
-      }
       const { data: invitation, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
         data: { full_name: fullName },
         redirectTo: Deno.env.get("PRI_APP_URL") ?? undefined,
@@ -171,8 +169,14 @@ Deno.serve(async (req: Request) => {
         const nextActive = body.is_active === true;
         const { error } = await admin.from("organization_members").update({ is_active: nextActive, updated_at: new Date().toISOString() }).eq("id", membershipId);
         if (error) throw error;
-        const { error: accessError } = await admin.from("user_supermarket_access").update({ is_active: nextActive }).eq("user_id", membership.user_id);
-        if (accessError) throw accessError;
+        const { data: orgBranches, error: orgBranchesError } = await admin.from("Supermarkets").select("id").eq("organization_id", orgId);
+        if (orgBranchesError) throw orgBranchesError;
+        const scopedBranchIds = (orgBranches ?? []).map((b: any) => b.id);
+        if (scopedBranchIds.length) {
+          const { error: accessError } = await admin.from("user_supermarket_access").update({ is_active: nextActive })
+            .eq("user_id", membership.user_id).in("supermarket_id", scopedBranchIds);
+          if (accessError) throw accessError;
+        }
         await writeAudit(admin, actorId, orgId, membership.user_id, nextActive ? "ACTIVATE_MEMBERSHIP" : "SUSPEND_MEMBERSHIP", { is_active: membership.is_active }, { is_active: nextActive });
       }
       return json({ success: true });
