@@ -61,7 +61,7 @@ export function ProductsPage({ principal, branches }: { principal: Principal; br
         .select("id,supermarket_id,sku,barcode,name,brand,category,unit,is_active,created_at,updated_at")
         .in("supermarket_id", ids).order("name", { ascending: true }).range(from, from + 999);
       if (result.error) { queryError = result.error; break; }
-      const batch = (result.data ?? []) as Omit<Product, "sale_price" | "cost_price">[];
+      const batch = (result.data ?? []) as Omit<Product, "sale_price" | "cost_price" | "stock_quantity" | "minimum_stock">[];
       rows.push(...batch.map(p => ({ ...p, cost_price: null, sale_price: null, stock_quantity: null, minimum_stock: null })));
       if (batch.length < 1000) break;
     }
@@ -125,7 +125,7 @@ export function ProductsPage({ principal, branches }: { principal: Principal; br
     if ((cost != null && (!Number.isFinite(cost) || cost < 0)) || !Number.isFinite(stock) || stock < 0 || !Number.isFinite(minimum) || minimum < 0) { setError("Verifica costo, existencias y stock mínimo. No se permiten valores negativos."); return; }
     if (!supabase || saving) return;
     setSaving(true);
-    const { data, error: rpcError } = await supabase.rpc("pri_create_product_with_opening_stock", {
+    const { error: rpcError } = await supabase.rpc("pri_create_product_with_opening_stock", {
       p_supermarket_id: targetBranch, p_sku: sku.trim() || null, p_barcode: barcode.trim() || null,
       p_name: name.trim(), p_brand: brand.trim() || null, p_category: category.trim() || null,
       p_unit: unit.trim() || "unidad", p_cost_price: cost, p_sale_price: sale,
