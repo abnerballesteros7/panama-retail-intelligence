@@ -75,25 +75,46 @@ Deno.serve(async (req: Request) => {
         admin.from("Supermarkets").select("id,name,is_active").eq("organization_id", orgId).order("id"),
       ]);
       if (memberError || roleError || branchError) throw memberError ?? roleError ?? branchError;
-      const userIds = [...new Set((memberships ?? []).map((m: any) => m.user_id))];
-      const [{ data: profiles, error: profilesError }, { data: access, error: accessError }] = await Promise.all([
-        userIds.length ? admin.from("profiles").select("id,full_name,role,is_active,created_at").in("id", userIds) : Promise.resolve({ data: [], error: null }),
-        userIds.length && (branches ?? []).length ? admin.from("user_supermarket_access").select("user_id,supermarket_id,is_active").in("user_id", userIds).in("supermarket_id", (branches ?? []).map((b: any) => b.id)) : Promise.resolve({ data: [], error: null }),
+      const memberRows = memberships ?? [];
+      const memberByUser = new Map(memberRows.map((m: any) => [m.user_id, m]));
+      const [{ data: profiles, error: profilesError }] = await Promise.all([
+        isSuperAdmin
+          ? admin.from("profiles").select("id,full_name,role,is_active,created_at").order("created_at", { ascending: false }).limit(2000)
+          : memberRows.length
+            ? admin.from("profiles").select("id,full_name,role,is_active,created_at").in("id", [...new Set(memberRows.map((m: any) => m.user_id))])
+            : Promise.resolve({ data: [], error: null }),
       ]);
-      if (profilesError || accessError) throw profilesError ?? accessError;
+      if (profilesError) throw profilesError;
+      const profileRows = profiles ?? [];
+      const userIds = [...new Set(profileRows.map((p: any) => p.id))];
+      const { data: access, error: accessError } = userIds.length && (branches ?? []).length
+        ? await admin.from("user_supermarket_access").select("user_id,supermarket_id,is_active")
+            .in("user_id", userIds).in("supermarket_id", (branches ?? []).map((b: any) => b.id))
+        : { data: [], error: null };
+      if (accessError) throw accessError;
       const emailById = new Map<string, string>();
       for (let offset = 0; offset < userIds.length; offset += 25) {
         const batch = userIds.slice(offset, offset + 25);
         const results = await Promise.all(batch.map(async (id: string) => ({ id, result: await admin.auth.admin.getUserById(id) })));
         for (const item of results) if (item.result.data.user?.email) emailById.set(item.id, item.result.data.user.email);
       }
-      const profileById = new Map((profiles ?? []).map((p: any) => [p.id, p]));
-      const users = (memberships ?? []).map((m: any) => ({
-        ...m,
-        profile: profileById.get(m.user_id) ?? null,
-        email: emailById.get(m.user_id) ?? "",
-        branches: (access ?? []).filter((a: any) => a.user_id === m.user_id && a.is_active).map((a: any) => a.supermarket_id),
-      }));
+      const users = profileRows.map((p: any) => {
+        const membership: any = memberByUser.get(p.id);
+        return {
+          id: membership?.id ?? 0,
+          organization_id: orgId,
+          user_id: p.id,
+          role: membership?.role ?? p.role ?? "Sin membresía",
+          role_id: membership?.role_id ?? 0,
+          is_active: membership ? membership.is_active : p.is_active,
+          created_at: membership?.created_at ?? p.created_at,
+          profile: p,
+          email: emailById.get(p.id) ?? "",
+          branches: membership
+            ? (access ?? []).filter((a: any) => a.user_id === p.id && a.is_active).map((a: any) => a.supermarket_id)
+            : [],
+        };
+      });
       return json({ users, roles: orgRoles ?? [], branches: branches ?? [], is_super_admin: isSuperAdmin });
     }
 
