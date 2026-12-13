@@ -168,6 +168,7 @@ function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [recoveryMode, setRecoveryMode] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [selectedOrganizationId, setSelectedOrganizationId] = useState<number | "all">("all");
   const [selectedBranchId, setSelectedBranchId] = useState<number | "all">("all");
   const [loading, setLoading] = useState(true);
   const [profileError, setProfileError] = useState("");
@@ -225,7 +226,15 @@ function App() {
   const roleLabel = profile.role_label;
   const displayName = profile.full_name || session.user.email?.split("@")[0] || "Usuario PRI";
   const initials = displayName.split(" ").slice(0,2).map(s=>s[0]).join("").toUpperCase();
-  const visibleBranches = selectedBranchId === "all" ? profile.branches : profile.branches.filter(b => b.id === selectedBranchId);
+  const selectedOrganization = selectedOrganizationId === "all"
+    ? null
+    : profile.organizations.find(org => org.id === selectedOrganizationId) ?? null;
+  const organizationBranches = selectedOrganization
+    ? profile.branches.filter(branch => branch.organization_id === selectedOrganization.id)
+    : profile.branches;
+  const visibleBranches = selectedBranchId === "all"
+    ? organizationBranches
+    : organizationBranches.filter(branch => branch.id === selectedBranchId);
   const canImport = profile.is_super_admin || visibleBranches.some(branch => can(profile, "imports.read", { branchId: branch.id }));
   const hasPermission = (permission: string) => profile.is_super_admin || visibleBranches.some(branch => can(profile, permission, { branchId: branch.id }));
   const scopeOrganizationIds = [...new Set(visibleBranches.map(branch => branch.organization_id))];
@@ -245,7 +254,24 @@ function App() {
     {mobileOpen && <button className="mobile-scrim" onClick={()=>setMobileOpen(false)} aria-label="Cerrar menú"/>}
     <aside className={mobileOpen ? "sidebar open" : "sidebar"}>
       <div className="sidebar-brand"><div className="brand-mark">PRI<span>·</span></div><div><b>PANAMA RETAIL</b><small>INTELLIGENCE</small></div><button className="icon-btn mobile-close" onClick={()=>setMobileOpen(false)}><X size={18}/></button></div>
-      <div className="workspace-switch"><div className="workspace-icon"><Building2 size={17}/></div><div><small>ORGANIZACIONES</small><b>{profile.organizations.length === 1 ? profile.organizations[0].name : `${profile.organizations.length} organizaciones`}</b></div><ChevronDown size={15}/></div>
+      <details className="workspace-menu">
+        <summary className="workspace-switch" aria-label="Seleccionar organización">
+          <span className="workspace-icon"><Building2 size={17}/></span>
+          <span className="workspace-switch-copy">
+            <small>ORGANIZACIÓN</small>
+            <b>{selectedOrganization?.name ?? (profile.organizations.length === 1 ? profile.organizations[0].name : "Todas las organizaciones")}</b>
+          </span>
+          <ChevronDown size={15}/>
+        </summary>
+        <div className="workspace-options">
+          {profile.organizations.length > 1 && <button type="button" className={selectedOrganizationId === "all" ? "workspace-option selected" : "workspace-option"} onClick={event=>{setSelectedOrganizationId("all");setSelectedBranchId("all");event.currentTarget.closest("details")?.removeAttribute("open");}}>
+            <span>Todas las organizaciones</span>{selectedOrganizationId === "all" && <ShieldCheck size={15}/>}
+          </button>}
+          {profile.organizations.map(org=><button type="button" key={org.id} className={selectedOrganizationId === org.id ? "workspace-option selected" : "workspace-option"} onClick={event=>{setSelectedOrganizationId(org.id);setSelectedBranchId("all");setActive("Panel principal");setNotice("");event.currentTarget.closest("details")?.removeAttribute("open");}}>
+            <span>{org.name}</span>{selectedOrganizationId === org.id && <ShieldCheck size={15}/>}
+          </button>)}
+        </div>
+      </details>
       <div className="nav-scroll">{visibleNav.map(group=><div className="nav-group" key={group.label}><div className="nav-label">{group.label}</div>{group.items.map(item=>{const Icon=item.icon;return <button key={item.name} className={active===item.name?"nav-item selected":"nav-item"} onClick={()=>{setActive(item.name);setMobileOpen(false);if(adminSections.includes(item.name))setNotice("");else if(item.name!=="Panel principal")setNotice("La autorización está verificada. La pantalla operativa se habilitará al completar su migración funcional.");else setNotice("");}}><Icon size={17}/><span>{item.name}</span>{active===item.name&&<i/>}</button>;})}</div>)}</div>
       <div className="sidebar-bottom"><div className="help-card"><CircleHelp size={17}/><div><b>¿Necesitas ayuda?</b><small>Centro de soporte PRI</small></div></div><div className="user-mini"><div className="avatar">{initials}</div><div className="user-mini-info"><b>{displayName}</b><small>{roleLabel}</small></div><button className="icon-btn" onClick={logout} title="Cerrar sesión"><LogOut size={17}/></button></div></div>
     </aside>
@@ -258,8 +284,8 @@ function App() {
             <label className="branch-select-label">
               <span>Sucursal</span>
               <select value={selectedBranchId} onChange={e=>setSelectedBranchId(e.target.value === "all" ? "all" : Number(e.target.value))}>
-                <option value="all">Todas ({profile.branches.length})</option>
-                {profile.branches.map(branch=><option key={branch.id} value={branch.id}>{branch.name}</option>)}
+                <option value="all">Todas ({organizationBranches.length})</option>
+                {organizationBranches.map(branch=><option key={branch.id} value={branch.id}>{branch.name}</option>)}
               </select>
             </label>
           }
