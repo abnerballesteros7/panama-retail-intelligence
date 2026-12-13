@@ -1,0 +1,219 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
+  status, headers: { ...cors, "Content-Type": "application/json" },
+});
+const allowedRoles = new Set(["owner", "manager", "analyst", "employee"]);
+const ownerRoles = new Set(["manager", "analyst", "employee"]);
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return json({ error: "Método no permitido." }, 405);
+
+  try {
+    const url = Deno.env.get("SUPABASE_URL");
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!url || !anonKey || !serviceKey) throw new Error("Falta configuración segura de Supabase.");
+
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader?.startsWith("Bearer ")) return json({ error: "Sesión requerida." }, 401);
+    const callerClient = createClient(url, anonKey, {
+      global: { headers: { Authorization: authHeader } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const admin = createClient(url, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: authData, error: authError } = await callerClient.auth.getUser();
+    if (authError || !authData.user) return json({ error: "La sesión no es válida." }, 401);
+    const actorId = authData.user.id;
+
+    const { data: profile, error: profileError } = await admin.from("profiles")
+      .select("id,role,is_active").eq("id", actorId).maybeSingle();
+    if (profileError || !profile || profile.is_active !== true) {
+      return json({ error: "La cuenta no tiene un perfil PRI activo." }, 403);
+    }
+    const isSuperAdmin = profile.role === "super_admin";
+    const body = await req.json();
+    const action = String(body.action ?? "");
+    const orgId = Number(body.organization_id);
+    if (!Number.isSafeInteger(orgId) || orgId <= 0) return json({ error: "Organización no válida." }, 400);
+
+    async function authorizeOrganization(): Promise<boolean> {
+      if (isSuperAdmin) return true;
+      const { data: membership, error } = await admin.from("organization_members")
+        .select("role_id,is_active").eq("organization_id", orgId)
+        .eq("user_id", actorId).eq("is_active", true).maybeSingle();
+      if (error || !membership) return false;
+      const { data: role } = await admin.from("roles").select("slug")
+        .eq("id", membership.role_id).eq("organization_id", orgId).maybeSingle();
+      if (role?.slug !== "owner") return false;
+      const { data: permission } = await admin.from("role_permissions")
+        .select("permission_id,permissions!inner(permission_key)")
+        .eq("role_id", membership.role_id).eq("permissions.permission_key", "organization.manage")
+        .maybeSingle();
+      if (!permission) return false;
+      const { data: org } = await admin.from("organizations").select("is_active")
+        .eq("id", orgId).maybeSingle();
+      return org?.is_active === true;
+    }
+
+    if (!(await authorizeOrganization())) return json({ error: "No tienes autorización para administrar usuarios de esta organización." }, 403);
+
+    if (action === "list") {
+      const [{ data: memberships, error: memberError }, { data: orgRoles, error: roleError }, { data: branches, error: branchError }] = await Promise.all([
+        admin.from("organization_members").select("id,organization_id,user_id,role,role_id,is_active,created_at")
+          .eq("organization_id", orgId).order("created_at", { ascending: false }).limit(2000),
+        admin.from("roles").select("id,name,slug,is_system").eq("organization_id", orgId).order("id"),
+        admin.from("Supermarkets").select("id,name,is_active").eq("organization_id", orgId).order("id"),
+      ]);
+      if (memberError || roleError || branchError) throw memberError ?? roleError ?? branchError;
+      const userIds = [...new Set((memberships ?? []).map((m: any) => m.user_id))];
+      const [{ data: profiles, error: profilesError }, { data: access, error: accessError }] = await Promise.all([
+        userIds.length ? admin.from("profiles").select("id,full_name,role,is_active,created_at").in("id", userIds) : Promise.resolve({ data: [], error: null }),
+        userIds.length ? admin.from("user_supermarket_access").select("user_id,supermarket_id,is_active").in("user_id", userIds) : Promise.resolve({ data: [], error: null }),
+      ]);
+      if (profilesError || accessError) throw profilesError ?? accessError;
+      const emailById = new Map<string, string>();
+      for (const id of userIds) {
+        const { data } = await admin.auth.admin.getUserById(id);
+        if (data.user?.email) emailById.set(id, data.user.email);
+      }
+      const profileById = new Map((profiles ?? []).map((p: any) => [p.id, p]));
+      const users = (memberships ?? []).map((m: any) => ({
+        ...m,
+        profile: profileById.get(m.user_id) ?? null,
+        email: emailById.get(m.user_id) ?? "",
+        branches: (access ?? []).filter((a: any) => a.user_id === m.user_id && a.is_active).map((a: any) => a.supermarket_id),
+      }));
+      return json({ users, roles: orgRoles ?? [], branches: branches ?? [], is_super_admin: isSuperAdmin });
+    }
+
+    if (action === "invite") {
+      const fullName = String(body.full_name ?? "").trim();
+      const email = String(body.email ?? "").trim().toLowerCase();
+      const roleId = Number(body.role_id);
+      const branchIds = Array.isArray(body.branch_ids) ? [...new Set(body.branch_ids.map(Number))] : [];
+      if (fullName.length < 2 || fullName.length > 120) return json({ error: "El nombre debe tener entre 2 y 120 caracteres." }, 400);
+      if (!/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}$/i.test(email)) return json({ error: "Correo electrónico no válido." }, 400);
+      if (!Number.isSafeInteger(roleId) || roleId <= 0 || branchIds.some((id: number) => !Number.isSafeInteger(id) || id <= 0)) return json({ error: "Rol o sucursal no válidos." }, 400);
+      const { data: role } = await admin.from("roles").select("id,slug")
+        .eq("id", roleId).eq("organization_id", orgId).maybeSingle();
+      if (!role || !allowedRoles.has(role.slug) || (!isSuperAdmin && !ownerRoles.has(role.slug))) {
+        return json({ error: "No puedes asignar ese rol." }, 403);
+      }
+      const { data: selectedBranches, error: branchError } = branchIds.length
+        ? await admin.from("Supermarkets").select("id").eq("organization_id", orgId).eq("is_active", true).in("id", branchIds)
+        : { data: [], error: null };
+      if (branchError) throw branchError;
+      if ((selectedBranches ?? []).length !== branchIds.length) return json({ error: "Una sucursal no pertenece a esta organización o está inactiva." }, 400);
+      if (role.slug !== "owner" && (branchesRequired(orgId, admin)) && branchIds.length === 0) {
+        return json({ error: "Asigna al menos una sucursal a este usuario." }, 400);
+      }
+      const { data: invitation, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
+        data: { full_name: fullName },
+        redirectTo: Deno.env.get("PRI_APP_URL") ?? undefined,
+      });
+      if (inviteError || !invitation.user) throw inviteError ?? new Error("Supabase Auth no devolvió el usuario invitado.");
+      const newUserId = invitation.user.id;
+      try {
+        const { error: pError } = await admin.from("profiles").insert({
+          id: newUserId, full_name: fullName, role: role.slug, is_active: true,
+          supermarket_id: branchIds[0] ?? null,
+        });
+        if (pError) throw pError;
+        const { error: mError } = await admin.from("organization_members").insert({
+          organization_id: orgId, user_id: newUserId, role: role.slug, role_id: roleId, is_active: true,
+        });
+        if (mError) throw mError;
+        if (branchIds.length) {
+          const { error: aError } = await admin.from("user_supermarket_access").insert(
+            branchIds.map((id: number) => ({ user_id: newUserId, supermarket_id: id, is_active: true })),
+          );
+          if (aError) throw aError;
+        }
+        await writeAudit(admin, actorId, orgId, newUserId, "INVITE", null, { email, role: role.slug, branch_ids: branchIds });
+        return json({ success: true, user_id: newUserId });
+      } catch (error) {
+        await admin.from("user_supermarket_access").delete().eq("user_id", newUserId);
+        await admin.from("organization_members").delete().eq("user_id", newUserId);
+        await admin.from("profiles").delete().eq("id", newUserId);
+        await admin.auth.admin.deleteUser(newUserId);
+        throw error;
+      }
+    }
+
+    if (action === "update_role" || action === "set_membership_active") {
+      const membershipId = Number(body.membership_id);
+      if (!Number.isSafeInteger(membershipId) || membershipId <= 0) return json({ error: "Membresía no válida." }, 400);
+      const { data: membership, error: membershipError } = await admin.from("organization_members")
+        .select("id,user_id,role,role_id,is_active").eq("id", membershipId)
+        .eq("organization_id", orgId).maybeSingle();
+      if (membershipError || !membership) return json({ error: "No se encontró la membresía." }, 404);
+      const { data: currentRole } = await admin.from("roles").select("slug")
+        .eq("id", membership.role_id).maybeSingle();
+      if (!isSuperAdmin && currentRole?.slug === "owner") return json({ error: "No puedes administrar la cuenta Owner." }, 403);
+      if (action === "update_role") {
+        const nextRoleId = Number(body.role_id);
+        const { data: nextRole } = await admin.from("roles").select("id,slug")
+          .eq("id", nextRoleId).eq("organization_id", orgId).maybeSingle();
+        if (!nextRole || !allowedRoles.has(nextRole.slug) || (!isSuperAdmin && !ownerRoles.has(nextRole.slug))) return json({ error: "No puedes asignar ese rol." }, 403);
+        const { error } = await admin.from("organization_members").update({ role: nextRole.slug, role_id: nextRoleId, updated_at: new Date().toISOString() }).eq("id", membershipId);
+        if (error) throw error;
+        await writeAudit(admin, actorId, orgId, membership.user_id, "UPDATE_ROLE", { role: membership.role }, { role: nextRole.slug });
+      } else {
+        const nextActive = body.is_active === true;
+        const { error } = await admin.from("organization_members").update({ is_active: nextActive, updated_at: new Date().toISOString() }).eq("id", membershipId);
+        if (error) throw error;
+        const { error: accessError } = await admin.from("user_supermarket_access").update({ is_active: nextActive }).eq("user_id", membership.user_id);
+        if (accessError) throw accessError;
+        await writeAudit(admin, actorId, orgId, membership.user_id, nextActive ? "ACTIVATE_MEMBERSHIP" : "SUSPEND_MEMBERSHIP", { is_active: membership.is_active }, { is_active: nextActive });
+      }
+      return json({ success: true });
+    }
+
+    if (action === "set_profile_active") {
+      if (!isSuperAdmin) return json({ error: "Solo el Super Admin puede suspender cuentas globales." }, 403);
+      const userId = String(body.user_id ?? "");
+      if (!userId || userId === actorId) return json({ error: "No puedes suspender tu propia cuenta desde este panel." }, 400);
+      const nextActive = body.is_active === true;
+      const { data: target } = await admin.from("profiles").select("role,is_active").eq("id", userId).maybeSingle();
+      if (!target) return json({ error: "No se encontró el perfil." }, 404);
+      if (target.role === "super_admin" && !nextActive) {
+        const { count, error } = await admin.from("profiles").select("id", { count: "exact", head: true }).eq("role", "super_admin").eq("is_active", true);
+        if (error) throw error;
+        if ((count ?? 0) <= 1) return json({ error: "No puedes suspender al último Super Admin activo." }, 409);
+      }
+      const { error } = await admin.from("profiles").update({ is_active: nextActive, updated_at: new Date().toISOString() }).eq("id", userId);
+      if (error) throw error;
+      await writeAudit(admin, actorId, orgId, userId, nextActive ? "ACTIVATE_PROFILE" : "SUSPEND_PROFILE", { is_active: target.is_active }, { is_active: nextActive });
+      return json({ success: true });
+    }
+
+    return json({ error: "Acción no reconocida." }, 400);
+  } catch (error) {
+    return json({ error: error instanceof Error ? error.message : "No se pudo completar la operación." }, 400);
+  }
+});
+
+async function branchesRequired(orgId: number, admin: any): Promise<boolean> {
+  const { count } = await admin.from("Supermarkets").select("id", { count: "exact", head: true })
+    .eq("organization_id", orgId).eq("is_active", true);
+  return (count ?? 0) > 0;
+}
+
+async function writeAudit(admin: any, actorId: string, orgId: number, userId: string, action: string, oldValues: unknown, newValues: unknown) {
+  const { data: branch } = await admin.from("Supermarkets").select("id").eq("organization_id", orgId).order("id").limit(1).maybeSingle();
+  const { error } = await admin.from("audit_logs").insert({
+    supermarket_id: branch?.id ?? null, user_id: actorId, action,
+    table_name: "organization_members", record_id: userId,
+    old_values: oldValues, new_values: newValues,
+  });
+  if (error) throw error;
+}
