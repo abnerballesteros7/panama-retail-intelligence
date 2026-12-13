@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import {
-  Activity, AlertTriangle, ArrowUpRight, BarChart3, Bell, Boxes, Building2,
-  CheckCircle2, ChevronDown, CircleHelp, ClipboardList, Eye, EyeOff, FileChartColumn,
+  Activity, AlertTriangle, BarChart3, Bell, Boxes, Building2,
+  ChevronDown, CircleHelp, ClipboardList, Eye, EyeOff, FileChartColumn,
   LayoutDashboard, LockKeyhole, LogOut, Menu, Package, Search, Settings2,
   ShieldCheck, TrendingUp, X,
 } from "lucide-react";
