@@ -168,7 +168,7 @@ export function SuperAdminCenter({ section, organizations: initialOrganizations,
     </div><button className="admin-primary-action" disabled={saving}>{saving ? "Guardando…" : editingOrganizationId !== null ? "Guardar cambios" : "Crear organización"}</button>
   </form>;
 
-  const branchForm = showBranchForm && section === "Sucursales" && <form className="admin-create-form" onSubmit={saveBranch}>
+  const branchForm = showBranchForm && (section === "Sucursales" || (section === "Organizaciones" && selectedOrganization !== null)) && <form className="admin-create-form" onSubmit={saveBranch}>
     <div className="admin-form-heading"><div><h2>{editingBranchId !== null ? "Editar sucursal" : "Nueva sucursal"}</h2><p>{editingBranchId !== null ? "Actualiza el nombre y correo de contacto." : "Asocia la sucursal a una organización existente."}</p></div><button type="button" className="admin-back-button" onClick={()=>setShowBranchForm(false)}><X size={15}/> Cancelar</button></div>
     <div className="admin-form-grid">
       {editingBranchId === null && <label>Organización<select required value={branchOrganizationInput} onChange={e=>setBranchOrganizationInput(e.target.value)}><option value="">Selecciona una organización</option>{organizations.filter(org=>org.is_active).map(org=><option key={org.id} value={org.id}>{org.name}</option>)}</select></label>}
@@ -192,6 +192,7 @@ export function SuperAdminCenter({ section, organizations: initialOrganizations,
         <article className="admin-detail-card"><span>Identificador</span><strong>#{selectedOrganization.id}</strong></article>
         <article className="admin-detail-card"><span>Correo de contacto</span><strong className="admin-detail-email">{selectedOrganization.contact_email || "No registrado"}</strong></article>
       </div>
+      {branchForm}
       <section className="admin-panel">
         <div className="admin-panel-head"><div><h2>Sucursales de {selectedOrganization.name}</h2><p>{fmt(selectedBranches.length)} sucursales asociadas</p></div><button className="admin-primary-action" onClick={()=>openBranchCreate(selectedOrganization.id)}><Store size={15}/> Nueva sucursal</button></div>
         {selectedBranches.length ? <div className="admin-branch-grid">{selectedBranches.map(branch => <article className="admin-branch-card" key={branch.id}>
