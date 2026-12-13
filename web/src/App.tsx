@@ -2,11 +2,10 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import {
-  Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, BarChart3,
-  Bell, Boxes, Building2, CheckCircle2, ChevronDown, CircleHelp,
-  ClipboardList, Command, FileChartColumn, LayoutDashboard, LockKeyhole,
-  LogOut, Menu, Package, Search, Settings2, ShieldCheck, Sparkles,
-  TrendingUp, Users, X,
+  Activity, AlertTriangle, ArrowUpRight, BarChart3, Bell, Boxes, Building2,
+  CheckCircle2, ChevronDown, CircleHelp, ClipboardList, FileChartColumn,
+  LayoutDashboard, LockKeyhole, LogOut, Menu, Package, Search, Settings2,
+  ShieldCheck, TrendingUp, X,
 } from "lucide-react";
 import { supabase, supabaseConfigured } from "./lib/supabase";
 
