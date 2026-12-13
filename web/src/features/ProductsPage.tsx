@@ -95,6 +95,8 @@ export function ProductsPage({ principal, branches }: { principal: Principal; br
     setProducts(rows.map(p => ({ ...p,
       cost_price: costs.get(p.supermarket_id + ":" + p.id) ?? null,
       sale_price: latest.get(p.supermarket_id + ":" + p.id) ?? null,
+      stock_quantity: stockMap.get(p.supermarket_id + ":" + p.id)?.quantity ?? null,
+      minimum_stock: stockMap.get(p.supermarket_id + ":" + p.id)?.minimum ?? null,
     })));
     setLoading(false);
   }
