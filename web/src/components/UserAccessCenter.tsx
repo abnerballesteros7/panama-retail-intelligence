@@ -57,20 +57,27 @@ export function UserAccessCenter({ principal }: { principal: Principal }) {
   }
   useEffect(() => { void load(); }, [organizationId]);
 
-  async function runAction(body: Record<string, unknown>, success: string) {
-    if (!supabase || saving) return;
+  async function runAction(body: Record<string, unknown>, success: string): Promise<boolean> {
+    if (!supabase || saving) return false;
     setSaving(true); setError(""); setNotice("");
     const { data, error: invokeError } = await supabase.functions.invoke("manage-organization-users", { body: { ...body, organization_id: organizationId } });
-    if (invokeError || data?.error) setError(data?.error || invokeError?.message || "No se pudo completar la operación.");
-    else { setNotice(success); await load(); }
+    if (invokeError || data?.error) {
+      setError(data?.error || invokeError?.message || "No se pudo completar la operación.");
+      setSaving(false);
+      return false;
+    }
+    setNotice(success);
+    await load();
     setSaving(false);
+    return true;
   }
 
   async function invite(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!fullName.trim() || !email.trim() || !roleId) { setError("Completa nombre, correo y rol."); return; }
-    await runAction({ action: "invite", full_name: fullName.trim(), email: email.trim(), role_id: Number(roleId), branch_ids: branchIds },
+    const success = await runAction({ action: "invite", full_name: fullName.trim(), email: email.trim(), role_id: Number(roleId), branch_ids: branchIds },
       "Invitación enviada y usuario vinculado a la organización.");
+    if (!success) return;
     setFullName(""); setEmail(""); setBranchIds([]); setShowInvite(false);
   }
 
