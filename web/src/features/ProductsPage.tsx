@@ -9,6 +9,7 @@ type Product = {
   id: number; supermarket_id: number; sku: string | null; barcode: string | null;
   name: string; brand: string | null; category: string | null; unit: string | null;
   cost_price: number | null; sale_price: number | null;
+  stock_quantity: number | null; minimum_stock: number | null;
   is_active: boolean; created_at: string; updated_at: string;
 };
 
@@ -43,6 +44,8 @@ export function ProductsPage({ principal, branches }: { principal: Principal; br
     && can(principal, "inventory.update", { branchId: b.id })
     && can(principal, "prices.create", { branchId: b.id })), [branches, principal]);
   const priceReadable = useMemo(() => branches.filter(b => can(principal, "prices.read", { branchId: b.id })), [branches, principal]);
+  const stockReadable = useMemo(() => branches.filter(b => can(principal, "inventory.read", { branchId: b.id })), [branches, principal]);
+  const stockReadableIds = useMemo(() => new Set(stockReadable.map(b => b.id)), [stockReadable]);
   const priceReadableIds = useMemo(() => new Set(priceReadable.map(b => b.id)), [priceReadable]);
   const branchNames = useMemo(() => new Map(branches.map(b => [b.id, b.name])), [branches]);
 
@@ -59,10 +62,17 @@ export function ProductsPage({ principal, branches }: { principal: Principal; br
         .in("supermarket_id", ids).order("name", { ascending: true }).range(from, from + 999);
       if (result.error) { queryError = result.error; break; }
       const batch = (result.data ?? []) as Omit<Product, "sale_price" | "cost_price">[];
-      rows.push(...batch.map(p => ({ ...p, cost_price: null, sale_price: null })));
+      rows.push(...batch.map(p => ({ ...p, cost_price: null, sale_price: null, stock_quantity: null, minimum_stock: null })));
       if (batch.length < 1000) break;
     }
     if (queryError) { setError("No se pudo consultar el catálogo autorizado. Revisa tu conexión y permisos."); setProducts([]); setLoading(false); return; }
+    const stockIds = stockReadable.map(b => b.id);
+    const stockMap = new Map<string, { quantity: number; minimum: number }>();
+    if (stockIds.length) {
+      const stockResult = await supabase.from("inventory").select("product_id,supermarket_id,stock_quantity,minimum_stock").in("supermarket_id", stockIds).limit(50000);
+      if (stockResult.error) { setError("No se pudieron consultar las existencias autorizadas. Revisa el permiso inventory.read."); setProducts([]); setLoading(false); return; }
+      for (const row of stockResult.data ?? []) stockMap.set(String(row.supermarket_id) + ":" + String(row.product_id), { quantity: Number(row.stock_quantity), minimum: Number(row.minimum_stock) });
+    }
     const priceIds = priceReadable.map(b => b.id);
     const latest = new Map<string, number>();
     const costs = new Map<string, number>();
@@ -157,8 +167,8 @@ export function ProductsPage({ principal, branches }: { principal: Principal; br
     {!loading && !error && readable.length === 0 && <div className="panel empty-products"><b>Sin permiso de consulta</b><p>Tu cuenta no tiene products.read en las sucursales seleccionadas.</p></div>}
     <div className="products-controls"><label className="products-search"><Search size={17}/><input value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}} placeholder="Buscar nombre, SKU, código de barras o marca"/></label><label className="products-active"><input type="checkbox" checked={activeOnly} onChange={e=>{setActiveOnly(e.target.checked);setPage(0);}}/> Solo activos</label><button className="outline-btn" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/> Actualizar</button></div>
     {loading ? <div className="panel empty-products">Consultando catálogo autorizado…</div> : !error && readable.length > 0 && <div className="panel products-table-panel">
-      <div className="products-table-wrap"><table className="products-table"><thead><tr><th>Producto</th><th>SKU</th><th>Código de barras</th><th>Marca</th><th>Categoría</th><th>Unidad</th>{priceReadable.length > 0 && <><th>Costo</th><th>Precio venta</th></>}<th>Sucursal</th><th>Estado</th></tr></thead><tbody>
-      {visible.map(p=><tr key={p.id}><td><b>{p.name}</b></td><td>{p.sku || "—"}</td><td>{p.barcode || "—"}</td><td>{p.brand || "—"}</td><td>{p.category || "—"}</td><td>{p.unit || "—"}</td>{priceReadable.length > 0 && <><td>{priceReadableIds.has(p.supermarket_id) ? money(p.cost_price) : "—"}</td><td>{priceReadableIds.has(p.supermarket_id) ? money(p.sale_price) : "—"}</td></>}<td>{branchNames.get(p.supermarket_id) ?? ("Sucursal #" + p.supermarket_id)}</td><td><span className={p.is_active ? "status-pill active" : "status-pill"}>{p.is_active ? "Activo" : "Inactivo"}</span></td></tr>)}
+      <div className="products-table-wrap"><table className="products-table"><thead><tr><th>Producto</th><th>SKU</th><th>Código de barras</th><th>Marca</th><th>Categoría</th><th>Unidad</th>{priceReadable.length > 0 && <><th>Costo</th><th>Precio venta</th></>}{stockReadable.length > 0 && <><th>Existencia</th><th>Stock mínimo</th></>}<th>Sucursal</th><th>Estado</th></tr></thead><tbody>
+      {visible.map(p=><tr key={p.id}><td><b>{p.name}</b></td><td>{p.sku || "—"}</td><td>{p.barcode || "—"}</td><td>{p.brand || "—"}</td><td>{p.category || "—"}</td><td>{p.unit || "—"}</td>{priceReadable.length > 0 && <><td>{priceReadableIds.has(p.supermarket_id) ? money(p.cost_price) : "—"}</td><td>{priceReadableIds.has(p.supermarket_id) ? money(p.sale_price) : "—"}</td></>}{stockReadable.length > 0 && <><td>{stockReadableIds.has(p.supermarket_id) && p.stock_quantity != null ? quantity(p.stock_quantity) : "—"}</td><td>{stockReadableIds.has(p.supermarket_id) && p.minimum_stock != null ? quantity(p.minimum_stock) : "—"}</td></>}<td>{branchNames.get(p.supermarket_id) ?? ("Sucursal #" + p.supermarket_id)}</td><td><span className={p.is_active ? "status-pill active" : "status-pill"}>{p.is_active ? "Activo" : "Inactivo"}</span></td></tr>)}
       </tbody></table></div>
       {!visible.length && <div className="empty-products">No hay productos que coincidan con tu búsqueda.</div>}
       <div className="products-pagination"><span>Mostrando {filtered.length ? page*pageSize+1 : 0}–{Math.min((page+1)*pageSize,filtered.length)} de {filtered.length.toLocaleString("es-PA")}</span><div><button className="outline-btn" disabled={page===0} onClick={()=>setPage(p=>p-1)}>Anterior</button><span>Página {page+1} de {pageCount}</span><button className="outline-btn" disabled={page+1>=pageCount} onClick={()=>setPage(p=>p+1)}>Siguiente</button></div></div>
