@@ -11,6 +11,11 @@ import { supabase, supabaseConfigured } from "./lib/supabase";
 import { can, resolvePrincipal } from "./lib/workspace";
 import type { Principal } from "./lib/workspace";
 import { ProductsPage } from "./features/ProductsPage";
+import { DashboardHeader } from "./components/DashboardHeader";
+import { KpiCard } from "./components/KpiCard";
+import { EmptyState } from "./components/EmptyState";
+import { SecurityStatusBar } from "./components/SecurityStatusBar";
+import { getShortcutLabel } from "./lib/format";
 
 type Profile = Principal;
 
@@ -231,19 +236,41 @@ function App() {
       <div className="sidebar-bottom"><div className="help-card"><CircleHelp size={17}/><div><b>¿Necesitas ayuda?</b><small>Centro de soporte PRI</small></div></div><div className="user-mini"><div className="avatar">{initials}</div><div className="user-mini-info"><b>{displayName}</b><small>{roleLabel}</small></div><button className="icon-btn" onClick={logout} title="Cerrar sesión"><LogOut size={17}/></button></div></div>
     </aside>
     <main className="main-area">
-      <header className="topbar"><button className="icon-btn menu-toggle" onClick={()=>setMobileOpen(true)}><Menu size={19}/></button><div className="breadcrumbs">PRI <span>/</span> {active}</div><div className="top-actions"><div className="search-box"><Search size={16}/><span>Buscar en PRI</span><kbd>⌘ K</kbd></div><button className="icon-btn" title="Notificaciones"><Bell size={18}/><i className="notification-dot"/></button><div className="top-avatar">{initials}</div></div></header>
+      <header className="topbar"><button className="icon-btn menu-toggle" onClick={()=>setMobileOpen(true)}><Menu size={19}/></button><div className="breadcrumbs">PRI <span>/</span> {active}</div><div className="top-actions"><div className="search-box"><Search size={16}/><span>Buscar en PRI</span><kbd>{getShortcutLabel()}</kbd></div><button className="icon-btn" title="Notificaciones"><Bell size={18}/><i className="notification-dot"/></button><div className="top-avatar">{initials}</div></div></header>
       {active === "Productos" && moduleEnabled("retail_core") && hasPermission("products.read") ? <ProductsPage principal={profile} branches={visibleBranches}/> : active === "Importaciones" && canImport ? <div className="content import-page"><div className="welcome-row"><div><div className="eyebrow">OPERACIONES</div><h1>Importaciones</h1><p>Prepara los datos de tu organización para comenzar a trabajar en PRI.</p></div></div><section className="panel import-placeholder"><div className="empty-chart-icon"><ClipboardList size={23}/></div><h2>Centro de importaciones</h2><p>La conexión de carga y validación de archivos todavía está en preparación para esta versión web. No se ha importado ni modificado ningún dato.</p></section></div> : <div className="content">
-        <div className="welcome-row"><div><div className="eyebrow">PANEL DE CONTROL <span className="live-dot"/> SESIÓN ACTIVA</div><h1>Buenos días, {displayName.split(" ")[0]}.</h1><p>Este es el resumen de tu espacio de trabajo.</p></div><div className="welcome-controls"><label className="branch-select-label"><span>Sucursal</span><select value={selectedBranchId} onChange={e=>setSelectedBranchId(e.target.value === "all" ? "all" : Number(e.target.value))}><option value="all">Todas ({profile.branches.length})</option>{profile.branches.map(branch=><option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label><div className="date-chip">{new Intl.DateTimeFormat("es-PA",{dateStyle:"full"}).format(new Date())}</div></div></div>
+        <DashboardHeader
+          firstName={displayName.split(" ")[0]}
+          scopeSelector={
+            <label className="branch-select-label">
+              <span>Sucursal</span>
+              <select value={selectedBranchId} onChange={e=>setSelectedBranchId(e.target.value === "all" ? "all" : Number(e.target.value))}>
+                <option value="all">Todas ({profile.branches.length})</option>
+                {profile.branches.map(branch=><option key={branch.id} value={branch.id}>{branch.name}</option>)}
+              </select>
+            </label>
+          }
+        />
         {notice && <div className="notice"><span>{notice}</span><button onClick={()=>setNotice("")}><X size={15}/></button></div>}
-        <div className="security-strip"><ShieldCheck size={17}/><span>Sesión autenticada</span><b>·</b><span>Membresía verificada</span>{profile.is_super_admin && <><b>·</b><span>Permisos y RLS activos</span></>}<CheckCircle2 size={16}/></div>
+        <SecurityStatusBar role={profile.platform_role} sessionVerified={!!session.user.id} profileVerified={profile.user_id === session.user.id} />
         <section className="section-heading"><div><h2>Vista general</h2><p>Indicadores operativos de tu organización</p></div><button className="outline-btn" onClick={()=>setNotice("Los indicadores aparecerán cuando se conecten las consultas autorizadas de cada módulo.")}><Settings2 size={15}/> Configurar vista</button></section>
         <div className="kpi-grid">
-          <article className="kpi-card"><div className="kpi-top"><span>Ventas netas</span><span className="kpi-icon"><TrendingUp size={17}/></span></div><div className="kpi-value">—</div><div className="kpi-foot"><span className="kpi-empty-copy">Aún no hay ventas registradas.</span>{canImport ? <button className="kpi-import-link" onClick={()=>{setActive("Importaciones");setNotice("");}}>Importar datos <ArrowUpRight size={12}/></button> : null}</div></article>
-          <article className="kpi-card"><div className="kpi-top"><span>Productos activos</span><span className="kpi-icon"><Package size={17}/></span></div><div className="kpi-value">—</div><div className="kpi-foot"><span className="kpi-empty-copy">Aún no hay productos consultados.</span>{canImport ? <button className="kpi-import-link" onClick={()=>{setActive("Importaciones");setNotice("");}}>Importar datos <ArrowUpRight size={12}/></button> : null}</div></article>
-          <article className="kpi-card"><div className="kpi-top"><span>Alertas de inventario</span><span className="kpi-icon"><AlertTriangle size={17}/></span></div><div className="kpi-value">—</div><div className="kpi-foot"><span className="kpi-empty-copy">Aún no hay alertas consultadas.</span>{canImport ? <button className="kpi-import-link" onClick={()=>{setActive("Importaciones");setNotice("");}}>Importar datos <ArrowUpRight size={12}/></button> : null}</div></article>
-          <article className="kpi-card"><div className="kpi-top"><span>Sucursales en alcance</span><span className="kpi-icon"><Building2 size={17}/></span></div><div className="kpi-value">{visibleBranches.length}</div><div className="kpi-foot">Según el alcance seleccionado</div></article>
+          <KpiCard label="Ventas netas" icon={<TrendingUp size={17}/>} status="empty"
+            emptyHint="Importa tus ventas para consultar este indicador."
+            onEmptyAction={canImport ? ()=>{setActive("Importaciones");setNotice("");} : undefined}
+            emptyActionLabel={canImport ? "Importar datos" : undefined} />
+          <KpiCard label="Productos activos" icon={<Package size={17}/>} status="empty"
+            emptyHint="Los productos aparecerán cuando exista información consultable."
+            onEmptyAction={canImport ? ()=>{setActive("Importaciones");setNotice("");} : undefined}
+            emptyActionLabel={canImport ? "Importar datos" : undefined} />
+          <KpiCard label="Alertas de inventario" icon={<AlertTriangle size={17}/>} status="empty"
+            emptyHint="Las alertas se mostrarán cuando el módulo tenga datos."
+            tone="default"
+            onEmptyAction={canImport ? ()=>{setActive("Importaciones");setNotice("");} : undefined}
+            emptyActionLabel={canImport ? "Importar datos" : undefined} />
+          <KpiCard label="Sucursales en alcance" icon={<Building2 size={17}/>} status="ready"
+            value={String(visibleBranches.length)} hint="Según el alcance seleccionado" />
         </div>
-        <div className="dashboard-grid"><section className="panel chart-panel"><div className="panel-head"><div><h3>Actividad comercial</h3><p>Ventas registradas por período</p></div></div><div className="empty-chart"><div className="empty-chart-icon"><FileChartColumn size={23}/></div><b>Aún no hay actividad comercial</b><p>Importa tu primer archivo para comenzar a visualizar las ventas y su evolución.</p>{canImport && <button className="empty-state-cta" onClick={()=>{setActive("Importaciones");setNotice("");}}>Importar datos <ArrowUpRight size={14}/></button>}</div></section><section className="panel activity-panel"><div className="panel-head"><div><h3>Actividad reciente</h3><p>Eventos de tu espacio</p></div></div><div className="empty-activity"><Activity size={21}/><b>Aún no hay actividad registrada</b><span>Cuando se realicen operaciones, aparecerán aquí.</span>{canImport && <button className="empty-state-cta" onClick={()=>{setActive("Importaciones");setNotice("");}}>Importar datos <ArrowUpRight size={14}/></button>}</div></section></div>
+        <div className="dashboard-grid"><section className="panel chart-panel"><div className="panel-head"><div><h3>Actividad comercial</h3><p>Ventas registradas por período</p></div></div><div className="empty-chart"><EmptyState icon={<FileChartColumn size={23}/>} title="Aún no hay actividad comercial" description="Importa tus datos de ventas para comenzar a visualizar su evolución." actionLabel={canImport ? "Importar datos" : undefined} onAction={canImport ? ()=>{setActive("Importaciones");setNotice("");} : undefined} /></div></section><section className="panel activity-panel"><div className="panel-head"><div><h3>Actividad reciente</h3><p>Eventos de tu espacio</p></div></div><div className="empty-activity"><EmptyState icon={<Activity size={21}/>} title="Aún no hay actividad registrada" description="Cuando se registren operaciones, aparecerán aquí." actionLabel={canImport ? "Importar datos" : undefined} onAction={canImport ? ()=>{setActive("Importaciones");setNotice("");} : undefined} /></div></section></div>
         <div className="footer-note"><LockKeyhole size={14}/> PRI protege los datos mediante autenticación y políticas de acceso de la base de datos.</div>
       </div>}
     </main>
