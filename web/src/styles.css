@@ -299,3 +299,8 @@
  .welcome-controls{align-items:flex-end;flex-direction:column}
  .branch-select-label{align-items:flex-end}
 }
+
+
+.import-placeholder{max-width:720px;min-height:260px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:32px}
+.import-placeholder h2{margin:14px 0 6px;color:#e6eef4;font:700 18px Manrope,sans-serif}
+.import-placeholder p{max-width:490px;margin:0;color:#a4b5c4;font-size:13px;line-height:1.65}
