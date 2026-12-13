@@ -594,3 +594,14 @@ body{overflow:hidden}
 .status-pill.status-approved,.status-pill.status-released{border-color:#28695d;background:#12342f;color:#8ce0cc}
 .status-pill.status-blocked,.status-pill.status-rejected,.status-pill.status-quarantined{border-color:#71434a;background:#38272d;color:#f0b1b5}
 @media(max-width:700px){.foodtrace-section{padding:14px}.foodtrace-kpi{font-size:24px}}
+
+
+.foodtrace-branch-select{display:flex;align-items:center;gap:12px;margin:12px 0;color:#9fb3c0;font-size:12px}
+.foodtrace-branch-select select,.foodtrace-form input,.foodtrace-form select{min-height:40px;padding:8px 10px;border:1px solid #30485d;border-radius:8px;background:#0b1927;color:#eaf2f8;font:inherit;font-size:12px}
+.foodtrace-form{display:flex;flex-direction:column;gap:11px;padding:18px;min-width:0}
+.foodtrace-form h3{margin:0;color:#eaf2f8;font-size:16px}
+.foodtrace-form p{margin:0 0 4px;color:#91a5b8;font-size:12px;line-height:1.5}
+.foodtrace-form label{display:flex;flex-direction:column;gap:6px;color:#bdcbd7;font-size:11px;font-weight:650}
+.foodtrace-form .primary-btn{margin-top:4px;min-height:40px}
+.foodtrace-actions{align-items:start;margin:14px 0}
+@media(min-width:1100px){.foodtrace-actions{grid-template-columns:repeat(3,minmax(0,1fr))}}
