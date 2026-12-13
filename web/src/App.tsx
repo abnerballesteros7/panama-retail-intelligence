@@ -23,7 +23,8 @@ type Profile = Principal;
 
 const nav = [
   { label: "General", items: [{ name: "Panel principal", icon: LayoutDashboard }] },
-  { label: "Administración", items: [{ name: "Usuarios y accesos", icon: Users }] },\n  { label: "Centro de control", items: [
+  { label: "Administración", items: [{ name: "Usuarios y accesos", icon: Users }] },
+  { label: "Centro de control", items: [
     { name: "Resumen de plataforma", icon: ShieldCheck },
     { name: "Organizaciones", icon: Building2 },
     { name: "Sucursales", icon: Store },
@@ -242,7 +243,8 @@ function App() {
   const scopedOrganizationIds = scopeOrganizationIds.length ? scopeOrganizationIds : profile.organizations.map(org => org.id);
   const moduleEnabled = (moduleKey: string) => profile.is_super_admin || (scopedOrganizationIds.length > 0 && scopedOrganizationIds.every(id => profile.enabled_modules_by_organization[String(id)]?.includes(moduleKey)));
   const visibleNav = nav.map(group => ({ ...group, items: group.items.filter(item => {
-    if (group.label === "Centro de control") return profile.is_super_admin;\n    if (group.label === "Administración") return !profile.is_super_admin && profile.organization_roles.some(role => role.role_slug === "owner");
+    if (group.label === "Centro de control") return profile.is_super_admin;
+    if (group.label === "Administración") return !profile.is_super_admin && profile.organization_roles.some(role => role.role_slug === "owner");
     const required: Record<string, string> = { Inventario: "inventory.read", Productos: "products.read", Ventas: "sales.read", Precios: "prices.read", Importaciones: "imports.read", Análisis: "intelligence.evaluations.read", Reportes: "reports.read" };
     const module = item.name === "Análisis" ? "pri_intelligence" : ["Inventario","Productos","Ventas","Precios","Importaciones","Reportes"].includes(item.name) ? "retail_core" : null;
     return item.name === "Panel principal" || (required[item.name] ? hasPermission(required[item.name]) && (!module || moduleEnabled(module)) : false);
