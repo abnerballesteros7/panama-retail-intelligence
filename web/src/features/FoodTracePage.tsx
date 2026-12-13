@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 import { AlertTriangle, CalendarClock, ClipboardCheck, Factory, Package, RefreshCw, Truck } from "lucide-react";
 import { supabase } from "../lib/supabase";
-import type { Branch } from "../lib/workspace";
+import type { Branch, Principal } from "../lib/workspace";
 
-type Props = { branches: Branch[] };
+type Props = { principal: Principal; branches: Branch[] };
 
 type Lot = {
   id: number; lot_code: string; supplier_lot_code: string | null;
