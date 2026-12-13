@@ -29,7 +29,7 @@ The React client invokes this function with the authenticated user's JWT. The fu
 
 ## Audit and data preservation
 
-Sensitive actions append a row to `audit_logs`. User suspension is soft deactivation; it does not delete Auth accounts, profiles, memberships, or business records. Invite provisioning attempts compensating cleanup if profile, membership, branch-access, or audit creation fails after Auth returns a user ID.
+Sensitive actions append a row to `audit_logs`. If the business operation succeeds but the audit insert fails, the function returns `success: true` with an explicit `audit_warning`; the UI displays that warning rather than falsely reporting that the entire operation failed. Reconcile these cases in the audit log before considering the action fully compliant. User suspension is soft deactivation; it does not delete Auth accounts, profiles, memberships, or business records. Invite provisioning attempts compensating cleanup if profile, membership, or branch-access provisioning fails after Auth returns a user ID.
 
 ## Deployment requirements
 
