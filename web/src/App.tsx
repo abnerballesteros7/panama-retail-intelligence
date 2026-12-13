@@ -10,6 +10,7 @@ import {
 import { supabase, supabaseConfigured } from "./lib/supabase";
 import { can, resolvePrincipal } from "./lib/workspace";
 import type { Principal } from "./lib/workspace";
+import { ProductsPage } from "./features/ProductsPage";
 
 type Profile = Principal;
 
@@ -131,7 +132,7 @@ function App() {
     </aside>
     <main className="main-area">
       <header className="topbar"><button className="icon-btn menu-toggle" onClick={()=>setMobileOpen(true)}><Menu size={19}/></button><div className="breadcrumbs">PRI <span>/</span> {active}</div><div className="top-actions"><div className="search-box"><Search size={16}/><span>Buscar en PRI</span><kbd>⌘ K</kbd></div><button className="icon-btn" title="Notificaciones"><Bell size={18}/><i className="notification-dot"/></button><div className="top-avatar">{initials}</div></div></header>
-      <div className="content">
+      {active === "Productos" ? <ProductsPage principal={profile} branches={visibleBranches}/> : <div className="content">
         <div className="welcome-row"><div><div className="eyebrow">PANEL DE CONTROL <span className="live-dot"/> SESIÓN ACTIVA</div><h1>Buenos días, {displayName.split(" ")[0]}.</h1><p>Este es el resumen de tu espacio de trabajo.</p></div><div className="date-chip">{new Intl.DateTimeFormat("es-PA",{dateStyle:"full"}).format(new Date())}</div></div>
         {notice && <div className="notice"><span>{notice}</span><button onClick={()=>setNotice("")}><X size={15}/></button></div>}
         <div className="security-strip"><ShieldCheck size={17}/><span>Sesión autenticada</span><b>·</b><span>Membresía verificada</span><b>·</b><span>Permisos y RLS activos</span><CheckCircle2 size={16}/></div>
@@ -145,7 +146,7 @@ function App() {
         </div>
         <div className="dashboard-grid"><section className="panel chart-panel"><div className="panel-head"><div><h3>Actividad comercial</h3><p>Ventas registradas por período</p></div><span className="panel-tag">DATOS REALES · PENDIENTE</span></div><div className="empty-chart"><div className="empty-chart-icon"><FileChartColumn size={23}/></div><b>Aún no hay indicadores conectados</b><p>Los gráficos se habilitarán al integrar las consultas de ventas con los permisos de tu organización.</p></div></section><section className="panel activity-panel"><div className="panel-head"><div><h3>Actividad reciente</h3><p>Eventos de tu espacio</p></div><button className="icon-btn"><ArrowUpRight size={16}/></button></div><div className="empty-activity"><Activity size={21}/><span>Sin eventos consultados</span></div></section></div>
         <div className="footer-note"><LockKeyhole size={14}/> PRI protege los datos mediante autenticación y políticas de acceso de la base de datos.</div>
-      </div>
+      </div>}
     </main>
   </div>;
 }

@@ -5,3 +5,22 @@
 .scope-toolbar select{min-width:220px;padding:9px 12px;border:1px solid #2a4056;border-radius:9px;background:#0b1727;color:#edf5fa;font:inherit}
 .scope-toolbar>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:640px){.scope-toolbar{align-items:stretch;flex-direction:column}.scope-toolbar label{align-items:stretch;flex-direction:column}.scope-toolbar select{width:100%;min-width:0}}
+
+
+.products-controls{display:flex;align-items:center;gap:12px;margin:20px 0}
+.products-search{display:flex;align-items:center;gap:10px;flex:1;min-width:220px;padding:0 13px;border:1px solid #263c51;border-radius:10px;background:#0d1a2a;color:#8ca2b7}
+.products-search input{width:100%;padding:12px 0;border:0;outline:0;background:transparent;color:#edf5fa;font:inherit}
+.products-active{display:flex;align-items:center;gap:8px;color:#a9bac9;white-space:nowrap}
+.products-table-panel{overflow:hidden}
+.products-table-wrap{width:100%;overflow:auto}
+.products-table{width:100%;border-collapse:collapse;min-width:920px}
+.products-table th{padding:13px 15px;text-align:left;color:#8ca2b7;font-size:11px;letter-spacing:.08em;text-transform:uppercase;border-bottom:1px solid #263c51;background:#0c1928}
+.products-table td{padding:14px 15px;border-bottom:1px solid rgba(38,60,81,.65);color:#c8d5df;font-size:13px}
+.products-table td b{color:#edf5fa;font-weight:650}
+.products-table tbody tr:hover{background:rgba(85,197,180,.045)}
+.status-pill{display:inline-flex;padding:4px 8px;border-radius:99px;background:rgba(148,163,184,.12);color:#aebbc7;font-size:11px}
+.status-pill.active{background:rgba(85,197,180,.12);color:#65d9c8}
+.products-pagination{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 16px;color:#91a5b7;font-size:12px}
+.products-pagination>div{display:flex;align-items:center;gap:12px}
+.empty-products{padding:36px;text-align:center;color:#91a5b7}
+@media(max-width:720px){.products-controls{align-items:stretch;flex-direction:column}.products-search{min-width:0}.products-pagination{align-items:stretch;flex-direction:column}.products-pagination>div{justify-content:space-between}}
