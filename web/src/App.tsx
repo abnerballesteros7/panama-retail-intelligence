@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import {
   Activity, AlertTriangle, ArrowUpRight, BarChart3, Bell, Boxes, Building2,
-  CheckCircle2, ChevronDown, CircleHelp, ClipboardList, FileChartColumn,
+  CheckCircle2, ChevronDown, CircleHelp, ClipboardList, Eye, EyeOff, FileChartColumn,
   LayoutDashboard, LockKeyhole, LogOut, Menu, Package, Search, Settings2,
   ShieldCheck, TrendingUp, X,
 } from "lucide-react";
@@ -32,6 +32,9 @@ function Login({ onLogin }: { onLogin: (email: string, password: string, captcha
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [captchaToken, setCaptchaToken] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [recovering, setRecovering] = useState(false);
+  const [notice, setNotice] = useState("");
   const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined;
   useEffect(() => {
     if (!siteKey) return;
@@ -40,7 +43,7 @@ function Login({ onLogin }: { onLogin: (email: string, password: string, captcha
       const target = document.getElementById("pri-turnstile");
       if (!target || !window.turnstile || widgetId) return;
       widgetId = window.turnstile.render(target, {
-        sitekey: siteKey, theme: "dark",
+        sitekey: siteKey, theme: "dark", size: "compact",
         callback: token => setCaptchaToken(token),
         "expired-callback": () => setCaptchaToken(""),
         "error-callback": () => setCaptchaToken(""),
@@ -55,11 +58,18 @@ function Login({ onLogin }: { onLogin: (email: string, password: string, captcha
     };
   }, [siteKey]);
   async function submit(e: FormEvent) {
-    e.preventDefault(); setBusy(true); setError("");
+    e.preventDefault(); setBusy(true); setError(""); setNotice("");
     if (!captchaToken) { setError("Completa la verificación de seguridad para continuar."); setBusy(false); return; }
-    try { await onLogin(email.trim(), password, captchaToken); }
+    try {
+      if (recovering) {
+        if (!supabase) throw new Error("La conexión de PRI no está configurada.");
+        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/` , captchaToken });
+        if (error) throw error;
+        setNotice("Si el correo está registrado, recibirás instrucciones para restablecer tu contraseña.");
+      } else await onLogin(email.trim(), password, captchaToken);
+    }
     catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo iniciar sesión.");
+      setError(recovering ? "No se pudo procesar la solicitud. Verifica el correo e inténtalo nuevamente." : "Correo o contraseña incorrectos.");
       setCaptchaToken("");
       const target = document.getElementById("pri-turnstile");
       if (target && window.turnstile) window.turnstile.reset(target);
@@ -77,10 +87,10 @@ function Login({ onLogin }: { onLogin: (email: string, password: string, captcha
       <div className="showcase-preview">
         <div className="preview-top"><div><span className="preview-kicker">PRI WORKSPACE</span><b>Centro de operaciones</b></div><span className="preview-status"><i/> PLATAFORMA</span></div>
         <div className="preview-modules">
-          <div className="preview-module"><span className="preview-icon"><Boxes size={17}/></span><span><b>Inventario</b><small>Existencias y movimientos</small></span><ArrowUpRight size={15}/></div>
-          <div className="preview-module"><span className="preview-icon"><Package size={17}/></span><span><b>Productos</b><small>Catálogo centralizado</small></span><ArrowUpRight size={15}/></div>
-          <div className="preview-module"><span className="preview-icon"><TrendingUp size={17}/></span><span><b>Ventas</b><small>Rendimiento comercial</small></span><ArrowUpRight size={15}/></div>
-          <div className="preview-module"><span className="preview-icon"><Activity size={17}/></span><span><b>PRI Intelligence</b><small>Análisis para decidir mejor</small></span><ArrowUpRight size={15}/></div>
+          <div className="preview-module"><span className="preview-icon"><Boxes size={17}/></span><span><b>Inventario</b><small>Existencias y movimientos</small></span></div>
+          <div className="preview-module"><span className="preview-icon"><Package size={17}/></span><span><b>Productos</b><small>Catálogo centralizado</small></span></div>
+          <div className="preview-module"><span className="preview-icon"><TrendingUp size={17}/></span><span><b>Ventas</b><small>Rendimiento comercial</small></span></div>
+          <div className="preview-module"><span className="preview-icon"><Activity size={17}/></span><span><b>PRI Intelligence</b><small>Análisis para decidir mejor</small></span></div>
         </div>
         <div className="preview-foot"><ShieldCheck size={15}/> Acceso por organización, sucursal y permisos</div>
       </div>
@@ -91,11 +101,14 @@ function Login({ onLogin }: { onLogin: (email: string, password: string, captcha
         <div className="login-mobile-brand"><div className="brand-mark">PRI<span>·</span></div></div>
         <div className="login-heading"><div className="eyebrow">BIENVENIDO DE NUEVO</div><h2>Inicia sesión</h2><p>Accede al espacio de trabajo de tu organización.</p></div>
         <form onSubmit={submit} className="login-form">
-          <label>Correo electrónico<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="nombre@empresa.com"/></label>
-          <label>Contraseña<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="Tu contraseña"/></label>
+          <label>Correo electrónico<input type="email" autoComplete="email" required value={email} onChange={e=>{setEmail(e.target.value);setError("");}} placeholder="nombre@empresa.com" aria-invalid={!!error}/></label>
+          {!recovering && <label className="password-label"><span>Contraseña<button type="button" className="forgot-link" onClick={()=>{setRecovering(true);setError("");setNotice("");}}>¿Olvidaste tu contraseña?</button></span><span className="password-field"><input type={showPassword ? "text" : "password"} autoComplete="current-password" required value={password} onChange={e=>{setPassword(e.target.value);setError("");}} placeholder="Tu contraseña" aria-invalid={!!error}/><button type="button" className="password-toggle" onClick={()=>setShowPassword(v=>!v)} aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}>{showPassword ? <EyeOff size={17}/> : <Eye size={17}/>}</button></span></label>}
+          {recovering && <p className="recovery-hint">Te enviaremos un enlace para crear una contraseña nueva.</p>}
           <div className="turnstile-wrap"><div id="pri-turnstile"/>{!siteKey && <small>Falta configurar VITE_TURNSTILE_SITE_KEY.</small>}</div>
-          {error && <div className="error-banner"><AlertTriangle size={16}/>{error}</div>}
-          <button className="primary-btn" disabled={busy || !siteKey || !captchaToken}>{busy ? "Verificando acceso…" : "Entrar a PRI"} <span>→</span></button>
+          {error && <div className="error-banner" role="alert"><AlertTriangle size={16}/>{error}</div>}
+          {notice && <div className="success-banner" role="status">{notice}</div>}
+          <button className="primary-btn" disabled={busy || !siteKey || !captchaToken || !email.trim()}>{busy ? <><span className="button-spinner"/> {recovering ? "Enviando…" : "Entrando…"}</> : recovering ? "Enviar instrucciones" : "Entrar a PRI"} {!busy && <span>→</span>}</button>
+          {recovering && <button type="button" className="back-login-link" onClick={()=>{setRecovering(false);setError("");setNotice("");}}>Volver a iniciar sesión</button>}
         </form>
         <div className="login-security"><ShieldCheck size={15}/> Acceso protegido por Supabase Auth y permisos PRI</div>
       </div>
