@@ -66,6 +66,8 @@ export function FoodTracePage({ principal, branches }: Props) {
 
   const organizationIds = useMemo(() => [...new Set(branches.map(branch => branch.organization_id))], [branches]);
   const branchIds = useMemo(() => branches.map(branch => branch.id), [branches]);
+  const branchScopeKey = branchIds.join(",");
+  useEffect(() => { if (!branches.some(branch => branch.id === selectedBranchId)) setSelectedBranchId(branches[0]?.id ?? 0); }, [branchScopeKey]);
 
   async function load(showRefresh = false) {
     if (!supabase) { setError("La conexión de PRI no está configurada."); setLoading(false); return; }
@@ -83,9 +85,8 @@ export function FoodTracePage({ principal, branches }: Props) {
         supabase.from("foodtrace_production_orders").select("id,order_code,status,planned_quantity,actual_output_quantity,waste_quantity,production_date,output_lot_id").in("organization_id", organizationIds).in("branch_id", branchIds).order("production_date", { ascending: false }).limit(500),
         supabase.from("foodtrace_customers").select("id,name,customer_code").in("organization_id", organizationIds).eq("is_active", true).order("name").limit(1000),
         supabase.from("foodtrace_suppliers").select("id,name,supplier_code").in("organization_id", organizationIds).eq("is_active", true).order("name").limit(1000),
-        supabase.from("foodtrace_lot_movements").select("lot_id,quantity_delta").in("organization_id", organizationIds).in("branch_id", branchIds).limit(5000),
       ]);
-      const failure = lotResult.error || itemResult.error || dispatchResult.error || productionResult.error || customerResult.error || supplierResult.error || movementResult.error;
+      const failure = lotResult.error || itemResult.error || dispatchResult.error || productionResult.error || customerResult.error || supplierResult.error;
       if (failure) throw failure;
       setLots((lotResult.data ?? []) as Lot[]);
       setItems((itemResult.data ?? []) as Item[]);
@@ -93,7 +94,18 @@ export function FoodTracePage({ principal, branches }: Props) {
       setProductions((productionResult.data ?? []) as Production[]);
       setCustomers((customerResult.data ?? []) as Named[]);
       setSuppliers((supplierResult.data ?? []) as Named[]);
-      setMovements((movementResult.data ?? []) as LotMovement[]);
+      const movementRows: LotMovement[] = [];
+      for (let offset = 0; ; offset += 1000) {
+        const { data, error: movementError } = await supabase.from("foodtrace_lot_movements")
+          .select("lot_id,quantity_delta").in("organization_id", organizationIds)
+          .in("branch_id", branchIds).range(offset, offset + 999);
+        if (movementError) throw movementError;
+        const page = (data ?? []) as LotMovement[];
+        movementRows.push(...page);
+        if (page.length < 1000) break;
+        if (movementRows.length >= 100000) throw new Error("El historial de movimientos supera el límite seguro de consulta.");
+      }
+      setMovements(movementRows);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo consultar FoodTrace. Verifica permisos y conexión.");
     } finally {
@@ -140,6 +152,6 @@ export function FoodTracePage({ principal, branches }: Props) {
       </section>
     </div>
     {blockedLots > 0 && <div className="notice"><AlertTriangle size={16}/> Hay {blockedLots} lotes con estado de calidad bloqueado, rechazado o en cuarentena. Revisa su disposición antes de distribuir.</div>}
-    <p className="footer-note">Los datos mostrados provienen de FoodTrace y respetan las políticas RLS de Supabase. La pantalla es de consulta; aún no habilita altas ni movimientos.</p>
+    <p className="footer-note">Los datos mostrados provienen de FoodTrace y respetan las políticas RLS de Supabase. Las recepciones, despachos y decisiones de calidad se registran mediante operaciones transaccionales de FoodTrace.</p>
   </div>;
 }
