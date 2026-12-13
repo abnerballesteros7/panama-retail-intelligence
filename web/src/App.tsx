@@ -117,8 +117,41 @@ function Login({ onLogin }: { onLogin: (email: string, password: string, captcha
   </main>;
 }
 
+function RecoveryPassword() {
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState(false);
+  async function save(e: FormEvent) {
+    e.preventDefault(); setError("");
+    if (password.length < 8) { setError("La contraseña debe tener al menos 8 caracteres."); return; }
+    if (password !== confirm) { setError("Las contraseñas no coinciden."); return; }
+    if (!supabase) { setError("La conexión de PRI no está configurada."); return; }
+    setBusy(true);
+    const { error: updateError } = await supabase.auth.updateUser({ password });
+    if (updateError) { setError("No se pudo actualizar la contraseña. Solicita un nuevo enlace e inténtalo otra vez."); setBusy(false); return; }
+    setDone(true);
+    await supabase.auth.signOut();
+    setBusy(false);
+  }
+  return <main className="recovery-screen"><form className="recovery-card" onSubmit={save}>
+    <div className="brand-mark">PRI<span>·</span></div>
+    <div className="eyebrow">SEGURIDAD DE CUENTA</div>
+    <h1>Crear nueva contraseña</h1>
+    <p>Elige una contraseña nueva para volver a acceder a PRI.</p>
+    {done ? <div className="success-banner">Tu contraseña se actualizó. Ya puedes iniciar sesión con tus nuevos datos.</div> : <>
+      <label>Nueva contraseña<input type="password" autoComplete="new-password" minLength={8} required value={password} onChange={e=>setPassword(e.target.value)} placeholder="Mínimo 8 caracteres"/></label>
+      <label>Confirmar contraseña<input type="password" autoComplete="new-password" minLength={8} required value={confirm} onChange={e=>setConfirm(e.target.value)} placeholder="Repite la contraseña"/></label>
+      {error && <div className="error-banner" role="alert">{error}</div>}
+      <button className="primary-btn" disabled={busy}>{busy ? <><span className="button-spinner"/> Actualizando…</> : "Guardar contraseña"}</button>
+    </>}
+  </form></main>;
+}
+
 function App() {
   const [session, setSession] = useState<Session | null>(null);
+  const [recoveryMode, setRecoveryMode] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [selectedBranchId, setSelectedBranchId] = useState<number | "all">("all");
   const [loading, setLoading] = useState(true);
@@ -133,7 +166,7 @@ function App() {
     supabase.auth.getSession().then(({ data }) => {
       if (alive) setSession(data.session);
     }).finally(() => { if (alive) setLoading(false); });
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
+    const { data: listener } = supabase.auth.onAuthStateChange((event, next) => { setSession(next); if (event === "PASSWORD_RECOVERY") setRecoveryMode(true); if (event === "SIGNED_OUT") setRecoveryMode(false); });
     return () => { alive = false; listener.subscription.unsubscribe(); };
   }, []);
 
@@ -169,6 +202,7 @@ function App() {
   }
 
   if (!supabaseConfigured) return <main className="setup-screen"><div className="brand-mark">PRI<span>·</span></div><h1>Configuración pendiente</h1><p>Define VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en el entorno de despliegue. No uses la clave service_role en el navegador.</p></main>;
+  if (recoveryMode && session) return <RecoveryPassword/>;
   if (loading || (session && !profile && !profileError)) return <div className="loading-screen"><div className="loader"/>Verificando sesión segura…</div>;
   if (!session) return <Login onLogin={login}/>;
   if (!profile) return <main className="setup-screen"><ShieldCheck size={34}/><h1>Acceso no validado</h1><p>{profileError || "No encontramos un perfil activo asociado a tu cuenta."}</p><button className="secondary-btn" onClick={logout}>Cerrar sesión</button></main>;
