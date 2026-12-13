@@ -235,12 +235,6 @@ Deno.serve(async (req: Request) => {
   }
 });
 
-async function branchesRequired(orgId: number, admin: any): Promise<boolean> {
-  const { count } = await admin.from("Supermarkets").select("id", { count: "exact", head: true })
-    .eq("organization_id", orgId).eq("is_active", true);
-  return (count ?? 0) > 0;
-}
-
 async function writeAudit(admin: any, actorId: string, orgId: number, userId: string, action: string, oldValues: unknown, newValues: unknown, tableName = "organization_members") {
   const { data: branch } = await admin.from("Supermarkets").select("id").eq("organization_id", orgId).order("id").limit(1).maybeSingle();
   const { error } = await admin.from("audit_logs").insert({
