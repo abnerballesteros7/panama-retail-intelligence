@@ -234,3 +234,11 @@
 .recovery-card input{height:49px;width:100%;padding:0 13px;border:1px solid #30465b;border-radius:8px;background:#0b1928;color:#eef4f8;font:inherit}
 .recovery-card input:focus{border-color:#4dc9b0;box-shadow:0 0 0 3px rgba(77,201,176,.25);outline:none}
 .recovery-card .primary-btn{height:49px;margin-top:3px}
+
+@media(max-width:760px){
+ .login-showcase{display:none}
+ .login-panel{min-height:100svh;justify-content:flex-start;padding:36px 22px 78px}
+ .login-mobile-brand{display:block;margin:0 0 28px}
+ .login-mobile-brand .brand-mark{font-size:38px}
+ .login-heading{margin-bottom:24px}
+}
