@@ -6,11 +6,12 @@ interface Props {
   section: string;
   organizations: Organization[];
   branches: Branch[];
+  onNavigate: (section: string) => void;
 }
 
 const fmt = (value: number) => new Intl.NumberFormat("es-PA").format(value);
 
-export function SuperAdminCenter({ section, organizations, branches }: Props) {
+export function SuperAdminCenter({ section, organizations, branches, onNavigate }: Props) {
   const [query, setQuery] = useState("");
   const activeOrganizations = organizations.filter(item => item.is_active).length;
   const activeBranches = branches.filter(item => item.is_active).length;
@@ -76,8 +77,8 @@ export function SuperAdminCenter({ section, organizations, branches }: Props) {
       <article className="admin-stat"><span><Users size={15}/> Usuarios</span><strong>—</strong><small>Directorio global pendiente</small></article>
     </div>
     <div className="admin-shortcuts">
-      <button onClick={()=>window.dispatchEvent(new CustomEvent("pri-admin-navigate",{detail:"Organizaciones"}))}><Building2 size={19}/><span><b>Administrar organizaciones</b><small>Consultar empresas y sucursales asociadas</small></span></button>
-      <button onClick={()=>window.dispatchEvent(new CustomEvent("pri-admin-navigate",{detail:"Sucursales"}))}><Store size={19}/><span><b>Administrar sucursales</b><small>Consultar todas las ubicaciones registradas</small></span></button>
+      <button onClick={()=>onNavigate("Organizaciones")}><Building2 size={19}/><span><b>Administrar organizaciones</b><small>Consultar empresas y sucursales asociadas</small></span></button>
+      <button onClick={()=>onNavigate("Sucursales")}><Store size={19}/><span><b>Administrar sucursales</b><small>Consultar todas las ubicaciones registradas</small></span></button>
     </div>
     <section className="admin-panel"><div className="admin-panel-head"><div><h2>Organizaciones recientes</h2><p>Datos consultados desde Supabase</p></div></div><div className="admin-org-list">
       {organizations.slice(0,6).map(org=><div className="admin-org-row" key={org.id}><span className="admin-org-icon"><Building2 size={17}/></span><span className="admin-org-name"><b>{org.name}</b><small>{fmt(branches.filter(branch=>branch.organization_id===org.id).length)} sucursales</small></span><span className={org.is_active?"admin-status active":"admin-status inactive"}>{org.is_active?"Activa":"Inactiva"}</span></div>)}
