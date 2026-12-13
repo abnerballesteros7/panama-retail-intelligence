@@ -62,3 +62,53 @@
 @media(max-width:980px){.login-layout{grid-template-columns:minmax(0,1fr) minmax(390px,.9fr)}.login-showcase{padding:34px 30px 26px}.showcase-copy h1{font-size:clamp(38px,5vw,54px)}.showcase-preview{padding:15px}.preview-module{padding:10px 8px}}
 @media(max-width:760px){.login-layout{display:flex;flex-direction:column;min-height:100vh}.login-showcase{padding:24px 22px 20px;border-right:0;border-bottom:1px solid #263d50}.showcase-brand .brand-mark{font-size:28px}.showcase-copy{margin:38px 0 22px}.showcase-copy h1{font-size:clamp(36px,9vw,48px);letter-spacing:-1.8px;margin:14px 0}.showcase-copy p{font-size:12px;line-height:1.65}.showcase-preview{padding:13px}.preview-modules{gap:7px;padding:12px 0}.preview-module{padding:9px 7px;gap:7px}.preview-icon{width:28px;height:28px}.preview-module b{font-size:10px}.preview-module small{font-size:8px}.preview-foot{font-size:9px}.showcase-bottom{display:none}.login-panel{padding:34px 22px 76px;min-height:460px}.login-panel .login-card{width:min(440px,100%)}.login-heading{margin-bottom:23px}.login-heading h2{font-size:27px}.login-panel-footer{bottom:18px;left:22px;right:22px;font-size:7px}.login-panel-footer span:last-child{display:none}}
 @media(max-width:380px){.preview-modules{grid-template-columns:1fr}.preview-module{padding:9px}.showcase-preview{max-width:none}}
+
+/* PRI Web · legibilidad y espaciado refinados */
+.login-showcase{padding:38px clamp(38px,5.2vw,78px) 30px}
+.showcase-copy{margin:38px 0 28px}
+.showcase-copy .eyebrow{font-size:11px;letter-spacing:1.45px}
+.showcase-copy h1{font-size:clamp(46px,5.2vw,74px);letter-spacing:-3px;line-height:1.04}
+.showcase-copy p{font-size:17px;line-height:1.75;max-width:590px}
+.showcase-preview{max-width:700px;padding:22px}
+.preview-kicker{font-size:10px}
+.preview-top b{font-size:18px}
+.preview-module{padding:15px 13px;gap:12px}
+.preview-module b{font-size:13px}
+.preview-module small{font-size:11px}
+.preview-icon{width:36px;height:36px}
+.preview-foot{font-size:12px;padding-top:15px}
+.showcase-bottom{font-size:9px;letter-spacing:1.2px}
+.login-panel{padding:54px clamp(38px,5vw,76px) 70px}
+.login-panel .login-card{width:min(480px,100%)}
+.login-heading{margin-bottom:34px}
+.login-heading .eyebrow{font-size:11px}
+.login-heading h2{font-size:38px;letter-spacing:-1.3px;margin:14px 0 9px}
+.login-heading p{font-size:15px;line-height:1.6}
+.login-panel .login-form{gap:20px}
+.login-panel .login-form label{font-size:13px;gap:9px}
+.login-panel .login-form input{height:54px;padding:0 15px;font-size:15px}
+.login-panel .primary-btn{height:54px;font-size:14px}
+.login-panel .turnstile-wrap{margin:8px 0}
+.login-security{font-size:12px;margin-top:27px}
+.login-panel-footer{font-size:9px;left:38px;right:38px}
+@media(max-width:980px){
+ .login-showcase{padding:32px 28px 24px}
+ .showcase-copy h1{font-size:clamp(42px,5.4vw,60px)}
+ .showcase-copy p{font-size:15px}
+ .login-panel{padding:42px 28px 66px}
+ .login-heading h2{font-size:34px}
+}
+@media(max-width:760px){
+ .login-showcase{padding:24px 22px 20px}
+ .showcase-copy{margin:34px 0 22px}
+ .showcase-copy h1{font-size:clamp(38px,9vw,50px);letter-spacing:-1.8px}
+ .showcase-copy p{font-size:14px}
+ .preview-module b{font-size:11px}
+ .preview-module small{font-size:9px}
+ .login-panel{padding:34px 22px 76px}
+ .login-heading h2{font-size:31px}
+ .login-panel .login-form label{font-size:12px}
+ .login-panel .login-form input{height:50px;font-size:14px}
+ .login-panel .primary-btn{height:50px;font-size:13px}
+ .login-security{font-size:11px}
+}
