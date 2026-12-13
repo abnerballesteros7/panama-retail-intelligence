@@ -53,5 +53,5 @@ No production deployment or database write is performed by this document.
 - No caller can remove or suspend the last active Super Admin.
 - A membership reactivation restores only its original branch assignments.
 - Invite failure and partial provisioning do not leave an orphan profile or membership.
-- Every successful administrative mutation has a corresponding audit entry.
+- Every successful administrative mutation produces an audit entry; if the API returns `audit_warning`, verify and reconcile the missing audit record before closing the incident.
 - Build the React app and test invitation email redirect, password setup, login, and role-scoped access end to end.
