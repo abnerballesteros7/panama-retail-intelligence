@@ -133,6 +133,99 @@ export function FoodTracePage({ principal, branches }: Props) {
   }).length;
   const blockedLots = lots.filter(lot => ["blocked", "rejected", "quarantined"].includes(lot.quality_status.toLowerCase())).length;
 
+  async function postReceipt(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setSaving(true); setOperationError(""); setOperationMessage("");
+    try {
+      if (!supabase || !selectedBranch) throw new Error("Selecciona una sucursal válida.");
+      const amount = Number(receiptQuantity);
+      if (!receiptItemId || !receiptLotCode.trim() || !Number.isFinite(amount) || amount <= 0) throw new Error("Completa el artículo, lote y cantidad válida.");
+      const { data, error } = await supabase.rpc("foodtrace_post_receipt", {
+        p_organization_id: selectedBranch.organization_id, p_branch_id: selectedBranch.id,
+        p_item_id: Number(receiptItemId), p_lot_code: receiptLotCode.trim(), p_quantity: amount,
+        p_supplier_id: receiptSupplierId ? Number(receiptSupplierId) : null,
+        p_supplier_lot_code: null, p_expiry_date: receiptExpiry || null,
+        p_quality_status: "pending", p_reason: "Recepción registrada desde PRI Web",
+      });
+      if (error) throw error;
+      setOperationMessage("Recepción registrada. Lote interno #" + String(data) + ".");
+      setReceiptLotCode(""); setReceiptQuantity("1"); setReceiptExpiry("");
+      await load(true);
+    } catch (cause) { setOperationError(cause instanceof Error ? cause.message : "No se pudo registrar la recepción."); }
+    finally { setSaving(false); }
+  }
+
+  async function postDispatch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setSaving(true); setOperationError(""); setOperationMessage("");
+    try {
+      if (!supabase || !selectedBranch) throw new Error("Selecciona una sucursal válida.");
+      const amount = Number(dispatchQuantity); const lotId = Number(dispatchLotId);
+      const lot = availableLots.find(row => row.id === lotId);
+      if (!lot || !dispatchCustomerId || !dispatchCode.trim() || !Number.isFinite(amount) || amount <= 0 || amount > (balanceByLot.get(lotId) ?? 0)) throw new Error("Verifica lote, cliente, despacho y saldo disponible.");
+      const { data, error } = await supabase.rpc("foodtrace_post_dispatch", {
+        p_organization_id: selectedBranch.organization_id, p_branch_id: selectedBranch.id,
+        p_customer_id: Number(dispatchCustomerId), p_lot_id: lotId,
+        p_dispatch_code: dispatchCode.trim(), p_quantity: amount, p_document_reference: null,
+      });
+      if (error) throw error;
+      setOperationMessage("Despacho #" + String(data) + " registrado.");
+      setDispatchCode(""); setDispatchQuantity("1"); await load(true);
+    } catch (cause) { setOperationError(cause instanceof Error ? cause.message : "No se pudo registrar el despacho."); }
+    finally { setSaving(false); }
+  }
+
+  async function postProduction(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setSaving(true); setOperationError(""); setOperationMessage("");
+    try {
+      if (!supabase || !selectedBranch) throw new Error("Selecciona una sucursal válida.");
+      const outputItem = items.find(item => item.id === Number(productionOutputItemId) && ["work_in_process", "finished_good"].includes(item.item_type));
+      const outputAmount = Number(productionQuantity); const wasteAmount = Number(productionWaste);
+      if (!outputItem || !productionOrderCode.trim() || !productionLotCode.trim() || !Number.isFinite(outputAmount) || outputAmount <= 0 || !Number.isFinite(wasteAmount) || wasteAmount < 0 || !productionDate) throw new Error("Completa la orden, producto, lote y cantidades válidas.");
+      const seen = new Set<number>();
+      const inputs = productionInputs.split(/\r?\n/).map((line, index) => {
+        const value = line.trim();
+        if (!value) return null;
+        const parts = value.split("=");
+        const lotId = Number(parts[0]?.trim());
+        const amount = Number(parts[1]?.trim().replace(",", "."));
+        if (parts.length !== 2 || !Number.isInteger(lotId) || lotId <= 0 || !Number.isFinite(amount) || amount <= 0 || seen.has(lotId)) throw new Error("Línea " + (index + 1) + ": usa ID_LOTE=CANTIDAD, sin repetir lotes.");
+        const lot = availableLots.find(row => row.id === lotId);
+        if (!lot || amount > (balanceByLot.get(lotId) ?? 0)) throw new Error("Línea " + (index + 1) + ": el lote no está liberado, vigente o no tiene saldo suficiente.");
+        seen.add(lotId);
+        return { lot_id: lotId, quantity: String(amount) };
+      }).filter((row): row is { lot_id: number; quantity: string } => row !== null);
+      if (!inputs.length) throw new Error("Registra al menos un lote de insumo consumido.");
+      const { data, error } = await supabase.rpc("foodtrace_post_production", {
+        p_organization_id: selectedBranch.organization_id, p_branch_id: selectedBranch.id,
+        p_order_code: productionOrderCode.trim(), p_output_item_id: outputItem.id,
+        p_output_lot_code: productionLotCode.trim(), p_actual_output: outputAmount,
+        p_waste: wasteAmount, p_production_date: productionDate, p_expiry_date: productionExpiry || null,
+        p_inputs: inputs, p_recipe_id: null, p_notes: null,
+      });
+      if (error) throw error;
+      setOperationMessage("Orden de producción #" + String(data) + " registrada con consumo de lotes y lote de salida.");
+      setProductionOrderCode(""); setProductionLotCode(""); setProductionInputs(""); setProductionQuantity("1"); setProductionWaste("0");
+      await load(true);
+    } catch (cause) { setOperationError(cause instanceof Error ? cause.message : "No se pudo registrar la producción."); }
+    finally { setSaving(false); }
+  }
+
+  async function updateQuality(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setSaving(true); setOperationError(""); setOperationMessage("");
+    try {
+      if (!supabase || !selectedBranch) throw new Error("Selecciona una sucursal válida.");
+      if (!qualityLotId || !qualityReason.trim()) throw new Error("Selecciona un lote e indica el motivo de calidad.");
+      const { error } = await supabase.rpc("foodtrace_set_lot_quality_status", {
+        p_organization_id: selectedBranch.organization_id, p_branch_id: selectedBranch.id,
+        p_lot_id: Number(qualityLotId), p_new_status: qualityStatus, p_reason: qualityReason.trim(),
+      });
+      if (error) throw error;
+      setOperationMessage("Estado de calidad actualizado y auditado.");
+      setQualityReason(""); await load(true);
+    } catch (cause) { setOperationError(cause instanceof Error ? cause.message : "No se pudo actualizar la calidad."); }
+    finally { setSaving(false); }
+  }
+
+
   return <div className="content">
     <div className="welcome-row"><div><div className="eyebrow">TRAZABILIDAD ALIMENTARIA</div><h1>PRI FoodTrace</h1><p>Seguimiento de materias primas, lotes, producción, calidad y distribución.</p></div><button className="outline-btn" onClick={() => void load(true)} disabled={refreshing}><RefreshCw size={15}/> {refreshing ? "Actualizando…" : "Actualizar"}</button></div>
     {error && <div className="error-banner" role="alert">{error}</div>}
@@ -145,6 +238,46 @@ export function FoodTracePage({ principal, branches }: Props) {
       <div className="panel"><div className="panel-head"><Truck size={17}/><span>Despachos</span></div><strong className="foodtrace-kpi">{loading ? "—" : dispatches.length}</strong><small>Salidas registradas</small></div>
       <div className="panel"><div className="panel-head"><CalendarClock size={17}/><span>Vencen en 30 días</span></div><strong className="foodtrace-kpi">{loading ? "—" : expiringSoon}</strong><small>Según fecha de vencimiento registrada</small></div>
     </div>
+    {canManage && selectedBranch && <section className="dashboard-grid foodtrace-actions">
+      <form className="panel foodtrace-form" onSubmit={postReceipt}>
+        <h3>Registrar recepción</h3><p>Registra un lote recibido. Ingresa pendiente de liberación de calidad.</p>
+        <label>Artículo<select required value={receiptItemId} onChange={event => setReceiptItemId(event.target.value)}><option value="">Seleccionar artículo</option>{items.map(item => <option key={item.id} value={item.id}>{item.name} · {item.item_code}</option>)}</select></label>
+        <label>Proveedor<select value={receiptSupplierId} onChange={event => setReceiptSupplierId(event.target.value)}><option value="">Sin proveedor</option>{suppliers.map(item => <option key={item.id} value={item.id}>{item.name} · {item.supplier_code}</option>)}</select></label>
+        <label>Código de lote<input required maxLength={100} value={receiptLotCode} onChange={event => setReceiptLotCode(event.target.value)} /></label>
+        <label>Cantidad recibida<input required type="number" min="0.000001" step="any" value={receiptQuantity} onChange={event => setReceiptQuantity(event.target.value)} /></label>
+        <label>Vencimiento (opcional)<input type="date" value={receiptExpiry} onChange={event => setReceiptExpiry(event.target.value)} /></label>
+        <button className="primary-btn" disabled={saving || loading || !items.length}>{saving ? "Guardando…" : "Registrar recepción"}</button>
+      </form>
+      <form className="panel foodtrace-form" onSubmit={postProduction}>
+        <h3>Registrar producción</h3><p>Consume lotes liberados y crea el lote de salida en una sola operación.</p>
+        <label>Producto resultante<select required value={productionOutputItemId} onChange={event => setProductionOutputItemId(event.target.value)}><option value="">Seleccionar producto</option>{items.filter(item => ["work_in_process", "finished_good"].includes(item.item_type)).map(item => <option key={item.id} value={item.id}>{item.name} · {item.item_code}</option>)}</select></label>
+        <label>Código de orden<input required maxLength={100} value={productionOrderCode} onChange={event => setProductionOrderCode(event.target.value)} /></label>
+        <label>Lote de salida<input required maxLength={100} value={productionLotCode} onChange={event => setProductionLotCode(event.target.value)} /></label>
+        <label>Cantidad producida<input required type="number" min="0.000001" step="any" value={productionQuantity} onChange={event => setProductionQuantity(event.target.value)} /></label>
+        <label>Merma<input type="number" min="0" step="any" value={productionWaste} onChange={event => setProductionWaste(event.target.value)} /></label>
+        <label>Fecha de producción<input required type="date" value={productionDate} onChange={event => setProductionDate(event.target.value)} /></label>
+        <label>Vencimiento (opcional)<input type="date" value={productionExpiry} onChange={event => setProductionExpiry(event.target.value)} /></label>
+        <label>Lotes consumidos (ID_LOTE=CANTIDAD)<textarea required rows={3} value={productionInputs} onChange={event => setProductionInputs(event.target.value)} placeholder={"123=25.5\n124=3"} /></label>
+        <small>Usa los ID de los lotes liberados. PostgreSQL valida nuevamente sus saldos y estados.</small>
+        <button className="primary-btn" disabled={saving || loading || !availableLots.length || !items.some(item => ["work_in_process", "finished_good"].includes(item.item_type))}>{saving ? "Guardando…" : "Registrar producción"}</button>
+      </form>
+      <form className="panel foodtrace-form" onSubmit={postDispatch}>
+        <h3>Registrar despacho</h3><p>Solo permite despachar lotes liberados, vigentes y con saldo.</p>
+        <label>Lote disponible<select required value={dispatchLotId} onChange={event => setDispatchLotId(event.target.value)}><option value="">Seleccionar lote</option>{availableLots.map(lot => <option key={lot.id} value={lot.id}>{lot.lot_code} · {itemById.get(lot.item_id)?.name ?? "Artículo"} · saldo {quantity(balanceByLot.get(lot.id))}</option>)}</select></label>
+        <label>Cliente / destino<select required value={dispatchCustomerId} onChange={event => setDispatchCustomerId(event.target.value)}><option value="">Seleccionar cliente</option>{customers.map(item => <option key={item.id} value={item.id}>{item.name} · {item.customer_code}</option>)}</select></label>
+        <label>Número de despacho<input required maxLength={100} value={dispatchCode} onChange={event => setDispatchCode(event.target.value)} /></label>
+        <label>Cantidad<input required type="number" min="0.000001" step="any" value={dispatchQuantity} onChange={event => setDispatchQuantity(event.target.value)} /></label>
+        <button className="primary-btn" disabled={saving || loading || !availableLots.length || !customers.length}>{saving ? "Guardando…" : "Registrar despacho"}</button>
+      </form>
+      <form className="panel foodtrace-form" onSubmit={updateQuality}>
+        <h3>Control de calidad</h3><p>Los cambios de estado quedan auditados.</p>
+        <label>Lote<select required value={qualityLotId} onChange={event => setQualityLotId(event.target.value)}><option value="">Seleccionar lote</option>{lots.filter(lot => lot.branch_id === selectedBranch.id).map(lot => <option key={lot.id} value={lot.id}>{lot.lot_code}</option>)}</select></label>
+        <label>Nuevo estado<select value={qualityStatus} onChange={event => setQualityStatus(event.target.value)}><option value="pending">Pendiente</option><option value="released">Liberado</option><option value="quarantined">En cuarentena</option><option value="rejected">Rechazado</option></select></label>
+        <label>Motivo / evidencia<input required maxLength={500} value={qualityReason} onChange={event => setQualityReason(event.target.value)} /></label>
+        <button className="primary-btn" disabled={saving || loading || !lots.some(lot => lot.branch_id === selectedBranch.id)}>{saving ? "Guardando…" : "Guardar decisión"}</button>
+      </form>
+    </section>}
+    {!canManage && <p className="footer-note">Las operaciones de FoodTrace están disponibles para Owner y Manager.</p>}
     <section className="panel foodtrace-section">
       <div className="panel-head"><div><h3>Lotes recientes</h3><p>Origen, fechas y estado de calidad</p></div><span className="foodtrace-count">{loading ? "Cargando…" : `${lots.length} registros`}</span></div>
       {loading ? <p className="muted">Consultando registros autorizados…</p> : lots.length === 0 ? <div className="empty-chart"><ClipboardCheck size={22}/><h3>Aún no hay lotes registrados</h3><p>Cuando registres una recepción o producción, los lotes aparecerán aquí.</p></div> :
