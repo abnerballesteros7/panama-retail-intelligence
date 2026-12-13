@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { Activity, ArrowLeft, ArrowRight, Blocks, Building2, CheckCircle2, CircleX, Search, ShieldCheck, Store, Users } from "lucide-react";
 import type { Organization, Branch } from "../lib/workspace";
 import { supabase } from "../lib/supabase";
@@ -29,7 +29,7 @@ export function SuperAdminCenter({ section, organizations: initialOrganizations,
   const organizations = organizationRows;
   const branches = branchRows;
 
-  async function createOrganization(event: React.FormEvent<HTMLFormElement>) {
+  async function createOrganization(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!supabase) { setFormError("La conexión de PRI no está configurada."); return; }
     const name = organizationNameInput.trim();
@@ -46,7 +46,7 @@ export function SuperAdminCenter({ section, organizations: initialOrganizations,
     finally { setSaving(false); }
   }
 
-  async function createBranch(event: React.FormEvent<HTMLFormElement>) {
+  async function createBranch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!supabase) { setFormError("La conexión de PRI no está configurada."); return; }
     const name = branchNameInput.trim(); const organizationId = Number(branchOrganizationInput);
