@@ -46,3 +46,9 @@ backups/
 
 # Generated clean-install workspace
 bootstrap/generated/
+
+# Node.js dependencies
+**/node_modules/
+
+# Node.js dependencies
+**/node_modules/
