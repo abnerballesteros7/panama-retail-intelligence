@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { Activity, ArrowLeft, ArrowRight, Blocks, Building2, CheckCircle2, CircleX, Search, ShieldCheck, Store, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, Blocks, Building2, CheckCircle2, CircleX, Search, ShieldCheck, Store, Users } from "lucide-react";
 import type { Organization, Branch } from "../lib/workspace";
 import { supabase } from "../lib/supabase";
 import { SuperAdminDataCenter } from "./SuperAdminDataCenter";
