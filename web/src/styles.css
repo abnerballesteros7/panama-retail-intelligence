@@ -736,7 +736,6 @@ body{overflow:hidden}
 .content :is([class*="card"],[class*="panel"],.kpi-card,.panel){
   position:relative;
   isolation:isolate;
-  overflow:hidden;
   background:
     radial-gradient(ellipse at 100% 100%,rgba(27,81,75,.30) 0%,transparent 58%),
     linear-gradient(145deg,var(--pri-surface-top) 0%,var(--pri-surface-mid) 66%,var(--pri-surface-teal) 100%);
