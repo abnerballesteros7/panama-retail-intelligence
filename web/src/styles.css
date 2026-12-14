@@ -850,3 +850,28 @@ body{overflow:hidden}
 .login-panel button.back-login-link:focus-visible{
   outline:2px solid var(--pri-accent,#55c5b4);
 }
+
+
+/* PRI · estados vacíos sin cajas internas
+   El contenedor principal conserva su tarjeta premium; el contenido vacío
+   se presenta directamente sobre ella, sin paneles ni marcos anidados. */
+.content :is([class*="card"],[class*="panel"]) :is(
+  [class*="empty"],[class*="Empty"],[class*="placeholder"],[class*="Placeholder"],
+  [class*="no-data"],[class*="noData"],[class*="no-results"],[class*="noResults"]
+){
+  background:transparent!important;
+  border:0!important;
+  outline:0!important;
+  box-shadow:none!important;
+  border-radius:0!important;
+}
+.content :is([class*="card"],[class*="panel"]) :is(
+  [class*="empty"],[class*="Empty"],[class*="placeholder"],[class*="Placeholder"],
+  [class*="no-data"],[class*="noData"],[class*="no-results"],[class*="noResults"]
+)::before,
+.content :is([class*="card"],[class*="panel"]) :is(
+  [class*="empty"],[class*="Empty"],[class*="placeholder"],[class*="Placeholder"],
+  [class*="no-data"],[class*="noData"],[class*="no-results"],[class*="noResults"]
+)::after{
+  box-shadow:none!important;
+}
