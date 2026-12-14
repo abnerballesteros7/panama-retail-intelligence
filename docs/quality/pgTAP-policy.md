@@ -22,3 +22,5 @@ The database test is necessary but not sufficient. A separate end-to-end test mu
 ## Workflow trigger
 
 The security workflow is enabled for pull requests targeting `feat/pri-web-experience`; its base-branch definition includes the invited-user bootstrap regression test so GitHub can execute it for this pull request.
+
+<!-- Trigger a fresh pull_request synchronize run after enabling the base-branch workflow. -->
