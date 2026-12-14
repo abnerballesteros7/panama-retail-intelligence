@@ -297,6 +297,34 @@ function App() {
   if (profile.needs_organization_setup) return <OrganizationOnboarding fullName={profile.full_name} email={profile.email} onComplete={refreshPrincipal} onLogout={logout}/>;
 
   const roleLabel = profile.role_label;
+  const roleWorkspace = (() => {
+    if (profile.is_super_admin) return {
+      title: "Centro de control",
+      subtitle: "Administración global de PRI. El acceso comercial a cada organización requiere autorización independiente.",
+      scope: "Plataforma"
+    };
+    const membershipRoles = profile.organization_roles.map(role => role.role_slug);
+    if (membershipRoles.includes("owner")) return {
+      title: "Workspace del Owner",
+      subtitle: "Supervisa tu organización, sus sucursales, usuarios y operación desde un único espacio.",
+      scope: "Organización autorizada"
+    };
+    if (membershipRoles.includes("manager")) return {
+      title: "Workspace del Manager",
+      subtitle: "Gestiona la operación diaria y los indicadores de las sucursales que tienes asignadas.",
+      scope: "Sucursales asignadas"
+    };
+    if (membershipRoles.includes("analyst")) return {
+      title: "Workspace del Analyst",
+      subtitle: "Consulta ventas, productos, inventario e inteligencia dentro del alcance autorizado.",
+      scope: "Análisis de solo lectura"
+    };
+    return {
+      title: "Workspace del Employee",
+      subtitle: "Accede a las herramientas operativas habilitadas para tus tareas y sucursales asignadas.",
+      scope: "Operación asignada"
+    };
+  })();
   const displayName = profile.full_name || session.user.email?.split("@")[0] || "Usuario PRI";
   const initials = displayName.split(" ").slice(0,2).map(s=>s[0]).join("").toUpperCase();
   const selectedOrganization = selectedOrganizationId === "all"
@@ -365,8 +393,9 @@ function App() {
           }
         />
         {notice && <div className="notice"><span>{notice}</span><button onClick={()=>setNotice("")}><X size={15}/></button></div>}
+        <div className="role-scope-note"><span>{roleWorkspace.scope}</span></div>
         <SecurityStatusBar role={profile.platform_role} sessionVerified={!!session.user.id} profileVerified={profile.user_id === session.user.id} />
-        <section className="section-heading"><div><h2>Vista general</h2><p>Indicadores operativos de tu organización</p></div><button className="outline-btn" onClick={()=>setNotice("Los indicadores aparecerán cuando se conecten las consultas autorizadas de cada módulo.")}><Settings2 size={15}/> Configurar vista</button></section>
+        <section className="section-heading"><div><h2>{roleWorkspace.title}</h2><p>{roleWorkspace.subtitle}</p></div><button className="outline-btn" onClick={()=>setNotice("Los indicadores aparecerán cuando se conecten las consultas autorizadas de cada módulo.")}><Settings2 size={15}/> Configurar vista</button></section>
         <div className="kpi-grid">
           <KpiCard label="Ventas netas" icon={<TrendingUp size={17}/>} status="empty"
             emptyHint="Importa tus ventas para consultar este indicador."
