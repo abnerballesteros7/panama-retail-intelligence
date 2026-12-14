@@ -1,0 +1,45 @@
+name: PRI Web Build
+
+on:
+  push:
+    branches:
+      - feat/atomic-sale-inventory-posting
+    paths:
+      - "web/**"
+      - ".github/workflows/pri-web-build.yml"
+  pull_request:
+    branches:
+      - feat/pri-web-experience
+      - feat/pri-role-experience-audit
+      - feat/pri-retail-core-catalog-schema
+      - feat/owner-barcode-capture
+      - feat/atomic-sale-inventory-posting
+    paths:
+      - "web/**"
+      - ".github/workflows/pri-web-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  web-build:
+    name: TypeScript and Vite production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci
+      - name: TypeScript and Vite build
+        run: npm run build
