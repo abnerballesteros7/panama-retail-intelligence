@@ -17,3 +17,8 @@ pgTAP is the required database regression-test framework for schema, RPC, author
 The invited-user bootstrap test verifies the database-side contract for accepting the active employee profile created by the Auth trigger, rejecting incompatible profiles and mismatched email identities, validating organization roles and branch assignments, enforcing service-role-only RPC execution, and recording membership/branch access/audit data atomically.
 
 The database test is necessary but not sufficient. A separate end-to-end test must create an invitation through the deployed Edge Function and verify the invited identity can complete onboarding with only its intended organization and branch permissions.
+
+
+## Workflow trigger
+
+The security workflow is enabled for pull requests targeting `feat/pri-web-experience`; its base-branch definition includes the invited-user bootstrap regression test so GitHub can execute it for this pull request.
