@@ -7,6 +7,8 @@ on:
       - infra/azure-container-prep
       - feat/pri-web-experience
       - 'stage6/**'
+      - feat/owner-barcode-capture
+      - feat/atomic-sale-inventory-posting
     paths:
       - "src/pri_ai_core/**"
       - "src/**"
@@ -32,6 +34,7 @@ on:
       - main
       - infra/azure-container-prep
       - feat/pri-web-experience
+      - feat/owner-barcode-capture
   workflow_dispatch:
 
 permissions:
@@ -285,3 +288,7 @@ jobs:
       - name: Remove database test container
         if: always()
         run: docker rm -f pri-db-tests || true
+
+          docker exec pri-db-tests \\
+            pg_prove -U postgres -d pri_security_rebuild \\
+            /tests/62_atomic_sale_inventory_posting.sql
