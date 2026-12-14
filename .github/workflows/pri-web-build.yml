@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - feat/owner-barcode-capture
+      - feat/atomic-sale-inventory-posting
       - feat/pri-retail-core-catalog-schema
       - feat/pri-role-experience-audit
       - feat/pri-web-experience
@@ -14,6 +15,7 @@ on:
   push:
     branches:
       - feat/owner-barcode-capture
+      - feat/atomic-sale-inventory-posting
     paths:
       - "web/**"
       - ".github/workflows/pri-web-build.yml"
