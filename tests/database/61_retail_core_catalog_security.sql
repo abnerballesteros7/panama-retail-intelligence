@@ -40,7 +40,7 @@ SELECT ok(EXISTS (
 
 SELECT ok(EXISTS (
     SELECT 1 FROM pg_indexes
-    WHERE schemaname='public' AND indexname='retail_product_identifiers_organization_id_identifier_type_normalized_value_key'
+    WHERE schemaname='public' AND indexname='retail_product_identifiers_org_type_value_key'
 ), 'Identifiers are unique within organization and identifier type');
 
 SELECT ok(position('profile.role' in pg_get_functiondef('private.has_org_permission(bigint,text)'::regprocedure)) = 0,
