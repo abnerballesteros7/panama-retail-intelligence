@@ -883,3 +883,62 @@ body{overflow:hidden}
   outline:2px solid var(--pri-accent,#55c5b4);
   outline-offset:4px;
 }
+
+
+/* PRI · todas las acciones dentro de tarjetas se presentan como enlaces de texto */
+.content .pri-link,
+.content button.pri-link,
+.content .pri-btn--primary,
+.content button.pri-btn--primary,
+.content .empty-state-cta,
+.content button.empty-state-cta,
+.content .kpi-import-link,
+.content button.kpi-import-link{
+  display:inline;
+  width:auto;
+  min-width:0;
+  min-height:0;
+  margin:7px 0 0;
+  padding:0;
+  border:0;
+  border-radius:0;
+  outline-offset:4px;
+  background:transparent;
+  box-shadow:none;
+  color:#75d7c8;
+  font:inherit;
+  font-size:13px;
+  font-weight:700;
+  line-height:1.55;
+  text-align:left;
+  text-decoration:none;
+  appearance:none;
+  transform:none;
+}
+.content .pri-link:hover,
+.content button.pri-link:hover,
+.content .pri-btn--primary:hover,
+.content button.pri-btn--primary:hover,
+.content .empty-state-cta:hover,
+.content button.empty-state-cta:hover,
+.content .kpi-import-link:hover,
+.content button.kpi-import-link:hover{
+  border:0;
+  background:transparent;
+  box-shadow:none;
+  color:#a1eee1;
+  text-decoration:underline;
+  text-underline-offset:3px;
+  transform:none;
+}
+.content .pri-link:focus-visible,
+.content button.pri-link:focus-visible,
+.content .pri-btn--primary:focus-visible,
+.content button.pri-btn--primary:focus-visible,
+.content .empty-state-cta:focus-visible,
+.content button.empty-state-cta:focus-visible,
+.content .kpi-import-link:focus-visible,
+.content button.kpi-import-link:focus-visible{
+  outline:2px solid var(--pri-accent,#55c5b4);
+  outline-offset:4px;
+}
