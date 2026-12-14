@@ -135,11 +135,9 @@ BEGIN
     FROM unnest(v_branch_ids) x;
   END IF;
 
-  SELECT s.id INTO v_first_branch
-  FROM public."Supermarkets" s
-  WHERE s.organization_id=p_organization_id
-  ORDER BY s.id
-  LIMIT 1;
+  -- Attribute the audit event to one of the branches actually assigned
+  -- to the invited user. For an Owner invitation with no branch restriction,
+  -- keep supermarket_id NULL rather than logging against an unrelated branch.
 
   INSERT INTO public.audit_logs(
     supermarket_id,user_id,action,table_name,record_id,old_values,new_values
