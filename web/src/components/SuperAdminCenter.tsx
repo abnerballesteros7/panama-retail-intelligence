@@ -160,27 +160,6 @@ export function SuperAdminCenter({ section, organizations: initialOrganizations,
     finally { setSaving(false); }
   }
 
-  async function archiveOrganization(org: Organization) {
-    if (!supabase || saving) return;
-    const typedName = window.prompt(
-      `Para archivar “${org.name}”, escribe el nombre exacto de la organización. Sus datos e historial se conservarán y podrás restaurarla después.`
-    );
-    if (typedName === null) return;
-    setSaving(true); clearMessages();
-    try {
-      const { error } = await supabase.rpc("pri_set_organization_archived", {
-        p_organization_id: org.id, p_archived: true, p_confirmation_name: typedName,
-      });
-      if (error) throw error;
-      setOrganizationRows(rows => rows.filter(row => row.id !== org.id));
-      setBranchRows(rows => rows.filter(row => row.organization_id !== org.id));
-      setSelectedOrganizationId(null);
-      setFormNotice(`“${org.name}” fue archivada. No se eliminaron sucursales, usuarios ni datos comerciales.`);
-    } catch (error) {
-      setFormError(error instanceof Error ? error.message : "No se pudo archivar la organización.");
-    } finally { setSaving(false); }
-  }
-
   async function permanentlyDeleteOrganization(org: Organization) {
     if (!supabase || saving || deletingOrganizationId !== null) return;
     if (!window.confirm(`¿Eliminar definitivamente “${org.name}” y todos sus datos? Esta acción es irreversible. Se eliminarán sus sucursales, accesos, productos, inventario, ventas, importaciones y registros de FoodTrace. Las cuentas personales y el historial de seguridad se conservarán.`)) return;
@@ -268,7 +247,7 @@ export function SuperAdminCenter({ section, organizations: initialOrganizations,
     {formNotice && <div className="admin-form-message success" role="status">{formNotice}</div>}
     {organizationForm}
     {selectedOrganization ? <>
-      <div className="admin-detail-actions"><button className="admin-back-button" onClick={() => {setSelectedOrganizationId(null);setShowOrganizationForm(false);}}><ArrowLeft size={16}/> Volver a organizaciones</button><div><button className="admin-secondary-action" onClick={()=>openOrganizationEdit(selectedOrganization)} disabled={saving}><Pencil size={15}/> Editar</button><button className={selectedOrganization.is_active ? "admin-danger-action" : "admin-secondary-action"} onClick={()=>void toggleOrganization(selectedOrganization)} disabled={saving}><Power size={15}/>{selectedOrganization.is_active ? "Suspender" : "Reactivar"}</button><button className="admin-danger-action" onClick={()=>void archiveOrganization(selectedOrganization)} disabled={saving}><Trash2 size={14}/> Eliminar</button></div></div>
+      <div className="admin-detail-actions"><button className="admin-back-button" onClick={() => {setSelectedOrganizationId(null);setShowOrganizationForm(false);}}><ArrowLeft size={16}/> Volver a organizaciones</button><div><button className="admin-secondary-action" onClick={()=>openOrganizationEdit(selectedOrganization)} disabled={saving}><Pencil size={15}/> Editar</button><button className={selectedOrganization.is_active ? "admin-danger-action" : "admin-secondary-action"} onClick={()=>void toggleOrganization(selectedOrganization)} disabled={saving}><Power size={15}/>{selectedOrganization.is_active ? "Suspender" : "Reactivar"}</button><button className="admin-danger-action" onClick={()=>void permanentlyDeleteOrganization(selectedOrganization)} disabled={saving || deletingOrganizationId !== null}><AlertTriangle size={14}/> Eliminar definitivamente</button></div></div>
       <div className="admin-org-detail-grid">
         <article className="admin-detail-card"><span>Estado de organización</span><strong><i className={selectedOrganization.is_active ? "admin-state-dot active" : "admin-state-dot inactive"}/>{selectedOrganization.is_active ? "Activa" : "Suspendida"}</strong></article>
         <article className="admin-detail-card"><span>Sucursales registradas</span><strong>{fmt(selectedBranches.length)}</strong></article>
