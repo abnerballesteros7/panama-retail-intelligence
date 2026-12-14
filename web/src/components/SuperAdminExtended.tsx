@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BrainCircuit, CreditCard, Eye, RefreshCw, ShieldCheck, Store } from "lucide-react";
+import { BrainCircuit, Eye, RefreshCw, ShieldCheck, Store } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import type { Organization, Branch } from "../lib/workspace";
 
@@ -27,7 +27,6 @@ const demoProducts = [
 export function SuperAdminExtended({ section, organizations, branches }: Props) {
   const [role, setRole] = useState<keyof typeof roleInfo>("owner");
   const [page, setPage] = useState("Inicio");
-  const [orgModules, setOrgModules] = useState<Array<{ organization_id: number; module_key: string; is_enabled: boolean }>>([]);
   const [aiModel, setAiModel] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -37,22 +36,16 @@ export function SuperAdminExtended({ section, organizations, branches }: Props) 
     let alive = true;
     async function load() {
       setLoading(true); setError("");
-      const [modules, settings] = await Promise.all([
-        supabase!.from("organization_modules").select("organization_id,module_key,is_enabled").order("organization_id"),
-        supabase!.from("pri_ai_settings").select("model").eq("id", 1).maybeSingle(),
-      ]);
+      const { data, error: settingsError } = await supabase!.from("pri_ai_settings").select("model").eq("id", 1).maybeSingle();
       if (!alive) return;
-      if (modules.error) setError("No se pudo consultar el estado de los módulos y licencias.");
-      else setOrgModules((modules.data ?? []) as typeof orgModules);
-      if (!settings.error) setAiModel(settings.data?.model ?? null);
+      if (!settingsError) setAiModel(data?.model ?? null);
+      else setError("No se pudo consultar la configuración de PRI AI.");
       setLoading(false);
     }
     void load();
     return () => { alive = false; };
   }, []);
 
-  const moduleLabel = (key: string) => ({ retail_core: "Retail Core", foodtrace: "FoodTrace", pri_intelligence: "PRI Intelligence" }[key] ?? key);
-  const orgName = (id: number) => organizations.find(org => org.id === id)?.name ?? `Organización #${id}`;
   const info = roleInfo[role];
   const activeBranches = branches.filter(branch => branch.is_active);
 
@@ -85,14 +78,6 @@ export function SuperAdminExtended({ section, organizations, branches }: Props) 
       </section>
     </>}
 
-    {section === "Suscripciones" && <>
-      <div className="admin-stat-grid"><article className="admin-stat"><span>Organizaciones</span><strong>{organizations.length}</strong></article><article className="admin-stat"><span>Módulos registrados</span><strong>{orgModules.length}</strong></article><article className="admin-stat"><span>Facturación activa</span><strong>No configurada</strong></article></div>
-      {error && <div className="admin-form-message error">{error}</div>}
-      <section className="admin-panel"><div className="admin-panel-head"><div><h2><CreditCard size={18}/> Licencias y módulos contratados</h2><p>Estado real de entitlements. No se infieren planes, precios ni pagos.</p></div></div>
-        {loading ? <div className="admin-card-empty">Consultando Supabase…</div> : <div className="products-table-wrap"><table className="products-table"><thead><tr><th>Organización</th><th>Módulo</th><th>Estado</th></tr></thead><tbody>{orgModules.map((item,index)=><tr key={item.organization_id+"-"+item.module_key+"-"+index}><td><b>{orgName(item.organization_id)}</b></td><td>{moduleLabel(item.module_key)}</td><td><span className={item.is_enabled?"status-pill active":"status-pill"}>{item.is_enabled?"Habilitado":"Deshabilitado"}</span></td></tr>)}</tbody></table>{!orgModules.length&&<div className="admin-card-empty">No hay licencias de módulos registradas.</div>}</div>}
-      </section>
-      <section className="admin-panel"><div className="admin-panel-head"><div><h2>Estado comercial</h2><p>Capacidades disponibles en la estructura actual de PRI.</p></div></div><div className="admin-card-empty"><b>Planes, cobros, facturas y pagos todavía no están implementados.</b><span>El proyecto conserva el diseño técnico para cuotas de PRI AI, pero no existe todavía un ledger de facturación ni una tabla de suscripciones. Por seguridad, esta sección muestra únicamente licencias reales y no inventa importes o estados de pago.</span></div></section>
-    </>}
     <div className="footer-note"><ShieldCheck size={14}/> {section==="Vista previa del Workspace" ? "Datos ficticios y aislados; no se realizan escrituras." : "Información limitada a registros consultados desde la sesión autenticada."}</div>
   </div>;
 }

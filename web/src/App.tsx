@@ -5,7 +5,7 @@ import {
   Activity, AlertTriangle, BarChart3, Bell, Boxes, Building2,
   ChevronDown, CircleHelp, ClipboardList, Eye, EyeOff, FileChartColumn,
   LayoutDashboard, LockKeyhole, LogOut, Menu, Package, Search, Settings2,
-  ShieldCheck, TrendingUp, X, Store, Users, Blocks, ScrollText, Settings, BrainCircuit, CreditCard, Eye,
+  ShieldCheck, TrendingUp, X, Store, Users, Blocks, ScrollText, Settings, BrainCircuit, Eye,
 } from "lucide-react";
 import { supabase, supabaseConfigured } from "./lib/supabase";
 import { can, resolvePrincipal } from "./lib/workspace";
@@ -36,7 +36,6 @@ const nav = [
     { name: "Configuración global", icon: Settings },
     { name: "Vista previa del Workspace", icon: Eye },
     { name: "PRI AI", icon: BrainCircuit },
-    { name: "Suscripciones", icon: CreditCard },
   ]},
   { label: "Operaciones", items: [
     { name: "Inventario", icon: Boxes }, { name: "Productos", icon: Package },
@@ -300,7 +299,7 @@ function App() {
     return item.name === "Panel principal" || (required[item.name] ? hasPermission(required[item.name]) && (!module || moduleEnabled(module)) : false);
   }) })).filter(group => group.items.length > 0);
 
-  const adminSections = ["Resumen de plataforma", "Organizaciones", "Sucursales", "Usuarios y accesos", "Módulos y licencias", "Auditoría", "Configuración global", "Vista previa del Workspace", "PRI AI", "Suscripciones"];
+  const adminSections = ["Resumen de plataforma", "Organizaciones", "Sucursales", "Usuarios y accesos", "Módulos y licencias", "Auditoría", "Configuración global", "Vista previa del Workspace", "PRI AI"];
   const isAdminSection = profile.is_super_admin && adminSections.includes(active);
 
   return <div className="app-shell">
@@ -330,7 +329,7 @@ function App() {
     </aside>
     <main className="main-area">
       <header className="topbar"><button className="icon-btn menu-toggle" onClick={()=>setMobileOpen(true)}><Menu size={19}/></button><div className="breadcrumbs">PRI <span>/</span> {active}</div><div className="top-actions"><div className="search-box"><Search size={16}/><span>Buscar en PRI</span><kbd>{getShortcutLabel()}</kbd></div><button className="icon-btn" title="Notificaciones"><Bell size={18}/><i className="notification-dot"/></button><div className="top-avatar">{initials}</div></div></header>
-      {active === "Usuarios y accesos" ? <UserAccessCenter principal={profile}/> : ["Vista previa del Workspace", "PRI AI", "Suscripciones"].includes(active) && profile.is_super_admin ? <SuperAdminExtended section={active} organizations={profile.organizations} branches={profile.branches}/> : isAdminSection ? <SuperAdminCenter section={active} organizations={profile.organizations} branches={profile.branches} onNavigate={setActive} principal={profile}/> : active === "Productos" && moduleEnabled("retail_core") && hasPermission("products.read") ? <ProductsPage principal={profile} branches={visibleBranches}/> : active === "Inventario" && moduleEnabled("retail_core") && hasPermission("inventory.read") ? <ProductsPage principal={profile} branches={visibleBranches}/> : active === "FoodTrace" && moduleEnabled("foodtrace") && hasPermission("inventory.read") ? <FoodTracePage principal={profile} branches={visibleBranches}/> : active === "Importaciones" && canImport ? <div className="content import-page"><div className="welcome-row"><div><div className="eyebrow">OPERACIONES</div><h1>Importaciones</h1><p>Prepara los datos de tu organización para comenzar a trabajar en PRI.</p></div></div><section className="panel import-placeholder"><div className="empty-chart-icon"><ClipboardList size={23}/></div><h2>Centro de importaciones</h2><p>La conexión de carga y validación de archivos todavía está en preparación para esta versión web. No se ha importado ni modificado ningún dato.</p></section></div> : <div className="content">
+      {active === "Usuarios y accesos" ? <UserAccessCenter principal={profile}/> : ["Vista previa del Workspace", "PRI AI"].includes(active) && profile.is_super_admin ? <SuperAdminExtended section={active} organizations={profile.organizations} branches={profile.branches}/> : isAdminSection ? <SuperAdminCenter section={active} organizations={profile.organizations} branches={profile.branches} onNavigate={setActive} principal={profile}/> : active === "Productos" && moduleEnabled("retail_core") && hasPermission("products.read") ? <ProductsPage principal={profile} branches={visibleBranches}/> : active === "Inventario" && moduleEnabled("retail_core") && hasPermission("inventory.read") ? <ProductsPage principal={profile} branches={visibleBranches}/> : active === "FoodTrace" && moduleEnabled("foodtrace") && hasPermission("inventory.read") ? <FoodTracePage principal={profile} branches={visibleBranches}/> : active === "Importaciones" && canImport ? <div className="content import-page"><div className="welcome-row"><div><div className="eyebrow">OPERACIONES</div><h1>Importaciones</h1><p>Prepara los datos de tu organización para comenzar a trabajar en PRI.</p></div></div><section className="panel import-placeholder"><div className="empty-chart-icon"><ClipboardList size={23}/></div><h2>Centro de importaciones</h2><p>La conexión de carga y validación de archivos todavía está en preparación para esta versión web. No se ha importado ni modificado ningún dato.</p></section></div> : <div className="content">
         <DashboardHeader
           firstName={displayName.split(" ")[0]}
           scopeSelector={
