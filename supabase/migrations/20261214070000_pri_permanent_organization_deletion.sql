@@ -45,7 +45,7 @@ BEGIN
     ELSIF v_table='role_permissions' THEN
       EXECUTE 'SELECT count(*) FROM public.role_permissions rp JOIN public.roles r ON r.id=rp.role_id WHERE r.organization_id=$1' INTO v_count USING p_organization_id;
     END IF;
-    v_counts := v_counts || jsonb_build_object(v_table,coalesce(v_count,0));
+    v_counts := v_counts || jsonb_build_object(CASE WHEN v_table='profiles' THEN 'profiles_to_detach_not_delete' ELSE v_table END,coalesce(v_count,0));
   END LOOP;
   v_counts := v_counts || jsonb_build_object(
     'organization_id',p_organization_id,'organization_name',v_org.name,'archived',v_org.deleted_at IS NOT NULL,
