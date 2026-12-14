@@ -85,9 +85,6 @@ BEGIN
   END IF;
   SELECT * INTO v_org FROM public.organizations WHERE id=p_organization_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'La organización ya no existe.'; END IF;
-  IF v_org.deleted_at IS NULL THEN
-    RAISE EXCEPTION 'Primero debes archivar la organización. No se permite borrar una organización activa.' USING ERRCODE='22023';
-  END IF;
   SELECT coalesce(array_agg(id), ARRAY[]::bigint[]) INTO v_branches
   FROM public."Supermarkets" WHERE organization_id=p_organization_id;
 
