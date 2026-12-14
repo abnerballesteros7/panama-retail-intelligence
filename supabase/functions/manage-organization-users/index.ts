@@ -116,11 +116,9 @@ Deno.serve(async (req: Request) => {
       const memberRows = memberships ?? [];
       const memberByUser = new Map(memberRows.map((m: any) => [m.user_id, m]));
       const [{ data: profiles, error: profilesError }] = await Promise.all([
-        isSuperAdmin
-          ? admin.from("profiles").select("id,full_name,role,is_active,created_at").order("created_at", { ascending: false }).limit(2000)
-          : memberRows.length
-            ? admin.from("profiles").select("id,full_name,role,is_active,created_at").in("id", [...new Set(memberRows.map((m: any) => m.user_id))])
-            : Promise.resolve({ data: [], error: null }),
+        memberRows.length
+          ? admin.from("profiles").select("id,full_name,role,is_active,created_at").in("id", [...new Set(memberRows.map((m: any) => m.user_id))])
+          : Promise.resolve({ data: [], error: null }),
       ]);
       if (profilesError) throw profilesError;
       const profileRows = profiles ?? [];
