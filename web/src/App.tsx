@@ -20,6 +20,7 @@ import { SuperAdminCenter } from "./components/SuperAdminCenter";
 import { UserAccessCenter } from "./components/UserAccessCenter";
 import { FoodTracePage } from "./features/FoodTracePage";
 import { SuperAdminExtended } from "./components/SuperAdminExtended";
+import { OrganizationOnboarding } from "./components/OrganizationOnboarding";
 
 type Profile = Principal;
 
@@ -47,8 +48,10 @@ const nav = [
   ]},
 ];
 
-function Login({ onLogin }: { onLogin: (email: string, password: string, captchaToken: string) => Promise<void> }) {
+function Login({ onLogin, onSignUp }: { onLogin: (email: string, password: string, captchaToken: string) => Promise<void>; onSignUp: (fullName: string, email: string, password: string, captchaToken: string) => Promise<void> }) {
   const [email, setEmail] = useState("");
+  const [registering, setRegistering] = useState(false);
+  const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -95,10 +98,16 @@ function Login({ onLogin }: { onLogin: (email: string, password: string, captcha
         if (!supabase) throw new Error("La conexión de PRI no está configurada.");
         const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: recoveryCode.trim(), type: "recovery" });
         if (error) throw error;
+      } else if (registering) {
+        if (fullName.trim().length < 2) throw new Error("Indica tu nombre completo.");
+        await onSignUp(fullName.trim(), email.trim(), password, captchaToken);
+        setNotice("Cuenta creada. Si el correo requiere confirmación, revisa tu bandeja de entrada para activar el acceso a PRI.");
+        setRegistering(false);
+        setPassword("");
       } else await onLogin(email.trim(), password, captchaToken);
     }
     catch (err) {
-      setError(recovering && recoveryStep === "code" ? "El código no es válido o ha vencido. Comprueba el correo o solicita uno nuevo." : recovering ? "No se pudo procesar la solicitud. Verifica el correo e inténtalo nuevamente." : "Correo o contraseña incorrectos.");
+      setError(recovering && recoveryStep === "code" ? "El código no es válido o ha vencido. Comprueba el correo o solicita uno nuevo." : recovering ? "No se pudo procesar la solicitud. Verifica el correo e inténtalo nuevamente." : registering ? (err instanceof Error ? err.message : "No se pudo crear la cuenta. Verifica los datos e inténtalo nuevamente.") : "Correo o contraseña incorrectos.");
       if (needsCaptcha) {
         setCaptchaToken("");
         const target = document.getElementById("pri-turnstile");
@@ -130,17 +139,19 @@ function Login({ onLogin }: { onLogin: (email: string, password: string, captcha
     <section className="login-panel">
       <div className="login-card">
         <div className="login-mobile-brand"><div className="brand-mark">PRI<span>·</span></div></div>
-        <div className="login-heading"><div className="eyebrow">BIENVENIDO DE NUEVO</div><h2>Inicia sesión</h2><p>Accede al espacio de trabajo de tu organización.</p></div>
+        <div className="login-heading"><div className="eyebrow">{registering ? "COMIENZA CON PRI" : "BIENVENIDO DE NUEVO"}</div><h2>{registering ? "Crea tu cuenta" : "Inicia sesión"}</h2><p>{registering ? "Registra tu cuenta y después crea tu organización y primera sucursal." : "Accede al espacio de trabajo de tu organización."}</p></div>
         <form onSubmit={submit} className="login-form">
+          {registering && <label>Nombre completo<input type="text" autoComplete="name" required minLength={2} maxLength={120} value={fullName} onChange={e=>{setFullName(e.target.value);setError("");}} placeholder="Tu nombre y apellido"/></label>}
           <label>Correo electrónico<input type="email" autoComplete="email" required value={email} readOnly={recovering && recoveryStep === "code"} onChange={e=>{setEmail(e.target.value);setError("");}} placeholder="nombre@empresa.com" aria-invalid={!!error}/></label>
-          {!recovering && <label className="password-label"><span>Contraseña<button type="button" className="forgot-link" onClick={()=>{setRecovering(true);setError("");setNotice("");}}>¿Olvidaste tu contraseña?</button></span><span className="password-field"><input type={showPassword ? "text" : "password"} autoComplete="current-password" required value={password} onChange={e=>{setPassword(e.target.value);setError("");}} placeholder="Tu contraseña" aria-invalid={!!error}/><button type="button" className="password-toggle" onClick={()=>setShowPassword(v=>!v)} aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}>{showPassword ? <EyeOff size={17}/> : <Eye size={17}/>}</button></span></label>}
+          {!recovering && <label className="password-label"><span>Contraseña<button type="button" className="forgot-link" onClick={()=>{setRecovering(true);setRegistering(false);setError("");setNotice("");}}>¿Olvidaste tu contraseña?</button></span><span className="password-field"><input type={showPassword ? "text" : "password"} autoComplete={registering ? "new-password" : "current-password"} required minLength={registering ? 8 : undefined} value={password} onChange={e=>{setPassword(e.target.value);setError("");}} placeholder="Tu contraseña" aria-invalid={!!error}/><button type="button" className="password-toggle" onClick={()=>setShowPassword(v=>!v)} aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}>{showPassword ? <EyeOff size={17}/> : <Eye size={17}/>}</button></span></label>}
           {recovering && (recoveryStep === "email"
             ? <p className="recovery-hint">Te enviaremos un código al correo para verificar tu identidad.</p>
             : <><p className="recovery-hint">Introduce el código que enviamos a <b>{email}</b>.</p><label>Código de recuperación<input type="text" inputMode="numeric" autoComplete="one-time-code" required maxLength={8} value={recoveryCode} onChange={e=>{setRecoveryCode(e.target.value.replace(/\s/g, ""));setError("");}} placeholder="Pega aquí el código"/></label></>)}
           <div className="turnstile-wrap" style={{ display: !recovering || recoveryStep === "email" ? undefined : "none" }}><div id="pri-turnstile"/>{!siteKey && <small>Falta configurar VITE_TURNSTILE_SITE_KEY.</small>}</div>
           {error && <div className="error-banner" role="alert"><AlertTriangle size={16}/>{error}</div>}
           {notice && <div className="success-banner" role="status">{notice}</div>}
-          <button className="primary-btn" disabled={busy || !email.trim() || (recovering ? recoveryStep === "email" ? !siteKey || !captchaToken : !recoveryCode.trim() : !siteKey || !captchaToken)}>{busy ? <><span className="button-spinner"/> {recovering ? recoveryStep === "email" ? "Enviando…" : "Verificando…" : "Entrando…"}</> : recovering ? recoveryStep === "email" ? "Enviar código" : "Verificar código" : "Entrar a PRI"} {!busy && <span>→</span>}</button>
+          <button className="primary-btn" disabled={busy || !email.trim() || (recovering ? recoveryStep === "email" ? !siteKey || !captchaToken : !recoveryCode.trim() : !siteKey || !captchaToken)}>{busy ? <><span className="button-spinner"/> {recovering ? recoveryStep === "email" ? "Enviando…" : "Verificando…" : "Entrando…"}</> : recovering ? recoveryStep === "email" ? "Enviar código" : "Verificar código" : registering ? "Crear cuenta" : "Entrar a PRI"} {!busy && <span>→</span>}</button>
+          {!recovering && <button type="button" className="back-login-link" onClick={()=>{setRegistering(v=>!v);setError("");setNotice("");setPassword("");setFullName("");}}>{registering ? "¿Ya tienes cuenta? Inicia sesión" : "¿Nuevo en PRI? Crea tu cuenta"}</button>}
           {recovering && <button type="button" className="back-login-link" onClick={()=>{setRecovering(false);setRecoveryStep("email");setRecoveryCode("");setError("");setNotice("");}}>Volver a iniciar sesión</button>}
         </form>
         <div className="login-security"><ShieldCheck size={15}/> Acceso protegido por Supabase Auth y permisos PRI</div>
@@ -262,6 +273,15 @@ function App() {
     const { error } = await supabase.auth.signInWithPassword({ email, password, options: { captchaToken } });
     if (error) throw error;
   }
+  async function signUp(fullName: string, email: string, password: string, captchaToken: string) {
+    if (!supabase) throw new Error("La conexión de PRI no está configurada.");
+    const { error } = await supabase.auth.signUp({ email, password, options: { data: { full_name: fullName }, captchaToken, emailRedirectTo: `${window.location.origin}/` } });
+    if (error) throw error;
+  }
+  async function refreshPrincipal() {
+    if (!session?.user) return;
+    setProfile(await resolvePrincipal(session.user));
+  }
   async function logout() {
     if (!supabase) return;
     const { error } = await supabase.auth.signOut();
@@ -271,8 +291,10 @@ function App() {
   if (!supabaseConfigured) return <main className="setup-screen"><div className="brand-mark">PRI<span>·</span></div><h1>Configuración pendiente</h1><p>Define VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en el entorno de despliegue. No uses la clave service_role en el navegador.</p></main>;
   if (recoveryMode && session) return <RecoveryPassword/>;
   if (loading || (session && !profile && !profileError)) return <div className="loading-screen"><div className="loader"/>Verificando sesión segura…</div>;
-  if (!session) return <Login onLogin={login}/>;
+  if (!session) return <Login onLogin={login} onSignUp={signUp}/>;
   if (!profile) return <main className="setup-screen"><ShieldCheck size={34}/><h1>Acceso no validado</h1><p>{profileError || "No encontramos un perfil activo asociado a tu cuenta."}</p><button className="secondary-btn" onClick={logout}>Cerrar sesión</button></main>;
+
+  if (profile.needs_organization_setup) return <OrganizationOnboarding fullName={profile.full_name} email={profile.email} onComplete={refreshPrincipal} onLogout={logout}/>;
 
   const roleLabel = profile.role_label;
   const displayName = profile.full_name || session.user.email?.split("@")[0] || "Usuario PRI";
