@@ -5,7 +5,7 @@ import {
   Activity, AlertTriangle, BarChart3, Bell, Boxes, Building2,
   ChevronDown, CircleHelp, ClipboardList, Eye, EyeOff, FileChartColumn,
   LayoutDashboard, LockKeyhole, LogOut, Menu, Package, Search, Settings2,
-  ShieldCheck, TrendingUp, X, Store, Users, Blocks, ScrollText, Settings, BrainCircuit, Eye,
+  ShieldCheck, TrendingUp, X, Store, Users, Blocks, ScrollText, Settings, BrainCircuit,
 } from "lucide-react";
 import { supabase, supabaseConfigured } from "./lib/supabase";
 import { can, resolvePrincipal } from "./lib/workspace";
