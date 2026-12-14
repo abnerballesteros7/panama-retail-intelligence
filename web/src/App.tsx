@@ -189,6 +189,38 @@ function App() {
     return () => { alive = false; listener.subscription.unsubscribe(); };
   }, []);
 
+  // End authenticated sessions after 30 minutes without user activity.
+  // sessionStorage (configured in lib/supabase.ts) also prevents a normal new
+  // browser tab/session from silently reusing a previous tab's login.
+  useEffect(() => {
+    if (!session?.user || !supabase) return;
+    const IDLE_TIMEOUT_MS = 30 * 60 * 1000;
+    let timeoutId: number | undefined;
+
+    const signOutAfterInactivity = () => {
+      void supabase.auth.signOut();
+    };
+    const resetIdleTimeout = () => {
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+      timeoutId = window.setTimeout(signOutAfterInactivity, IDLE_TIMEOUT_MS);
+    };
+    const activityEvents: Array<keyof WindowEventMap> = [
+      "pointerdown", "pointermove", "keydown", "scroll", "touchstart",
+    ];
+
+    resetIdleTimeout();
+    activityEvents.forEach(eventName =>
+      window.addEventListener(eventName, resetIdleTimeout, { passive: true }),
+    );
+
+    return () => {
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+      activityEvents.forEach(eventName =>
+        window.removeEventListener(eventName, resetIdleTimeout),
+      );
+    };
+  }, [session?.user.id]);
+
   useEffect(() => {
     let alive = true;
     async function loadProfile(user: User) {
