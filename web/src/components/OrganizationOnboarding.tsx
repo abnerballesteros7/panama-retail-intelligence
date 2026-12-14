@@ -1,0 +1,71 @@
+import { useState, type FormEvent } from "react";
+import { Building2, ShieldCheck, Store } from "lucide-react";
+import { supabase } from "../lib/supabase";
+
+type Props = {
+  fullName: string;
+  email: string;
+  onComplete: () => Promise<void>;
+  onLogout: () => void;
+};
+
+const makeSlug = (value: string) => value.trim().toLowerCase().normalize("NFD")
+  .replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+export function OrganizationOnboarding({ fullName, email, onComplete, onLogout }: Props) {
+  const [organizationName, setOrganizationName] = useState("");
+  const [branchName, setBranchName] = useState("Sucursal principal");
+  const [contactEmail, setContactEmail] = useState(email);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!supabase || busy) return;
+    const name = organizationName.trim();
+    const branch = branchName.trim();
+    const slug = makeSlug(name);
+    if (name.length < 2 || branch.length < 2 || !slug) {
+      setError("Indica un nombre válido para la empresa y su primera sucursal.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const { error: createError } = await supabase.rpc("pri_create_first_organization", {
+        p_name: name,
+        p_slug: slug,
+        p_contact_email: contactEmail.trim() || null,
+        p_first_branch_name: branch,
+      });
+      if (createError) throw createError;
+      await onComplete();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo crear la organización. Inténtalo nuevamente.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <main className="login-shell">
+    <section className="login-panel" style={{ width: "100%", minHeight: "100vh", justifyContent: "center" }}>
+      <div className="login-card" style={{ width: "min(100% - 32px, 560px)", margin: "48px auto" }}>
+        <div className="brand-mark">PRI<span>·</span></div>
+        <div className="eyebrow">CONFIGURA TU ESPACIO DE TRABAJO</div>
+        <h1>¡Bienvenido a PRI, {fullName.split(" ")[0] || "nuevo cliente"}!</h1>
+        <p>Antes de entrar al panel, registra tu empresa y su primera sucursal. Tu cuenta será Owner de esta organización.</p>
+        <form className="login-form" onSubmit={submit}>
+          <label>Nombre de la empresa<input required minLength={2} maxLength={120} value={organizationName} onChange={e=>setOrganizationName(e.target.value)} placeholder="Ej. Supermercados Mi Empresa"/></label>
+          <label>Primera sucursal<input required minLength={2} maxLength={120} value={branchName} onChange={e=>setBranchName(e.target.value)} placeholder="Ej. Sucursal principal"/></label>
+          <label>Correo de contacto<input type="email" maxLength={254} value={contactEmail} onChange={e=>setContactEmail(e.target.value)} placeholder="contacto@empresa.com"/></label>
+          {error && <div className="error-banner" role="alert">{error}</div>}
+          <button className="primary-btn" disabled={busy}>{busy ? <><span className="button-spinner"/> Creando organización…</> : "Crear mi organización →"}</button>
+        </form>
+        <div className="login-security"><Building2 size={15}/> La organización y la sucursal se crean de forma atómica.</div>
+        <div className="login-security"><Store size={15}/> Tu rol Owner se limita a esta empresa; no concede acceso de plataforma.</div>
+        <div className="login-security"><ShieldCheck size={15}/> Cuenta protegida por autenticación y permisos de PRI.</div>
+        <button type="button" className="back-login-link" onClick={onLogout}>Cerrar sesión</button>
+      </div>
+    </section>
+  </main>;
+}
