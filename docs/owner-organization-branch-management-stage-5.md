@@ -24,7 +24,7 @@ The Owner can now create additional organizations from the "Mis organizaciones" 
 ## Data behavior
 
 - Deactivation updates `Supermarkets.is_active`; it does not delete branches, sales, inventory, imports, or audit history. Reactivation remains a Super Admin operation because inactive branches are intentionally excluded from the Owner's active workspace scope.
-- The Super Admin's organization `Eliminar` action is a reversible archive: it sets `organizations.is_active=false`, records `deleted_at`/`deleted_by`, and writes an audit event. Archived organizations disappear from active workspaces and can be restored by Super Admin; restoration leaves them suspended until explicitly reactivated. No branches, memberships, commercial records, FoodTrace records, or audit history are deleted.
+- The Super Admin's organization `Eliminar` action is a reversible archive: it sets `organizations.is_active=false`, records `deleted_at`/`deleted_by`, and writes an audit event. Archived organizations disappear from active workspaces and can be restored by Super Admin; restoration leaves them suspended until explicitly reactivated. No branches, memberships, commercial records, FoodTrace records, or audit history are deleted. Direct hard deletion through the client API is revoked; permanent data erasure is not exposed in the operational UI.
 - Branch identifiers are generated from the branch name for operational convenience; they are not treated as authorization tokens.
 - No schema migration or production data changes are included.
 
