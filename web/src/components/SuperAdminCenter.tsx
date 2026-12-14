@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { ArchiveRestore, ArrowLeft, ArrowRight, Blocks, Building2, CheckCircle2, CircleX, Pencil, Power, Search, ShieldCheck, Store, Trash2, Users, X } from "lucide-react";
+import { ArchiveRestore, ArrowLeft, ArrowRight, Blocks, Building2, CheckCircle2, CircleX, Pencil, Power, Search, ShieldCheck, Store, Users, X, AlertTriangle } from "lucide-react";
 import type { Organization, Branch, Principal } from "../lib/workspace";
 import { UserAccessCenter } from "./UserAccessCenter";
 import { supabase } from "../lib/supabase";
@@ -36,6 +36,7 @@ export function SuperAdminCenter({ section, organizations: initialOrganizations,
   const [selectedOrganizationId, setSelectedOrganizationId] = useState<number | null>(null);
   const [archivedOrganizationRows, setArchivedOrganizationRows] = useState<Organization[]>([]);
   const [showArchivedOrganizations, setShowArchivedOrganizations] = useState(false);
+  const [deletingOrganizationId, setDeletingOrganizationId] = useState<number | null>(null);
 
   useEffect(() => {
     if (section !== "Organizaciones" || !supabase) return;
@@ -159,25 +160,23 @@ export function SuperAdminCenter({ section, organizations: initialOrganizations,
     finally { setSaving(false); }
   }
 
-  async function archiveOrganization(org: Organization) {
-    if (!supabase || saving) return;
-    const typedName = window.prompt(
-      `Para archivar “${org.name}”, escribe el nombre exacto de la organización. Sus datos e historial se conservarán y podrás restaurarla después.`
-    );
-    if (typedName === null) return;
-    setSaving(true); clearMessages();
+  async function permanentlyDeleteOrganization(org: Organization) {
+    if (!supabase || saving || deletingOrganizationId !== null) return;
+    if (!window.confirm(`¿Eliminar definitivamente “${org.name}” y todos sus datos? Esta acción es irreversible. Se eliminarán sus sucursales, accesos, productos, inventario, ventas, importaciones y registros de FoodTrace. Las cuentas personales y el historial de seguridad se conservarán.`)) return;
+    setSaving(true); setDeletingOrganizationId(org.id); clearMessages();
     try {
-      const { error } = await supabase.rpc("pri_set_organization_archived", {
-        p_organization_id: org.id, p_archived: true, p_confirmation_name: typedName,
+      const { error } = await supabase.rpc("pri_permanently_delete_organization", {
+        p_organization_id: org.id,
       });
       if (error) throw error;
+      setArchivedOrganizationRows(rows => rows.filter(row => row.id !== org.id));
       setOrganizationRows(rows => rows.filter(row => row.id !== org.id));
       setBranchRows(rows => rows.filter(row => row.organization_id !== org.id));
       setSelectedOrganizationId(null);
-      setFormNotice(`“${org.name}” fue archivada. No se eliminaron sucursales, usuarios ni datos comerciales.`);
+      setFormNotice(`“${org.name}” y sus datos operativos fueron eliminados permanentemente. Las cuentas personales y el registro de seguridad se conservaron.`);
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : "No se pudo archivar la organización.");
-    } finally { setSaving(false); }
+      setFormError(error instanceof Error ? error.message : "No se pudo eliminar permanentemente la organización.");
+    } finally { setSaving(false); setDeletingOrganizationId(null); }
   }
 
   async function restoreOrganization(org: Organization) {
@@ -248,7 +247,7 @@ export function SuperAdminCenter({ section, organizations: initialOrganizations,
     {formNotice && <div className="admin-form-message success" role="status">{formNotice}</div>}
     {organizationForm}
     {selectedOrganization ? <>
-      <div className="admin-detail-actions"><button className="admin-back-button" onClick={() => {setSelectedOrganizationId(null);setShowOrganizationForm(false);}}><ArrowLeft size={16}/> Volver a organizaciones</button><div><button className="admin-secondary-action" onClick={()=>openOrganizationEdit(selectedOrganization)} disabled={saving}><Pencil size={15}/> Editar</button><button className={selectedOrganization.is_active ? "admin-danger-action" : "admin-secondary-action"} onClick={()=>void toggleOrganization(selectedOrganization)} disabled={saving}><Power size={15}/>{selectedOrganization.is_active ? "Suspender" : "Reactivar"}</button><button className="admin-danger-action" onClick={()=>void archiveOrganization(selectedOrganization)} disabled={saving}><Trash2 size={14}/> Eliminar</button></div></div>
+      <div className="admin-detail-actions"><button className="admin-back-button" onClick={() => {setSelectedOrganizationId(null);setShowOrganizationForm(false);}}><ArrowLeft size={16}/> Volver a organizaciones</button><div><button className="admin-secondary-action" onClick={()=>openOrganizationEdit(selectedOrganization)} disabled={saving}><Pencil size={15}/> Editar</button><button className={selectedOrganization.is_active ? "admin-danger-action" : "admin-secondary-action"} onClick={()=>void toggleOrganization(selectedOrganization)} disabled={saving}><Power size={15}/>{selectedOrganization.is_active ? "Suspender" : "Reactivar"}</button><button className="admin-danger-action" onClick={()=>void permanentlyDeleteOrganization(selectedOrganization)} disabled={saving || deletingOrganizationId !== null}><AlertTriangle size={14}/> Eliminar definitivamente</button></div></div>
       <div className="admin-org-detail-grid">
         <article className="admin-detail-card"><span>Estado de organización</span><strong><i className={selectedOrganization.is_active ? "admin-state-dot active" : "admin-state-dot inactive"}/>{selectedOrganization.is_active ? "Activa" : "Suspendida"}</strong></article>
         <article className="admin-detail-card"><span>Sucursales registradas</span><strong>{fmt(selectedBranches.length)}</strong></article>
@@ -273,7 +272,7 @@ export function SuperAdminCenter({ section, organizations: initialOrganizations,
               <div className="admin-branch-card-top"><span className="admin-branch-icon"><Building2 size={20}/></span><span className="admin-status inactive">Archivada</span></div>
               <h3>{org.name}</h3><p>{org.slug || `Organización #${org.id}`}</p>
               <div className="admin-branch-meta"><span>Archivada el {org.deleted_at ? new Date(org.deleted_at).toLocaleDateString("es-PA") : "—"}</span><span>#{org.id}</span></div>
-              <div className="admin-card-actions"><button className="admin-secondary-action" onClick={()=>void restoreOrganization(org)} disabled={saving}><ArchiveRestore size={14}/> Restaurar</button></div>
+              <div className="admin-card-actions"><button className="admin-secondary-action" onClick={()=>void restoreOrganization(org)} disabled={saving}><ArchiveRestore size={14}/> Restaurar</button><button className="admin-danger-action" onClick={()=>void permanentlyDeleteOrganization(org)} disabled={saving || deletingOrganizationId !== null}><AlertTriangle size={14}/>{deletingOrganizationId === org.id ? "Eliminando…" : "Eliminar para siempre"}</button></div>
             </article>)}</div>
           : <div className="admin-org-card-grid">{filteredOrganizations.map(org => {
               const orgBranches = branches.filter(branch => branch.organization_id === org.id);
