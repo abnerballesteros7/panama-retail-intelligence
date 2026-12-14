@@ -801,3 +801,21 @@ body{overflow:hidden}
   font-size:10px;
   line-height:1.35;
 }
+
+
+/* Login secondary actions: clearer, more accessible typography */
+.login-panel .forgot-link{
+  font-size:13px;
+  font-weight:700;
+  letter-spacing:.01em;
+}
+.login-panel .back-login-link{
+  font-size:14px;
+  font-weight:700;
+  line-height:1.5;
+  letter-spacing:.005em;
+}
+@media(max-width:480px){
+  .login-panel .forgot-link{font-size:13px}
+  .login-panel .back-login-link{font-size:14px}
+}
