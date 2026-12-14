@@ -850,3 +850,36 @@ body{overflow:hidden}
 .login-panel button.back-login-link:focus-visible{
   outline:2px solid var(--pri-accent,#55c5b4);
 }
+
+
+/* PRI · acciones de tarjetas sin recuadros: texto limpio, acción intacta */
+.content .pri-btn--primary,
+.content button.pri-btn--primary{
+  display:inline-flex;
+  width:auto;
+  min-height:0;
+  margin:5px 0 0;
+  padding:2px 0;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
+  color:#75d7c8;
+  font:650 12px/1.5 inherit;
+  text-decoration:none;
+  appearance:none;
+}
+.content .pri-btn--primary:hover,
+.content button.pri-btn--primary:hover{
+  border:0;
+  background:transparent;
+  box-shadow:none;
+  color:#a1eee1;
+  text-decoration:underline;
+  text-underline-offset:3px;
+}
+.content .pri-btn--primary:focus-visible,
+.content button.pri-btn--primary:focus-visible{
+  outline:2px solid var(--pri-accent,#55c5b4);
+  outline-offset:4px;
+}
