@@ -18,7 +18,7 @@ const money = (value: number | null) => value == null
 const quantity = (value: number) => new Intl.NumberFormat("es-PA", { maximumFractionDigits: 3 }).format(value);
 
 type BarcodeDetectorLike = { detect(source: HTMLVideoElement): Promise<Array<{ rawValue: string }>>; };
-type BarcodeDetectorConstructor = new (options?: { formats?: string[] }) => BarcodeDetectorLike;
+type BarcodeDetectorConstructor = { new (options?: { formats?: string[] }): BarcodeDetectorLike; getSupportedFormats(): Promise<string[]>; };
 
 export function ProductsPage({ principal, branches }: { principal: Principal; branches: Branch[] }) {
   const [products, setProducts] = useState<Product[]>([]);
@@ -96,7 +96,10 @@ export function ProductsPage({ principal, branches }: { principal: Principal; br
         }
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
-        const detector = new Detector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf", "qr_code"] });
+        const supported = await Detector.getSupportedFormats();
+        const formats = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128"].filter(format => supported.includes(format));
+        if (!formats.length) throw new Error("No supported retail barcode formats");
+        const detector = new Detector({ formats });
         const scan = async () => {
           if (stopped || !videoRef.current) return;
           try {
