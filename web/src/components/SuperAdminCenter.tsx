@@ -183,29 +183,11 @@ export function SuperAdminCenter({ section, organizations: initialOrganizations,
 
   async function permanentlyDeleteOrganization(org: Organization) {
     if (!supabase || saving || deletingOrganizationId !== null) return;
+    if (!window.confirm(`¿Eliminar definitivamente “${org.name}” y todos sus datos? Esta acción es irreversible. Se eliminarán sus sucursales, accesos, productos, inventario, ventas, importaciones y registros de FoodTrace. Las cuentas personales y el historial de seguridad se conservarán.`)) return;
     setSaving(true); setDeletingOrganizationId(org.id); clearMessages();
     try {
-      const { data: preview, error: previewError } = await supabase.rpc("pri_preview_organization_permanent_deletion", {
-        p_organization_id: org.id,
-      });
-      if (previewError) throw previewError;
-      const counts = preview as Record<string, unknown>;
-      const summary = Object.entries(counts)
-        .filter(([key, value]) => !["organization_id", "organization_name", "archived"].includes(key) && typeof value === "number" && value > 0)
-        .map(([key, value]) => `• ${key}: ${fmt(value as number)}`)
-        .join("\\n");
-      const detail = summary || "No se encontraron registros operativos asociados.";
-      if (!window.confirm(
-        `BORRADO IRREVERSIBLE\\n\\nOrganización: ${org.name}\\n\\nSe eliminarán los datos operativos de la organización, sucursales, usuarios de la organización, ventas, catálogo, inventario, importaciones y FoodTrace. Las cuentas personales y el registro de seguridad se conservarán.\\n\\nResumen detectado:\\n${detail}\\n\\n¿Continuar con la primera confirmación?`
-      )) return;
-      const typedName = window.prompt(`Escribe el nombre exacto para confirmar: ${org.name}`);
-      if (typedName === null) return;
-      const phrase = window.prompt('Última confirmación: escribe exactamente ELIMINAR PARA SIEMPRE');
-      if (phrase === null) return;
       const { error } = await supabase.rpc("pri_permanently_delete_organization", {
         p_organization_id: org.id,
-        p_confirmation_name: typedName,
-        p_confirmation_phrase: phrase,
       });
       if (error) throw error;
       setArchivedOrganizationRows(rows => rows.filter(row => row.id !== org.id));
