@@ -87,6 +87,7 @@ export function UserAccessCenter({ principal, selectedOrganizationId }: { princi
   async function invite(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!fullName.trim() || !email.trim() || !roleId) { setError("Completa nombre, correo y rol."); return; }
+    if (selectedInviteRole?.slug !== "owner" && branchIds.length === 0) { setError("Asigna al menos una sucursal para este rol."); return; }
     const success = await runAction({ action: "invite", full_name: fullName.trim(), email: email.trim(), role_id: Number(roleId), branch_ids: branchIds },
       "Invitación enviada y usuario vinculado a la organización.");
     if (!success) return;
@@ -105,6 +106,7 @@ export function UserAccessCenter({ principal, selectedOrganizationId }: { princi
     event.preventDefault();
     if (!editingUser) return;
     if (!editRoleId) { setError("Selecciona un rol."); return; }
+    if (selectedEditRole?.slug !== "owner" && editBranchIds.length === 0) { setError("Asigna al menos una sucursal para este rol."); return; }
     const success = await runAction({
       action: "update_user",
       membership_id: editingUser.id,
