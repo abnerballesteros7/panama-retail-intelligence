@@ -1,9 +1,7 @@
 import { useEffect, useState } from "react";
 import { BrainCircuit, Eye, RefreshCw, ShieldCheck, Store } from "lucide-react";
 import { supabase } from "../lib/supabase";
-import type { Organization, Branch } from "../lib/workspace";
-
-type Props = { section: string; organizations: Organization[]; branches: Branch[] };
+type Props = { section: string };
 
 const roleInfo = {
   owner: { label: "Owner", description: "Visión completa de la organización y sus sucursales autorizadas.", pages: ["Inicio", "Ventas", "Inventario", "Productos", "Importaciones", "Precios", "Reportes", "Organización", "Personal"] },
@@ -24,7 +22,7 @@ const demoProducts = [
   ["DEMO-003", "Leche entera 1 L", "Lácteos", "Activo"],
 ];
 
-export function SuperAdminExtended({ section, organizations, branches }: Props) {
+export function SuperAdminExtended({ section }: Props) {
   const [role, setRole] = useState<keyof typeof roleInfo>("owner");
   const [page, setPage] = useState("Inicio");
   const [aiModel, setAiModel] = useState<string | null>(null);
@@ -47,8 +45,6 @@ export function SuperAdminExtended({ section, organizations, branches }: Props) 
   }, []);
 
   const info = roleInfo[role];
-  const activeBranches = branches.filter(branch => branch.is_active);
-
   return <div className="content admin-page">
     <div className="admin-page-heading"><div><div className="eyebrow">CENTRO DE CONTROL / {section.toUpperCase()}</div><h1>{section}</h1><p>{section === "Vista previa del Workspace" ? "Explora una representación de la experiencia de cada rol, aislada de los datos reales de clientes." : section === "PRI AI" ? "Estado de configuración de la inteligencia asistida de PRI." : "Consulta el estado de los módulos habilitados por organización y las capacidades comerciales disponibles."}</p></div><span className="admin-readonly"><ShieldCheck size={15}/> Solo Super Admin</span></div>
 
