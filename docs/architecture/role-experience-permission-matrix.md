@@ -129,3 +129,10 @@ La Edge Function `manage-organization-users` exigía simultáneamente que el per
 La prueba `tests/database/003_role_permissions.sql` actualmente espera Owner=24, Manager=20 y Analyst=9, mientras que la función de seed leída en producción define Owner=24, Manager=18 y Analyst=7. Además, el fixture asigna `profiles.role = owner` al Owner de prueba, aunque el trigger real de Auth inicializa el perfil global como `employee` y el Owner se deriva de la membresía organizacional.
 
 Por tanto, esa prueba no representa de forma fiel el modelo de onboarding actual y sus conteos no coinciden con el seed auditado. No se debe usar como evidencia de que la matriz está aprobada o pasa. El siguiente paso es definir una matriz canónica explícita a partir de las 25 claves, actualizar seed + pruebas en una migración revisable y validar el modelo con perfiles globales employee y roles organizacionales separados. La referencia de producto 20/16/6/3 se conserva como objetivo pendiente, no como comportamiento actualmente demostrado.
+
+
+## Corrección de contexto multi-organización en el Workspace
+
+El frontend inicialmente elegía el título y las capacidades del Workspace buscando si el usuario tenía algún rol Owner/Manager/Analyst en cualquiera de sus organizaciones. En cuentas con roles diferentes por organización, eso podía presentar un Workspace Owner mientras la organización seleccionada correspondía a una membresía Manager.
+
+Se corrigió `web/src/App.tsx` para resolver el rol a partir de la organización seleccionada. Si se muestran varias organizaciones con roles distintos, presenta un estado neutral de selección multi-organización hasta que el usuario elija una. La etiqueta de rol de la sesión también sigue ese contexto. Esta resolución es presentación; la autorización efectiva continúa en `can()`, Edge Functions y RLS.
