@@ -30,6 +30,7 @@ export type Principal = {
   platform_role: string;
   role_label: string;
   is_super_admin: boolean;
+  needs_organization_setup: boolean;
   organizations: Organization[];
   branches: Branch[];
   organization_roles: OrganizationRole[];
@@ -75,7 +76,7 @@ export async function resolvePrincipal(user: User): Promise<Principal> {
   const principal: Principal = {
     user_id: user.id, email: user.email ?? "", full_name: profile.full_name || "Usuario PRI",
     platform_role: platformRole, role_label: ROLE_LABELS[platformRole],
-    is_super_admin: platformRole === "super_admin", organizations: [], branches: [],
+    is_super_admin: platformRole === "super_admin", needs_organization_setup: false, organizations: [], branches: [],
     organization_roles: [], permissions_by_branch: {}, permissions_by_organization: {}, enabled_modules_by_organization: {},
   };
   if (principal.is_super_admin) {
@@ -104,7 +105,13 @@ export async function resolvePrincipal(user: User): Promise<Principal> {
   const memberships = await allRows<{organization_id:number;role_id:number;is_active:boolean}>(
     "organization_members", "organization_id,role_id,is_active",
     q => q.eq("user_id", user.id).eq("is_active", true).order("organization_id").order("role_id"));
-  if (!memberships.length) return fail("No tienes una membresía activa en PRI.");
+  if (!memberships.length) {
+    if (platformRole === "employee") {
+      principal.needs_organization_setup = true;
+      return principal;
+    }
+    return fail("No tienes una membresía activa en PRI.");
+  }
   if (memberships.some(m => m.organization_id == null || m.role_id == null))
     return fail("Una membresía activa no tiene organización o rol válido.");
 
