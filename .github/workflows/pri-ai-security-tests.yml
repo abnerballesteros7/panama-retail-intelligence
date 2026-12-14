@@ -30,6 +30,7 @@ on:
     branches:
       - main
       - infra/azure-container-prep
+      - feat/pri-web-experience
   workflow_dispatch:
 
 permissions:
@@ -263,6 +264,10 @@ jobs:
           docker exec pri-db-tests \
             pg_prove -U postgres -d pri_security_rebuild \
             /tests/57_foodtrace_module_entitlements.sql
+
+          docker exec pri-db-tests \
+            pg_prove -U postgres -d pri_security_rebuild \
+            /tests/58_invited_user_profile_bootstrap.sql
 
       - name: Remove database test container
         if: always()
