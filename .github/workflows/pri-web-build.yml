@@ -1,17 +1,19 @@
 name: PRI Web Build
 
 on:
-  push:
+  pull_request:
     branches:
+      - feat/owner-barcode-capture
       - feat/atomic-sale-inventory-posting
+      - feat/pri-retail-core-catalog-schema
+      - feat/pri-role-experience-audit
+      - feat/pri-web-experience
+      - main
     paths:
       - "web/**"
       - ".github/workflows/pri-web-build.yml"
-  pull_request:
+  push:
     branches:
-      - feat/pri-web-experience
-      - feat/pri-role-experience-audit
-      - feat/pri-retail-core-catalog-schema
       - feat/owner-barcode-capture
       - feat/atomic-sale-inventory-posting
     paths:
