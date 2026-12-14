@@ -65,9 +65,9 @@ export function SuperAdminExtended({ section }: Props) {
 
     {section === "PRI AI" && <>
       <div className="admin-stat-grid ai-status-grid">
-        <article className="admin-stat"><span>Modelo guardado en Supabase</span><strong className="ai-model-value">{loading ? "Consultando…" : aiModel ?? "No configurado"}</strong></article>
-        <article className="admin-stat"><span>Proveedor previsto</span><strong>Cloudflare Workers AI</strong></article>
-        <article className="admin-stat"><span>Política de datos</span><strong>Solo lectura</strong></article>
+        <article className="admin-stat ai-model-card"><div className="ai-model-card-top"><span>MODELO DE IA</span><span className="ai-model-mark"><BrainCircuit size={17}/></span></div><strong className="ai-model-name">{loading ? "Consultando…" : aiModel === "@cf/qwen/qwen3.8-27b" ? "Qwen 3.8" : aiModel ?? "No configurado"}</strong><div className="ai-model-meta"><span className="ai-model-parameter">27B</span><span className="ai-model-provider">Cloudflare Workers AI</span></div><code className="ai-model-id">{aiModel ?? "ID del modelo no disponible"}</code></article>
+        <article className="admin-stat"><span>PROVEEDOR</span><strong>Cloudflare</strong><small className="ai-stat-caption">Workers AI</small></article>
+        <article className="admin-stat"><span>POLÍTICA DE DATOS</span><strong>Solo lectura</strong><small className="ai-stat-caption">Sin permisos de escritura</small></article>
       </div>
       {error && <div className="admin-form-message error">{error}</div>}
       <section className="admin-panel"><div className="admin-panel-head"><div><h2><BrainCircuit size={18}/> PRI AI · Diagnóstico</h2><p>Estado de configuración, conexión y seguridad.</p></div><button className="admin-secondary-action" onClick={()=>void loadAiSettings()} disabled={loading}><RefreshCw size={15}/> {loading ? "Consultando…" : "Actualizar configuración"}</button></div>
