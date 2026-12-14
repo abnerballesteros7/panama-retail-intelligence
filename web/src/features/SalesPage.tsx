@@ -33,6 +33,7 @@ export function SalesPage({ principal, branches }: Props) {
       can(principal, "products.read", { branchId: branch.id })
       && can(principal, "sales.create", { branchId: branch.id })
       && can(principal, "inventory.update", { branchId: branch.id })
+      && can(principal, "prices.read", { branchId: branch.id })
     ),
     [principal, branches],
   );
@@ -47,6 +48,7 @@ export function SalesPage({ principal, branches }: Props) {
   const [notice, setNotice] = useState("");
   const [lastSale, setLastSale] = useState<SaleResult | null>(null);
   const [ticketId, setTicketId] = useState(newTicketId);
+  const [soldAt, setSoldAt] = useState(() => new Date().toISOString());
 
   async function load() {
     if (!supabase) { setError("La conexión de PRI no está configurada."); setLoading(false); return; }
@@ -160,7 +162,7 @@ export function SalesPage({ principal, branches }: Props) {
     const { data, error: rpcError } = await supabase.rpc("pri_post_sale_with_inventory", {
       p_supermarket_id: branchId,
       p_external_id: ticketId,
-      p_sold_at: new Date().toISOString(),
+      p_sold_at: soldAt,
       p_source: "pri_web_pos",
       p_items: payload,
     });
@@ -177,7 +179,7 @@ export function SalesPage({ principal, branches }: Props) {
     setNotice(result.duplicate
       ? "Esta venta ya estaba registrada. PRI verificó que su descuento de inventario ya existe."
       : "Venta #" + result.sale_id + " confirmada. Se registraron " + result.movements_inserted + " movimientos de inventario.");
-    setCart([]); setTicketId(newTicketId());
+    setCart([]); setTicketId(newTicketId()); setSoldAt(new Date().toISOString());
     await load();
     setSaving(false);
   }
@@ -193,7 +195,7 @@ export function SalesPage({ principal, branches }: Props) {
       <p>Necesitas acceso a una sucursal y permisos de lectura de productos, creación de ventas y actualización de inventario. Super Admin no recibe acceso comercial implícito.</p>
     </section> : <>
       <div className="sales-toolbar">
-        <label>Sucursal<select value={branchId} onChange={event => { setBranchId(Number(event.target.value)); setCart([]); setLastSale(null); setTicketId(newTicketId()); }}>
+        <label>Sucursal<select value={branchId} onChange={event => { setBranchId(Number(event.target.value)); setCart([]); setLastSale(null); setTicketId(newTicketId()); setSoldAt(new Date().toISOString()); }}>
           {writableBranches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
         </select></label>
         <span>Ticket: <b>{ticketId.slice(0, 20)}…</b></span>
