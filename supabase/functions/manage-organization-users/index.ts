@@ -1,19 +1,10 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const allowedOrigins = new Set(["https://panama-retail-intelligence.streamlit.app"]);
+const allowedOrigins = new Set(["https://panama-retail-intelligence.streamlit.app", "https://app.panamaretail.us.ci"]);
 const configuredAppUrl = Deno.env.get("PRI_APP_URL");
 if (configuredAppUrl) {
   try { allowedOrigins.add(new URL(configuredAppUrl).origin); } catch { /* invalid optional URL ignored */ }
 }
-const cors = {
-  "Access-Control-Allow-Origin": "https://panama-retail-intelligence.streamlit.app",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Vary": "Origin",
-};
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
-  status, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" },
-});
 const allowedRoles = new Set(["owner", "manager", "analyst", "employee"]);
 const ownerRoles = new Set(["manager", "analyst", "employee"]);
 
@@ -40,7 +31,18 @@ async function ensureNotLastSuperAdmin(admin: any, userId: string) {
 
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("Origin");
-  if (origin && !allowedOrigins.has(origin)) return new Response("Origen no autorizado.", { status: 403 });
+  if (origin && !allowedOrigins.has(origin)) {
+    return new Response("Origen no autorizado.", { status: 403, headers: { "Vary": "Origin" } });
+  }
+  const cors = {
+    "Access-Control-Allow-Origin": origin ?? "https://app.panamaretail.us.ci",
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
+    status, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   if (req.method !== "POST") return json({ error: "Método no permitido." }, 405);
   if (!req.headers.get("content-type")?.toLowerCase().includes("application/json")) return json({ error: "Se requiere contenido JSON." }, 415);
