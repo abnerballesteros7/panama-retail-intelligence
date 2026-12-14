@@ -64,8 +64,8 @@ export function SalesPage({ principal, branches }: Props) {
         .select("product_id,stock_quantity,minimum_stock")
         .eq("supermarket_id", branchId).limit(10000),
       supabase.from("price_history")
-        .select("product_id,price,recorded_at")
-        .eq("supermarket_id", branchId).order("recorded_at", { ascending: false }).limit(20000),
+        .select("id,product_id,price,recorded_at")
+        .eq("supermarket_id", branchId).order("recorded_at", { ascending: false }).order("id", { ascending: false }).limit(20000),
     ]);
     const failure = productResult.error || stockResult.error || priceResult.error;
     if (failure) {
