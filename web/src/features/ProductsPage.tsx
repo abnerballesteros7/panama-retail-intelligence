@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { Search, RefreshCw, Package, AlertCircle, Plus, X, ShieldCheck } from "lucide-react";
+import { Search, RefreshCw, Package, AlertCircle, Plus, X, ShieldCheck, Camera, ScanLine } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { can } from "../lib/workspace";
 import type { Branch, Principal } from "../lib/workspace";
@@ -16,6 +16,9 @@ type Product = {
 const money = (value: number | null) => value == null
   ? "—" : new Intl.NumberFormat("es-PA", { style: "currency", currency: "USD" }).format(value);
 const quantity = (value: number) => new Intl.NumberFormat("es-PA", { maximumFractionDigits: 3 }).format(value);
+
+type BarcodeDetectorLike = { detect(source: HTMLVideoElement): Promise<Array<{ rawValue: string }>>; };
+type BarcodeDetectorConstructor = { new (options?: { formats?: string[] }): BarcodeDetectorLike; getSupportedFormats(): Promise<string[]>; };
 
 export function ProductsPage({ principal, branches }: { principal: Principal; branches: Branch[] }) {
   const [products, setProducts] = useState<Product[]>([]);
@@ -38,7 +41,94 @@ export function ProductsPage({ principal, branches }: { principal: Principal; br
   const [salePrice, setSalePrice] = useState("");
   const [initialStock, setInitialStock] = useState("0");
   const [minimumStock, setMinimumStock] = useState("0");
+  const [scanInput, setScanInput] = useState("");
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [scannerError, setScannerError] = useState("");
+  const videoRef = useRef<HTMLVideoElement | null>(null);
   const pageSize = 50;
+
+  function resolveScannedBarcode(raw: string) {
+    const code = raw.trim();
+    if (!code) return;
+    setScanInput(code);
+    setScannerError("");
+    const targetBranch = Number(branchId);
+    const match = products.find(product => product.supermarket_id === targetBranch
+      && String(product.barcode ?? "").trim().toLocaleLowerCase() === code.toLocaleLowerCase());
+    if (match) {
+      setSearch(code);
+      setPage(0);
+      setNotice("Producto encontrado: " + match.name + ". Sucursal: " + (branchNames.get(targetBranch) ?? targetBranch) + ".");
+      setShowCreate(false);
+      return;
+    }
+    if (!writable.some(branch => branch.id === targetBranch)) {
+      setScannerError("El código no está registrado en esta sucursal y tu rol no tiene permisos para crear productos aquí.");
+      return;
+    }
+    setBarcode(code);
+    setShowCreate(true);
+    setNotice("Código no encontrado en esta sucursal. Completa los datos para registrar el producto.");
+  }
+
+  useEffect(() => {
+    if (!cameraOpen) return;
+    let stopped = false;
+    let stream: MediaStream | undefined;
+    let timer: number | undefined;
+    async function startCamera() {
+      const Detector = (window as Window & { BarcodeDetector?: BarcodeDetectorConstructor }).BarcodeDetector;
+      if (!Detector) {
+        setScannerError("Este navegador no ofrece lectura de códigos por cámara. Usa un lector USB/Bluetooth o escribe el código.");
+        setCameraOpen(false);
+        return;
+      }
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setScannerError("La cámara requiere HTTPS y permisos del navegador. Usa un lector USB/Bluetooth si no está disponible.");
+        setCameraOpen(false);
+        return;
+      }
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+        if (stopped || !videoRef.current) {
+          stream.getTracks().forEach(track => track.stop());
+          return;
+        }
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+        const supported = await Detector.getSupportedFormats();
+        const formats = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128"].filter(format => supported.includes(format));
+        if (!formats.length) throw new Error("No supported retail barcode formats");
+        const detector = new Detector({ formats });
+        const scan = async () => {
+          if (stopped || !videoRef.current) return;
+          try {
+            const codes = await detector.detect(videoRef.current);
+            const value = codes.find(code => code.rawValue?.trim())?.rawValue;
+            if (value) {
+              resolveScannedBarcode(value);
+              setCameraOpen(false);
+              return;
+            }
+          } catch {
+            setScannerError("No se pudo leer el código. Ajusta la iluminación y vuelve a intentarlo.");
+          }
+          if (!stopped) timer = window.setTimeout(() => void scan(), 180);
+        };
+        void scan();
+      } catch {
+        setScannerError("No se pudo acceder a la cámara. Revisa los permisos del navegador.");
+        setCameraOpen(false);
+      }
+    }
+    void startCamera();
+    return () => {
+      stopped = true;
+      if (timer !== undefined) window.clearTimeout(timer);
+      stream?.getTracks().forEach(track => track.stop());
+      if (videoRef.current) videoRef.current.srcObject = null;
+    };
+  }, [cameraOpen, products, branchId, writable, branchNames]);
   const readable = useMemo(() => branches.filter(b => can(principal, "products.read", { branchId: b.id })), [branches, principal]);
   const writable = useMemo(() => branches.filter(b => can(principal, "products.create", { branchId: b.id })
     && can(principal, "inventory.update", { branchId: b.id })
@@ -146,6 +236,15 @@ export function ProductsPage({ principal, branches }: { principal: Principal; br
   return <section className="content products-page">
     <div className="welcome-row"><div><div className="eyebrow">CATÁLOGO · DATOS DE TU ORGANIZACIÓN</div><h1>Productos e inventario</h1><p>Administra el catálogo, precios y existencias de las sucursales autorizadas.</p></div><div className="date-chip"><Package size={16}/> {filtered.length.toLocaleString("es-PA")} registros</div></div>
     <div className="security-strip"><Package size={17}/><span>Consulta autenticada</span><b>·</b><span>Alcance por sucursal</span><b>·</b><span>RLS de Supabase</span></div>
+    <section className="panel" style={{padding:"18px",marginBottom:"16px"}}>
+      <div className="admin-form-heading"><div><h2><ScanLine size={18} style={{display:"inline",verticalAlign:"middle",marginRight:8}}/>Escanear código de barras</h2><p>Compatible con cámara del móvil y lectores USB/Bluetooth que escriben como teclado. La lectura solo busca el producto; no modifica existencias ni registra ventas.</p></div></div>
+      <div className="products-controls">
+        <label className="products-search"><ScanLine size={17}/><input value={scanInput} onChange={e=>setScanInput(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();resolveScannedBarcode(scanInput);}}} placeholder="Escanea aquí o escribe el código y presiona Enter" autoComplete="off"/></label>
+        <button type="button" className="outline-btn" onClick={()=>{setScannerError("");setCameraOpen(v=>!v);}}><Camera size={16}/>{cameraOpen ? "Cerrar cámara" : "Usar cámara"}</button>
+      </div>
+      {cameraOpen && <div style={{maxWidth:480,marginTop:12}}><video ref={videoRef} playsInline muted style={{width:"100%",borderRadius:12,background:"#080d16"}}/><p className="recovery-hint">Centra el código dentro del encuadre. La cámara se detendrá al leerlo.</p></div>}
+      {scannerError && <div className="error-banner" role="alert"><AlertCircle size={16}/>{scannerError}</div>}
+    </section>
     {writable.length > 0 && <div className="products-controls"><button className="admin-primary-action" onClick={()=>{setShowCreate(v=>!v);setError("");setNotice("");}}><Plus size={16}/>{showCreate ? "Cerrar formulario" : "Agregar producto"}</button></div>}
     {error && <div className="error-banner"><AlertCircle size={16}/>{error}</div>}
     {notice && <div className="success-banner"><ShieldCheck size={16}/>{notice}</div>}
