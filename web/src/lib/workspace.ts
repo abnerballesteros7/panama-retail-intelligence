@@ -7,6 +7,7 @@ export type Organization = {
   slug: string | null;
   contact_email: string | null;
   is_active: boolean;
+  deleted_at?: string | null;
 };
 export type Branch = {
   id: number;
@@ -79,9 +80,13 @@ export async function resolvePrincipal(user: User): Promise<Principal> {
   };
   if (principal.is_super_admin) {
     const [organizations, branches] = await Promise.all([
-      allRows<Organization>("organizations", "id,name,slug,contact_email,is_active", q => q.order("id")),
-      allRows<Branch>("Supermarkets", "id,name,organization_id,contact_email,is_active", q => q.order("id")),
+      allRows<Organization>("organizations", "id,name,slug,contact_email,is_active,deleted_at", q => q.is("deleted_at", null).order("id")),
+      Promise.resolve([] as Branch[]),
     ]);
+    const branches = organizations.length ? await allRows<Branch>(
+      "Supermarkets", "id,name,organization_id,contact_email,is_active",
+      q => q.in("organization_id", organizations.map(o => o.id)).order("id")
+    ) : [];
     principal.organizations = organizations;
     principal.branches = branches;
     const moduleRows = organizations.length ? await allRows<{organization_id:number;module_key:string;is_enabled:boolean}>(
@@ -106,7 +111,7 @@ export async function resolvePrincipal(user: User): Promise<Principal> {
   const orgIds = [...new Set(memberships.map(m => m.organization_id))];
   const roleIds = [...new Set(memberships.map(m => m.role_id))];
   const [organizations, roles] = await Promise.all([
-    allRows<Organization>("organizations", "id,name,slug,contact_email,is_active", q => q.in("id", orgIds).order("id")),
+    allRows<Organization>("organizations", "id,name,slug,contact_email,is_active,deleted_at", q => q.in("id", orgIds).is("deleted_at", null).order("id")),
     allRows<{id:number;organization_id:number;name:string;slug:string}>(
       "roles", "id,organization_id,name,slug", q => q.in("id", roleIds).order("id")),
   ]);
