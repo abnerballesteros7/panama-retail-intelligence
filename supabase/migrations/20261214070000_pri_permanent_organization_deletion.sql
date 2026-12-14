@@ -172,6 +172,9 @@ BEGIN
   DELETE FROM public.organization_modules WHERE organization_id=p_organization_id;
   DELETE FROM public.roles WHERE organization_id=p_organization_id;
 
+  -- Delete triggers above may have appended new audit rows with branch references; detach them too.
+  UPDATE public.audit_logs SET supermarket_id=NULL WHERE supermarket_id=ANY(v_branches);
+
   DELETE FROM public."Supermarkets" WHERE organization_id=p_organization_id;
 
   INSERT INTO public.audit_logs
