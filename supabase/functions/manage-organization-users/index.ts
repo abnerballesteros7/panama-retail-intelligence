@@ -205,49 +205,44 @@ Deno.serve(async (req: Request) => {
       if (fullName.length < 2 || fullName.length > 120) return json({ error: "El nombre debe tener entre 2 y 120 caracteres." }, 400);
       if (!Array.isArray(branchValues) || branchValues.length > 500) return json({ error: "La selección de sucursales no es válida." }, 400);
       const branchIds = [...new Set(branchValues.map(Number))];
+      const roleId = Number(body.role_id);
+      if (!Number.isSafeInteger(roleId) || roleId <= 0) return json({ error: "Selecciona un rol válido." }, 400);
       if (branchIds.some((id: number) => !Number.isSafeInteger(id) || id <= 0)) return json({ error: "Una sucursal seleccionada no es válida." }, 400);
-      const { error } = await admin.rpc("pri_update_org_user_atomic", {
+      const { error } = await admin.rpc("pri_update_org_member_access_atomic", {
         p_actor_id: actorId,
         p_organization_id: orgId,
         p_membership_id: membershipId,
         p_full_name: fullName,
+        p_role_id: roleId,
         p_branch_ids: branchIds,
       });
       if (error) throw error;
       return json({ success: true });
     }
 
-    if (action === "update_role" || action === "set_membership_active") {
+    if (action === "update_role") {
+      return json({ error: "Para cambiar un rol, usa Editar datos y asigna las sucursales en la misma operación." }, 409);
+    }
+
+    if (action === "set_membership_active") {
       const membershipId = Number(body.membership_id);
       if (!Number.isSafeInteger(membershipId) || membershipId <= 0) return json({ error: "Membresía no válida." }, 400);
       const { data: membership, error: membershipError } = await admin.from("organization_members")
         .select("id,user_id,role,role_id,is_active").eq("id", membershipId)
         .eq("organization_id", orgId).maybeSingle();
       if (membershipError || !membership) return json({ error: "No se encontró la membresía." }, 404);
-      if (membership.user_id === actorId) return json({ error: "No puedes modificar tu propio rol o acceso desde esta pantalla." }, 403);
+      if (membership.user_id === actorId) return json({ error: "No puedes modificar tu propio acceso desde esta pantalla." }, 403);
       const { data: currentRole } = await admin.from("roles").select("slug")
-        .eq("id", membership.role_id).maybeSingle();
+        .eq("id", membership.role_id).eq("organization_id", orgId).maybeSingle();
       if (!isSuperAdmin && currentRole?.slug === "owner") return json({ error: "No puedes administrar la cuenta Owner." }, 403);
-      if (action === "update_role") {
-        const nextRoleId = Number(body.role_id);
-        if (!Number.isSafeInteger(nextRoleId) || nextRoleId <= 0) return json({ error: "Rol no válido." }, 400);
-        const { error } = await admin.rpc("pri_update_org_member_role_atomic", {
-          p_actor_id: actorId,
-          p_organization_id: orgId,
-          p_membership_id: membershipId,
-          p_role_id: nextRoleId,
-        });
-        if (error) throw error;
-      } else {
-        if (typeof body.is_active !== "boolean") return json({ error: "Estado de membresía no válido." }, 400);
-        const { error } = await admin.rpc("pri_set_org_member_active_atomic", {
-          p_actor_id: actorId,
-          p_organization_id: orgId,
-          p_membership_id: membershipId,
-          p_is_active: body.is_active,
-        });
-        if (error) throw error;
-      }
+      if (typeof body.is_active !== "boolean") return json({ error: "Estado de membresía no válido." }, 400);
+      const { error } = await admin.rpc("pri_set_org_member_active_atomic", {
+        p_actor_id: actorId,
+        p_organization_id: orgId,
+        p_membership_id: membershipId,
+        p_is_active: body.is_active,
+      });
+      if (error) throw error;
       return json({ success: true });
     }
 
