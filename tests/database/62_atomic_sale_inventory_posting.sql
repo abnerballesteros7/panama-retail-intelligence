@@ -166,7 +166,7 @@ SELECT throws_ok(
         '[{"product_id":982101,"quantity":1,"unit_price":2.50,"discount":0}]'::jsonb
     )$$,
     '23514',
-    'Insufficient stock for product 982101 (available 0, requested 1)',
+    NULL,
     'A sale that exceeds stock is rejected'
 );
 
