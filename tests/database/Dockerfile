@@ -82,4 +82,6 @@ COPY migrations/20261207213300_pri_ai_qwen_only.sql /docker-entrypoint-initdb.d/
 COPY migrations/20261211050000_organization_module_entitlements.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-20-organization-module-entitlements.sql
 COPY migrations/20261211060000_foodtrace_core.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-30-foodtrace-core.sql
 COPY tests/database/57_foodtrace_module_entitlements.sql /tests/57_foodtrace_module_entitlements.sql
+COPY migrations/20261214184500_fix_invited_user_profile_bootstrap.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-40-invited-user-profile-bootstrap.sql
+COPY tests/database/58_invited_user_profile_bootstrap.sql /tests/58_invited_user_profile_bootstrap.sql
 
