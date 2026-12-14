@@ -29,7 +29,11 @@ VALUES
     ('93000000-0000-0000-0000-000000000001', 'PRI Matrix Owner', 'employee', true),
     ('93000000-0000-0000-0000-000000000002', 'PRI Matrix Manager', 'employee', true),
     ('93000000-0000-0000-0000-000000000003', 'PRI Matrix Analyst', 'employee', true),
-    ('93000000-0000-0000-0000-000000000004', 'PRI Matrix Employee', 'employee', true);
+    ('93000000-0000-0000-0000-000000000004', 'PRI Matrix Employee', 'employee', true)
+ON CONFLICT (id) DO UPDATE
+SET full_name=EXCLUDED.full_name,
+    role='employee',
+    is_active=true;
 
 INSERT INTO public.organization_members (
     organization_id, user_id, role_id, is_active
