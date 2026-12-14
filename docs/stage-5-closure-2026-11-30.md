@@ -68,3 +68,16 @@ These are not reasons to keep Stage 5 open; they are production rollout and real
 ## Closure decision
 
 Stage 5 is considered **closed for feature development**. The core SaaS feature set is implemented, integrated into `main`, and covered by automated CI. Stage 6 owns production deployment, verified email delivery, and final live acceptance with real or controlled data.
+
+## Policy addendum — 2026-12-14
+
+The centralized-invitation policy documented above is historical and is superseded for the current PRI web product by the organization-scoped administration model:
+
+- An active Owner may invite and administer Manager, Analyst, and Employee memberships **only within the Owner's own active organization**, and only while the Owner's organization role has `organization.manage`.
+- An Owner cannot create organizations, change plans, grant another Owner role, grant Super Admin, or administer another organization.
+- Super Admin retains platform-level administration, but that role does not itself grant commercial data access to an organization.
+- Manager, Analyst, and Employee do not gain user-administration privileges by default.
+- Every invitation must validate the organization, role, active branch assignments, Auth email, and tenant scope server-side; the membership, branch access, and audit record must be committed atomically.
+- This policy is not considered production-verified until the invitation migration is applied through controlled release and role-by-role end-to-end tests pass.
+
+This addendum records the current intended policy; it does not claim that the pending invitation fix has been deployed.
