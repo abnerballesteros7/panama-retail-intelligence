@@ -79,10 +79,10 @@ export async function resolvePrincipal(user: User): Promise<Principal> {
     organization_roles: [], permissions_by_branch: {}, permissions_by_organization: {}, enabled_modules_by_organization: {},
   };
   if (principal.is_super_admin) {
-    const [organizations, branches] = await Promise.all([
-      allRows<Organization>("organizations", "id,name,slug,contact_email,is_active,deleted_at", q => q.is("deleted_at", null).order("id")),
-      Promise.resolve([] as Branch[]),
-    ]);
+    const organizations = await allRows<Organization>(
+      "organizations", "id,name,slug,contact_email,is_active,deleted_at",
+      q => q.is("deleted_at", null).order("id")
+    );
     const branches = organizations.length ? await allRows<Branch>(
       "Supermarkets", "id,name,organization_id,contact_email,is_active",
       q => q.in("organization_id", organizations.map(o => o.id)).order("id")
