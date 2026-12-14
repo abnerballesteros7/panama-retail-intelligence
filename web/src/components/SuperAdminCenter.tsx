@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { ArchiveRestore, ArrowLeft, ArrowRight, Blocks, Building2, CheckCircle2, CircleX, Pencil, Power, Search, ShieldCheck, Store, Trash2, Users, X, AlertTriangle } from "lucide-react";
+import { ArchiveRestore, ArrowLeft, ArrowRight, Blocks, Building2, CheckCircle2, CircleX, Pencil, Power, Search, ShieldCheck, Store, Users, X, AlertTriangle } from "lucide-react";
 import type { Organization, Branch, Principal } from "../lib/workspace";
 import { UserAccessCenter } from "./UserAccessCenter";
 import { supabase } from "../lib/supabase";
