@@ -67,9 +67,7 @@ REVOKE ALL ON FUNCTION public.pri_preview_organization_permanent_deletion(bigint
 GRANT EXECUTE ON FUNCTION public.pri_preview_organization_permanent_deletion(bigint) TO authenticated;
 
 CREATE OR REPLACE FUNCTION private.pri_permanently_delete_organization(
-  p_organization_id bigint,
-  p_confirmation_name text,
-  p_confirmation_phrase text
+  p_organization_id bigint
 )
 RETURNS void
 LANGUAGE plpgsql
@@ -85,16 +83,10 @@ BEGIN
   IF v_actor IS NULL OR NOT private.is_super_admin() THEN
     RAISE EXCEPTION 'Solo un Super Admin activo puede eliminar organizaciones.' USING ERRCODE='42501';
   END IF;
-  IF p_confirmation_phrase IS DISTINCT FROM 'ELIMINAR PARA SIEMPRE' THEN
-    RAISE EXCEPTION 'La segunda confirmación no coincide. No se realizó ningún cambio.' USING ERRCODE='22023';
-  END IF;
   SELECT * INTO v_org FROM public.organizations WHERE id=p_organization_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'La organización ya no existe.'; END IF;
   IF v_org.deleted_at IS NULL THEN
     RAISE EXCEPTION 'Primero debes archivar la organización. No se permite borrar una organización activa.' USING ERRCODE='22023';
-  END IF;
-  IF p_confirmation_name IS DISTINCT FROM v_org.name THEN
-    RAISE EXCEPTION 'El nombre de confirmación no coincide. No se realizó ningún cambio.' USING ERRCODE='22023';
   END IF;
   SELECT coalesce(array_agg(id), ARRAY[]::bigint[]) INTO v_branches
   FROM public."Supermarkets" WHERE organization_id=p_organization_id;
@@ -193,15 +185,13 @@ BEGIN
 END;
 $function$;
 
-REVOKE ALL ON FUNCTION private.pri_permanently_delete_organization(bigint,text,text) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION private.pri_permanently_delete_organization(bigint,text,text) TO authenticated;
+REVOKE ALL ON FUNCTION private.pri_permanently_delete_organization(bigint) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.pri_permanently_delete_organization(bigint) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.pri_permanently_delete_organization(
-  p_organization_id bigint,
-  p_confirmation_name text,
-  p_confirmation_phrase text
+  p_organization_id bigint
 )
 RETURNS void LANGUAGE sql SECURITY INVOKER SET search_path=''
-AS $function$ SELECT private.pri_permanently_delete_organization($1,$2,$3); $function$;
+AS $function$ SELECT private.pri_permanently_delete_organization($1); $function$;
 REVOKE ALL ON FUNCTION public.pri_permanently_delete_organization(bigint,text,text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.pri_permanently_delete_organization(bigint,text,text) TO authenticated;
