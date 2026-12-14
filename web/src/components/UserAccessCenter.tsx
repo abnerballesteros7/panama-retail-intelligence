@@ -11,12 +11,12 @@ type ManagedUser = {
 type Role = { id: number; name: string; slug: string; is_system: boolean };
 type Branch = { id: number; name: string; is_active: boolean };
 
-export function UserAccessCenter({ principal }: { principal: Principal }) {
+export function UserAccessCenter({ principal, selectedOrganizationId }: { principal: Principal; selectedOrganizationId?: number | "all" }) {
   const ownerOrgIds = principal.organization_roles.filter(r => r.role_slug === "owner").map(r => r.organization_id);
   const availableOrganizations = principal.is_super_admin
     ? principal.organizations
     : principal.organizations.filter(o => ownerOrgIds.includes(o.id));
-  const [organizationId, setOrganizationId] = useState<number>(availableOrganizations[0]?.id ?? 0);
+  const [organizationId, setOrganizationId] = useState<number>(() => availableOrganizations.find(o => o.id === selectedOrganizationId)?.id ?? availableOrganizations[0]?.id ?? 0);
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
