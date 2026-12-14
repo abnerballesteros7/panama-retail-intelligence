@@ -70,12 +70,12 @@ FROM (VALUES (931001::bigint),(931002::bigint)) orgs(org_id)
 JOIN public.roles r ON r.organization_id=orgs.org_id AND r.slug='employee';
 
 SELECT lives_ok(
-  $SELECT public.pri_update_org_member_role_atomic(
+  $$SELECT public.pri_update_org_member_role_atomic(
     '93100000-0000-0000-0000-000000000001'::uuid,
     931001,
     (SELECT id FROM public.organization_members WHERE organization_id=931001 AND user_id='93100000-0000-0000-0000-000000000002'),
     (SELECT id FROM public.roles WHERE organization_id=931001 AND slug='manager')
-  )$,
+  )$$,
   'Owner can change a tenant member role with a global employee profile'
 );
 
@@ -92,12 +92,12 @@ SELECT is(
 );
 
 SELECT lives_ok(
-  $SELECT public.pri_update_org_member_role_atomic(
+  $$SELECT public.pri_update_org_member_role_atomic(
     '93100000-0000-0000-0000-000000000001'::uuid,
     931002,
     (SELECT id FROM public.organization_members WHERE organization_id=931002 AND user_id='93100000-0000-0000-0000-000000000002'),
     (SELECT id FROM public.roles WHERE organization_id=931002 AND slug='analyst')
-  )$,
+  )$$,
   'The same user can receive a different role in another organization'
 );
 
@@ -108,12 +108,12 @@ SELECT is(
 );
 
 SELECT throws_ok(
-  $SELECT public.pri_update_org_member_role_atomic(
+  $$SELECT public.pri_update_org_member_role_atomic(
     '93100000-0000-0000-0000-000000000003'::uuid,
     931001,
     (SELECT id FROM public.organization_members WHERE organization_id=931001 AND user_id='93100000-0000-0000-0000-000000000002'),
     (SELECT id FROM public.roles WHERE organization_id=931001 AND slug='employee')
-  )$,
+  )$$,
   '42501',
   NULL,
   'A non-Owner member cannot change organization roles'
