@@ -156,20 +156,25 @@ BEGIN
   DELETE FROM public.foodtrace_suppliers WHERE organization_id=p_organization_id;
   DELETE FROM public.foodtrace_items WHERE organization_id=p_organization_id;
 
-  -- Copy module audit history to the durable security audit before removing tenant settings.
+  -- Remove memberships and module configuration first; module triggers may append audit rows.
+  DELETE FROM public.organization_members WHERE organization_id=p_organization_id;
+  DELETE FROM public.organization_modules WHERE organization_id=p_organization_id;
+
+  -- Preserve module audit history (including deletion-trigger events) in durable security audit.
   INSERT INTO public.audit_logs
     (supermarket_id,user_id,action,table_name,record_id,old_values,new_values,created_at)
   SELECT NULL,actor_user_id,'ORGANIZATION_MODULE_HISTORY', 'organization_modules',
-         organization_id::text || ':' || module_key,
+         organization_id::text || ':' || module_key || ':' || id::text,
          jsonb_build_object('enabled',old_is_enabled),
          jsonb_build_object('enabled',new_is_enabled,'action',action,'organization_name',v_org.name),
          created_at
   FROM public.organization_module_audit WHERE organization_id=p_organization_id;
   DELETE FROM public.organization_module_audit WHERE organization_id=p_organization_id;
 
-  -- Organization-owned roles and memberships. Profiles/auth.users remain intact.
-  DELETE FROM public.organization_members WHERE organization_id=p_organization_id;
-  DELETE FROM public.organization_modules WHERE organization_id=p_organization_id;
+  -- Role-permission links must be removed before organization-scoped roles.
+  DELETE FROM public.role_permissions rp
+  USING public.roles r
+  WHERE rp.role_id=r.id AND r.organization_id=p_organization_id;
   DELETE FROM public.roles WHERE organization_id=p_organization_id;
 
   -- Delete triggers above may have appended new audit rows with branch references; detach them too.
