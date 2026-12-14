@@ -265,8 +265,8 @@ jobs:
             pg_prove -U postgres -d pri_security_rebuild \
             /tests/57_foodtrace_module_entitlements.sql
 
-          docker exec pri-db-tests \\
-            pg_prove -U postgres -d pri_security_rebuild \\
+          docker exec pri-db-tests \
+            pg_prove -U postgres -d pri_security_rebuild \
             /tests/58_invited_user_profile_bootstrap.sql
 
       - name: Remove database test container
