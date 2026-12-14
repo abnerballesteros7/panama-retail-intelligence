@@ -1,5 +1,5 @@
-import { useMemo, useState, type FormEvent } from "react";
-import { ArrowLeft, ArrowRight, Blocks, Building2, CheckCircle2, CircleX, Pencil, Power, Search, ShieldCheck, Store, Users, X } from "lucide-react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { ArchiveRestore, ArrowLeft, ArrowRight, Blocks, Building2, CheckCircle2, CircleX, Pencil, Power, Search, ShieldCheck, Store, Trash2, Users, X } from "lucide-react";
 import type { Organization, Branch, Principal } from "../lib/workspace";
 import { UserAccessCenter } from "./UserAccessCenter";
 import { supabase } from "../lib/supabase";
@@ -34,6 +34,22 @@ export function SuperAdminCenter({ section, organizations: initialOrganizations,
   const [formNotice, setFormNotice] = useState("");
   const [query, setQuery] = useState("");
   const [selectedOrganizationId, setSelectedOrganizationId] = useState<number | null>(null);
+  const [archivedOrganizationRows, setArchivedOrganizationRows] = useState<Organization[]>([]);
+  const [showArchivedOrganizations, setShowArchivedOrganizations] = useState(false);
+
+  useEffect(() => {
+    if (section !== "Organizaciones" || !supabase) return;
+    let cancelled = false;
+    void (async () => {
+      const { data, error } = await supabase.from("organizations")
+        .select("id,name,slug,contact_email,is_active,deleted_at")
+        .not("deleted_at", "is", null).order("deleted_at", { ascending: false });
+      if (cancelled) return;
+      if (error) setFormError("No se pudieron cargar las organizaciones archivadas.");
+      else setArchivedOrganizationRows((data ?? []) as Organization[]);
+    })();
+    return () => { cancelled = true; };
+  }, [section]);
 
   const organizations = organizationRows;
   const branches = branchRows;
@@ -41,9 +57,10 @@ export function SuperAdminCenter({ section, organizations: initialOrganizations,
   const activeBranches = branches.filter(item => item.is_active).length;
   const organizationName = (id: number) => organizations.find(item => item.id === id)?.name ?? "Organización no encontrada";
   const normalizedQuery = query.trim().toLocaleLowerCase("es");
-  const filteredOrganizations = useMemo(() => organizations.filter(item =>
+  const directoryOrganizations = showArchivedOrganizations ? archivedOrganizationRows : organizations;
+  const filteredOrganizations = useMemo(() => directoryOrganizations.filter(item =>
     !normalizedQuery || [item.name, item.slug ?? "", item.contact_email ?? "", String(item.id)].some(value => value.toLocaleLowerCase("es").includes(normalizedQuery))
-  ), [organizations, normalizedQuery]);
+  ), [directoryOrganizations, normalizedQuery]);
   const filteredBranches = useMemo(() => branches.filter(item =>
     !normalizedQuery || [item.name, organizationName(item.organization_id), item.contact_email ?? "", String(item.id)].some(value => value.toLocaleLowerCase("es").includes(normalizedQuery))
   ), [branches, organizations, normalizedQuery]);
@@ -142,6 +159,44 @@ export function SuperAdminCenter({ section, organizations: initialOrganizations,
     finally { setSaving(false); }
   }
 
+  async function archiveOrganization(org: Organization) {
+    if (!supabase || saving) return;
+    const typedName = window.prompt(
+      `Para archivar “${org.name}”, escribe el nombre exacto de la organización. Sus datos e historial se conservarán y podrás restaurarla después.`
+    );
+    if (typedName === null) return;
+    setSaving(true); clearMessages();
+    try {
+      const { error } = await supabase.rpc("pri_set_organization_archived", {
+        p_organization_id: org.id, p_archived: true, p_confirmation_name: typedName,
+      });
+      if (error) throw error;
+      setOrganizationRows(rows => rows.filter(row => row.id !== org.id));
+      setSelectedOrganizationId(null);
+      setFormNotice(`“${org.name}” fue archivada. No se eliminaron sucursales, usuarios ni datos comerciales.`);
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : "No se pudo archivar la organización.");
+    } finally { setSaving(false); }
+  }
+
+  async function restoreOrganization(org: Organization) {
+    if (!supabase || saving) return;
+    if (!window.confirm(`¿Restaurar “${org.name}”? La organización volverá al directorio, pero permanecerá suspendida hasta que la reactives.`)) return;
+    setSaving(true); clearMessages();
+    try {
+      const { error } = await supabase.rpc("pri_set_organization_archived", {
+        p_organization_id: org.id, p_archived: false, p_confirmation_name: org.name,
+      });
+      if (error) throw error;
+      setArchivedOrganizationRows(rows => rows.filter(row => row.id !== org.id));
+      setOrganizationRows(rows => [...rows, { ...org, is_active: false, deleted_at: null }].sort((a,b) => a.name.localeCompare(b.name, "es")));
+      setShowArchivedOrganizations(false);
+      setFormNotice(`“${org.name}” fue restaurada y quedó suspendida. Puedes reactivarla desde su ficha.`);
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : "No se pudo restaurar la organización.");
+    } finally { setSaving(false); }
+  }
+
   async function toggleBranch(branch: Branch) {
     if (!supabase || saving) return;
     const nextActive = !branch.is_active;
@@ -182,12 +237,12 @@ export function SuperAdminCenter({ section, organizations: initialOrganizations,
   </form>;
 
   if (section === "Organizaciones") return <div className="content admin-page">
-    <div className="admin-page-heading"><div><div className="eyebrow">CENTRO DE CONTROL / DIRECTORIO</div><h1>{selectedOrganization ? selectedOrganization.name : "Organizaciones"}</h1><p>{selectedOrganization ? "Ficha de organización y sucursales asociadas." : "Selecciona una empresa para consultar y administrar su ficha y sucursales."}</p></div>{!selectedOrganization && <button className="admin-primary-action" onClick={openOrganizationCreate}><Building2 size={16}/> Crear organización</button>}</div>
+    <div className="admin-page-heading"><div><div className="eyebrow">CENTRO DE CONTROL / DIRECTORIO</div><h1>{selectedOrganization ? selectedOrganization.name : "Organizaciones"}</h1><p>{selectedOrganization ? "Ficha de organización y sucursales asociadas." : "Selecciona una empresa para consultar y administrar su ficha y sucursales."}</p></div>{!selectedOrganization && <div className="admin-detail-actions"><button className="admin-secondary-action" onClick={()=>{setShowArchivedOrganizations(value=>!value);setQuery("");clearMessages();}}><ArchiveRestore size={15}/>{showArchivedOrganizations ? "Ver activas" : `Archivadas (${archivedOrganizationRows.length})`}</button>{!showArchivedOrganizations && <button className="admin-primary-action" onClick={openOrganizationCreate}><Building2 size={16}/> Crear organización</button>}</div>}</div>
     {formError && <div className="admin-form-message error" role="alert">{formError}</div>}
     {formNotice && <div className="admin-form-message success" role="status">{formNotice}</div>}
     {organizationForm}
     {selectedOrganization ? <>
-      <div className="admin-detail-actions"><button className="admin-back-button" onClick={() => {setSelectedOrganizationId(null);setShowOrganizationForm(false);}}><ArrowLeft size={16}/> Volver a organizaciones</button><div><button className="admin-secondary-action" onClick={()=>openOrganizationEdit(selectedOrganization)} disabled={saving}><Pencil size={15}/> Editar</button><button className={selectedOrganization.is_active ? "admin-danger-action" : "admin-secondary-action"} onClick={()=>void toggleOrganization(selectedOrganization)} disabled={saving}><Power size={15}/>{selectedOrganization.is_active ? "Suspender" : "Reactivar"}</button></div></div>
+      <div className="admin-detail-actions"><button className="admin-back-button" onClick={() => {setSelectedOrganizationId(null);setShowOrganizationForm(false);}}><ArrowLeft size={16}/> Volver a organizaciones</button><div><button className="admin-secondary-action" onClick={()=>openOrganizationEdit(selectedOrganization)} disabled={saving}><Pencil size={15}/> Editar</button><button className={selectedOrganization.is_active ? "admin-danger-action" : "admin-secondary-action"} onClick={()=>void toggleOrganization(selectedOrganization)} disabled={saving}><Power size={15}/>{selectedOrganization.is_active ? "Suspender" : "Reactivar"}</button><button className="admin-danger-action" onClick={()=>void archiveOrganization(selectedOrganization)} disabled={saving}><Trash2 size={14}/> Eliminar</button></div></div>
       <div className="admin-org-detail-grid">
         <article className="admin-detail-card"><span>Estado de organización</span><strong><i className={selectedOrganization.is_active ? "admin-state-dot active" : "admin-state-dot inactive"}/>{selectedOrganization.is_active ? "Activa" : "Suspendida"}</strong></article>
         <article className="admin-detail-card"><span>Sucursales registradas</span><strong>{fmt(selectedBranches.length)}</strong></article>
@@ -204,17 +259,24 @@ export function SuperAdminCenter({ section, organizations: initialOrganizations,
         </article>)}</div> : <div className="admin-card-empty"><Store size={26}/><b>Esta organización aún no tiene sucursales registradas.</b><span>Cuando se registren, aparecerán aquí.</span></div>}
       </section>
     </> : <>
-      <div className="admin-stat-grid"><article className="admin-stat"><span>Total de organizaciones</span><strong>{fmt(organizations.length)}</strong></article><article className="admin-stat"><span>Activas</span><strong>{fmt(activeOrganizations)}</strong></article><article className="admin-stat"><span>Suspendidas</span><strong>{fmt(organizations.length-activeOrganizations)}</strong></article></div>
+      <div className="admin-stat-grid"><article className="admin-stat"><span>Organizaciones en directorio</span><strong>{fmt(organizations.length)}</strong></article><article className="admin-stat"><span>Activas</span><strong>{fmt(activeOrganizations)}</strong></article><article className="admin-stat"><span>Suspendidas</span><strong>{fmt(organizations.length-activeOrganizations)}</strong></article><article className="admin-stat"><span>Archivadas</span><strong>{fmt(archivedOrganizationRows.length)}</strong></article></div>
       <div className="admin-panel">
         <div className="admin-panel-head"><div><h2>Directorio de organizaciones</h2><p>{fmt(filteredOrganizations.length)} resultados · selecciona una tarjeta para abrirla</p></div><label className="admin-search"><Search size={16}/><input value={query} onChange={event=>setQuery(event.target.value)} placeholder="Buscar organización…"/></label></div>
-        {filteredOrganizations.length ? <div className="admin-org-card-grid">{filteredOrganizations.map(org => {
-          const orgBranches = branches.filter(branch => branch.organization_id === org.id);
-          return <button className="admin-org-card" key={org.id} onClick={() => {setSelectedOrganizationId(org.id);setQuery("");clearMessages();}}>
-            <div className="admin-org-card-top"><span className="admin-org-icon"><Building2 size={21}/></span><span className={org.is_active ? "admin-status active" : "admin-status inactive"}>{org.is_active ? "Activa" : "Suspendida"}</span></div>
-            <h3>{org.name}</h3><span className="admin-org-card-slug">{org.slug || `Organización #${org.id}`}</span>
-            <div className="admin-org-card-foot"><span><Store size={15}/>{fmt(orgBranches.length)} sucursales</span><span className="admin-card-open">Abrir ficha <ArrowRight size={15}/></span></div>
-          </button>;
-        })}</div> : <div className="admin-card-empty">No se encontraron organizaciones.</div>}
+        {filteredOrganizations.length ? showArchivedOrganizations
+          ? <div className="admin-branch-grid">{filteredOrganizations.map(org => <article className="admin-branch-card" key={org.id}>
+              <div className="admin-branch-card-top"><span className="admin-branch-icon"><Building2 size={20}/></span><span className="admin-status inactive">Archivada</span></div>
+              <h3>{org.name}</h3><p>{org.slug || `Organización #${org.id}`}</p>
+              <div className="admin-branch-meta"><span>Archivada el {org.deleted_at ? new Date(org.deleted_at).toLocaleDateString("es-PA") : "—"}</span><span>#{org.id}</span></div>
+              <div className="admin-card-actions"><button className="admin-secondary-action" onClick={()=>void restoreOrganization(org)} disabled={saving}><ArchiveRestore size={14}/> Restaurar</button></div>
+            </article>)}</div>
+          : <div className="admin-org-card-grid">{filteredOrganizations.map(org => {
+              const orgBranches = branches.filter(branch => branch.organization_id === org.id);
+              return <button className="admin-org-card" key={org.id} onClick={() => {setSelectedOrganizationId(org.id);setQuery("");clearMessages();}}>
+                <div className="admin-org-card-top"><span className="admin-org-icon"><Building2 size={21}/></span><span className={org.is_active ? "admin-status active" : "admin-status inactive"}>{org.is_active ? "Activa" : "Suspendida"}</span></div>
+                <h3>{org.name}</h3><span className="admin-org-card-slug">{org.slug || `Organización #${org.id}`}</span>
+                <div className="admin-org-card-foot"><span><Store size={15}/>{fmt(orgBranches.length)} sucursales</span><span className="admin-card-open">Abrir ficha <ArrowRight size={15}/></span></div>
+              </button>;
+            })}</div> : <div className="admin-card-empty">{showArchivedOrganizations ? "No hay organizaciones archivadas." : "No se encontraron organizaciones."}</div>}
       </div>
     </>}
   </div>;
