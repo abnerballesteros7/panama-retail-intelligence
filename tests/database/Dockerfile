@@ -95,3 +95,8 @@ COPY tests/database/60_atomic_member_role_and_branch_access.sql /tests/60_atomic
 # Validate the additive Retail Core catalog schema and tenant-scoped policies.
 COPY supabase/migrations/20261214202500_pri_retail_core_catalog_expand.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-70-pri-retail-core-catalog.sql
 COPY tests/database/61_retail_core_catalog_security.sql /tests/61_retail_core_catalog_security.sql
+
+# Atomic sale posting and branch inventory threshold alerts.
+COPY migrations/20261214205000_pri_atomic_sale_inventory_posting.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-80-pri-atomic-sale-inventory-posting.sql
+COPY migrations/20261214205100_pri_inventory_threshold_alerts.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-90-pri-inventory-threshold-alerts.sql
+COPY tests/database/62_atomic_sale_inventory_posting.sql /tests/62_atomic_sale_inventory_posting.sql
