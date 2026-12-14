@@ -178,3 +178,18 @@ Reglas:
 ### Riesgo y validación antes de fusionar
 
 La base de producción sigue teniendo cero organizaciones, por lo que no se han reescrito asignaciones existentes. Las migraciones solo están preparadas en la rama y no se han aplicado. Antes de fusionar deben ejecutarse pgTAP/CI y revisar junto con PR #311, porque ambos trabajos tocan el flujo de invitaciones. La prueba de contrato no sustituye pruebas conductuales de invitación, cambio de rol y aislamiento entre organizaciones.
+
+
+## Edición atómica de rol y sucursales
+
+Se añadió `pri_update_org_member_access_atomic` para que el cambio de nombre, rol organizacional y sucursales ocurra en una sola transacción:
+- El rol global del perfil no cambia.
+- Un rol operativo (Manager, Analyst o Employee) requiere al menos una sucursal activa de la organización.
+- Owner no recibe asignaciones individuales: tiene alcance sobre todas las sucursales.
+- Al cambiar de Owner a un rol operativo, la operación exige seleccionar sucursales.
+- Solo se reemplazan los accesos de sucursales de la organización editada; los accesos de otros tenants se conservan.
+- Manager no puede ejecutar la operación; solo Owner autorizado o Super Admin.
+- La RPC queda reservada a `service_role`; la Edge Function la invoca tras validar la sesión y autorización.
+- El antiguo action `update_role` se rechaza para impedir cambios de rol sin alcance de sucursal. La interfaz utiliza el formulario combinado de edición.
+
+El test `60_atomic_member_role_and_branch_access.sql` contiene 12 assertions sobre atomicidad, permisos, perfil global, reemplazo de sucursales, aislamiento entre organizaciones y rechazo de roles operativos sin sucursales.
