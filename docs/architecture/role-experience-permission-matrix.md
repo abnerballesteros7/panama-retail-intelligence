@@ -110,3 +110,15 @@ Cada experiencia se considerará terminada solo cuando cumpla todo lo siguiente:
 - No usar datos sintéticos como si fueran métricas reales.
 - No marcar tareas completadas por documentación o presencia de componentes.
 - Esta auditoría no modifica el esquema ni datos de producción.
+
+
+## Hallazgo crítico corregido en la rama del PR
+
+La Edge Function `manage-organization-users` exigía simultáneamente que el perfil global tuviera `role = owner` y que la membresía de la organización fuera Owner. Esto contradice el modelo de identidad vigente: el trigger de Auth crea el perfil global como `employee`, mientras que Owner es un rol de organización asignado en `organization_members`.
+
+- Se eliminó la comprobación incorrecta del rol global.
+- La autorización continúa exigiendo membresía activa Owner, correspondencia con el rol `owner` de esa organización, permiso `organization.manage` y organización activa.
+- Super Admin conserva su ruta de autorización de plataforma.
+- El cambio está en la rama del PR; no está desplegado en producción.
+- Antes de habilitarlo se deben ejecutar pruebas negativas: Manager/Analyst/Employee no pueden administrar usuarios; Owner de otra organización no puede administrar esta; Owner sin `organization.manage` no puede administrar; Super Admin sí puede hacerlo.
+
