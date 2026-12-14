@@ -605,3 +605,35 @@ body{overflow:hidden}
 .foodtrace-form .primary-btn{margin-top:4px;min-height:40px}
 .foodtrace-actions{align-items:start;margin:14px 0}
 @media(min-width:1100px){.foodtrace-actions{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+
+/* PRI · controles coherentes para el simulador y diagnóstico de IA */
+.preview-filter-row{display:flex;align-items:flex-end;flex-wrap:wrap;gap:18px;padding:18px 20px 8px}
+.preview-filter{display:flex;align-items:center;gap:11px;color:#b8c8d5;font-size:13px;font-weight:600}
+.preview-filter select{appearance:none;-webkit-appearance:none;min-width:190px;min-height:42px;padding:0 38px 0 13px;border:1px solid #355268;border-radius:9px;background-color:#0d1d2d;color:#edf5fa;font:600 13px "DM Sans",sans-serif;outline:none;cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%237bd5c8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 13px center}
+.preview-filter select:hover{border-color:#55c5b4;background-color:#12283a}
+.preview-filter select:focus-visible{border-color:#62d6c5;box-shadow:0 0 0 3px #55c5b426}
+.preview-filter select option{background:#102033;color:#edf5fa}
+.preview-demo-tag{display:inline-flex;align-items:center;padding:6px 9px;border:1px solid #6b5730;border-radius:6px;background:#302a1d;color:#e5c17a;font-size:10px;font-weight:800;letter-spacing:.7px;white-space:nowrap}
+.preview-kpis{grid-template-columns:repeat(3,minmax(0,1fr));padding:10px 18px 0}
+.preview-pages{padding:12px 18px 18px}
+.preview-pages button.selected{border-color:#55c5b4;background:#153744;box-shadow:inset 0 0 0 1px #55c5b433}
+.preview-detail{margin:0 18px 18px}
+.preview-real-note{display:flex;align-items:flex-start;gap:10px;margin-top:15px;padding:13px 15px;border:1px solid #66502c;border-radius:9px;background:#292619;color:#d7c28d;font-size:12px;line-height:1.55}
+.preview-real-note svg{flex:none;margin-top:1px}
+.preview-real-note b{color:#f0d59a}
+.ai-model-value{font-size:20px!important;overflow-wrap:anywhere;line-height:1.25!important}
+.ai-diagnostic-list{padding:5px 20px}
+.ai-diagnostic-row{display:flex;align-items:center;gap:13px;padding:17px 0;border-bottom:1px solid #203449}
+.ai-diagnostic-row:last-child{border-bottom:0}
+.ai-diagnostic-icon{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:9px;background:#153b38;color:#80d8c8}
+.ai-diagnostic-icon.pending{background:#382f20;color:#e4bd75}
+.ai-diagnostic-row>div{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
+.ai-diagnostic-row b{color:#e8f1f6;font-size:13px}
+.ai-diagnostic-row small{color:#91a7b8;font-size:12px;line-height:1.5}
+.ai-state{padding:5px 8px;border-radius:6px;font-size:10px;font-weight:700;white-space:nowrap}
+.ai-state.configured{background:#153b38;color:#8bdacb}
+.ai-state.pending{background:#382f20;color:#e4bd75}
+.ai-safe-note{display:flex;gap:9px;align-items:flex-start;margin:8px 20px 20px;padding:12px;border:1px solid #28514e;border-radius:8px;background:#102a31;color:#a8c9c8;font-size:12px;line-height:1.55}
+.ai-safe-note svg{flex:none;color:#61cabb}
+@media(max-width:760px){.preview-filter{width:100%;align-items:stretch;flex-direction:column;gap:7px}.preview-filter select{width:100%}.preview-kpis{grid-template-columns:1fr;padding:10px 13px 0}.ai-diagnostic-row{align-items:flex-start;flex-wrap:wrap}.ai-state{margin-left:49px}.ai-diagnostic-list{padding:5px 14px}.ai-safe-note{margin:8px 14px 14px}}
