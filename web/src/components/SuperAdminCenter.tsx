@@ -172,6 +172,7 @@ export function SuperAdminCenter({ section, organizations: initialOrganizations,
       });
       if (error) throw error;
       setOrganizationRows(rows => rows.filter(row => row.id !== org.id));
+      setBranchRows(rows => rows.filter(row => row.organization_id !== org.id));
       setSelectedOrganizationId(null);
       setFormNotice(`“${org.name}” fue archivada. No se eliminaron sucursales, usuarios ni datos comerciales.`);
     } catch (error) {
@@ -190,6 +191,11 @@ export function SuperAdminCenter({ section, organizations: initialOrganizations,
       if (error) throw error;
       setArchivedOrganizationRows(rows => rows.filter(row => row.id !== org.id));
       setOrganizationRows(rows => [...rows, { ...org, is_active: false, deleted_at: null }].sort((a,b) => a.name.localeCompare(b.name, "es")));
+      const { data: restoredBranches, error: branchesError } = await supabase.from("Supermarkets")
+        .select("id,name,organization_id,contact_email,is_active").eq("organization_id", org.id).order("id");
+      if (!branchesError) {
+        setBranchRows(rows => [...rows.filter(row => row.organization_id !== org.id), ...((restoredBranches ?? []) as Branch[])]);
+      }
       setShowArchivedOrganizations(false);
       setFormNotice(`“${org.name}” fue restaurada y quedó suspendida. Puedes reactivarla desde su ficha.`);
     } catch (error) {
