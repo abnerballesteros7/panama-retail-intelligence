@@ -122,3 +122,10 @@ La Edge Function `manage-organization-users` exigía simultáneamente que el per
 - El cambio está en la rama del PR; no está desplegado en producción.
 - Antes de habilitarlo se deben ejecutar pruebas negativas: Manager/Analyst/Employee no pueden administrar usuarios; Owner de otra organización no puede administrar esta; Owner sin `organization.manage` no puede administrar; Super Admin sí puede hacerlo.
 
+
+
+## Desalineación adicional en pruebas existentes
+
+La prueba `tests/database/003_role_permissions.sql` actualmente espera Owner=24, Manager=20 y Analyst=9, mientras que la función de seed leída en producción define Owner=24, Manager=18 y Analyst=7. Además, el fixture asigna `profiles.role = owner` al Owner de prueba, aunque el trigger real de Auth inicializa el perfil global como `employee` y el Owner se deriva de la membresía organizacional.
+
+Por tanto, esa prueba no representa de forma fiel el modelo de onboarding actual y sus conteos no coinciden con el seed auditado. No se debe usar como evidencia de que la matriz está aprobada o pasa. El siguiente paso es definir una matriz canónica explícita a partir de las 25 claves, actualizar seed + pruebas en una migración revisable y validar el modelo con perfiles globales employee y roles organizacionales separados. La referencia de producto 20/16/6/3 se conserva como objetivo pendiente, no como comportamiento actualmente demostrado.
