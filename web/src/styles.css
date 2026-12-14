@@ -926,3 +926,15 @@ body{overflow:hidden}
   outline:2px solid var(--pri-accent,#55c5b4);
   outline-offset:4px;
 }
+
+/* PRI Global Card Finish · soft luminous orbs blended into the existing gradients.
+   Decorative only: no hard rings, separators, pseudo-elements or interaction changes. */
+.content :is([class$="-card"],[class$="-panel"],.kpi-card,.panel),
+.showcase-preview,.preview-module{
+  background-image:
+    radial-gradient(circle at 91% 16%,rgba(102,220,205,.15) 0%,rgba(102,220,205,.075) 13%,rgba(102,220,205,0) 34%),
+    radial-gradient(circle at 100% 100%,rgba(42,139,126,.20) 0%,rgba(42,139,126,.09) 22%,rgba(42,139,126,0) 48%),
+    radial-gradient(ellipse at 0% 0%,rgba(56,111,151,.15) 0%,rgba(56,111,151,0) 48%),
+    linear-gradient(145deg,var(--pri-surface-top,#142b3e) 0%,var(--pri-surface-mid,#102234) 66%,var(--pri-surface-teal,#12353a) 100%);
+  background-repeat:no-repeat;
+}
