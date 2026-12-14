@@ -40,10 +40,15 @@ const nav = [
     { name: "Vista previa del Workspace", icon: Eye },
     { name: "PRI AI", icon: BrainCircuit },
   ]},
-  { label: "Workspace de organización", items: [
-    { name: "Inventario", icon: Boxes }, { name: "Productos", icon: Package }, { name: "Escáner y catálogo", icon: ScanLine },
-    { name: "Ventas", icon: TrendingUp }, { name: "Precios", icon: BarChart3 },
-    { name: "Importaciones", icon: ClipboardList }, { name: "FoodTrace", icon: ClipboardList },
+  { label: "Operación diaria", items: [
+    { name: "Ventas", icon: TrendingUp }, { name: "Inventario", icon: Boxes },
+  ]},
+  { label: "Catálogo y datos", items: [
+    { name: "Productos", icon: Package }, { name: "Escáner y catálogo", icon: ScanLine },
+    { name: "Precios", icon: BarChart3 }, { name: "Importaciones", icon: ClipboardList },
+  ]},
+  { label: "Trazabilidad", items: [
+    { name: "FoodTrace", icon: ClipboardList },
   ]},
   { label: "Inteligencia", items: [
     { name: "Análisis", icon: Activity }, { name: "Reportes", icon: FileChartColumn },
@@ -360,7 +365,7 @@ function App() {
   const moduleEnabled = (moduleKey: string) => profile.is_super_admin || (scopedOrganizationIds.length > 0 && scopedOrganizationIds.every(id => profile.enabled_modules_by_organization[String(id)]?.includes(moduleKey)));
   const visibleNav = nav.map(group => ({ ...group, items: group.items.filter(item => {
     if (group.label === "Centro de control") return profile.is_super_admin;
-    if (group.label === "Workspace de organización" && profile.is_super_admin) return false;
+    if (["Operación diaria", "Catálogo y datos", "Trazabilidad"].includes(group.label) && profile.is_super_admin) return false;
     if (group.label === "Administración de organización") return !profile.is_super_admin && profile.organization_roles.some(role => role.role_slug === "owner" && (selectedOrganizationId === "all" || role.organization_id === selectedOrganizationId));
     const required: Record<string, string> = { Inventario: "inventory.read", Productos: "products.read", "Escáner y catálogo": "products.read", Ventas: "sales.create", Precios: "prices.read", Importaciones: "imports.read", FoodTrace: "inventory.read", Análisis: "intelligence.evaluations.read", Reportes: "reports.read" };
     const module = item.name === "Análisis" ? "pri_intelligence" : item.name === "FoodTrace" ? "foodtrace" : ["Inventario","Productos","Escáner y catálogo","Ventas","Precios","Importaciones","Reportes"].includes(item.name) ? "retail_core" : null;
