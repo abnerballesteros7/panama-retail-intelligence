@@ -115,8 +115,6 @@ END;
 $function$;
 
 REVOKE ALL ON FUNCTION private.pri_create_first_organization(text,text,text,text) FROM PUBLIC, anon, authenticated;
-GRANT USAGE ON SCHEMA private TO authenticated;
-GRANT EXECUTE ON FUNCTION private.pri_create_first_organization(text,text,text,text) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.pri_create_first_organization(
   p_name text,
@@ -125,11 +123,16 @@ CREATE OR REPLACE FUNCTION public.pri_create_first_organization(
   p_first_branch_name text
 )
 RETURNS TABLE (organization_id bigint, organization_name text, branch_id bigint, branch_name text)
-LANGUAGE sql
-SECURITY INVOKER
+LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path TO ''
 AS $function$
-  SELECT * FROM private.pri_create_first_organization($1,$2,$3,$4);
+BEGIN
+  IF (SELECT auth.uid()) IS NULL THEN
+    RAISE EXCEPTION 'Inicia sesión para crear tu organización.' USING ERRCODE='42501';
+  END IF;
+  RETURN QUERY SELECT * FROM private.pri_create_first_organization($1,$2,$3,$4);
+END;
 $function$;
 
 REVOKE ALL ON FUNCTION public.pri_create_first_organization(text,text,text,text) FROM PUBLIC, anon;
