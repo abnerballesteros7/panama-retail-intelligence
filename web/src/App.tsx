@@ -52,6 +52,8 @@ function Login({ onLogin }: { onLogin: (email: string, password: string, captcha
   const [captchaToken, setCaptchaToken] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [recovering, setRecovering] = useState(false);
+  const [recoveryStep, setRecoveryStep] = useState<"email" | "code">("email");
+  const [recoveryCode, setRecoveryCode] = useState("");
   const [notice, setNotice] = useState("");
   const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined;
   useEffect(() => {
@@ -77,20 +79,28 @@ function Login({ onLogin }: { onLogin: (email: string, password: string, captcha
   }, [siteKey]);
   async function submit(e: FormEvent) {
     e.preventDefault(); setBusy(true); setError(""); setNotice("");
-    if (!captchaToken) { setError("Completa la verificación de seguridad para continuar."); setBusy(false); return; }
+    const needsCaptcha = !recovering || recoveryStep === "email";
+    if (needsCaptcha && !captchaToken) { setError("Completa la verificación de seguridad para continuar."); setBusy(false); return; }
     try {
-      if (recovering) {
+      if (recovering && recoveryStep === "email") {
         if (!supabase) throw new Error("La conexión de PRI no está configurada.");
-        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/` , captchaToken });
+        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/`, captchaToken });
         if (error) throw error;
-        setNotice("Si el correo está registrado, recibirás instrucciones para restablecer tu contraseña.");
+        setRecoveryStep("code");
+        setNotice("Si el correo está registrado, recibirás un código. Introdúcelo aquí para continuar.");
+      } else if (recovering) {
+        if (!supabase) throw new Error("La conexión de PRI no está configurada.");
+        const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: recoveryCode.trim(), type: "recovery" });
+        if (error) throw error;
       } else await onLogin(email.trim(), password, captchaToken);
     }
     catch (err) {
-      setError(recovering ? "No se pudo procesar la solicitud. Verifica el correo e inténtalo nuevamente." : "Correo o contraseña incorrectos.");
-      setCaptchaToken("");
-      const target = document.getElementById("pri-turnstile");
-      if (target && window.turnstile) window.turnstile.reset(target);
+      setError(recovering && recoveryStep === "code" ? "El código no es válido o ha vencido. Comprueba el correo o solicita uno nuevo." : recovering ? "No se pudo procesar la solicitud. Verifica el correo e inténtalo nuevamente." : "Correo o contraseña incorrectos.");
+      if (needsCaptcha) {
+        setCaptchaToken("");
+        const target = document.getElementById("pri-turnstile");
+        if (target && window.turnstile) window.turnstile.reset(target);
+      }
     } finally { setBusy(false); }
   }
   return <main className="login-shell login-layout">
@@ -121,12 +131,14 @@ function Login({ onLogin }: { onLogin: (email: string, password: string, captcha
         <form onSubmit={submit} className="login-form">
           <label>Correo electrónico<input type="email" autoComplete="email" required value={email} onChange={e=>{setEmail(e.target.value);setError("");}} placeholder="nombre@empresa.com" aria-invalid={!!error}/></label>
           {!recovering && <label className="password-label"><span>Contraseña<button type="button" className="forgot-link" onClick={()=>{setRecovering(true);setError("");setNotice("");}}>¿Olvidaste tu contraseña?</button></span><span className="password-field"><input type={showPassword ? "text" : "password"} autoComplete="current-password" required value={password} onChange={e=>{setPassword(e.target.value);setError("");}} placeholder="Tu contraseña" aria-invalid={!!error}/><button type="button" className="password-toggle" onClick={()=>setShowPassword(v=>!v)} aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}>{showPassword ? <EyeOff size={17}/> : <Eye size={17}/>}</button></span></label>}
-          {recovering && <p className="recovery-hint">Te enviaremos un enlace para crear una contraseña nueva.</p>}
-          <div className="turnstile-wrap"><div id="pri-turnstile"/>{!siteKey && <small>Falta configurar VITE_TURNSTILE_SITE_KEY.</small>}</div>
+          {recovering && (recoveryStep === "email"
+            ? <p className="recovery-hint">Te enviaremos un código al correo para verificar tu identidad.</p>
+            : <><p className="recovery-hint">Introduce el código que enviamos a <b>{email}</b>.</p><label>Código de recuperación<input type="text" inputMode="numeric" autoComplete="one-time-code" required maxLength={8} value={recoveryCode} onChange={e=>{setRecoveryCode(e.target.value.replace(/\\s/g, ""));setError("");}} placeholder="Pega aquí el código"/></label></>)}
+          {(!recovering || recoveryStep === "email") && <div className="turnstile-wrap"><div id="pri-turnstile"/>{!siteKey && <small>Falta configurar VITE_TURNSTILE_SITE_KEY.</small>}</div>}
           {error && <div className="error-banner" role="alert"><AlertTriangle size={16}/>{error}</div>}
           {notice && <div className="success-banner" role="status">{notice}</div>}
-          <button className="primary-btn" disabled={busy || !siteKey || !captchaToken || !email.trim()}>{busy ? <><span className="button-spinner"/> {recovering ? "Enviando…" : "Entrando…"}</> : recovering ? "Enviar instrucciones" : "Entrar a PRI"} {!busy && <span>→</span>}</button>
-          {recovering && <button type="button" className="back-login-link" onClick={()=>{setRecovering(false);setError("");setNotice("");}}>Volver a iniciar sesión</button>}
+          <button className="primary-btn" disabled={busy || !email.trim() || (recovering ? recoveryStep === "email" ? !siteKey || !captchaToken : !recoveryCode.trim() : !siteKey || !captchaToken)}>{busy ? <><span className="button-spinner"/> {recovering ? recoveryStep === "email" ? "Enviando…" : "Verificando…" : "Entrando…"}</> : recovering ? recoveryStep === "email" ? "Enviar código" : "Verificar código" : "Entrar a PRI"} {!busy && <span>→</span>}</button>
+          {recovering && <button type="button" className="back-login-link" onClick={()=>{setRecovering(false);setRecoveryStep("email");setRecoveryCode("");setError("");setNotice("");}}>Volver a iniciar sesión</button>}
         </form>
         <div className="login-security"><ShieldCheck size={15}/> Acceso protegido por Supabase Auth y permisos PRI</div>
       </div>
@@ -194,7 +206,7 @@ function App() {
   // browser tab/session from silently reusing a previous tab's login.
   useEffect(() => {
     const authClient = supabase;
-    if (!session?.user || !authClient) return;
+    if (!session?.user || !authClient || recoveryMode) return;
     const IDLE_TIMEOUT_MS = 30 * 60 * 1000;
     let timeoutId: number | undefined;
 
@@ -220,7 +232,7 @@ function App() {
         window.removeEventListener(eventName, resetIdleTimeout),
       );
     };
-  }, [session?.user.id]);
+  }, [session?.user.id, recoveryMode]);
 
   useEffect(() => {
     let alive = true;
@@ -237,10 +249,10 @@ function App() {
         await supabase.auth.signOut();
       }
     }
-    if (session?.user) void loadProfile(session.user);
-    else { setProfile(null); setProfileError(""); setSelectedOrganizationId("all"); setSelectedBranchId("all"); }
+    if (session?.user && !recoveryMode) void loadProfile(session.user);
+    else if (!session?.user) { setProfile(null); setProfileError(""); setSelectedOrganizationId("all"); setSelectedBranchId("all"); }
     return () => { alive = false; };
-  }, [session]);
+  }, [session, recoveryMode]);
 
   async function login(email: string, password: string, captchaToken: string) {
     if (!supabase) throw new Error("La conexión de PRI no está configurada.");
