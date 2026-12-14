@@ -43,7 +43,8 @@ CREATE TABLE IF NOT EXISTS public.retail_product_identifiers (
     created_at timestamptz NOT NULL DEFAULT now(),
     FOREIGN KEY (organization_id, retail_product_id)
         REFERENCES public.retail_products (organization_id, id) ON DELETE RESTRICT,
-    CONSTRAINT retail_product_identifiers_org_type_value_key\n        UNIQUE (organization_id, identifier_type, normalized_value),
+    CONSTRAINT retail_product_identifiers_org_type_value_key
+        UNIQUE (organization_id, identifier_type, normalized_value),
     UNIQUE (organization_id, id)
 );
 
