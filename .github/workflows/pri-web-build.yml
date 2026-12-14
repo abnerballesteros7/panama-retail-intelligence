@@ -16,6 +16,7 @@ on:
     branches:
       - feat/owner-barcode-capture
       - feat/atomic-sale-inventory-posting
+      - feat/pri-retail-core-catalog-schema
     paths:
       - "web/**"
       - ".github/workflows/pri-web-build.yml"
