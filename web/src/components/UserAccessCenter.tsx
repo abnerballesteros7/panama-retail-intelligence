@@ -11,12 +11,12 @@ type ManagedUser = {
 type Role = { id: number; name: string; slug: string; is_system: boolean };
 type Branch = { id: number; name: string; is_active: boolean };
 
-export function UserAccessCenter({ principal }: { principal: Principal }) {
+export function UserAccessCenter({ principal, selectedOrganizationId }: { principal: Principal; selectedOrganizationId?: number | "all" }) {
   const ownerOrgIds = principal.organization_roles.filter(r => r.role_slug === "owner").map(r => r.organization_id);
   const availableOrganizations = principal.is_super_admin
     ? principal.organizations
     : principal.organizations.filter(o => ownerOrgIds.includes(o.id));
-  const [organizationId, setOrganizationId] = useState<number>(availableOrganizations[0]?.id ?? 0);
+  const [organizationId, setOrganizationId] = useState<number>(() => availableOrganizations.find(o => o.id === selectedOrganizationId)?.id ?? availableOrganizations[0]?.id ?? 0);
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
@@ -32,6 +32,7 @@ export function UserAccessCenter({ principal }: { principal: Principal }) {
   const [branchIds, setBranchIds] = useState<number[]>([]);
   const [editingUser, setEditingUser] = useState<ManagedUser | null>(null);
   const [editFullName, setEditFullName] = useState("");
+  const [editRoleId, setEditRoleId] = useState("");
   const [editBranchIds, setEditBranchIds] = useState<number[]>([]);
   const loadRequestRef = useRef(0);
 
@@ -39,6 +40,8 @@ export function UserAccessCenter({ principal }: { principal: Principal }) {
   const allowedRoles = useMemo(() => roles.filter(r => principal.is_super_admin
     ? ["owner", "manager", "analyst", "employee"].includes(r.slug)
     : ["manager", "analyst", "employee"].includes(r.slug)), [roles, principal.is_super_admin]);
+  const selectedInviteRole = allowedRoles.find(r => String(r.id) === roleId);
+  const selectedEditRole = roles.find(r => String(r.id) === editRoleId);
   const filteredUsers = useMemo(() => users.filter(u => [
     u.profile?.full_name ?? "", u.email, u.role, u.user_id,
   ].some(v => v.toLocaleLowerCase("es").includes(query.trim().toLocaleLowerCase("es")))), [users, query]);
@@ -84,6 +87,7 @@ export function UserAccessCenter({ principal }: { principal: Principal }) {
   async function invite(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!fullName.trim() || !email.trim() || !roleId) { setError("Completa nombre, correo y rol."); return; }
+    if (selectedInviteRole?.slug !== "owner" && branchIds.length === 0) { setError("Asigna al menos una sucursal para este rol."); return; }
     const success = await runAction({ action: "invite", full_name: fullName.trim(), email: email.trim(), role_id: Number(roleId), branch_ids: branchIds },
       "Invitación enviada y usuario vinculado a la organización.");
     if (!success) return;
@@ -93,6 +97,7 @@ export function UserAccessCenter({ principal }: { principal: Principal }) {
   function beginEdit(user: ManagedUser) {
     setEditingUser(user);
     setEditFullName(user.profile?.full_name ?? "");
+    setEditRoleId(String(user.role_id));
     setEditBranchIds(user.branches ?? []);
     setError(""); setNotice(""); setShowInvite(false);
   }
@@ -100,15 +105,19 @@ export function UserAccessCenter({ principal }: { principal: Principal }) {
   async function saveUserEdit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!editingUser) return;
+    if (!editRoleId) { setError("Selecciona un rol."); return; }
+    if (selectedEditRole?.slug !== "owner" && editBranchIds.length === 0) { setError("Asigna al menos una sucursal para este rol."); return; }
     const success = await runAction({
       action: "update_user",
       membership_id: editingUser.id,
       full_name: editFullName.trim(),
+      role_id: Number(editRoleId),
       branch_ids: editBranchIds,
     }, "Datos y sucursales del usuario actualizados.");
     if (success) {
       setEditingUser(null);
       setEditFullName("");
+      setEditRoleId("");
       setEditBranchIds([]);
     }
   }
@@ -124,7 +133,8 @@ export function UserAccessCenter({ principal }: { principal: Principal }) {
       <div className="admin-form-heading"><div><h2>Editar usuario</h2><p>Actualiza el nombre y las sucursales autorizadas dentro de esta organización.</p></div><button type="button" className="admin-secondary-action" onClick={()=>setEditingUser(null)}>Cancelar</button></div>
       <div className="admin-form-grid">
         <label>Nombre completo<input required maxLength={120} value={editFullName} onChange={e=>setEditFullName(e.target.value)} /></label>
-        {editingUser.role === "owner" ? <p className="admin-form-hint">Los Owners tienen alcance sobre todas las sucursales de su organización.</p> : <fieldset className="admin-branch-picker"><legend>Sucursales asignadas</legend>{branches.filter(b=>b.is_active).length ? branches.filter(b=>b.is_active).map(b=><label key={b.id}><input type="checkbox" checked={editBranchIds.includes(b.id)} onChange={e=>setEditBranchIds(ids=>e.target.checked?[...ids,b.id]:ids.filter(id=>id!==b.id))}/>{b.name}</label>) : <span>Esta organización no tiene sucursales activas.</span>}</fieldset>}
+        <label>Rol<select required value={editRoleId} onChange={e=>{const nextId=e.target.value;setEditRoleId(nextId);if(roles.find(r=>String(r.id)===nextId)?.slug==="owner")setEditBranchIds([]);}}>{allowedRoles.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
+        {selectedEditRole?.slug === "owner" ? <p className="admin-form-hint">Owner tiene acceso a todas las sucursales de esta organización. La asignación individual no aplica.</p> : <fieldset className="admin-branch-picker"><legend>Sucursales asignadas</legend>{branches.filter(b=>b.is_active).length ? branches.filter(b=>b.is_active).map(b=><label key={b.id}><input type="checkbox" checked={editBranchIds.includes(b.id)} onChange={e=>setEditBranchIds(ids=>e.target.checked?[...ids,b.id]:ids.filter(id=>id!==b.id))}/>{b.name}</label>) : <span>Esta organización no tiene sucursales activas.</span>}</fieldset>}
       </div>
       <button className="admin-primary-action" disabled={saving}><ShieldCheck size={15}/>{saving ? "Guardando…" : "Guardar cambios"}</button>
     </form>}
@@ -133,15 +143,15 @@ export function UserAccessCenter({ principal }: { principal: Principal }) {
       <div className="admin-form-grid">
         <label>Nombre completo<input required maxLength={120} value={fullName} onChange={e=>setFullName(e.target.value)} placeholder="Nombre y apellido"/></label>
         <label>Correo electrónico<input required type="email" maxLength={254} value={email} onChange={e=>setEmail(e.target.value)} placeholder="usuario@empresa.com"/></label>
-        <label>Rol<select required value={roleId} onChange={e=>setRoleId(e.target.value)}><option value="">Selecciona un rol</option>{allowedRoles.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
-        <fieldset className="admin-branch-picker"><legend>Sucursales asignadas</legend>{branches.filter(b=>b.is_active).length ? branches.filter(b=>b.is_active).map(b=><label key={b.id}><input type="checkbox" checked={branchIds.includes(b.id)} onChange={e=>setBranchIds(ids=>e.target.checked?[...ids,b.id]:ids.filter(id=>id!==b.id))}/>{b.name}</label>) : <span>Esta organización no tiene sucursales activas.</span>}</fieldset>
+        <label>Rol<select required value={roleId} onChange={e=>{const nextId=e.target.value;setRoleId(nextId);if(allowedRoles.find(r=>String(r.id)===nextId)?.slug==="owner")setBranchIds([]);}}><option value="">Selecciona un rol</option>{allowedRoles.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
+        {selectedInviteRole?.slug === "owner" ? <p className="admin-form-hint">Owner tendrá acceso a todas las sucursales de esta organización.</p> : <fieldset className="admin-branch-picker"><legend>Sucursales asignadas</legend>{branches.filter(b=>b.is_active).length ? branches.filter(b=>b.is_active).map(b=><label key={b.id}><input type="checkbox" checked={branchIds.includes(b.id)} onChange={e=>setBranchIds(ids=>e.target.checked?[...ids,b.id]:ids.filter(id=>id!==b.id))}/>{b.name}</label>) : <span>Esta organización no tiene sucursales activas.</span>}</fieldset>}
       </div>
       <button className="admin-primary-action" disabled={saving || !roleId}><Mail size={15}/>{saving ? "Enviando…" : "Enviar invitación"}</button>
     </form>}
     <div className="admin-stat-grid"><article className="admin-stat"><span>Perfiles consultados</span><strong>{users.length}</strong></article><article className="admin-stat"><span>Membresías activas</span><strong>{users.filter(u=>u.id !== 0 && u.is_active && u.profile?.is_active).length}</strong></article><article className="admin-stat"><span>Usuarios suspendidos</span><strong>{users.filter(u=>u.id !== 0 && (!u.is_active || !u.profile?.is_active)).length}</strong></article></div>
     <div className="products-controls"><label className="products-search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar por nombre, correo o rol…"/></label><button className="admin-secondary-action" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/> Actualizar</button></div>
     <section className="admin-panel"><div className="admin-panel-head"><div><h2>{selectedOrganization?.name ?? "Directorio"}</h2><p>{filteredUsers.length} usuarios en esta organización</p></div></div>
-      {loading ? <div className="admin-card-empty">Cargando usuarios…</div> : filteredUsers.length ? <div className="products-table-wrap"><table className="products-table"><thead><tr><th>Usuario</th><th>Correo</th><th>Rol</th><th>Sucursales</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>{filteredUsers.map(u=><tr key={u.user_id}><td><b>{u.profile?.full_name || "Sin nombre"}</b><div className="admin-user-id">{u.user_id.slice(0,8)}…</div></td><td>{u.email || "Correo no disponible"}</td><td>{u.id === 0 ? <span>Sin membresía</span> : <select aria-label={"Rol de "+(u.profile?.full_name || u.email)} value={String(u.role_id)} disabled={saving || (!principal.is_super_admin && u.role==="owner")} onChange={e=>void runAction({action:"update_role",membership_id:u.id,role_id:Number(e.target.value)},"Rol actualizado correctamente.")}>{allowedRoles.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select>}</td><td>{u.id === 0 ? "Sin membresía" : u.branches.map(id=>branches.find(b=>b.id===id)?.name ?? "#"+id).join(", ") || "Todas / sin asignación"}</td><td><span className={u.is_active && u.profile?.is_active ? "status-pill active" : "status-pill"}>{u.is_active && u.profile?.is_active ? "Activo" : "Suspendido"}</span></td><td>{u.id !== 0 && u.profile?.is_active && (principal.is_super_admin || u.role !== "owner") && u.user_id !== principal.user_id && <button className="admin-secondary-action" disabled={saving} onClick={()=>beginEdit(u)}><Pencil size={14}/>Editar datos</button>}{!u.profile?.is_active && principal.is_super_admin ? <button className="admin-secondary-action" disabled={saving} onClick={()=>void runAction({action:"set_profile_active",user_id:u.user_id,is_active:true},"Cuenta global reactivada.")}><Power size={14}/>Reactivar cuenta</button> : <button className={u.is_active ? "admin-danger-action" : "admin-secondary-action"} disabled={saving || u.id === 0 || (!principal.is_super_admin && u.role==="owner") || !u.profile?.is_active} onClick={()=>{if(window.confirm(u.is_active ? "¿Suspender el acceso de este usuario a la organización?" : "¿Reactivar el acceso de este usuario?"))void runAction({action:"set_membership_active",membership_id:u.id,is_active:!u.is_active},u.is_active?"Acceso suspendido.":"Acceso reactivado.");}}><Power size={14}/>{u.is_active?"Suspender":"Reactivar"}</button>}{principal.is_super_admin && u.profile?.is_active && u.user_id !== principal.user_id && <button className="admin-danger-action" disabled={saving} onClick={()=>{if(window.confirm("¿Suspender globalmente esta cuenta? Perderá acceso a todas sus organizaciones, pero sus datos se conservarán."))void runAction({action:"set_profile_active",user_id:u.user_id,is_active:false},"Cuenta global suspendida.");}}><Power size={14}/>Suspender cuenta</button>}{principal.is_super_admin && u.profile?.is_active && <button className={u.profile.role === "super_admin" ? "admin-danger-action" : "admin-secondary-action"} disabled={saving || u.user_id === principal.user_id} onClick={()=>{const grant=u.profile?.role!=="super_admin";if(window.confirm(grant ? "¿Conceder privilegios globales de Super Admin a esta cuenta?" : "¿Retirar los privilegios globales de Super Admin de esta cuenta?"))void runAction({action:"set_platform_admin",user_id:u.user_id,enabled:grant},grant?"Privilegios de Super Admin concedidos.":"Privilegios de Super Admin retirados.");}}><ShieldCheck size={14}/>{u.profile.role === "super_admin" ? "Retirar Super Admin" : "Conceder Super Admin"}</button>}</td></tr>)}</tbody></table></div> : <div className="admin-card-empty">No hay usuarios que coincidan con la búsqueda.</div>}
+      {loading ? <div className="admin-card-empty">Cargando usuarios…</div> : filteredUsers.length ? <div className="products-table-wrap"><table className="products-table"><thead><tr><th>Usuario</th><th>Correo</th><th>Rol</th><th>Sucursales</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>{filteredUsers.map(u=><tr key={u.user_id}><td><b>{u.profile?.full_name || "Sin nombre"}</b><div className="admin-user-id">{u.user_id.slice(0,8)}…</div></td><td>{u.email || "Correo no disponible"}</td><td>{u.id === 0 ? <span>Sin membresía</span> : (roles.find(r=>r.id===u.role_id)?.name ?? u.role)}</td><td>{u.id === 0 ? "Sin membresía" : u.branches.map(id=>branches.find(b=>b.id===id)?.name ?? "#"+id).join(", ") || "Todas / sin asignación"}</td><td><span className={u.is_active && u.profile?.is_active ? "status-pill active" : "status-pill"}>{u.is_active && u.profile?.is_active ? "Activo" : "Suspendido"}</span></td><td>{u.id !== 0 && u.profile?.is_active && (principal.is_super_admin || u.role !== "owner") && u.user_id !== principal.user_id && <button className="admin-secondary-action" disabled={saving} onClick={()=>beginEdit(u)}><Pencil size={14}/>Editar datos</button>}{!u.profile?.is_active && principal.is_super_admin ? <button className="admin-secondary-action" disabled={saving} onClick={()=>void runAction({action:"set_profile_active",user_id:u.user_id,is_active:true},"Cuenta global reactivada.")}><Power size={14}/>Reactivar cuenta</button> : <button className={u.is_active ? "admin-danger-action" : "admin-secondary-action"} disabled={saving || u.id === 0 || (!principal.is_super_admin && u.role==="owner") || !u.profile?.is_active} onClick={()=>{if(window.confirm(u.is_active ? "¿Suspender el acceso de este usuario a la organización?" : "¿Reactivar el acceso de este usuario?"))void runAction({action:"set_membership_active",membership_id:u.id,is_active:!u.is_active},u.is_active?"Acceso suspendido.":"Acceso reactivado.");}}><Power size={14}/>{u.is_active?"Suspender":"Reactivar"}</button>}{principal.is_super_admin && u.profile?.is_active && u.user_id !== principal.user_id && <button className="admin-danger-action" disabled={saving} onClick={()=>{if(window.confirm("¿Suspender globalmente esta cuenta? Perderá acceso a todas sus organizaciones, pero sus datos se conservarán."))void runAction({action:"set_profile_active",user_id:u.user_id,is_active:false},"Cuenta global suspendida.");}}><Power size={14}/>Suspender cuenta</button>}{principal.is_super_admin && u.profile?.is_active && <button className={u.profile.role === "super_admin" ? "admin-danger-action" : "admin-secondary-action"} disabled={saving || u.user_id === principal.user_id} onClick={()=>{const grant=u.profile?.role!=="super_admin";if(window.confirm(grant ? "¿Conceder privilegios globales de Super Admin a esta cuenta?" : "¿Retirar los privilegios globales de Super Admin de esta cuenta?"))void runAction({action:"set_platform_admin",user_id:u.user_id,enabled:grant},grant?"Privilegios de Super Admin concedidos.":"Privilegios de Super Admin retirados.");}}><ShieldCheck size={14}/>{u.profile.role === "super_admin" ? "Retirar Super Admin" : "Conceder Super Admin"}</button>}</td></tr>)}</tbody></table></div> : <div className="admin-card-empty">No hay usuarios que coincidan con la búsqueda.</div>}
     </section>
     <div className="footer-note"><ShieldCheck size={14}/> Los permisos se verifican en el servidor. Los Owners solo pueden administrar usuarios de su propia organización.</div>
   </div>;

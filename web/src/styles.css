@@ -959,3 +959,21 @@ body{overflow:hidden}
   background-repeat:no-repeat;
   border-color:var(--pri-border,#315368);
 }
+
+
+/* Role-aware workspace scope label. */
+.role-scope-note{
+  display:flex;
+  justify-content:flex-end;
+  margin:-8px 0 14px;
+  color:var(--pri-muted,#9eb6c6);
+  font-size:11px;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+}
+.role-scope-note span{
+  padding:5px 10px;
+  border-radius:999px;
+  background:rgba(74,164,160,.09);
+  color:#9edbd3;
+}

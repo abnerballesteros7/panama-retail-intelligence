@@ -296,7 +296,50 @@ function App() {
 
   if (profile.needs_organization_setup) return <OrganizationOnboarding fullName={profile.full_name} email={profile.email} onComplete={refreshPrincipal} onLogout={logout}/>;
 
-  const roleLabel = profile.role_label;
+  const selectedRoleSlugs = profile.organization_roles
+    .filter(role => selectedOrganizationId === "all" || role.organization_id === selectedOrganizationId)
+    .map(role => role.role_slug);
+  const uniqueSelectedRoles = [...new Set(selectedRoleSlugs)];
+  const activeRoleSlug = profile.is_super_admin
+    ? "super_admin"
+    : uniqueSelectedRoles.length === 1 ? uniqueSelectedRoles[0] : uniqueSelectedRoles.length > 1 ? "multi" : "employee";
+  const roleLabels: Record<string, string> = {
+    super_admin: "Super Admin", owner: "Owner", manager: "Manager",
+    analyst: "Analyst", employee: "Employee", multi: "Acceso multi-organización",
+  };
+  const roleLabel = roleLabels[activeRoleSlug] ?? "Employee";
+  const roleWorkspace = (() => {
+    if (activeRoleSlug === "super_admin") return {
+      title: "Centro de control",
+      subtitle: "Administración global de PRI. El acceso comercial a cada organización requiere autorización independiente.",
+      scope: "Plataforma"
+    };
+    if (activeRoleSlug === "owner") return {
+      title: "Workspace del Owner",
+      subtitle: "Supervisa tu organización, sus sucursales, usuarios y operación desde un único espacio.",
+      scope: "Organización autorizada"
+    };
+    if (activeRoleSlug === "manager") return {
+      title: "Workspace del Manager",
+      subtitle: "Gestiona la operación diaria y los indicadores de las sucursales que tienes asignadas.",
+      scope: "Sucursales asignadas"
+    };
+    if (activeRoleSlug === "analyst") return {
+      title: "Workspace del Analyst",
+      subtitle: "Consulta ventas, productos, inventario e inteligencia dentro del alcance autorizado.",
+      scope: "Análisis de solo lectura"
+    };
+    if (activeRoleSlug === "multi") return {
+      title: "Workspace multi-organización",
+      subtitle: "Selecciona una organización para ver la experiencia y el alcance de tu rol en ella.",
+      scope: "Varias organizaciones"
+    };
+    return {
+      title: "Workspace del Employee",
+      subtitle: "Accede a las herramientas operativas habilitadas para tus tareas y sucursales asignadas.",
+      scope: "Operación asignada"
+    };
+  })();
   const displayName = profile.full_name || session.user.email?.split("@")[0] || "Usuario PRI";
   const initials = displayName.split(" ").slice(0,2).map(s=>s[0]).join("").toUpperCase();
   const selectedOrganization = selectedOrganizationId === "all"
@@ -315,7 +358,7 @@ function App() {
   const moduleEnabled = (moduleKey: string) => profile.is_super_admin || (scopedOrganizationIds.length > 0 && scopedOrganizationIds.every(id => profile.enabled_modules_by_organization[String(id)]?.includes(moduleKey)));
   const visibleNav = nav.map(group => ({ ...group, items: group.items.filter(item => {
     if (group.label === "Centro de control") return profile.is_super_admin;
-    if (group.label === "Administración") return !profile.is_super_admin && profile.organization_roles.some(role => role.role_slug === "owner");
+    if (group.label === "Administración") return !profile.is_super_admin && profile.organization_roles.some(role => role.role_slug === "owner" && (selectedOrganizationId === "all" || role.organization_id === selectedOrganizationId));
     const required: Record<string, string> = { Inventario: "inventory.read", Productos: "products.read", Ventas: "sales.read", Precios: "prices.read", Importaciones: "imports.read", FoodTrace: "inventory.read", Análisis: "intelligence.evaluations.read", Reportes: "reports.read" };
     const module = item.name === "Análisis" ? "pri_intelligence" : item.name === "FoodTrace" ? "foodtrace" : ["Inventario","Productos","Ventas","Precios","Importaciones","Reportes"].includes(item.name) ? "retail_core" : null;
     return item.name === "Panel principal" || (required[item.name] ? hasPermission(required[item.name]) && (!module || moduleEnabled(module)) : false);
@@ -351,7 +394,7 @@ function App() {
     </aside>
     <main className="main-area">
       <header className="topbar"><button className="icon-btn menu-toggle" onClick={()=>setMobileOpen(true)}><Menu size={19}/></button><div className="breadcrumbs">PRI <span>/</span> {active}</div><div className="top-actions"><div className="search-box"><Search size={16}/><span>Buscar en PRI</span><kbd>{getShortcutLabel()}</kbd></div><button className="icon-btn" title="Notificaciones"><Bell size={18}/><i className="notification-dot"/></button><div className="top-avatar">{initials}</div></div></header>
-      {active === "Usuarios y accesos" ? <UserAccessCenter principal={profile}/> : ["Vista previa del Workspace", "PRI AI"].includes(active) && profile.is_super_admin ? <SuperAdminExtended section={active}/> : isAdminSection ? <SuperAdminCenter section={active} organizations={profile.organizations} branches={profile.branches} onNavigate={setActive} principal={profile}/> : active === "Productos" && moduleEnabled("retail_core") && hasPermission("products.read") ? <ProductsPage principal={profile} branches={visibleBranches}/> : active === "Inventario" && moduleEnabled("retail_core") && hasPermission("inventory.read") ? <ProductsPage principal={profile} branches={visibleBranches}/> : active === "FoodTrace" && moduleEnabled("foodtrace") && hasPermission("inventory.read") ? <FoodTracePage principal={profile} branches={visibleBranches}/> : active === "Importaciones" && canImport ? <div className="content import-page"><div className="welcome-row"><div><div className="eyebrow">OPERACIONES</div><h1>Importaciones</h1><p>Prepara los datos de tu organización para comenzar a trabajar en PRI.</p></div></div><section className="panel import-placeholder"><div className="empty-chart-icon"><ClipboardList size={23}/></div><h2>Centro de importaciones</h2><p>La conexión de carga y validación de archivos todavía está en preparación para esta versión web. No se ha importado ni modificado ningún dato.</p></section></div> : <div className="content">
+      {active === "Usuarios y accesos" ? <UserAccessCenter principal={profile} selectedOrganizationId={selectedOrganizationId}/> : ["Vista previa del Workspace", "PRI AI"].includes(active) && profile.is_super_admin ? <SuperAdminExtended section={active}/> : isAdminSection ? <SuperAdminCenter section={active} organizations={profile.organizations} branches={profile.branches} onNavigate={setActive} principal={profile}/> : active === "Productos" && moduleEnabled("retail_core") && hasPermission("products.read") ? <ProductsPage principal={profile} branches={visibleBranches}/> : active === "Inventario" && moduleEnabled("retail_core") && hasPermission("inventory.read") ? <ProductsPage principal={profile} branches={visibleBranches}/> : active === "FoodTrace" && moduleEnabled("foodtrace") && hasPermission("inventory.read") ? <FoodTracePage principal={profile} branches={visibleBranches}/> : active === "Importaciones" && canImport ? <div className="content import-page"><div className="welcome-row"><div><div className="eyebrow">OPERACIONES</div><h1>Importaciones</h1><p>Prepara los datos de tu organización para comenzar a trabajar en PRI.</p></div></div><section className="panel import-placeholder"><div className="empty-chart-icon"><ClipboardList size={23}/></div><h2>Centro de importaciones</h2><p>La conexión de carga y validación de archivos todavía está en preparación para esta versión web. No se ha importado ni modificado ningún dato.</p></section></div> : <div className="content">
         <DashboardHeader
           firstName={displayName.split(" ")[0]}
           scopeSelector={
@@ -365,8 +408,9 @@ function App() {
           }
         />
         {notice && <div className="notice"><span>{notice}</span><button onClick={()=>setNotice("")}><X size={15}/></button></div>}
+        <div className="role-scope-note"><span>{roleWorkspace.scope}</span></div>
         <SecurityStatusBar role={profile.platform_role} sessionVerified={!!session.user.id} profileVerified={profile.user_id === session.user.id} />
-        <section className="section-heading"><div><h2>Vista general</h2><p>Indicadores operativos de tu organización</p></div><button className="outline-btn" onClick={()=>setNotice("Los indicadores aparecerán cuando se conecten las consultas autorizadas de cada módulo.")}><Settings2 size={15}/> Configurar vista</button></section>
+        <section className="section-heading"><div><h2>{roleWorkspace.title}</h2><p>{roleWorkspace.subtitle}</p></div><button className="outline-btn" onClick={()=>setNotice("Los indicadores aparecerán cuando se conecten las consultas autorizadas de cada módulo.")}><Settings2 size={15}/> Configurar vista</button></section>
         <div className="kpi-grid">
           <KpiCard label="Ventas netas" icon={<TrendingUp size={17}/>} status="empty"
             emptyHint="Importa tus ventas para consultar este indicador."
