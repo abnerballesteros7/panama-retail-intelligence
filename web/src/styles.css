@@ -941,3 +941,21 @@ body{overflow:hidden}
     linear-gradient(145deg,var(--pri-surface-top,#142b3e) 0%,var(--pri-surface-mid,#102234) 66%,var(--pri-surface-teal,#12353a) 100%);
   background-repeat:no-repeat;
 }
+
+
+/* PRI Global Card Finish · include administrative metric cards.
+   .admin-stat is intentionally explicit: it is a card component but does not
+   use the -card/-panel naming convention covered by the shared selector. */
+.content .admin-stat{
+  position:relative;
+  isolation:isolate;
+  background-image:
+    radial-gradient(circle at 91% 15%,rgba(113,226,214,.17) 0%,rgba(113,226,214,.105) 8%,rgba(113,226,214,.045) 19%,rgba(113,226,214,0) 39%),
+    radial-gradient(circle at 91% 15%,rgba(73,158,177,.10) 0%,rgba(73,158,177,.045) 24%,rgba(73,158,177,0) 47%),
+    radial-gradient(circle at 8% 96%,rgba(63,157,148,.13) 0%,rgba(63,157,148,.065) 17%,rgba(63,157,148,0) 40%),
+    radial-gradient(circle at 100% 100%,rgba(42,139,126,.16) 0%,rgba(42,139,126,.07) 25%,rgba(42,139,126,0) 51%),
+    radial-gradient(ellipse at 0% 0%,rgba(56,111,151,.15) 0%,rgba(56,111,151,0) 48%),
+    linear-gradient(145deg,var(--pri-surface-top,#142b3e) 0%,var(--pri-surface-mid,#102234) 66%,var(--pri-surface-teal,#12353a) 100%);
+  background-repeat:no-repeat;
+  border-color:var(--pri-border,#315368);
+}
