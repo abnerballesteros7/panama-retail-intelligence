@@ -91,7 +91,7 @@ END;
 $function$;
 
 CREATE TRIGGER inventory_threshold_alerts_after_write
-AFTER INSERT OR UPDATE OF stock_quantity, minimum_stock
+AFTER INSERT OR UPDATE
 ON public.inventory
 FOR EACH ROW
 EXECUTE FUNCTION private.sync_inventory_threshold_alerts();
