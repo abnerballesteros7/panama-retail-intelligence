@@ -682,7 +682,7 @@ body{overflow:hidden}
   --pri-card-surface:#102234;
   --pri-card-text:#edf5fa;
 }
-.content :is([class*="card"],[class*="panel"],.kpi-card,.panel),
+.content :is([class$="-card"],[class$="-panel"],.kpi-card,.panel),
 .showcase-preview,.preview-module{
   background-color:var(--pri-card-surface);
   background-image:
@@ -691,26 +691,26 @@ body{overflow:hidden}
   border-color:var(--pri-card-border);
   box-shadow:inset 0 1px 0 rgba(224,246,250,.035),0 8px 24px rgba(0,0,0,.10);
 }
-.content :is([class*="card"],[class*="panel"],.kpi-card,.panel),
+.content :is([class$="-card"],[class$="-panel"],.kpi-card,.panel),
 .showcase-preview,.preview-module{
   background-repeat:no-repeat;
 }
-.content :is([class*="card"],[class*="panel"],.kpi-card,.panel):not(:has(input:focus-visible)):hover{
+.content :is([class$="-card"],[class$="-panel"],.kpi-card,.panel):not(:has(input:focus-visible)):hover{
   border-color:#416d78;
 }
-.content :is([class*="card"],[class*="panel"],.kpi-card,.panel) :is(h2,h3,h4),
+.content :is([class$="-card"],[class$="-panel"],.kpi-card,.panel) :is(h2,h3,h4),
 .showcase-preview :is(b,strong),
 .preview-module b{
   color:var(--pri-card-text);
 }
-.content :is([class*="card"],[class*="panel"]) :is(input,select,textarea){
+.content :is([class$="-card"],[class$="-panel"]) :is(input,select,textarea){
   background-color:rgba(7,20,32,.72);
 }
 @media(prefers-reduced-motion:no-preference){
-  .content :is([class*="card"],[class*="panel"],.kpi-card,.panel){
+  .content :is([class$="-card"],[class$="-panel"],.kpi-card,.panel){
     transition:border-color .18s ease,box-shadow .18s ease,transform .18s ease;
   }
-  .content :is([class*="card"],[class*="panel"],.kpi-card,.panel):hover{
+  .content :is([class$="-card"],[class$="-panel"],.kpi-card,.panel):hover{
     box-shadow:inset 0 1px 0 rgba(224,246,250,.045),0 10px 28px rgba(0,0,0,.16);
   }
 }
@@ -733,7 +733,7 @@ body{overflow:hidden}
     var(--pri-bg);
 }
 .main-area{background:transparent}
-.content :is([class*="card"],[class*="panel"],.kpi-card,.panel){
+.content :is([class$="-card"],[class$="-panel"],.kpi-card,.panel){
   position:relative;
   isolation:isolate;
   background:
@@ -742,28 +742,28 @@ body{overflow:hidden}
   border:1px solid var(--pri-border);
   box-shadow:inset 0 1px 0 rgba(224,246,250,.035),0 8px 24px rgba(0,0,0,.10);
 }
-.content :is([class*="card"],[class*="panel"],.kpi-card,.panel) :is(h1,h2,h3,h4){
+.content :is([class$="-card"],[class$="-panel"],.kpi-card,.panel) :is(h1,h2,h3,h4){
   color:#edf5fa;
 }
-.content :is([class*="card"],[class*="panel"]) :is(input,select,textarea){
+.content :is([class$="-card"],[class$="-panel"]) :is(input,select,textarea){
   color:#edf5fa;
   border-color:rgba(91,133,151,.48);
 }
-.content :is([class*="card"],[class*="panel"]) :is(input,select,textarea):focus{
+.content :is([class$="-card"],[class$="-panel"]) :is(input,select,textarea):focus{
   border-color:#62d6c5;
   box-shadow:0 0 0 3px rgba(85,197,180,.13);
 }
-.content :is([class*="card"],[class*="panel"]) :is(table th){
+.content :is([class$="-card"],[class$="-panel"]) :is(table th){
   background:rgba(7,20,32,.48);
 }
-.content :is([class*="card"],[class*="panel"]) :is(table td){
+.content :is([class$="-card"],[class$="-panel"]) :is(table td){
   background:transparent;
 }
 @media(prefers-reduced-motion:no-preference){
-  .content :is([class*="card"],[class*="panel"],.kpi-card,.panel){
+  .content :is([class$="-card"],[class$="-panel"],.kpi-card,.panel){
     transition:border-color .18s ease,box-shadow .18s ease;
   }
-  .content :is([class*="card"],[class*="panel"],.kpi-card,.panel):hover{
+  .content :is([class$="-card"],[class$="-panel"],.kpi-card,.panel):hover{
     border-color:#416d78;
     box-shadow:inset 0 1px 0 rgba(224,246,250,.045),0 10px 28px rgba(0,0,0,.16);
   }
@@ -771,7 +771,7 @@ body{overflow:hidden}
 
 
 /* PRI card signature · one fine circular contour, matching PRI AI */
-.content :is([class*="card"],[class*="panel"],.kpi-card,.panel){
+.content :is([class$="-card"],[class$="-panel"],.kpi-card,.panel){
   background-image:
     radial-gradient(circle at calc(100% + 1px) calc(100% + 1px),transparent 0 72px,rgba(105,205,187,.13) 73px 74px,transparent 75px),
     radial-gradient(ellipse at 100% 100%,rgba(27,81,75,.30) 0%,transparent 58%),
