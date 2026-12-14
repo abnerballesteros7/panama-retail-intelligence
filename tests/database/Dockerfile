@@ -91,3 +91,7 @@ COPY supabase/migrations/20261214195600_pri_organization_scoped_role_identity.sq
 COPY tests/database/59_organization_scoped_role_identity.sql /tests/59_organization_scoped_role_identity.sql
 COPY supabase/migrations/20261214195700_pri_atomic_member_role_and_branch_access.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-60-pri-atomic-member-access.sql
 COPY tests/database/60_atomic_member_role_and_branch_access.sql /tests/60_atomic_member_role_and_branch_access.sql
+
+# Validate the additive Retail Core catalog schema and tenant-scoped policies.
+COPY supabase/migrations/20261214202500_pri_retail_core_catalog_expand.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-70-pri-retail-core-catalog.sql
+COPY tests/database/61_retail_core_catalog_security.sql /tests/61_retail_core_catalog_security.sql
