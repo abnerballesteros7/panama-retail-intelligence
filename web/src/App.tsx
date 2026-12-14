@@ -296,28 +296,43 @@ function App() {
 
   if (profile.needs_organization_setup) return <OrganizationOnboarding fullName={profile.full_name} email={profile.email} onComplete={refreshPrincipal} onLogout={logout}/>;
 
-  const roleLabel = profile.role_label;
+  const selectedRoleSlugs = profile.organization_roles
+    .filter(role => selectedOrganizationId === "all" || role.organization_id === selectedOrganizationId)
+    .map(role => role.role_slug);
+  const uniqueSelectedRoles = [...new Set(selectedRoleSlugs)];
+  const activeRoleSlug = profile.is_super_admin
+    ? "super_admin"
+    : uniqueSelectedRoles.length === 1 ? uniqueSelectedRoles[0] : uniqueSelectedRoles.length > 1 ? "multi" : "employee";
+  const roleLabels: Record<string, string> = {
+    super_admin: "Super Admin", owner: "Owner", manager: "Manager",
+    analyst: "Analyst", employee: "Employee", multi: "Acceso multi-organización",
+  };
+  const roleLabel = roleLabels[activeRoleSlug] ?? "Employee";
   const roleWorkspace = (() => {
-    if (profile.is_super_admin) return {
+    if (activeRoleSlug === "super_admin") return {
       title: "Centro de control",
       subtitle: "Administración global de PRI. El acceso comercial a cada organización requiere autorización independiente.",
       scope: "Plataforma"
     };
-    const membershipRoles = profile.organization_roles.map(role => role.role_slug);
-    if (membershipRoles.includes("owner")) return {
+    if (activeRoleSlug === "owner") return {
       title: "Workspace del Owner",
       subtitle: "Supervisa tu organización, sus sucursales, usuarios y operación desde un único espacio.",
       scope: "Organización autorizada"
     };
-    if (membershipRoles.includes("manager")) return {
+    if (activeRoleSlug === "manager") return {
       title: "Workspace del Manager",
       subtitle: "Gestiona la operación diaria y los indicadores de las sucursales que tienes asignadas.",
       scope: "Sucursales asignadas"
     };
-    if (membershipRoles.includes("analyst")) return {
+    if (activeRoleSlug === "analyst") return {
       title: "Workspace del Analyst",
       subtitle: "Consulta ventas, productos, inventario e inteligencia dentro del alcance autorizado.",
       scope: "Análisis de solo lectura"
+    };
+    if (activeRoleSlug === "multi") return {
+      title: "Workspace multi-organización",
+      subtitle: "Selecciona una organización para ver la experiencia y el alcance de tu rol en ella.",
+      scope: "Varias organizaciones"
     };
     return {
       title: "Workspace del Employee",
