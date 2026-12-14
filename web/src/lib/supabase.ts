@@ -6,6 +6,12 @@ const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 export const supabaseConfigured = Boolean(url && anonKey);
 export const supabase = supabaseConfigured
   ? createClient(url!, anonKey!, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+        // Keep authentication scoped to this browser tab; closing it discards the session.
+        storage: window.sessionStorage,
+      },
     })
   : null;
