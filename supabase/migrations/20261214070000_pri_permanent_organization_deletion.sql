@@ -190,5 +190,5 @@ CREATE OR REPLACE FUNCTION public.pri_permanently_delete_organization(
 )
 RETURNS void LANGUAGE sql SECURITY INVOKER SET search_path=''
 AS $function$ SELECT private.pri_permanently_delete_organization($1); $function$;
-REVOKE ALL ON FUNCTION public.pri_permanently_delete_organization(bigint,text,text) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.pri_permanently_delete_organization(bigint,text,text) TO authenticated;
+REVOKE ALL ON FUNCTION public.pri_permanently_delete_organization(bigint) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.pri_permanently_delete_organization(bigint) TO authenticated;
