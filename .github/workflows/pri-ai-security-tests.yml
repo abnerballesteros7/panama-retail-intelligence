@@ -281,10 +281,6 @@ jobs:
             pg_prove -U postgres -d pri_security_rebuild \
             /tests/60_atomic_member_role_and_branch_access.sql
 
-          docker exec pri-db-tests \\
-            pg_prove -U postgres -d pri_security_rebuild \\
-            /tests/61_retail_core_catalog_security.sql
-
           docker exec pri-db-tests \
             pg_prove -U postgres -d pri_security_rebuild \
             /tests/61_retail_core_catalog_security.sql
