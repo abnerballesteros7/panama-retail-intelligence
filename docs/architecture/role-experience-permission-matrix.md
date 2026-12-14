@@ -136,3 +136,45 @@ Por tanto, esa prueba no representa de forma fiel el modelo de onboarding actual
 El frontend inicialmente elegía el título y las capacidades del Workspace buscando si el usuario tenía algún rol Owner/Manager/Analyst en cualquiera de sus organizaciones. En cuentas con roles diferentes por organización, eso podía presentar un Workspace Owner mientras la organización seleccionada correspondía a una membresía Manager.
 
 Se corrigió `web/src/App.tsx` para resolver el rol a partir de la organización seleccionada. Si se muestran varias organizaciones con roles distintos, presenta un estado neutral de selección multi-organización hasta que el usuario elija una. La etiqueta de rol de la sesión también sigue ese contexto. Esta resolución es presentación; la autorización efectiva continúa en `can()`, Edge Functions y RLS.
+
+
+## Matriz canónica propuesta para revisión (no aplicada a producción)
+
+La reconciliación confirma que la referencia acordada 20/16/6/3 corresponde a los permisos **core**. Cinco permisos añadidos posteriormente pertenecen a capacidades especializadas de evidencia e inteligencia; se conceden como extensiones explícitas y no alteran el conteo core.
+
+### Permisos core
+
+| Rol | Conteo core | Claves |
+|---|---:|---|
+| Owner | 20 | Todas las claves organizacionales core: `branches.manage`, `imports.create/read`, `inventory.read/update`, `organization.manage`, `prices.create/read/update`, `products.create/delete/read/update`, `reports.read`, `roles.manage`, `sales.create/delete/read/update`, `users.manage`. |
+| Manager | 16 | `products.create/delete/read/update`, `sales.create/delete/read/update`, `inventory.read/update`, `prices.create/read/update`, `imports.create/read`, `reports.read`. |
+| Analyst | 6 | `products.read`, `sales.read`, `inventory.read`, `prices.read`, `imports.read`, `reports.read`. |
+| Employee | 3 | `products.read`, `sales.read`, `inventory.read`. |
+
+### Extensiones por capacidad
+
+| Rol | Permisos adicionales | Total resultante |
+|---|---|---:|
+| Owner | `operational_evidence.read/review/submit`, `intelligence.evaluations.read/write` | 25 |
+| Manager | `operational_evidence.read/submit` | 18 |
+| Analyst | `operational_evidence.read`, `intelligence.evaluations.read` | 8 |
+| Employee | Ninguno por defecto | 3 |
+
+Reglas:
+- `users.manage` administra miembros de la organización y no concede administración global de Auth ni privilegios Super Admin.
+- Super Admin se determina únicamente por el perfil global y mantiene una ruta de administración de plataforma separada.
+- Analyst es de solo lectura: no recibe `intelligence.evaluations.write`.
+- Manager no recibe `operational_evidence.review` ni permisos de administración de organización/usuarios.
+- Employee conserva solo sus tres permisos operativos básicos.
+- Los cinco permisos de extensión deben seguir sujetos a permisos de módulo y alcance de sucursal cuando el módulo se habilite.
+
+### Cambios preparados en esta rama
+
+- `supabase/migrations/20261214195500_pri_canonical_role_permission_matrix.sql`: actualiza el trigger de roles predeterminados. No reescribe asignaciones existentes ni se ha aplicado a producción.
+- `supabase/migrations/20261214195600_pri_organization_scoped_role_identity.sql`: separa identidad global y rol por organización; cambia la autorización de administración de usuarios a `users.manage`; mantiene el perfil global bootstrap como `employee` en invitaciones; permite roles distintos por organización.
+- `tests/database/003_role_permissions.sql`: verifica los conteos core 20/16/6/3, extensiones y que los perfiles de prueba se comporten como el bootstrap Auth real.
+- `tests/database/59_organization_scoped_role_identity.sql`: pruebas de contrato para que los roles por organización no se escriban en `profiles.role`.
+
+### Riesgo y validación antes de fusionar
+
+La base de producción sigue teniendo cero organizaciones, por lo que no se han reescrito asignaciones existentes. Las migraciones solo están preparadas en la rama y no se han aplicado. Antes de fusionar deben ejecutarse pgTAP/CI y revisar junto con PR #311, porque ambos trabajos tocan el flujo de invitaciones. La prueba de contrato no sustituye pruebas conductuales de invitación, cambio de rol y aislamiento entre organizaciones.
