@@ -237,11 +237,12 @@ Deno.serve(async (req: Request) => {
         });
         if (error) throw error;
       } else {
+        if (typeof body.is_active !== "boolean") return json({ error: "Estado de membresía no válido." }, 400);
         const { error } = await admin.rpc("pri_set_org_member_active_atomic", {
           p_actor_id: actorId,
           p_organization_id: orgId,
           p_membership_id: membershipId,
-          p_is_active: body.is_active === true,
+          p_is_active: body.is_active,
         });
         if (error) throw error;
       }
@@ -251,7 +252,8 @@ Deno.serve(async (req: Request) => {
     if (action === "set_platform_admin") {
       if (!isSuperAdmin) return json({ error: "Solo un Super Admin puede conceder o retirar privilegios de plataforma." }, 403);
       const userId = String(body.user_id ?? "");
-      const enabled = body.enabled === true;
+      if (typeof body.enabled !== "boolean") return json({ error: "Estado de Super Admin no válido." }, 400);
+      const enabled = body.enabled;
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId) || userId === actorId) {
         return json({ error: "Usuario no válido o no puedes cambiar tu propio nivel." }, 400);
       }
@@ -270,10 +272,11 @@ Deno.serve(async (req: Request) => {
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId) || userId === actorId) {
         return json({ error: "Usuario no válido o no puedes suspender tu propia cuenta." }, 400);
       }
+      if (typeof body.is_active !== "boolean") return json({ error: "Estado de cuenta no válido." }, 400);
       const { error } = await admin.rpc("pri_set_profile_active_atomic", {
         p_actor_id: actorId,
         p_target_user_id: userId,
-        p_is_active: body.is_active === true,
+        p_is_active: body.is_active,
       });
       if (error) throw error;
       return json({ success: true });

@@ -193,12 +193,13 @@ function App() {
   // sessionStorage (configured in lib/supabase.ts) also prevents a normal new
   // browser tab/session from silently reusing a previous tab's login.
   useEffect(() => {
-    if (!session?.user || !supabase) return;
+    const authClient = supabase;
+    if (!session?.user || !authClient) return;
     const IDLE_TIMEOUT_MS = 30 * 60 * 1000;
     let timeoutId: number | undefined;
 
     const signOutAfterInactivity = () => {
-      void supabase.auth.signOut();
+      void authClient.auth.signOut();
     };
     const resetIdleTimeout = () => {
       if (timeoutId !== undefined) window.clearTimeout(timeoutId);

@@ -64,6 +64,14 @@ export function FoodTracePage({ principal, branches }: Props) {
   const [qualityLotId, setQualityLotId] = useState("");
   const [qualityStatus, setQualityStatus] = useState("released");
   const [qualityReason, setQualityReason] = useState("");
+  const [productionOutputItemId, setProductionOutputItemId] = useState("");
+  const [productionOrderCode, setProductionOrderCode] = useState("");
+  const [productionLotCode, setProductionLotCode] = useState("");
+  const [productionQuantity, setProductionQuantity] = useState("1");
+  const [productionWaste, setProductionWaste] = useState("0");
+  const [productionDate, setProductionDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [productionExpiry, setProductionExpiry] = useState("");
+  const [productionInputs, setProductionInputs] = useState("");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
