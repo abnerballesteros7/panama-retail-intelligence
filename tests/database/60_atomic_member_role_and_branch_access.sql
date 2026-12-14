@@ -59,7 +59,7 @@ SELECT ok(
 );
 
 SELECT lives_ok(
-  $$SELECT public.pri_update_org_member_access_atomic(
+  $$$SELECT public.pri_update_org_member_access_atomic(
     '93200000-0000-0000-0000-000000000001'::uuid,
     932001,
     (SELECT id FROM public.organization_members WHERE organization_id=932001 AND user_id='93200000-0000-0000-0000-000000000002'),
@@ -143,7 +143,7 @@ SELECT throws_ok(
     'Sin sucursal',
     (SELECT id FROM public.roles WHERE organization_id=932001 AND slug='manager'),
     '{}'::bigint[]
-  )$,
+  )$$,
   'P0001',
   NULL,
   'Un rol operativo no puede quedar sin sucursales asignadas'
