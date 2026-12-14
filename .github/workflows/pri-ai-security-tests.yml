@@ -270,6 +270,10 @@ jobs:
             pg_prove -U postgres -d pri_security_rebuild \
             /tests/58_invited_user_profile_bootstrap.sql
 
+          docker exec pri-db-tests \
+            pg_prove -U postgres -d pri_security_rebuild \
+            /tests/59_organization_scoped_role_identity.sql
+
       - name: Remove database test container
         if: always()
         run: docker rm -f pri-db-tests || true
