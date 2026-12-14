@@ -88,7 +88,7 @@ Deno.serve(async (req: Request) => {
       const { data: membership, error } = await admin.from("organization_members")
         .select("role,role_id,is_active").eq("organization_id", orgId)
         .eq("user_id", actorId).eq("is_active", true).maybeSingle();
-      if (error || !membership || membership.role !== "owner" || profile.role !== "owner") return false;
+      if (error || !membership || membership.role !== "owner") return false;
       const { data: role } = await admin.from("roles").select("slug")
         .eq("id", membership.role_id).eq("organization_id", orgId).maybeSingle();
       if (role?.slug !== "owner") return false;
