@@ -83,3 +83,8 @@ COPY migrations/20261211050000_organization_module_entitlements.sql /docker-entr
 COPY migrations/20261211060000_foodtrace_core.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-30-foodtrace-core.sql
 COPY tests/database/57_foodtrace_module_entitlements.sql /tests/57_foodtrace_module_entitlements.sql
 
+
+# Validate the canonical tenant role matrix and organization-scoped identity.
+COPY supabase/migrations/20261214195500_pri_canonical_role_permission_matrix.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-40-pri-canonical-role-permissions.sql
+COPY supabase/migrations/20261214195600_pri_organization_scoped_role_identity.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-50-pri-organization-scoped-role-identity.sql
+COPY tests/database/59_organization_scoped_role_identity.sql /tests/59_organization_scoped_role_identity.sql
