@@ -93,7 +93,7 @@ Deno.serve(async (req: Request) => {
         .eq("id", membership.role_id).eq("organization_id", orgId).maybeSingle();
       if (role?.slug !== "owner") return false;
       const { data: permissionDef } = await admin.from("permissions").select("id")
-        .eq("permission_key", "organization.manage").maybeSingle();
+        .eq("permission_key", "users.manage").maybeSingle();
       if (!permissionDef) return false;
       const { data: permission } = await admin.from("role_permissions").select("permission_id")
         .eq("role_id", membership.role_id).eq("permission_id", permissionDef.id).maybeSingle();
