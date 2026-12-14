@@ -33,7 +33,8 @@ SELECT ok(
 INSERT INTO auth.users (id)
 VALUES
   ('93100000-0000-0000-0000-000000000001'),
-  ('93100000-0000-0000-0000-000000000002');
+  ('93100000-0000-0000-0000-000000000002'),
+  ('93100000-0000-0000-0000-000000000003');
 
 INSERT INTO public.organizations (id,name,slug,is_active,subscription_plan)
 VALUES
@@ -48,7 +49,8 @@ VALUES
 INSERT INTO public.profiles (id,full_name,role,is_active)
 VALUES
   ('93100000-0000-0000-0000-000000000001','PRI Tenant Owner','employee',true),
-  ('93100000-0000-0000-0000-000000000002','PRI Multi Tenant Employee','employee',true);
+  ('93100000-0000-0000-0000-000000000002','PRI Multi Tenant Employee','employee',true),
+  ('93100000-0000-0000-0000-000000000003','PRI Tenant Manager','employee',true);
 
 INSERT INTO public.organization_members (organization_id,user_id,role,role_id,is_active)
 SELECT 931001,'93100000-0000-0000-0000-000000000001','owner',r.id,true
@@ -57,6 +59,10 @@ FROM public.roles r WHERE r.organization_id=931001 AND r.slug='owner';
 INSERT INTO public.organization_members (organization_id,user_id,role,role_id,is_active)
 SELECT 931002,'93100000-0000-0000-0000-000000000001','owner',r.id,true
 FROM public.roles r WHERE r.organization_id=931002 AND r.slug='owner';
+
+INSERT INTO public.organization_members (organization_id,user_id,role,role_id,is_active)
+SELECT 931001,'93100000-0000-0000-0000-000000000003','manager',r.id,true
+FROM public.roles r WHERE r.organization_id=931001 AND r.slug='manager';
 
 INSERT INTO public.organization_members (organization_id,user_id,role,role_id,is_active)
 SELECT org_id,'93100000-0000-0000-0000-000000000002','employee',r.id,true
@@ -103,7 +109,7 @@ SELECT is(
 
 SELECT throws_ok(
   $SELECT public.pri_update_org_member_role_atomic(
-    '93100000-0000-0000-0000-000000000002'::uuid,
+    '93100000-0000-0000-0000-000000000003'::uuid,
     931001,
     (SELECT id FROM public.organization_members WHERE organization_id=931001 AND user_id='93100000-0000-0000-0000-000000000002'),
     (SELECT id FROM public.roles WHERE organization_id=931001 AND slug='employee')
