@@ -37,11 +37,11 @@ export function UserAccessCenter({ principal, selectedOrganizationId }: { princi
   const loadRequestRef = useRef(0);
 
   const selectedOrganization = availableOrganizations.find(o => o.id === organizationId);
-  const selectedInviteRole = allowedRoles.find(r => String(r.id) === roleId);
-  const selectedEditRole = roles.find(r => String(r.id) === editRoleId);
   const allowedRoles = useMemo(() => roles.filter(r => principal.is_super_admin
     ? ["owner", "manager", "analyst", "employee"].includes(r.slug)
     : ["manager", "analyst", "employee"].includes(r.slug)), [roles, principal.is_super_admin]);
+  const selectedInviteRole = allowedRoles.find(r => String(r.id) === roleId);
+  const selectedEditRole = roles.find(r => String(r.id) === editRoleId);
   const filteredUsers = useMemo(() => users.filter(u => [
     u.profile?.full_name ?? "", u.email, u.role, u.user_id,
   ].some(v => v.toLocaleLowerCase("es").includes(query.trim().toLocaleLowerCase("es")))), [users, query]);
