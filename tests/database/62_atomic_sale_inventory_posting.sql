@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(18);
+SELECT plan(20);
 
 INSERT INTO auth.users (id, email)
 VALUES ('98200000-0000-0000-0000-000000000001', 'sale.inventory.owner@example.test');
@@ -21,6 +21,9 @@ VALUES (982001, 982001, 'Sale Inventory Branch', 'sale-inventory-branch', true);
 
 INSERT INTO public.products (id, supermarket_id, sku, name, is_active)
 VALUES (982101, 982001, 'SALE-INV-001', 'Sale Inventory Test Product', true);
+
+INSERT INTO public.price_history (supermarket_id, product_id, price, source)
+VALUES (982001, 982101, 2.50, 'test');
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '98200000-0000-0000-0000-000000000001', true);
@@ -127,6 +130,23 @@ SELECT throws_ok(
     '23505',
     'External ticket already exists with different contents',
     'Reusing a ticket key with different contents is rejected'
+);
+
+SELECT throws_ok(
+    $SELECT public.pri_post_sale_with_inventory(
+        982001, 'POS-982001-0004', now(), 'pos',
+        '[{"product_id":982101,"quantity":1,"unit_price":2.49,"discount":0}]'::jsonb
+    )$,
+    '23514',
+    'Sale price does not match the latest authorized branch price',
+    'The RPC rejects a client-supplied price that differs from the branch price book'
+);
+
+SELECT is(
+    (SELECT count(*) FROM public.sales
+     WHERE supermarket_id=982001 AND external_id='POS-982001-0004'),
+    0::bigint,
+    'A rejected price leaves no sale header behind'
 );
 
 SELECT is(
