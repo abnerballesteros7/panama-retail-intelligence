@@ -22,6 +22,8 @@ BEGIN
 END;
 $function$;
 
+REVOKE ALL ON FUNCTION private.handle_pri_new_auth_user() FROM PUBLIC, anon, authenticated;
+
 DROP TRIGGER IF EXISTS on_pri_auth_user_created ON auth.users;
 CREATE TRIGGER on_pri_auth_user_created
 AFTER INSERT ON auth.users
@@ -63,6 +65,9 @@ BEGIN
   END IF;
   IF v_profile_role='super_admin' THEN
     RAISE EXCEPTION 'Las cuentas Super Admin administran organizaciones desde el Centro de control.' USING ERRCODE='42501';
+  END IF;
+  IF v_profile_role IS DISTINCT FROM 'employee' THEN
+    RAISE EXCEPTION 'Solo una cuenta nueva sin rol organizacional puede completar el alta inicial.' USING ERRCODE='42501';
   END IF;
   IF EXISTS (
     SELECT 1 FROM public.organization_members om
