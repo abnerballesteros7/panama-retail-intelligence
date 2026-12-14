@@ -159,6 +159,15 @@ BEGIN
                 WHERE m.supermarket_id = p_supermarket_id
                   AND m.idempotency_key =
                       'sale:' || v_existing.id::text || ':' || requested.product_id::text
+                  AND m.product_id = requested.product_id
+                  AND m.movement_type = 'sale'
+                  AND m.reference = 'Sale ' || v_existing.id::text
+                  AND m.quantity_delta = -(
+                      SELECT sum(x.quantity)
+                      FROM pg_catalog.jsonb_to_recordset(p_items)
+                        AS x(product_id bigint, quantity numeric, unit_price numeric, discount numeric)
+                      WHERE x.product_id = requested.product_id
+                  )
             )
         ) THEN
             RAISE EXCEPTION 'Existing sale has no complete inventory posting; reconciliation required'
