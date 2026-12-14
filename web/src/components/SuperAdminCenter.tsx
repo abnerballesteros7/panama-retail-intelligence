@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { ArchiveRestore, ArrowLeft, ArrowRight, Blocks, Building2, CheckCircle2, CircleX, Pencil, Power, Search, ShieldCheck, Store, Trash2, Users, X } from "lucide-react";
+import { ArchiveRestore, ArrowLeft, ArrowRight, Blocks, Building2, CheckCircle2, CircleX, Pencil, Power, Search, ShieldCheck, Store, Trash2, Users, X, AlertTriangle } from "lucide-react";
 import type { Organization, Branch, Principal } from "../lib/workspace";
 import { UserAccessCenter } from "./UserAccessCenter";
 import { supabase } from "../lib/supabase";
@@ -36,6 +36,7 @@ export function SuperAdminCenter({ section, organizations: initialOrganizations,
   const [selectedOrganizationId, setSelectedOrganizationId] = useState<number | null>(null);
   const [archivedOrganizationRows, setArchivedOrganizationRows] = useState<Organization[]>([]);
   const [showArchivedOrganizations, setShowArchivedOrganizations] = useState(false);
+  const [deletingOrganizationId, setDeletingOrganizationId] = useState<number | null>(null);
 
   useEffect(() => {
     if (section !== "Organizaciones" || !supabase) return;
@@ -180,6 +181,43 @@ export function SuperAdminCenter({ section, organizations: initialOrganizations,
     } finally { setSaving(false); }
   }
 
+  async function permanentlyDeleteOrganization(org: Organization) {
+    if (!supabase || saving || deletingOrganizationId !== null) return;
+    setSaving(true); setDeletingOrganizationId(org.id); clearMessages();
+    try {
+      const { data: preview, error: previewError } = await supabase.rpc("pri_preview_organization_permanent_deletion", {
+        p_organization_id: org.id,
+      });
+      if (previewError) throw previewError;
+      const counts = preview as Record<string, unknown>;
+      const summary = Object.entries(counts)
+        .filter(([key, value]) => !["organization_id", "organization_name", "archived"].includes(key) && typeof value === "number" && value > 0)
+        .map(([key, value]) => `• ${key}: ${fmt(value as number)}`)
+        .join("\\n");
+      const detail = summary || "No se encontraron registros operativos asociados.";
+      if (!window.confirm(
+        `BORRADO IRREVERSIBLE\\n\\nOrganización: ${org.name}\\n\\nSe eliminarán los datos operativos de la organización, sucursales, usuarios de la organización, ventas, catálogo, inventario, importaciones y FoodTrace. Las cuentas personales y el registro de seguridad se conservarán.\\n\\nResumen detectado:\\n${detail}\\n\\n¿Continuar con la primera confirmación?`
+      )) return;
+      const typedName = window.prompt(`Escribe el nombre exacto para confirmar: ${org.name}`);
+      if (typedName === null) return;
+      const phrase = window.prompt('Última confirmación: escribe exactamente ELIMINAR PARA SIEMPRE');
+      if (phrase === null) return;
+      const { error } = await supabase.rpc("pri_permanently_delete_organization", {
+        p_organization_id: org.id,
+        p_confirmation_name: typedName,
+        p_confirmation_phrase: phrase,
+      });
+      if (error) throw error;
+      setArchivedOrganizationRows(rows => rows.filter(row => row.id !== org.id));
+      setOrganizationRows(rows => rows.filter(row => row.id !== org.id));
+      setBranchRows(rows => rows.filter(row => row.organization_id !== org.id));
+      setSelectedOrganizationId(null);
+      setFormNotice(`“${org.name}” y sus datos operativos fueron eliminados permanentemente. Las cuentas personales y el registro de seguridad se conservaron.`);
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : "No se pudo eliminar permanentemente la organización.");
+    } finally { setSaving(false); setDeletingOrganizationId(null); }
+  }
+
   async function restoreOrganization(org: Organization) {
     if (!supabase || saving) return;
     if (!window.confirm(`¿Restaurar “${org.name}”? La organización volverá al directorio, pero permanecerá suspendida hasta que la reactives.`)) return;
@@ -273,7 +311,7 @@ export function SuperAdminCenter({ section, organizations: initialOrganizations,
               <div className="admin-branch-card-top"><span className="admin-branch-icon"><Building2 size={20}/></span><span className="admin-status inactive">Archivada</span></div>
               <h3>{org.name}</h3><p>{org.slug || `Organización #${org.id}`}</p>
               <div className="admin-branch-meta"><span>Archivada el {org.deleted_at ? new Date(org.deleted_at).toLocaleDateString("es-PA") : "—"}</span><span>#{org.id}</span></div>
-              <div className="admin-card-actions"><button className="admin-secondary-action" onClick={()=>void restoreOrganization(org)} disabled={saving}><ArchiveRestore size={14}/> Restaurar</button></div>
+              <div className="admin-card-actions"><button className="admin-secondary-action" onClick={()=>void restoreOrganization(org)} disabled={saving}><ArchiveRestore size={14}/> Restaurar</button><button className="admin-danger-action" onClick={()=>void permanentlyDeleteOrganization(org)} disabled={saving || deletingOrganizationId !== null}><AlertTriangle size={14}/>{deletingOrganizationId === org.id ? "Eliminando…" : "Eliminar para siempre"}</button></div>
             </article>)}</div>
           : <div className="admin-org-card-grid">{filteredOrganizations.map(org => {
               const orgBranches = branches.filter(branch => branch.organization_id === org.id);
