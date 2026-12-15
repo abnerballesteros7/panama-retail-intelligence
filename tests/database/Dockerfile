@@ -100,3 +100,7 @@ COPY tests/database/61_retail_core_catalog_security.sql /tests/61_retail_core_ca
 COPY migrations/20261214205000_pri_atomic_sale_inventory_posting.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-80-pri-atomic-sale-inventory-posting.sql
 COPY migrations/20261214205100_pri_inventory_threshold_alerts.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-90-pri-inventory-threshold-alerts.sql
 COPY tests/database/62_atomic_sale_inventory_posting.sql /tests/62_atomic_sale_inventory_posting.sql
+
+# Backfill canonical role permissions for organizations that predate this release.
+COPY supabase/migrations/20261215014000_pri_backfill_existing_organization_role_matrix.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-100-pri-existing-org-role-matrix.sql
+COPY tests/database/63_existing_organization_role_matrix_backfill.sql /tests/63_existing_organization_role_matrix_backfill.sql
