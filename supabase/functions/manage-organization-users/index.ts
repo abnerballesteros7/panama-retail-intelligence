@@ -56,6 +56,95 @@ Deno.serve(async (req: Request) => {
     try { body = JSON.parse(rawBody); } catch { return json({ error: "JSON no válido." }, 400); }
     if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "Solicitud no válida." }, 400);
     const action = String(body.action ?? "");
+
+    // Global Super Admin directory and account lifecycle actions do not require an organization.
+    if (action === "global_list" || action === "global_invite" || action === "delete_user") {
+      if (!isSuperAdmin) return json({ error: "Solo un Super Admin puede administrar el directorio global." }, 403);
+
+      if (action === "global_list") {
+        const authUsers: any[] = [];
+        for (let page = 1; page <= 20; page++) {
+          const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+          if (error) throw error;
+          const batch = data.users ?? [];
+          authUsers.push(...batch);
+          if (batch.length < 1000) break;
+        }
+        const userIds = authUsers.map((u: any) => u.id);
+        const [{ data: profiles, error: profileListError }, { data: memberships, error: membershipListError }, { data: organizations, error: organizationListError }] = await Promise.all([
+          userIds.length ? admin.from("profiles").select("id,full_name,role,is_active,created_at").in("id", userIds) : Promise.resolve({ data: [], error: null }),
+          userIds.length ? admin.from("organization_members").select("user_id,organization_id,role,is_active").in("user_id", userIds) : Promise.resolve({ data: [], error: null }),
+          admin.from("organizations").select("id,name"),
+        ]);
+        if (profileListError || membershipListError || organizationListError) throw profileListError ?? membershipListError ?? organizationListError;
+        const profileById = new Map((profiles ?? []).map((p: any) => [p.id, p]));
+        const organizationById = new Map((organizations ?? []).map((o: any) => [o.id, o.name]));
+        const membershipsByUser = new Map<string, any[]>();
+        for (const membership of memberships ?? []) {
+          const current = membershipsByUser.get(membership.user_id) ?? [];
+          current.push({ organization_id: membership.organization_id, organization_name: organizationById.get(membership.organization_id) ?? "Organización", role: membership.role, is_active: membership.is_active });
+          membershipsByUser.set(membership.user_id, current);
+        }
+        const globalUsers = authUsers.map((authUser: any) => {
+          const profile: any = profileById.get(authUser.id);
+          return {
+            user_id: authUser.id,
+            email: authUser.email ?? "",
+            full_name: profile?.full_name ?? authUser.user_metadata?.full_name ?? "",
+            role: profile?.role ?? "sin_perfil",
+            is_active: profile?.is_active === true && !authUser.banned_until,
+            created_at: profile?.created_at ?? authUser.created_at,
+            organizations: membershipsByUser.get(authUser.id) ?? [],
+          };
+        });
+        return json({ global_users: globalUsers, is_super_admin: true });
+      }
+
+      if (action === "global_invite") {
+        const fullName = String(body.full_name ?? "").trim();
+        const email = String(body.email ?? "").trim().toLowerCase();
+        if (fullName.length < 2 || fullName.length > 120) return json({ error: "El nombre debe tener entre 2 y 120 caracteres." }, 400);
+        if (!/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}$/i.test(email)) return json({ error: "Correo electrónico no válido." }, 400);
+        const { data: invitation, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
+          data: { full_name: fullName },
+          redirectTo: Deno.env.get("PRI_APP_URL") ?? undefined,
+        });
+        if (inviteError || !invitation.user) throw inviteError ?? new Error("No se pudo crear la invitación.");
+        return json({ success: true, user_id: invitation.user.id });
+      }
+
+      if (action === "delete_user") {
+        const userId = String(body.user_id ?? "");
+        const confirmEmail = String(body.confirm_email ?? "").trim().toLowerCase();
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId) || userId === actorId) {
+          return json({ error: "Usuario no válido o no puedes eliminar tu propia cuenta." }, 400);
+        }
+        const { data: target, error: targetError } = await admin.auth.admin.getUserById(userId);
+        if (targetError || !target.user) return json({ error: "No se encontró la cuenta seleccionada." }, 404);
+        if (!confirmEmail || confirmEmail !== String(target.user.email ?? "").trim().toLowerCase()) {
+          return json({ error: "El correo de confirmación no coincide con la cuenta seleccionada." }, 400);
+        }
+        const { data: targetProfile, error: targetProfileError } = await admin.from("profiles").select("role").eq("id", userId).maybeSingle();
+        if (targetProfileError) throw targetProfileError;
+        if (targetProfile?.role === "super_admin") {
+          const { count, error: adminCountError } = await admin.from("profiles").select("id", { count: "exact", head: true }).eq("role", "super_admin").eq("is_active", true);
+          if (adminCountError) throw adminCountError;
+          if ((count ?? 0) <= 1) return json({ error: "No puedes eliminar al último Super Admin activo de PRI." }, 409);
+        }
+        const { data: targetMemberships, error: targetMembershipError } = await admin.from("organization_members")
+          .select("organization_id,role,is_active").eq("user_id", userId);
+        if (targetMembershipError) throw targetMembershipError;
+        if ((targetMemberships ?? []).some((m: any) => m.role === "owner")) {
+          return json({ error: "Esta cuenta es Owner de una o más organizaciones. Transfiere primero la propiedad; así evitamos dejar organizaciones sin responsable." }, 409);
+        }
+        // Auth deletion cascades only the account profile, organization memberships and branch access.
+        // Organization business records are not deleted by this operation.
+        const { error: deleteError } = await admin.auth.admin.deleteUser(userId);
+        if (deleteError) throw deleteError;
+        return json({ success: true, deleted_user_id: userId });
+      }
+    }
+
     const orgId = Number(body.organization_id);
     if (!Number.isSafeInteger(orgId) || orgId <= 0) return json({ error: "Organización no válida." }, 400);
 
