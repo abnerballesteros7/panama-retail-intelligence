@@ -198,6 +198,29 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Para cambiar un rol, usa Editar datos y asigna las sucursales en la misma operación." }, 409);
     }
 
+    if (action === "remove_member") {
+      const membershipId = Number(body.membership_id);
+      if (!Number.isSafeInteger(membershipId) || membershipId <= 0) return json({ error: "Membresía no válida." }, 400);
+      const { data: membership, error: membershipError } = await admin.from("organization_members")
+        .select("id,user_id,role,role_id,is_active").eq("id", membershipId)
+        .eq("organization_id", orgId).maybeSingle();
+      if (membershipError || !membership) return json({ error: "No se encontró la membresía." }, 404);
+      if (membership.user_id === actorId) return json({ error: "No puedes retirar tu propia membresía." }, 403);
+      const { data: targetRole, error: targetRoleError } = await admin.from("roles").select("slug")
+        .eq("id", membership.role_id).eq("organization_id", orgId).maybeSingle();
+      if (targetRoleError) throw targetRoleError;
+      if (!isSuperAdmin && targetRole?.slug === "owner") {
+        return json({ error: "Solo Super Admin puede retirar una membresía Owner." }, 403);
+      }
+      const { error } = await admin.rpc("pri_remove_org_member_atomic", {
+        p_actor_id: actorId,
+        p_organization_id: orgId,
+        p_membership_id: membershipId,
+      });
+      if (error) throw error;
+      return json({ success: true, profile_preserved: true, auth_user_preserved: true });
+    }
+
     if (action === "set_membership_active") {
       const membershipId = Number(body.membership_id);
       if (!Number.isSafeInteger(membershipId) || membershipId <= 0) return json({ error: "Membresía no válida." }, 400);
