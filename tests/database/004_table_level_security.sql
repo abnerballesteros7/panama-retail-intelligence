@@ -93,7 +93,9 @@ VALUES (
 );
 
 INSERT INTO public.pri_ai_settings (id, model, updated_by)
-VALUES (1, '@cf/qwen/qwen3.8-27b', '94000000-0000-0000-0000-000000000005');
+VALUES (1, '@cf/qwen/qwen3.8-27b', '94000000-0000-0000-0000-000000000005')
+ON CONFLICT (id) DO UPDATE
+SET model=EXCLUDED.model, updated_by=EXCLUDED.updated_by;
 
 -- =========================================================
 -- MANAGER: lectura y escritura operativa dentro de su sucursal
