@@ -23,7 +23,7 @@ INSERT INTO public.profiles (id,full_name,role,is_active)
 VALUES
   ('93200000-0000-0000-0000-000000000001','PRI Atomic Owner','employee',true),
   ('93200000-0000-0000-0000-000000000002','PRI Atomic Target','employee',true),
-  ('93200000-0000-0000-0000-000000000003','PRI Atomic Manager','employee',true);
+  ('93200000-0000-0000-0000-000000000003','PRI Atomic Manager','employee',true)
 ON CONFLICT (id) DO UPDATE SET
   full_name=EXCLUDED.full_name,
   role='employee',
