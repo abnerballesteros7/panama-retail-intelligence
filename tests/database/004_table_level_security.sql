@@ -811,7 +811,8 @@ SELECT is(
 
 SELECT is(
     (SELECT count(*) FROM public.audit_logs
-      WHERE table_name = 'user_access_requests'
+      WHERE supermarket_id = 940001
+        AND table_name = 'user_access_requests'
         AND action = 'UPDATE'),
     4::bigint,
     'La reserva, recuperación, nueva reserva y aprobación generan eventos de auditoría'
