@@ -52,6 +52,7 @@ This checklist tracks the React/Cloudflare rollout. A task is complete only afte
 
 ### Owner
 - [ ] Can bootstrap and administer the organization, branches, users, roles and modules.
+- [ ] Can invite new accounts, attach existing accounts, edit access and remove only an organization membership without deleting the global Auth account (PR #330).
 - [ ] Can create products, prices, inventory adjustments, imports, POS sales and integration requests within authorized branches.
 - [ ] Can inspect audit and organization-level reporting.
 
