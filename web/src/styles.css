@@ -1776,3 +1776,172 @@ body{font-size:var(--pri-type-body);line-height:1.65}
   .content table th{font-size:.66rem!important}
   .content table td{font-size:.72rem!important}
 }
+
+
+/* PRI · importación empresarial: prevalidación y densidad de datos */
+.import-workspace{display:grid;gap:18px;padding:24px}
+.import-workspace-head{display:flex;align-items:flex-start;justify-content:space-between;gap:20px}
+.import-workspace-head h2,.import-next-stage h2{margin:7px 0;font-size:1.35rem}
+.import-workspace-head p,.import-next-stage p{margin:0;color:var(--muted,#8792a5);font-size:1rem;line-height:1.65}
+.import-step{font-size:.72rem;font-weight:800;letter-spacing:.12em;color:var(--accent,#6d8cff)}
+.import-field-label{font-size:.88rem;font-weight:700}
+.import-branch-select{width:min(100%,420px);min-height:44px;padding:10px 12px;border:1px solid var(--border,#dce1ea);border-radius:10px;background:var(--surface,#fff);color:inherit}
+.import-dropzone{display:flex;min-height:150px;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:24px;border:1.5px dashed var(--border-strong,#aeb8ca);border-radius:14px;background:var(--surface-muted,rgba(120,130,150,.045));text-align:center;cursor:pointer}
+.import-dropzone svg{color:var(--accent,#6d8cff)}
+.import-dropzone strong{font-size:1rem}
+.import-dropzone span{font-size:.82rem;color:var(--muted,#8792a5)}
+.import-dropzone input{max-width:240px;font-size:.8rem}
+.import-validation{display:grid;gap:16px}
+.import-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.import-summary>div{display:grid;gap:6px;padding:14px;border:1px solid var(--border,#dce1ea);border-radius:12px}
+.import-summary small{font-size:.7rem;letter-spacing:.08em;color:var(--muted,#8792a5);font-weight:800}
+.import-summary strong{font-size:1.45rem;font-variant-numeric:tabular-nums}
+.import-good{color:#16865b}.import-bad{color:#c34c4c}
+.import-validation-title{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.import-validation-title h3{margin:0;font-size:1.05rem}
+.import-validation-title span{font-size:.8rem;color:var(--muted,#8792a5)}
+.import-preview-scroll{max-width:100%;overflow:auto;border:1px solid var(--border,#dce1ea);border-radius:10px}
+.import-preview-scroll table{width:100%;border-collapse:collapse;font-size:.78rem;white-space:nowrap}
+.import-preview-scroll th,.import-preview-scroll td{padding:9px 11px;border-bottom:1px solid var(--border,#dce1ea);text-align:left}
+.import-preview-scroll th{font-size:.7rem;letter-spacing:.04em;color:var(--muted,#8792a5);background:var(--surface-muted,rgba(120,130,150,.045))}
+.import-row-error,.import-row-valid{display:inline-flex;align-items:center;gap:5px;max-width:280px;white-space:normal;font-size:.75rem}
+.import-row-error{color:#c34c4c}.import-row-valid{color:#16865b}
+.import-next-stage{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:22px 24px;border:1px solid var(--border,#dce1ea);border-radius:14px}
+.import-stage-status{flex:none;padding:7px 10px;border-radius:999px;background:var(--surface-muted,rgba(120,130,150,.08));font-size:.75rem;font-weight:700;color:var(--muted,#8792a5)}
+@media(max-width:720px){.import-workspace{padding:16px}.import-workspace-head,.import-next-stage{flex-direction:column;align-items:stretch}.import-summary{gap:7px}.import-summary>div{padding:10px}.import-summary strong{font-size:1.2rem}.import-validation-title{align-items:flex-start;flex-direction:column}}
+
+
+/* PRI · Centro de datos: operaciones separadas y controles integrados */
+.import-mode-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.import-mode-switch>button{display:flex;align-items:center;gap:13px;min-height:82px;padding:15px 17px;border:1px solid var(--border,#dce1ea);border-radius:13px;background:var(--surface,#fff);color:inherit;text-align:left;cursor:pointer;transition:border-color .18s,background .18s,box-shadow .18s}
+.import-mode-switch>button:hover{border-color:var(--accent,#6d8cff)}
+.import-mode-switch>button.active{border-color:var(--accent,#6d8cff);background:color-mix(in srgb,var(--accent,#6d8cff) 8%,var(--surface,#fff));box-shadow:inset 0 0 0 1px var(--accent,#6d8cff)}
+.import-mode-switch>button>span:last-child{display:grid;gap:4px}
+.import-mode-switch strong{font-size:1rem;font-weight:750}
+.import-mode-switch small{font-size:.82rem;color:var(--muted,#8792a5)}
+.import-mode-icon{display:grid;place-items:center;flex:none;width:42px;height:42px;border-radius:11px;background:var(--surface-muted,rgba(120,130,150,.08));color:var(--accent,#6d8cff)}
+.import-operation-note{padding:12px 15px;border-left:3px solid var(--accent,#6d8cff);border-radius:0 9px 9px 0;background:var(--surface-muted,rgba(120,130,150,.045));font-size:.9rem;line-height:1.55;color:var(--muted,#8792a5)}
+.import-template-row{align-items:center;padding-top:2px}
+.import-template-row p{margin:5px 0 0}
+.import-branch-field{display:grid;gap:8px;max-width:520px}
+.import-branch-control{display:flex;align-items:center;gap:10px;min-height:52px;padding:0 14px;border:1px solid var(--border,#dce1ea);border-radius:12px;background:var(--surface,#fff);color:var(--muted,#8792a5);transition:border-color .18s,box-shadow .18s}
+.import-branch-control:focus-within{border-color:var(--accent,#6d8cff);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent,#6d8cff) 15%,transparent)}
+.import-branch-control select{flex:1;min-width:0;height:48px;border:0;outline:0;background:transparent;color:var(--text,var(--foreground,inherit));font:inherit;font-weight:700;appearance:none;cursor:pointer}
+.import-branch-control>svg:last-child{pointer-events:none}
+.import-branch-field>small{font-size:.8rem;color:var(--muted,#8792a5)}
+.import-dropzone{position:relative;min-height:190px;gap:10px;border:1.5px dashed var(--border-strong,#aeb8ca);background:var(--surface-muted,rgba(120,130,150,.035));transition:border-color .18s,background .18s}
+.import-dropzone:hover,.import-dropzone.drag-active{border-color:var(--accent,#6d8cff);background:color-mix(in srgb,var(--accent,#6d8cff) 7%,var(--surface,#fff))}
+.import-upload-icon{display:grid;place-items:center;width:48px;height:48px;border-radius:14px;background:var(--surface,#fff);color:var(--accent,#6d8cff);box-shadow:0 2px 9px rgba(20,30,50,.07)}
+.import-dropzone strong{font-size:1rem}
+.import-file-button{display:inline-flex;align-items:center;justify-content:center;min-height:39px;margin-top:3px;padding:0 17px;border:1px solid var(--accent,#6d8cff);border-radius:9px;background:var(--accent,#6d8cff);color:white;font-size:.86rem;font-weight:750;cursor:pointer}
+.import-file-button:hover{filter:brightness(.96)}
+.import-dropzone input[type=file]{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;clip-path:inset(50%)}
+.import-file-button:focus-within{outline:2px solid var(--accent,#6d8cff);outline-offset:3px}
+@media(max-width:720px){.import-mode-switch{grid-template-columns:1fr}.import-template-row{align-items:stretch}.import-template-row .outline-btn{align-self:flex-start}.import-branch-field{max-width:none}.import-dropzone{min-height:175px}}
+
+
+/* PRI · importaciones: unificar Productos, Inventario y Sucursal con el tema oscuro */
+.import-mode-switch>button{
+  background:#132337;
+  border-color:#2a4056;
+  color:#e5eef5;
+}
+.import-mode-switch>button:hover{
+  background:#172d42;
+  border-color:#4c8d88;
+}
+.import-mode-switch>button.active{
+  background:linear-gradient(135deg,rgba(42,112,105,.34),rgba(19,45,59,.96));
+  border-color:#58bfae;
+  color:#f0fbf8;
+  box-shadow:inset 0 0 0 1px rgba(88,191,174,.18),0 8px 22px rgba(0,0,0,.12);
+}
+.import-mode-switch>button small{color:#9bb0c0}
+.import-mode-icon{background:#1b3b46;color:#75d6c8}
+.import-operation-note{
+  background:#14283a;
+  border-left-color:#58bfae;
+  color:#b7c8d5;
+}
+.import-branch-control{
+  background:#0d1b2a;
+  border-color:#2b4358;
+  color:#83a0b3;
+}
+.import-branch-control select{
+  color:#edf5fa;
+  color-scheme:dark;
+}
+.import-branch-control select option{
+  background:#102033;
+  color:#edf5fa;
+}
+.import-branch-control:focus-within{
+  border-color:#58bfae;
+  box-shadow:0 0 0 3px rgba(88,191,174,.14);
+}
+.import-branch-field>small{color:#91a8ba}
+.import-dropzone{
+  background:#0e1d2d;
+  border-color:#38536a;
+  color:#e5eef5;
+}
+.import-dropzone:hover,.import-dropzone.drag-active{
+  background:rgba(48,126,116,.14);
+  border-color:#58bfae;
+}
+.import-upload-icon{
+  background:#193344;
+  color:#72d4c5;
+  box-shadow:0 3px 12px rgba(0,0,0,.2);
+}
+.import-dropzone span{color:#91a8ba}
+.import-file-button{
+  background:#55c5b4;
+  border-color:#55c5b4;
+  color:#08212a;
+}
+.import-file-button:hover{background:#70d5c6;border-color:#70d5c6}
+
+
+/* PRI · flujos diferenciados de catálogo y existencias */
+.import-mode-intro{
+  display:flex;align-items:flex-start;gap:17px;padding:21px 22px;
+  border:1px solid #294456;border-radius:14px;background:linear-gradient(115deg,#142c3c,#112536);
+}
+.import-mode-intro--products{border-left:3px solid #65c9b8}
+.import-mode-intro--inventory{border-left:3px solid #78a9d8;background:linear-gradient(115deg,#172d43,#122538)}
+.import-mode-intro__icon{
+  display:grid;place-items:center;flex:none;width:52px;height:52px;
+  border-radius:14px;background:rgba(91,197,180,.13);color:#79d7c8;
+}
+.import-mode-intro--inventory .import-mode-intro__icon{background:rgba(110,163,215,.14);color:#9bc6ef}
+.import-mode-intro h2{margin:5px 0 7px;color:#f0f6fa;font-size:1.35rem!important}
+.import-mode-intro p{max-width:850px;margin:0;color:#a9bdcb;font-size:.95rem;line-height:1.65}
+.import-process-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+.import-process-step{
+  display:flex;align-items:flex-start;gap:11px;min-height:78px;padding:14px;
+  border:1px solid #293e52;border-radius:11px;background:#0e1d2d;
+}
+.import-process-step>span{
+  display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:8px;
+  background:#1b3d45;color:#80d9ca;font-size:.72rem;font-weight:800;
+}
+.import-workspace--inventory .import-process-step>span{background:#1c3851;color:#a7cef0}
+.import-process-step>div{display:grid;gap:4px}
+.import-process-step strong{color:#e5eef5;font-size:.86rem}
+.import-process-step small{color:#91a8ba;font-size:.76rem;line-height:1.45}
+.import-workspace--inventory .import-branch-field{max-width:680px;padding:16px 18px;border:1px solid #2b4358;border-radius:12px;background:#0e1d2d}
+.import-workspace--inventory .import-branch-field .import-field-label{color:#d9e8f2}
+.import-workspace--products .import-branch-field{padding:2px 0}
+.import-workspace--products .import-branch-field>small{color:#91a8ba}
+.import-workspace--products .import-dropzone{border-color:#3d6b69}
+.import-workspace--inventory .import-dropzone{border-color:#466887}
+.import-next-stage--products{border-color:#31534f;background:rgba(20,48,48,.35)}
+.import-next-stage--inventory{border-color:#314b65;background:rgba(20,42,62,.42)}
+@media(max-width:760px){
+  .import-mode-intro{padding:17px;gap:13px}
+  .import-mode-intro__icon{width:44px;height:44px}
+  .import-process-steps{grid-template-columns:1fr}
+  .import-process-step{min-height:0}
+}
