@@ -55,7 +55,7 @@ ALTER TABLE public.inventory_movements
         OR (movement_type = 'adjustment' AND quantity_delta <> 0)
     );
 
-CREATE OR REPLACE FUNCTION public.pri_post_sale_with_inventory(
+CREATE OR REPLACE FUNCTION private.pri_post_sale_with_inventory(
     p_supermarket_id bigint,
     p_external_id text,
     p_sold_at timestamptz,
@@ -348,6 +348,32 @@ BEGIN
 END;
 $function$;
 
+REVOKE ALL ON FUNCTION private.pri_post_sale_with_inventory(
+    bigint, text, timestamptz, text, jsonb
+) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.pri_post_sale_with_inventory(
+    bigint, text, timestamptz, text, jsonb
+) TO authenticated;
+
+-- Exposed PostgREST adapter remains SECURITY INVOKER; only the private
+-- implementation executes with elevated privileges after its own scope checks.
+CREATE OR REPLACE FUNCTION public.pri_post_sale_with_inventory(
+    p_supermarket_id bigint,
+    p_external_id text,
+    p_sold_at timestamptz,
+    p_source text,
+    p_items jsonb
+)
+RETURNS jsonb
+LANGUAGE sql
+SECURITY INVOKER
+SET search_path TO ''
+AS $function$
+    SELECT private.pri_post_sale_with_inventory(
+        p_supermarket_id, p_external_id, p_sold_at, p_source, p_items
+    );
+$function$;
+
 REVOKE ALL ON FUNCTION public.pri_post_sale_with_inventory(
     bigint, text, timestamptz, text, jsonb
 ) FROM PUBLIC, anon;
@@ -358,4 +384,4 @@ GRANT EXECUTE ON FUNCTION public.pri_post_sale_with_inventory(
 COMMENT ON FUNCTION public.pri_post_sale_with_inventory(
     bigint, text, timestamptz, text, jsonb
 ) IS
-'Posts a branch-scoped sale and its inventory deductions atomically. Requires sales.create and inventory.update; retries must match the original ticket payload.';
+'SECURITY INVOKER adapter for atomic branch-scoped sale posting. The private implementation enforces sales.create, inventory.update, price, stock and idempotency rules.';
