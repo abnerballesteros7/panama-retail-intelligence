@@ -2,6 +2,18 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const allowedOrigins = new Set(["https://panama-retail-intelligence.streamlit.app", "https://app.panamaretail.us.ci", "https://panamaretail.us.ci", "https://pri-web-app.abnerballesteros7.workers.dev"]);
 const configuredAppUrl = Deno.env.get("PRI_APP_URL");
+async function findAuthUserByEmail(admin: any, email: string): Promise<any | null> {
+  for (let page = 1; page <= 20; page++) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error) throw error;
+    const users = data?.users ?? [];
+    const match = users.find((user: any) => String(user.email ?? "").toLowerCase() === email);
+    if (match) return match;
+    if (users.length < 1000) return null;
+  }
+  throw new Error("No se pudo verificar si la cuenta ya existe. Inténtalo nuevamente.");
+}
+
 if (configuredAppUrl) {
   try { allowedOrigins.add(new URL(configuredAppUrl).origin); } catch { /* invalid optional URL ignored */ }
 }
@@ -147,6 +159,43 @@ Deno.serve(async (req: Request) => {
         return json({ error: "Rol o sucursal no válidos." }, 400);
       }
 
+      const existingAuthUser = await findAuthUserByEmail(admin, email);
+      if (existingAuthUser) {
+        const existingUserId = existingAuthUser.id;
+        const { data: existingProfile, error: existingProfileError } = await admin.from("profiles")
+          .select("id,role,is_active").eq("id", existingUserId).maybeSingle();
+        if (existingProfileError) throw existingProfileError;
+        if (existingProfile?.is_active === false) {
+          return json({ error: "La cuenta existente está suspendida. Un Super Admin debe reactivarla antes de vincularla." }, 409);
+        }
+        if (existingProfile?.role === "super_admin") {
+          return json({ error: "Una cuenta Super Admin no se puede vincular como usuario de una organización." }, 409);
+        }
+        if (existingProfile) {
+          const { error: attachError } = await admin.rpc("pri_attach_existing_user_atomic", {
+            p_actor_id: actorId,
+            p_organization_id: orgId,
+            p_existing_user_id: existingUserId,
+            p_role_id: roleId,
+            p_branch_ids: branchIds,
+          });
+          if (attachError) throw attachError;
+          return json({ success: true, user_id: existingUserId, existing_user: true });
+        }
+
+        const { error: registrationError } = await admin.rpc("pri_register_org_invited_user_atomic", {
+          p_actor_id: actorId,
+          p_organization_id: orgId,
+          p_new_user_id: existingUserId,
+          p_full_name: fullName,
+          p_email: email,
+          p_role_id: roleId,
+          p_branch_ids: branchIds,
+        });
+        if (registrationError) throw registrationError;
+        return json({ success: true, user_id: existingUserId, existing_user: true });
+      }
+
       const { data: invitation, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
         data: { full_name: fullName },
         redirectTo: Deno.env.get("PRI_APP_URL") ?? undefined,
@@ -168,7 +217,7 @@ Deno.serve(async (req: Request) => {
         if (cleanupError) console.error("Invite compensation failed; orphan Auth user requires review", cleanupError);
         throw registrationError;
       }
-      return json({ success: true, user_id: newUserId });
+      return json({ success: true, user_id: newUserId, existing_user: false });
     }
 
     if (action === "update_user") {
