@@ -985,11 +985,20 @@ body{overflow:hidden}
   min-height:100svh;
   height:auto;
   display:flex;
-  align-items:flex-start;
+  align-items:center;
   justify-content:center;
   overflow-x:hidden;
   overflow-y:auto;
   padding:clamp(24px,4vh,48px) 20px;
+}
+.onboarding-panel{
+  display:flex;
+  justify-content:center!important;
+  align-items:center;
+}
+.onboarding-panel .login-card{
+  box-sizing:border-box;
+  max-width:640px;
 }
 .onboarding-panel{
   width:100%;
