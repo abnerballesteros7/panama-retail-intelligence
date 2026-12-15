@@ -106,7 +106,11 @@ export async function resolvePrincipal(user: User): Promise<Principal> {
     "organization_members", "organization_id,role_id,is_active",
     q => q.eq("user_id", user.id).eq("is_active", true).order("organization_id").order("role_id"));
   if (!memberships.length) {
-    if (platformRole === "employee") {
+    // New self-registered accounts start as Owner and must create their
+    // first organization. Keep employee here only for legacy onboarding
+    // accounts created before the Owner-first signup migration.
+    if (platformRole === "owner" || platformRole === "employee") {
+      principal.role_label = "Owner";
       principal.needs_organization_setup = true;
       return principal;
     }
