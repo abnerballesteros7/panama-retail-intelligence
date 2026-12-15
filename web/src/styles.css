@@ -1084,3 +1084,30 @@ body{overflow:hidden}
 .pri-ai-foot svg{color:#62cabb}
 .pri-ai-error{margin:0 18px 12px}
 @media(max-width:700px){.pri-ai-header{padding:14px}.pri-ai-header>span{display:none}.pri-ai-messages{padding:15px;min-height:360px}.pri-ai-suggestions{grid-template-columns:1fr}.pri-ai-message{max-width:100%}.pri-ai-model{display:none}}
+
+
+/* PRI Intelligence live analytics */
+.intelligence-scope{display:flex;justify-content:space-between;gap:12px;margin:0 0 18px;padding:11px 14px;border:1px solid #294052;border-radius:9px;background:#122336;color:#9fb3c3;font-size:11px}
+.intelligence-scope span{display:flex;align-items:center;gap:7px}.intelligence-scope svg{color:#64cabb}
+.intelligence-kpis{margin-bottom:16px}
+.intelligence-grid{margin-top:0}
+.intelligence-grid .panel{min-height:290px}
+.intelligence-bars{height:215px;display:flex;align-items:stretch;gap:8px;padding-top:22px;overflow-x:auto}
+.intelligence-bar-column{flex:1;min-width:30px;display:flex;flex-direction:column;align-items:center;gap:7px}
+.intelligence-bar-column>b{font-size:9px;color:#a7bac9;white-space:nowrap;transform:rotate(-35deg);height:26px}
+.intelligence-bar-track{height:135px;width:100%;max-width:34px;display:flex;align-items:flex-end;background:#172a3c;border-radius:6px 6px 2px 2px;overflow:hidden}
+.intelligence-bar-track i{display:block;width:100%;min-height:3px;background:linear-gradient(180deg,#70d9c8,#277b78);border-radius:5px 5px 0 0}
+.intelligence-bar-column small{font-size:9px;color:#8da2b5;white-space:nowrap}
+.intelligence-branch-list{display:grid;gap:18px;margin-top:25px}
+.intelligence-branch-list>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px 12px;color:#aebdca;font-size:11px}
+.intelligence-branch-list b{color:#e5eef5;font-size:11px}
+.intelligence-branch-list i{grid-column:1/-1;height:7px;background:#1a2e40;border-radius:9px;overflow:hidden}
+.intelligence-branch-list em{display:block;height:100%;border-radius:9px;background:#57bfb2}
+.intelligence-no-data,.intelligence-loading{min-height:205px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#91a6b8;gap:9px}
+.intelligence-no-data svg{color:#63cbbd}
+.intelligence-no-data b{font-size:12px;color:#d5e1e9}
+.intelligence-no-data p{font-size:10px;line-height:1.6;max-width:300px;margin:0}
+.intelligence-loading{font-size:11px}
+.intelligence-disclaimer{margin-top:17px;color:#8297aa;font-size:10px;line-height:1.6}
+.intelligence-error{margin-bottom:16px}
+@media(max-width:650px){.intelligence-scope{flex-direction:column}.intelligence-bars{gap:6px}.intelligence-grid .panel{padding:14px}}
