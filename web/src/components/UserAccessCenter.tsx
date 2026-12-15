@@ -20,6 +20,7 @@ export function UserAccessCenter({ principal, selectedOrganizationId }: { princi
   const [organizationId, setOrganizationId] = useState<number>(() => availableOrganizations.find(o => o.id === selectedOrganizationId)?.id ?? availableOrganizations[0]?.id ?? 0);
   const [globalMode, setGlobalMode] = useState(principal.is_super_admin);
   const [globalUsers, setGlobalUsers] = useState<GlobalUser[]>([]);
+  const [selectedGlobalIds, setSelectedGlobalIds] = useState<string[]>([]);
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
@@ -75,7 +76,7 @@ export function UserAccessCenter({ principal, selectedOrganizationId }: { princi
     setLoading(true); setError("");
     const { data, error: invokeError } = await supabase.functions.invoke("manage-organization-users", { body: { action: "global_list" } });
     if (invokeError || data?.error) setError(data?.error || invokeError?.message || "No se pudo cargar el directorio global.");
-    else setGlobalUsers((data.global_users ?? []) as GlobalUser[]);
+    else { setGlobalUsers((data.global_users ?? []) as GlobalUser[]); setSelectedGlobalIds([]); }
     setLoading(false);
   }
 
@@ -109,6 +110,29 @@ export function UserAccessCenter({ principal, selectedOrganizationId }: { princi
       return;
     }
     await runGlobalAction({ action: "delete_user", user_id: user.user_id, confirm_email: typedEmail }, "Cuenta eliminada permanentemente. Sus membresías y accesos asociados fueron retirados; los datos empresariales se conservaron.");
+  }
+
+
+  async function deleteSelectedGlobalUsers() {
+    const selected = filteredGlobalUsers.filter(u => selectedGlobalIds.includes(u.user_id));
+    if (!selected.length) return;
+    const eligible = selected.filter(u => u.user_id !== principal.user_id && !(u.role === "owner" && u.organizations.some(o => o.role === "owner")) && !(u.role === "super_admin" && globalUsers.filter(x => x.role === "super_admin" && x.is_active).length <= 1));
+    if (eligible.length !== selected.length) {
+      setError("La selección incluye tu cuenta, un Owner o el último Super Admin. Quita esas cuentas antes de continuar.");
+      return;
+    }
+    const confirmation = window.prompt("Vas a eliminar permanentemente " + selected.length + " cuentas. Escribe exactamente: ELIMINAR " + selected.length + " CUENTAS");
+    if (confirmation === null) return;
+    if (confirmation.trim() !== "ELIMINAR " + selected.length + " CUENTAS") {
+      setError("La confirmación no coincide. No se eliminó ninguna cuenta.");
+      return;
+    }
+    const ok = await runGlobalAction({
+      action: "bulk_delete_users",
+      confirmation: confirmation.trim(),
+      users: selected.map(u => ({ user_id: u.user_id, email: u.email })),
+    }, selected.length + " cuenta(s) eliminada(s).");
+    if (ok) setSelectedGlobalIds([]);
   }
 
   useEffect(() => { if (principal.is_super_admin && globalMode) void loadGlobal(); else void load(); }, [organizationId, globalMode]);
@@ -179,8 +203,13 @@ export function UserAccessCenter({ principal, selectedOrganizationId }: { princi
       </form>}
       <div className="admin-stat-grid"><article className="admin-stat"><span>Cuentas registradas</span><strong>{globalUsers.length}</strong></article><article className="admin-stat"><span>Cuentas activas</span><strong>{globalUsers.filter(u=>u.is_active).length}</strong></article><article className="admin-stat"><span>Sin organización</span><strong>{globalUsers.filter(u=>!u.organizations.length).length}</strong></article></div>
       <div className="products-controls"><label className="products-search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar por nombre, correo, rol u organización…"/></label><button className="admin-secondary-action" onClick={()=>void loadGlobal()} disabled={loading}><RefreshCw size={15}/> Actualizar</button></div>
+      <div className="admin-bulk-toolbar">
+        <label className="admin-bulk-select"><input type="checkbox" checked={filteredGlobalUsers.length > 0 && filteredGlobalUsers.every(u => selectedGlobalIds.includes(u.user_id))} onChange={e => setSelectedGlobalIds(e.target.checked ? [...new Set([...selectedGlobalIds, ...filteredGlobalUsers.map(u => u.user_id)])] : selectedGlobalIds.filter(id => !filteredGlobalUsers.some(u => u.user_id === id)))}/> Seleccionar todos los resultados</label>
+        <span>{selectedGlobalIds.length} seleccionados</span>
+        <button className="admin-danger-action" disabled={saving || selectedGlobalIds.length === 0} onClick={()=>void deleteSelectedGlobalUsers()}><Trash2 size={14}/> Eliminar seleccionados</button>
+      </div>
       <section className="admin-panel"><div className="admin-panel-head"><div><h2>Todas las cuentas</h2><p>{filteredGlobalUsers.length} resultados</p></div></div>
-        {loading ? <div className="admin-card-empty">Cargando directorio global…</div> : filteredGlobalUsers.length ? <div className="products-table-wrap"><table className="products-table"><thead><tr><th>Usuario</th><th>Correo</th><th>Rol de plataforma</th><th>Organizaciones</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>{filteredGlobalUsers.map(u=><tr key={u.user_id}><td><b>{u.full_name || "Sin nombre"}</b><div className="admin-user-id">{u.user_id.slice(0,8)}…</div></td><td>{u.email || "Sin correo"}</td><td>{u.role === "super_admin" ? <span className="status-pill active">Super Admin</span> : u.role === "owner" ? "Owner" : u.role === "sin_perfil" ? "Sin perfil" : u.role}</td><td>{u.organizations.length ? u.organizations.map(o=>`${o.organization_name} (${o.role}${o.is_active ? "" : ", suspendido"})`).join(", ") : "Sin organización"}</td><td><span className={u.is_active ? "status-pill active" : "status-pill"}>{u.is_active ? "Activo" : "Suspendido"}</span></td><td>{u.user_id !== principal.user_id && <button className="admin-danger-action" disabled={saving || (u.role === "owner" && u.organizations.some(o=>o.role==="owner")) || (u.role === "super_admin" && globalUsers.filter(x=>x.role==="super_admin" && x.is_active).length <= 1)} title={u.role === "owner" && u.organizations.some(o=>o.role==="owner") ? "Transfiere la propiedad de sus organizaciones antes de eliminar esta cuenta." : "Eliminar cuenta permanentemente"} onClick={()=>void deleteGlobalUser(u)}><Trash2 size={14}/>Eliminar cuenta</button>}</td></tr>)}</tbody></table></div> : <div className="admin-card-empty">No hay cuentas que coincidan con la búsqueda.</div>}
+        {loading ? <div className="admin-card-empty">Cargando directorio global…</div> : filteredGlobalUsers.length ? <div className="products-table-wrap"><table className="products-table"><thead><tr><th>Seleccionar</th><th>Usuario</th><th>Correo</th><th>Rol de plataforma</th><th>Organizaciones</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>{filteredGlobalUsers.map(u=><tr key={u.user_id}><td><input aria-label={"Seleccionar " + (u.full_name || u.email)} type="checkbox" checked={selectedGlobalIds.includes(u.user_id)} disabled={u.user_id === principal.user_id || (u.role === "owner" && u.organizations.some(o=>o.role==="owner")) || (u.role === "super_admin" && globalUsers.filter(x=>x.role==="super_admin" && x.is_active).length <= 1)} onChange={e=>setSelectedGlobalIds(ids=>e.target.checked?[...ids,u.user_id]:ids.filter(id=>id!==u.user_id))}/></td><td><b>{u.full_name || "Sin nombre"}</b><div className="admin-user-id">{u.user_id.slice(0,8)}…</div></td><td>{u.email || "Sin correo"}</td><td>{u.role === "super_admin" ? <span className="status-pill active">Super Admin</span> : u.role === "owner" ? "Owner" : u.role === "sin_perfil" ? "Sin perfil" : u.role}</td><td>{u.organizations.length ? u.organizations.map(o=>`${o.organization_name} (${o.role}${o.is_active ? "" : ", suspendido"})`).join(", ") : "Sin organización"}</td><td><span className={u.is_active ? "status-pill active" : "status-pill"}>{u.is_active ? "Activo" : "Suspendido"}</span></td><td>{u.user_id !== principal.user_id && <button className="admin-danger-action" disabled={saving || (u.role === "owner" && u.organizations.some(o=>o.role==="owner")) || (u.role === "super_admin" && globalUsers.filter(x=>x.role==="super_admin" && x.is_active).length <= 1)} title={u.role === "owner" && u.organizations.some(o=>o.role==="owner") ? "Transfiere la propiedad de sus organizaciones antes de eliminar esta cuenta." : "Eliminar cuenta permanentemente"} onClick={()=>void deleteGlobalUser(u)}><Trash2 size={14}/>Eliminar cuenta</button>}</td></tr>)}</tbody></table></div> : <div className="admin-card-empty">No hay cuentas que coincidan con la búsqueda.</div>}
       </section>
       <div className="footer-note"><ShieldCheck size={14}/> Solo Super Admin puede usar este directorio. La eliminación exige confirmar el correo y protege tu cuenta, el último Super Admin y las cuentas Owner.</div>
     </div>;
