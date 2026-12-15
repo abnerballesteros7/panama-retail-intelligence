@@ -174,7 +174,18 @@ function RecoveryPassword() {
     if (!supabase) { setError("La conexión de PRI no está configurada."); return; }
     setBusy(true);
     const { error: updateError } = await supabase.auth.updateUser({ password });
-    if (updateError) { setError("No se pudo actualizar la contraseña. Solicita un nuevo enlace e inténtalo otra vez."); setBusy(false); return; }
+    if (updateError) {
+      const message = updateError.message.toLowerCase();
+      if (message.includes("should contain at least one character") || message.includes("password does not meet")) {
+        setError("La contraseña debe incluir al menos una minúscula, una mayúscula, un número y un símbolo (por ejemplo: ! o #).");
+      } else if (message.includes("same_password") || message.includes("different from the old password")) {
+        setError("La nueva contraseña debe ser diferente de la que usas actualmente.");
+      } else {
+        setError(updateError.message || "No se pudo actualizar la contraseña. Solicita un nuevo código e inténtalo otra vez.");
+      }
+      setBusy(false);
+      return;
+    }
     setDone(true);
     await supabase.auth.signOut();
     setBusy(false);
@@ -183,7 +194,7 @@ function RecoveryPassword() {
     <div className="brand-mark">PRI<span>·</span></div>
     <div className="eyebrow">SEGURIDAD DE CUENTA</div>
     <h1>Crear nueva contraseña</h1>
-    <p>Elige una contraseña nueva para volver a acceder a PRI.</p>
+    <p>Elige una contraseña nueva para volver a acceder a PRI. Debe incluir mayúscula, minúscula, número y símbolo; mínimo 8 caracteres.</p>
     {done ? <div className="success-banner">Tu contraseña se actualizó. Ya puedes iniciar sesión con tus nuevos datos.</div> : <>
       <label>Nueva contraseña<input type="password" autoComplete="new-password" minLength={8} required value={password} onChange={e=>setPassword(e.target.value)} placeholder="Mínimo 8 caracteres"/></label>
       <label>Confirmar contraseña<input type="password" autoComplete="new-password" minLength={8} required value={confirm} onChange={e=>setConfirm(e.target.value)} placeholder="Repite la contraseña"/></label>
