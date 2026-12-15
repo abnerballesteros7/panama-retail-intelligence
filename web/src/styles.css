@@ -1514,3 +1514,203 @@ body:has(.onboarding-shell){
  .owner-bars{gap:3px}
  .owner-bar-column small{font-size:8px}
 }
+
+
+/* PRI design system · tipografía y alcance de sucursal */
+:root{
+  --pri-font-body:"DM Sans",sans-serif;
+  --pri-font-heading:"Manrope",sans-serif;
+  --pri-type-display:clamp(2.75rem,4.8vw,4.5rem);
+  --pri-type-h1:2rem;
+  --pri-type-h2:1.5rem;
+  --pri-type-h3:1.125rem;
+  --pri-type-body:.9375rem;
+  --pri-type-subtitle:.875rem;
+  --pri-type-caption:.75rem;
+}
+html,body,#root{font-family:var(--pri-font-body)}
+body{font-size:var(--pri-type-body);line-height:1.55}
+h1,h2,h3,h4,h5,h6,
+.welcome-row h1,.admin-page-heading h1,.pri-pageheader__title,
+.section-heading h2,.panel-head h3,.admin-panel-head h2,
+.admin-form-heading h2,.admin-form-heading h3,
+.login-heading h2,.showcase-copy h1,.setup-screen h1,
+.recovery-card h1,.email-verified-card h1{
+  font-family:var(--pri-font-heading)!important;
+  text-wrap:balance;
+}
+h1,.welcome-row h1,.admin-page-heading h1,.pri-pageheader__title{font-size:var(--pri-type-h1)!important;line-height:1.2!important;letter-spacing:-.035em}
+h2,.section-heading h2,.admin-panel-head h2,.login-heading h2{font-size:var(--pri-type-h2)!important;line-height:1.25!important;letter-spacing:-.025em}
+h3,.panel-head h3,.admin-form-heading h3{font-size:var(--pri-type-h3)!important;line-height:1.3!important;letter-spacing:-.015em}
+p,.pri-pageheader__sub,.admin-page-heading p,.section-heading p,
+.panel-head p,.login-heading p,.showcase-copy p{
+  font-family:var(--pri-font-body)!important;
+  font-size:var(--pri-type-subtitle);
+  line-height:1.65;
+}
+button,input,select,textarea,table,.nav-item,.nav-label,.eyebrow,.footer-note,.help-card,.user-mini-info{
+  font-family:var(--pri-font-body)!important;
+}
+.nav-item{font-size:.875rem}
+.nav-label{font-size:.6875rem;letter-spacing:.1em}
+.eyebrow{font-size:.6875rem;letter-spacing:.11em}
+.footer-note{font-size:.75rem;line-height:1.55}
+.admin-page-heading p,.pri-pageheader__sub,.welcome-row>div>p{font-size:var(--pri-type-subtitle)}
+@media(max-width:720px){
+  h1,.welcome-row h1,.admin-page-heading h1,.pri-pageheader__title{font-size:1.7rem!important}
+  h2,.section-heading h2,.admin-panel-head h2,.login-heading h2{font-size:1.3rem!important}
+}
+
+/* Selector de sucursal y alcance: contexto claro, sin etiquetas tipo gancho. */
+.branch-select-label{
+  display:flex;flex-direction:column;align-items:flex-start;gap:6px;
+  min-width:220px;padding:10px 12px;border:1px solid #2b4658;border-radius:12px;
+  background:linear-gradient(145deg,rgba(20,42,60,.94),rgba(13,29,45,.94));
+  color:#dbe8ef;font-size:.8125rem;font-weight:650;
+  box-shadow:0 8px 24px rgba(0,0,0,.12);
+}
+.branch-select-label__caption{
+  display:flex;align-items:center;gap:7px;color:#91a9b9;
+  font-size:.6875rem;font-weight:700;letter-spacing:.075em;text-transform:uppercase;
+}
+.branch-select-label__caption svg{color:#70cbbb}
+.branch-select-label select{
+  width:100%;max-width:320px;min-width:0;padding:5px 26px 5px 0;
+  border:0;border-radius:0;background:transparent;color:#f0f6fa;
+  font:600 .875rem/1.4 var(--pri-font-body);outline:none;cursor:pointer;
+}
+.branch-select-label select:focus-visible{outline:2px solid #66cbbb;outline-offset:4px;border-radius:4px}
+.branch-select-label select option{background:#102033;color:#edf5fa}
+.workspace-scope{
+  display:flex;align-items:center;gap:12px;min-height:66px;margin:0 0 22px;
+  padding:12px 16px;border:1px solid rgba(73,133,133,.3);border-radius:13px;
+  background:linear-gradient(100deg,rgba(18,48,55,.78),rgba(17,35,51,.76));
+}
+.workspace-scope__icon{
+  width:38px;height:38px;flex:none;display:grid;place-items:center;
+  border:1px solid rgba(103,204,190,.22);border-radius:11px;
+  background:rgba(83,190,174,.11);color:#76d3c5;
+}
+.workspace-scope__copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+.workspace-scope__copy small{color:#8eaaaF;font-size:.65rem;font-weight:750;letter-spacing:.12em}
+.workspace-scope__copy strong{color:#e6f1f4;font-size:.9rem;font-weight:650;line-height:1.35}
+.workspace-scope__status{
+  display:inline-flex;align-items:center;gap:7px;white-space:nowrap;
+  padding:6px 10px;border:1px solid rgba(94,190,173,.2);border-radius:999px;
+  background:rgba(68,159,145,.1);color:#9cdbd0;font-size:.7rem;font-weight:650;
+}
+.workspace-scope__status:before{content:"";width:6px;height:6px;border-radius:50%;background:#65cbbb;box-shadow:0 0 0 3px rgba(101,203,187,.12)}
+@media(max-width:720px){
+  .branch-select-label{width:100%;min-width:0}
+  .branch-select-label select{max-width:none}
+  .workspace-scope{align-items:flex-start;padding:11px 12px}
+  .workspace-scope__status{font-size:.65rem;padding:5px 8px}
+}
+
+
+/* Selección de sucursales: tarjetas accesibles en lugar de checks nativos. */
+.admin-branch-picker{align-items:stretch;gap:9px 10px;padding:15px}
+.admin-branch-picker legend{font:700 .75rem/1.3 var(--pri-font-body);letter-spacing:.02em}
+.admin-branch-picker__hint{flex-basis:100%;margin:-2px 0 3px;color:#849cad;font-size:.75rem;line-height:1.5}
+.admin-branch-picker label{
+  position:relative;display:flex;align-items:center;gap:10px;min-height:44px;
+  padding:10px 13px;border:1px solid #2b4054;border-radius:10px;
+  background:rgba(17,34,51,.72);color:#cbd9e3;font-size:.8125rem;font-weight:550;
+  cursor:pointer;transition:border-color .16s ease,background .16s ease,transform .16s ease
+}
+.admin-branch-picker label:hover{border-color:#4c8d88;background:rgba(35,73,77,.42);transform:translateY(-1px)}
+.admin-branch-picker label:has(input:checked){
+  border-color:rgba(93,202,185,.68);background:rgba(39,103,97,.24);
+  color:#e6f7f3;box-shadow:inset 0 0 0 1px rgba(93,202,185,.12)
+}
+.admin-branch-picker input{
+  appearance:none;-webkit-appearance:none;flex:none;width:17px;height:17px;margin:0;
+  border:1.5px solid #60788b;border-radius:50%;background:#0b1727;
+  display:grid;place-items:center;cursor:pointer
+}
+.admin-branch-picker input:checked{border-color:#70d2c3;background:radial-gradient(circle,#70d2c3 0 3.5px,transparent 4px)}
+.admin-branch-picker input:focus-visible{outline:2px solid #70d2c3;outline-offset:3px}
+.admin-branch-picker>span:not(.admin-branch-picker__hint){flex-basis:100%;color:#9aabba;font-size:.8rem}
+.showcase-copy h1{font-size:var(--pri-type-display)!important;line-height:1.06!important}
+@media(max-width:760px){.showcase-copy h1{font-size:clamp(2.45rem,9vw,3.25rem)!important}}
+
+
+/* Company profile: centered presentation and stronger readable type scale. */
+:root{
+  --pri-type-h1:2.2rem;
+  --pri-type-h2:1.65rem;
+  --pri-type-h3:1.25rem;
+  --pri-type-body:1rem;
+  --pri-type-subtitle:.9375rem;
+  --pri-type-caption:.8125rem;
+}
+body{font-size:var(--pri-type-body);line-height:1.6}
+.nav-item{font-size:.9375rem}
+.nav-label{font-size:.75rem}
+.eyebrow{font-size:.75rem}
+.footer-note{font-size:.8125rem}
+.owner-org-profile-panel{padding:clamp(22px,3vw,34px)}
+.owner-org-profile-heading{
+  justify-content:center;
+  text-align:center;
+  position:relative;
+  margin-bottom:25px;
+}
+.owner-org-profile-heading>div{width:100%}
+.owner-org-profile-heading h2{font-size:1.8rem!important}
+.owner-org-profile-heading p{font-size:1rem!important;color:#a9bdca}
+.owner-org-profile-heading>.admin-secondary-action{
+  position:absolute;right:0;top:50%;transform:translateY(-50%);
+}
+.owner-org-details-centered{
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:clamp(16px,3vw,34px);
+  padding:22px 10px 12px;
+  text-align:center;
+}
+.owner-org-details-centered>div{
+  justify-items:center;
+  align-content:start;
+  gap:10px;
+  min-height:92px;
+}
+.owner-org-details-centered>div>span{
+  color:#a5bac7;
+  font-size:.875rem;
+  font-weight:650;
+  letter-spacing:.015em;
+}
+.owner-org-details-centered>div>strong{
+  justify-content:center;
+  font-size:clamp(1rem,1.25vw,1.2rem);
+  line-height:1.5;
+  color:#f3f8fb;
+  overflow-wrap:anywhere;
+}
+.owner-org-details-centered>div:first-child>strong{
+  font-size:clamp(1.25rem,1.7vw,1.55rem);
+  font-weight:750;
+}
+.owner-org-details-centered>div:nth-child(2)>strong{gap:9px}
+.owner-org-details-centered>div:nth-child(2)>strong svg{flex:none;color:#78d8c9}
+.owner-org-details-centered>div:last-child>strong{
+  display:inline-flex;
+  padding:7px 14px;
+  border:1px solid rgba(111,166,177,.24);
+  border-radius:999px;
+  background:rgba(26,57,72,.58);
+  color:#c6d9e3;
+  font-size:1rem;
+  letter-spacing:.035em;
+}
+@media(max-width:720px){
+  h1,.welcome-row h1,.admin-page-heading h1,.pri-pageheader__title{font-size:1.85rem!important}
+  h2,.section-heading h2,.admin-panel-head h2,.login-heading h2{font-size:1.45rem!important}
+  .owner-org-profile-panel{padding:20px 16px}
+  .owner-org-profile-heading{gap:16px;flex-direction:column}
+  .owner-org-profile-heading>.admin-secondary-action{
+    position:static;transform:none;align-self:center
+  }
+  .owner-org-details-centered{grid-template-columns:minmax(0,1fr);gap:20px;padding:10px 0}
+  .owner-org-details-centered>div{min-height:0}
+}

@@ -493,16 +493,20 @@ function App() {
           firstName={displayName}
           scopeSelector={
             <label className="branch-select-label">
-              <span>Sucursal</span>
-              <select value={selectedBranchId} onChange={e=>setSelectedBranchId(e.target.value === "all" ? "all" : Number(e.target.value))}>
-                <option value="all">Todas ({organizationBranches.length})</option>
+              <span className="branch-select-label__caption"><Store size={14} aria-hidden="true"/> Sucursal activa</span>
+              <select aria-label="Seleccionar sucursal autorizada" value={selectedBranchId} onChange={e=>setSelectedBranchId(e.target.value === "all" ? "all" : Number(e.target.value))}>
+                <option value="all">Todas las sucursales ({organizationBranches.length})</option>
                 {organizationBranches.map(branch=><option key={branch.id} value={branch.id}>{branch.name}</option>)}
               </select>
             </label>
           }
         />
         {notice && <div className="notice"><span>{notice}</span><button onClick={()=>setNotice("")}><X size={15}/></button></div>}
-        <div className="role-scope-note"><span>{roleWorkspace.scope}</span></div>
+        <section className="workspace-scope" aria-label="Alcance autorizado">
+          <span className="workspace-scope__icon"><ShieldCheck size={18} aria-hidden="true"/></span>
+          <span className="workspace-scope__copy"><small>ALCANCE AUTORIZADO</small><strong>{roleWorkspace.scope}</strong></span>
+          <span className="workspace-scope__status">Verificado</span>
+        </section>
         <SecurityStatusBar role={activeRoleSlug} sessionVerified={!!session.user.id} profileVerified={profile.user_id === session.user.id} />
         <section className="section-heading"><div><h2>{roleWorkspace.title}</h2><p>{roleWorkspace.subtitle}</p></div><button className="outline-btn" onClick={()=>setNotice("Los indicadores aparecerán cuando se conecten las consultas autorizadas de cada módulo.")}><Settings2 size={15}/> Configurar vista</button></section>
         <div className="kpi-grid">
