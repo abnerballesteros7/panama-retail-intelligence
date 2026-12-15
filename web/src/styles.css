@@ -977,3 +977,50 @@ body{overflow:hidden}
   background:rgba(74,164,160,.09);
   color:#9edbd3;
 }
+
+
+/* Organization onboarding: keep the complete setup form inside the viewport
+   while allowing natural scrolling on shorter screens and mobile devices. */
+.onboarding-shell{
+  min-height:100svh;
+  height:auto;
+  display:flex;
+  align-items:flex-start;
+  justify-content:center;
+  overflow-x:hidden;
+  overflow-y:auto;
+  padding:clamp(24px,4vh,48px) 20px;
+}
+.onboarding-panel{
+  width:100%;
+  min-height:0!important;
+  flex:0 0 auto;
+  align-items:center;
+  justify-content:flex-start!important;
+  padding:0!important;
+  background:transparent;
+}
+.onboarding-panel .login-card{
+  width:min(100%,640px)!important;
+  margin:0 auto!important;
+  padding:clamp(28px,4vw,44px);
+  background:rgba(16,31,47,.82);
+  border:1px solid #2b4154;
+  border-radius:16px;
+  box-shadow:0 24px 72px rgba(0,0,0,.34);
+}
+.onboarding-panel .login-card .brand-mark{margin-bottom:22px}
+.onboarding-panel .login-card h1{font-size:clamp(29px,3vw,36px);line-height:1.14}
+.onboarding-panel .login-card>p{max-width:58ch;color:#a7b8c8;font-size:14px;line-height:1.65;margin:12px 0 22px}
+.onboarding-panel .login-form{gap:14px}
+.onboarding-panel .login-form input{height:50px}
+.onboarding-panel .login-security{margin-top:15px;line-height:1.5}
+.onboarding-panel .back-login-link{margin-top:22px}
+@media(max-width:600px){
+  .onboarding-shell{padding:18px 14px 28px}
+  .onboarding-panel .login-card{padding:25px 20px}
+  .onboarding-panel .login-card .brand-mark{margin-bottom:18px}
+  .onboarding-panel .login-card h1{font-size:29px}
+  .onboarding-panel .login-card>p{font-size:13px}
+  .onboarding-panel .login-form input{height:48px}
+}
