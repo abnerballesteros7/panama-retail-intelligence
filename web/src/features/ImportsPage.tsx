@@ -5,13 +5,17 @@ import { supabase } from "../lib/supabase";
 import { can } from "../lib/workspace";
 import type { Branch, Principal } from "../lib/workspace";
 
-type ImportKind = "products";
+type ImportKind = "products" | "inventory" | "prices" | "daily_sales" | "individual_sales";
 type HistoryRow = { id:number; file_name:string; import_type:string; status:string; rows_processed:number; rows_failed:number; created_at:string };
 type Parsed = { headers:string[]; rows:string[][] };
 const specs: Record<ImportKind,{label:string;required:string[];permission:string;description:string}> = {
- products:{label:"Catálogo de productos",required:["name"],permission:"products.create",description:"Crea productos y, opcionalmente, registra su precio inicial y saldo de inventario en la misma transacción."},
+ products:{label:"Catálogo de productos",required:["name"],permission:"products.create",description:"Una fila por producto. Precio y existencias iniciales son opcionales."},
+ inventory:{label:"Existencias de inventario",required:["sku","stock_quantity"],permission:"inventory.update",description:"Actualiza el saldo por SKU mediante un movimiento de ajuste trazable."},
+ prices:{label:"Historial de precios",required:["sku","price"],permission:"prices.create",description:"Agrega observaciones de precio sin borrar el historial anterior."},
+ daily_sales:{label:"Ventas diarias por producto",required:["sku","sale_date","quantity_sold","total_amount"],permission:"sales.create",description:"Una fila por SKU y día. Declara el período completo cubierto por el archivo."},
+ individual_sales:{label:"Tickets individuales",required:["external_id","sold_at","sku","quantity","unit_price"],permission:"sales.create",description:"Una fila por línea de ticket. Las líneas del mismo ticket se registran en una sola transacción."},
 };
-const aliases:Record<string,string> = {producto:"name",nombre:"name",nombre_del_producto:"name",codigo:"sku",codigo_producto:"sku",codigo_de_barras:"barcode",codigo_barras:"barcode",marca:"brand",categoria:"category",unidad:"unit",precio:"price",precio_venta:"price",pvp:"price",existencia:"stock_quantity",existencias:"stock_quantity",stock:"stock_quantity",stock_actual:"stock_quantity",stock_minimo:"minimum_stock",cantidad:"quantity_sold",unidades_vendidas:"quantity_sold",fecha:"sale_date",fecha_venta:"sale_date",ventas:"total_amount",monto:"total_amount",total:"total_amount",ticket:"external_id",factura:"external_id",numero_ticket:"external_id",fecha_hora:"sold_at",precio_unitario:"unit_price",cantidad_vendida:"quantity",descuento:"discount"};
+const aliases:Record<string,string> = {producto:"name",nombre:"name",nombre_del_producto:"name",nombre_producto:"name",codigo:"sku",codigo_producto:"sku",codigo_de_producto:"sku",codigo_barras:"barcode",codigo_de_barras:"barcode",marca:"brand",categoria:"category",unidad:"unit",precio:"price",precio_venta:"price",precio_de_venta:"price",pvp:"price",existencia:"stock_quantity",existencias:"stock_quantity",existencia_actual:"stock_quantity",stock:"stock_quantity",stock_actual:"stock_quantity",stock_minimo:"minimum_stock",cantidad:"quantity_sold",unidades_vendidas:"quantity_sold",fecha:"sale_date",fecha_venta:"sale_date",fecha_de_venta:"sale_date",ventas:"total_amount",monto:"total_amount",monto_total:"total_amount",importe_total:"total_amount",total:"total_amount",ticket:"external_id",factura:"external_id",numero_ticket:"external_id",numero_de_ticket:"external_id",id_ticket:"external_id",fecha_hora:"sold_at",fecha_y_hora:"sold_at",fecha_hora_venta:"sold_at",precio_unitario:"unit_price",cantidad_vendida:"quantity",descuento:"discount",origen:"source"};
 function parseCsv(text:string):Parsed {
  const firstLine=text.split(/\r?\n/,1)[0]??"";
  const counts={",":0,";":0,"\t":0};let headerQuoted=false;
@@ -42,9 +46,12 @@ export function ImportsPage({principal,branches,selectedBranchId}:{principal:Pri
  const [historyError,setHistoryError]=useState("");
  const [saving,setSaving]=useState(false);
  const [result,setResult]=useState<{importId:number;processed:number;failed:number;status:string}|null>(null);
+ const [coverageStart,setCoverageStart]=useState("");
+ const [coverageEnd,setCoverageEnd]=useState("");
  useEffect(()=>{if(selectedBranchId!=="all")setBranchId(selectedBranchId);},[selectedBranchId]);
  const branch=branches.find(b=>b.id===branchId);
- const permissions = branch ? (["imports.create",specs[kind].permission] as string[]).every(p=>can(principal,p,{branchId:branch.id})) : false;
+ const requiredPermissions = ["imports.create",specs[kind].permission,...(kind==="individual_sales"?["inventory.sale_post"]:[])];
+ const permissions = branch ? requiredPermissions.every(p=>can(principal,p,{branchId:branch.id})) : false;
  const missing=useMemo(()=>specs[kind].required.filter(h=>!parsed?.headers.includes(h)),[kind,parsed]);
  const preview=useMemo(()=>parsed?.rows.slice(0,8)??[],[parsed]);
  async function loadHistory(id:number){
