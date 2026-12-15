@@ -9,7 +9,7 @@ INSERT INTO public.organizations (id, name, slug, is_active, subscription_plan)
 VALUES (982001, 'Sale Inventory Tenant', 'sale-inventory-tenant', true, 'free');
 
 INSERT INTO public.profiles (id, full_name, role, is_active)
-VALUES ('98200000-0000-0000-0000-000000000001', 'Sale Inventory Owner', 'owner', true);
+VALUES ('98200000-0000-0000-0000-000000000001', 'Sale Inventory Owner', 'owner', true)
 ON CONFLICT (id) DO UPDATE SET
     full_name=EXCLUDED.full_name,
     role=EXCLUDED.role,
