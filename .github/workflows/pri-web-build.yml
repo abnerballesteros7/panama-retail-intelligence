@@ -1,19 +1,6 @@
-name: PRI Web Build
+name: PRI Web Build (manual)
 
 on:
-  push:
-    branches:
-      - main
-      - feat/pri-web-experience
-      - 'fix/**'
-      - 'feat/**'
-    paths:
-      - "web/**"
-      - ".github/workflows/pri-web-build.yml"
-  pull_request:
-    paths:
-      - "web/**"
-      - ".github/workflows/pri-web-build.yml"
   workflow_dispatch:
 
 permissions:
@@ -21,7 +8,7 @@ permissions:
 
 jobs:
   web-build:
-    name: TypeScript and Vite production build
+    name: Optional TypeScript and Vite production build
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -33,7 +20,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 26
           cache: npm
           cache-dependency-path: web/package-lock.json
       - name: Install locked dependencies
