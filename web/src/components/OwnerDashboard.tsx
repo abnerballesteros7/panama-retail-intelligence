@@ -26,13 +26,23 @@ export function OwnerDashboard({branches, selectedBranchId, organizationName}:{
     setLoading(true);
     const since=new Date(); since.setDate(since.getDate()-29); since.setHours(0,0,0,0);
     const sinceIso=since.toISOString();
-    const [salesResult,productsResult,inventoryResult]=await Promise.all([
-      supabase.from("sales").select("id,sold_at,total_amount,source").in("supermarket_id",branchIds).gte("sold_at",sinceIso).order("sold_at",{ascending:false}).limit(1000),
+    const [productsResult,inventoryResult]=await Promise.all([
       supabase.from("products").select("id",{count:"exact",head:true}).in("supermarket_id",branchIds).eq("is_active",true),
       supabase.from("inventory").select("supermarket_id,stock_quantity,minimum_stock").in("supermarket_id",branchIds),
     ]);
-    const errors=[salesResult.error,productsResult.error,inventoryResult.error].filter(Boolean);
-    const sales=(salesResult.data??[]) as Sale[];
+    const sales:Sale[]=[];
+    let salesError:unknown=null;
+    for(let from=0;from<20000;from+=1000){
+      const page=await supabase.from("sales").select("id,sold_at,total_amount,source")
+        .in("supermarket_id",branchIds).gte("sold_at",sinceIso).order("sold_at",{ascending:false})
+        .range(from,from+999);
+      if(page.error){salesError=page.error;break;}
+      const rows=(page.data??[]) as Sale[];
+      sales.push(...rows);
+      if(rows.length<1000)break;
+      if(from===19000)salesError=new Error("Se alcanzó el límite de seguridad de consulta; el total puede estar incompleto.");
+    }
+    const errors=[salesError,productsResult.error,inventoryResult.error].filter(Boolean);
     const stockRows=(inventoryResult.data??[]) as StockRow[];
     const salesTotal=sales.reduce((sum,sale)=>sum+Number(sale.total_amount||0),0);
     const lowStockCount=stockRows.filter(row=>Number(row.stock_quantity)<=Number(row.minimum_stock)).length;
