@@ -24,11 +24,16 @@ VALUES
 -- La inserción de organizaciones crea sus roles predeterminados.
 INSERT INTO public.profiles (id, full_name, role, is_active)
 VALUES
-    ('94000000-0000-0000-0000-000000000001', 'PRI Table Owner', 'owner', true),
-    ('94000000-0000-0000-0000-000000000002', 'PRI Table Manager', 'manager', true),
-    ('94000000-0000-0000-0000-000000000003', 'PRI Table Analyst', 'analyst', true),
+    ('94000000-0000-0000-0000-000000000001', 'PRI Table Owner', 'employee', true),
+    ('94000000-0000-0000-0000-000000000002', 'PRI Table Manager', 'employee', true),
+    ('94000000-0000-0000-0000-000000000003', 'PRI Table Analyst', 'employee', true),
     ('94000000-0000-0000-0000-000000000004', 'PRI Table Employee', 'employee', true),
-    ('94000000-0000-0000-0000-000000000005', 'PRI Table Super Admin', 'super_admin', true);
+    ('94000000-0000-0000-0000-000000000005', 'PRI Table Super Admin', 'super_admin', true)
+ON CONFLICT (id) DO UPDATE
+SET full_name=EXCLUDED.full_name,
+    role=CASE WHEN EXCLUDED.id='94000000-0000-0000-0000-000000000005'::uuid
+              THEN 'super_admin' ELSE 'employee' END,
+    is_active=true;
 
 INSERT INTO public.organization_members (
     organization_id, user_id, role_id, is_active
