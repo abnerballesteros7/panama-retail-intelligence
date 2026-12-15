@@ -224,7 +224,6 @@ CREATE FUNCTION private.has_org_permission(p_organization_id bigint, p_permissio
           ON perm.id = rp.permission_id
         WHERE p.id = (SELECT auth.uid())
           AND p.is_active IS TRUE
-          AND p.role = om.role
           AND om.organization_id = p_organization_id
           AND om.is_active IS TRUE
           AND o.is_active IS TRUE

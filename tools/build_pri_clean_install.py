@@ -62,7 +62,8 @@ def validate_baseline(sql: str) -> None:
 
 def build_bundle(repo_root: Path, output_dir: Path) -> list[Path]:
     repo_root, output_dir = repo_root.resolve(), output_dir.resolve()
-    bootstrap, source_dir = repo_root / "bootstrap", repo_root / "migrations"
+    bootstrap = repo_root / "bootstrap"
+    source_dirs = [repo_root / "migrations", repo_root / "supabase" / "migrations"]
     base_path = bootstrap / "pri_base_schema.sql"
     permission_path = bootstrap / "pri_reference_catalog_seed.sql"
     ai_path = bootstrap / "pri_ai_default_seed.sql"
@@ -73,21 +74,29 @@ def build_bundle(repo_root: Path, output_dir: Path) -> list[Path]:
     baseline = base_path.read_text(encoding="utf-8")
     validate_baseline(baseline)
     source = sorted(
-        (p for p in source_dir.glob("*.sql") if migration_version(p) > BASELINE_VERSION),
+        (
+            p
+            for source_dir in source_dirs
+            if source_dir.is_dir()
+            for p in source_dir.glob("*.sql")
+            if migration_version(p) > BASELINE_VERSION
+        ),
         key=migration_version,
     )
-    versions = {migration_version(p) for p in source}
+    source_versions = [migration_version(p) for p in source]
+    versions = set(source_versions)
+    if len(source_versions) != len(versions):
+        raise ValueError("Duplicate migration versions across migration directories.")
     for migration in source:
         validate_dollar_quotes(migration.read_text(encoding="utf-8"), migration.name)
     missing = REQUIRED_MIGRATIONS - versions
     if missing:
         raise ValueError("Missing required migrations: " + ", ".join(sorted(missing)))
-    ordered = [BASELINE_VERSION, PERMISSION_SEED_VERSION,
-               *(migration_version(p) for p in source), AI_DEFAULT_SEED_VERSION]
+    latest_source_version = max(versions, default=BASELINE_VERSION)
+    ai_seed_version = max(AI_DEFAULT_SEED_VERSION, f"{int(latest_source_version) + 1:014d}")
+    ordered = [BASELINE_VERSION, PERMISSION_SEED_VERSION, *source_versions, ai_seed_version]
     if len(ordered) != len(set(ordered)):
         raise ValueError("Duplicate migration versions.")
-    if versions and max(versions) >= AI_DEFAULT_SEED_VERSION:
-        raise ValueError("Final PRI AI seed must follow every source migration.")
     if output_dir.exists() and any(output_dir.iterdir()):
         raise FileExistsError(f"Refusing to overwrite non-empty output: {output_dir}")
 
@@ -99,7 +108,7 @@ def build_bundle(repo_root: Path, output_dir: Path) -> list[Path]:
          permission_path.read_text(encoding="utf-8")),
     ]
     planned.extend((p.name, p.read_text(encoding="utf-8")) for p in source)
-    planned.append((f"{AI_DEFAULT_SEED_VERSION}_pri_ai_default_seed.sql",
+    planned.append((f"{ai_seed_version}_pri_ai_default_seed.sql",
                     ai_path.read_text(encoding="utf-8")))
 
     config_path = output_dir / "supabase" / "config.toml"
@@ -131,6 +140,8 @@ enabled = false
         "format": 1, "baseline_version": BASELINE_VERSION,
         "baseline_source": "tests/database/schema.sql (normalized schema-only snapshot)",
         "source_migrations_after_baseline": len(source),
+        "source_migration_directories": [str(p.relative_to(repo_root)) for p in source_dirs if p.is_dir()],
+        "ai_default_seed_version": ai_seed_version,
         "customer_data_included": False, "files": manifest_files,
     }
     (output_dir / "manifest.json").write_text(

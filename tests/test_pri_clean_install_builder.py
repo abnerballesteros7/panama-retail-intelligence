@@ -9,6 +9,7 @@ class PriCleanInstallBuilderTests(unittest.TestCase):
     def make_repo(self, root: Path, omit_foodtrace: bool = False) -> None:
         (root / "bootstrap").mkdir(parents=True)
         (root / "migrations").mkdir()
+        (root / "supabase" / "migrations").mkdir(parents=True)
         base = (
             "CREATE SCHEMA IF NOT EXISTS extensions;\n"
             "CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;\n"
@@ -31,6 +32,8 @@ class PriCleanInstallBuilderTests(unittest.TestCase):
             names.append("20261211060000_foodtrace_core")
         for name in names:
             (root / "migrations" / f"{name}.sql").write_text(f"-- {name}\n", encoding="utf-8")
+        (root / "supabase" / "migrations" / "20261211065000_newer_cli_migration.sql").write_text(
+            "-- newer CLI migration\n", encoding="utf-8")
 
     def test_builds_ordered_bundle_and_skips_prebaseline_files(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -41,6 +44,7 @@ class PriCleanInstallBuilderTests(unittest.TestCase):
             self.assertEqual(names[0], "20261130071644_pri_clean_base_schema.sql")
             self.assertEqual(names[1], "20261130071645_pri_reference_catalog_seed.sql")
             self.assertIn("20261211060000_foodtrace_core.sql", names)
+            self.assertIn("20261211065000_newer_cli_migration.sql", names)
             self.assertEqual(names[-1], "20261211070000_pri_ai_default_seed.sql")
             self.assertNotIn("20261128043238_old_base_piece.sql", names)
             self.assertTrue((output / "manifest.json").is_file())
@@ -49,6 +53,18 @@ class PriCleanInstallBuilderTests(unittest.TestCase):
             self.assertIn("major_version = 17", config)
             self.assertIn("enabled = false", config)
             self.assertIn("db start", (output / "README.md").read_text(encoding="utf-8"))
+
+
+    def test_ai_seed_is_ordered_after_all_migration_sources(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root, output = Path(tmp) / "repo", Path(tmp) / "generated"
+            self.make_repo(root)
+            late = root / "supabase" / "migrations" / "20261215000000_late_security_fix.sql"
+            late.write_text("-- late security fix\\n", encoding="utf-8")
+            files = build_bundle(root, output)
+            names = [p.name for p in files]
+            self.assertIn("20261215000000_late_security_fix.sql", names)
+            self.assertEqual(names[-1], "20261215000001_pri_ai_default_seed.sql")
 
     def test_baseline_requires_crypto_and_vault_extensions(self):
         with tempfile.TemporaryDirectory() as tmp:

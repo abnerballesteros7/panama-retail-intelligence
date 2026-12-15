@@ -82,4 +82,20 @@ COPY migrations/20261207213300_pri_ai_qwen_only.sql /docker-entrypoint-initdb.d/
 COPY migrations/20261211050000_organization_module_entitlements.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-20-organization-module-entitlements.sql
 COPY migrations/20261211060000_foodtrace_core.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-30-foodtrace-core.sql
 COPY tests/database/57_foodtrace_module_entitlements.sql /tests/57_foodtrace_module_entitlements.sql
+COPY tests/database/58_invited_user_profile_bootstrap.sql /tests/58_invited_user_profile_bootstrap.sql
 
+
+# Validate the canonical tenant role matrix and organization-scoped identity.
+COPY supabase/migrations/20261214195500_pri_canonical_role_permission_matrix.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-40-pri-canonical-role-permissions.sql
+COPY supabase/migrations/20261214195600_pri_organization_scoped_role_identity.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-50-pri-organization-scoped-role-identity.sql
+COPY tests/database/59_organization_scoped_role_identity.sql /tests/59_organization_scoped_role_identity.sql
+COPY supabase/migrations/20261214195700_pri_atomic_member_role_and_branch_access.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-60-pri-atomic-member-access.sql
+COPY tests/database/60_atomic_member_role_and_branch_access.sql /tests/60_atomic_member_role_and_branch_access.sql
+COPY migrations/20261212050000_owner_self_service_organization_creation.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-65-pri-owner-organization-creation.sql
+
+# Include the onboarding and tenant-role hardening migrations exercised by
+# the latest regression tests. Keep their initdb filenames lexically ordered.
+COPY migrations/20261215034000_pri_onboarding_validation_hardening.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-70-pri-onboarding-validation.sql
+COPY supabase/migrations/20261215035000_pri_tenant_permission_and_billing_guard.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-80-pri-tenant-permission-billing-guard.sql
+COPY tests/database/61_onboarding_contact_email_validation.sql /tests/61_onboarding_contact_email_validation.sql
+COPY tests/database/62_tenant_permission_and_billing_guard.sql /tests/62_tenant_permission_and_billing_guard.sql
