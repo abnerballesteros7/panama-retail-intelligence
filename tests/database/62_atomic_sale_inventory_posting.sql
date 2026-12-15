@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(20);
+SELECT plan(22);
 
 INSERT INTO auth.users (id, email)
 VALUES ('98200000-0000-0000-0000-000000000001', 'sale.inventory.owner@example.test');
@@ -38,6 +38,26 @@ UPDATE public.inventory
 SET minimum_stock = 5
 WHERE supermarket_id = 982001 AND product_id = 982101;
 
+SELECT ok(
+    NOT (
+        SELECT p.prosecdef
+        FROM pg_proc p
+        JOIN pg_namespace n ON n.oid=p.pronamespace
+        WHERE n.nspname='public'
+          AND p.oid='public.pri_post_sale_with_inventory(bigint,text,timestamptz,text,jsonb)'::regprocedure
+    ),
+    'The exposed POS RPC is SECURITY INVOKER'
+);
+SELECT ok(
+    (
+        SELECT p.prosecdef
+        FROM pg_proc p
+        JOIN pg_namespace n ON n.oid=p.pronamespace
+        WHERE n.nspname='private'
+          AND p.oid='private.pri_post_sale_with_inventory(bigint,text,timestamptz,text,jsonb)'::regprocedure
+    ),
+    'The privileged POS implementation is isolated in the private schema'
+);
 SELECT ok(
     has_function_privilege(
         'authenticated',
