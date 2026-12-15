@@ -39,7 +39,7 @@ This checklist tracks the React/Cloudflare rollout. A task is complete only afte
 | Super Admin | Global organizations, branches, entitlements, platform configuration and audit; no implicit tenant data access. |
 | Owner | Full administration and operational permissions inside owned organization(s); manage users, roles, branches and integrations. |
 | Manager | Branch-scoped operational writes, imports and integration requests; no global platform controls. |
-| Analyst | Read-only catalog, inventory, prices, sales, reports, import history and integration registry; no writes. |
+| Analyst | Read-only catalog, inventory, prices, sales, reports, import history and integration registry; no operational writes. The separately scoped evaluation-artifact capability is append-only and does not grant commercial data edits. |
 | Employee | Only assigned operational reads/actions; no role, user, integration or platform administration. |
 
 - [ ] Execute pgTAP positive and negative cases for each role, organization and branch boundary.
