@@ -20,7 +20,8 @@ type ImportRow = {
 
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const MAX_ROWS = 100000;
-const PRODUCT_TEMPLATE = "sku,barcode,name,brand,category,unit,cost_price,sale_price\nSKU-001,7450000000012,Producto de ejemplo,Marca,Categoría,unidad,1.25,2.50\n";\nconst INVENTORY_TEMPLATE = "sku,barcode,stock_quantity,minimum_stock\nSKU-001,7450000000012,100,10\n";
+const PRODUCT_TEMPLATE = "sku,barcode,name,brand,category,unit,cost_price,sale_price\nSKU-001,7450000000012,Producto de ejemplo,Marca,Categoría,unidad,1.25,2.50\n";
+const INVENTORY_TEMPLATE = "sku,barcode,stock_quantity,minimum_stock\nSKU-001,7450000000012,100,10\n";
 
 function parseCsvLine(line: string, delimiter: string): string[] {
   const cells: string[] = [];
@@ -87,7 +88,8 @@ function readCsv(text: string, mode: "products" | "inventory"): { rows: ImportRo
       if (Number.isNaN(value)) row.errors.push(`${label}: número inválido`);
       else if (value !== null && value < 0) row.errors.push(`${label}: no puede ser negativo`);
     }
-    if (mode === "products" && row.price === null) row.errors.push("Precio de venta requerido");\n    if (mode === "inventory" && row.stock === null) row.errors.push("Existencia requerida");
+    if (mode === "products" && row.price === null) row.errors.push("Precio de venta requerido");
+    if (mode === "inventory" && row.stock === null) row.errors.push("Existencia requerida");
     return row;
   });
   const seenSku = new Set<string>();
