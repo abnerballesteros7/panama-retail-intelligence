@@ -1054,3 +1054,25 @@ body{overflow:hidden}
 .inventory-empty p{max-width:480px;font-size:12px;line-height:1.7;color:#8ea2b5}
 @media(max-width:1050px){.inventory-bottom-grid{grid-template-columns:1fr}}
 @media(max-width:720px){.inventory-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.inventory-kpi{padding:13px;min-height:86px}.inventory-filter{width:100%}}
+
+/* PRI web data integration center */
+.integration-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px;border-bottom:1px solid #26384b}
+.integration-tab{border:0;border-bottom:2px solid transparent;background:transparent;color:#8fa3b7;padding:12px 15px;font-size:12px}
+.integration-tab.active{color:#77d6c8;border-bottom-color:#55c5b4;font-weight:700}
+.import-section{padding:22px;margin-bottom:18px}
+.import-dropzone{display:flex;flex-direction:column;align-items:center;gap:9px;padding:30px 18px;margin:18px 0;border:1px dashed #3b586d;border-radius:10px;background:#102033;color:#a9bac9;text-align:center}
+.import-dropzone>svg{color:#65cabb}
+.import-dropzone b{color:#e6eef5;font-size:14px}
+.import-dropzone span,.muted-note{font-size:11px;color:#8196aa}
+.import-dropzone input{max-width:100%;margin-top:8px;font-size:12px}
+.import-file-row{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #293e52;border-radius:8px;margin:12px 0;color:#a9c3d0}
+.import-file-row>span{flex:1;min-width:0}
+.import-file-row b,.import-file-row small{display:block;overflow-wrap:anywhere}
+.import-file-row small{font-size:10px;color:#8398ab;margin-top:3px}
+.import-summary{display:flex;gap:18px;flex-wrap:wrap;color:#a9c3d0;font-size:11px;margin:14px 0}
+.import-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:18px}
+.import-actions small{font-size:11px;color:#8ea3b6}
+.connector-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 0;border-bottom:1px solid #24384c;color:#d1dce6;font-size:12px}
+.success-banner{display:flex;align-items:center;gap:9px;padding:12px 14px;margin:0 0 18px;border:1px solid #1d554d;background:#102d2c;border-radius:8px;color:#9fe0d2;font-size:12px}
+.success-banner svg{flex:none}
+@media(max-width:720px){.import-section{padding:15px}.integration-tabs{overflow-x:auto;flex-wrap:nowrap}.integration-tab{white-space:nowrap;padding:11px 10px}.import-dropzone{padding:24px 12px}.import-actions{align-items:flex-start;flex-direction:column}}
