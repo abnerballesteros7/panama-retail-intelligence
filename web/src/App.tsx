@@ -351,8 +351,8 @@ function App() {
   const visibleBranches = selectedBranchId === "all"
     ? organizationBranches
     : organizationBranches.filter(branch => branch.id === selectedBranchId);
-  const canImport = profile.is_super_admin || visibleBranches.some(branch => can(profile, "imports.read", { branchId: branch.id }));
-  const hasPermission = (permission: string) => profile.is_super_admin || visibleBranches.some(branch => can(profile, permission, { branchId: branch.id }));
+  const canImport = visibleBranches.some(branch => can(profile, "imports.read", { branchId: branch.id }));
+  const hasPermission = (permission: string) => visibleBranches.some(branch => can(profile, permission, { branchId: branch.id }));
   const scopeOrganizationIds = [...new Set(visibleBranches.map(branch => branch.organization_id))];
   const scopedOrganizationIds = scopeOrganizationIds.length ? scopeOrganizationIds : profile.organizations.map(org => org.id);
   const moduleEnabled = (moduleKey: string) => profile.is_super_admin || (scopedOrganizationIds.length > 0 && scopedOrganizationIds.every(id => profile.enabled_modules_by_organization[String(id)]?.includes(moduleKey)));
