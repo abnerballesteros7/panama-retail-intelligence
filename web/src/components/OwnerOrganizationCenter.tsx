@@ -36,15 +36,16 @@ export function OwnerOrganizationCenter({ principal, selectedOrganizationId }: {
 
   useEffect(() => {
     if (!organization) { setBranches([]); setLoading(false); return; }
-    setOrganizationName(organization.name);
-    setOrganizationEmail(organization.contact_email ?? "");
+    const currentOrganization = organization;
+    setOrganizationName(currentOrganization.name);
+    setOrganizationEmail(currentOrganization.contact_email ?? "");
     let cancelled = false;
     setLoading(true); setError(""); setNotice("");
     async function loadBranches() {
       if (!supabase) { setError("La conexión de PRI no está configurada."); setLoading(false); return; }
       const { data, error: queryError } = await supabase.from("Supermarkets")
         .select("id,name,organization_id,contact_email,is_active")
-        .eq("organization_id", organization.id).order("id");
+        .eq("organization_id", currentOrganization.id).order("id");
       if (cancelled) return;
       if (queryError) setError("No se pudieron cargar las sucursales. Comprueba tu conexión y permisos.");
       else setBranches((data ?? []) as Branch[]);
