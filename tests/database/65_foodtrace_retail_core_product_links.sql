@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(8);
+SELECT plan(11);
 
 SELECT has_table('public','foodtrace_item_products','FoodTrace to Retail Core mapping table exists');
 SELECT ok(
@@ -37,6 +37,30 @@ SELECT ok(
 SELECT ok(
   EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.foodtrace_item_products'::regclass AND conname='foodtrace_item_products_product_branch_key'),
   'a Retail Core product cannot be duplicated across FoodTrace items in one branch'
+);
+
+SELECT ok(
+  NOT (
+    SELECT p.prosecdef FROM pg_proc p
+    JOIN pg_namespace n ON n.oid=p.pronamespace
+    WHERE n.nspname='public'
+      AND p.oid='public.foodtrace_link_retail_product(bigint,bigint,text)'::regprocedure
+  ),
+  'public product linker is SECURITY INVOKER'
+);
+SELECT ok(
+  (
+    SELECT p.prosecdef FROM pg_proc p
+    JOIN pg_namespace n ON n.oid=p.pronamespace
+    WHERE n.nspname='private'
+      AND p.oid='private.foodtrace_link_retail_product(bigint,bigint,text)'::regprocedure
+  ),
+  'privileged product linker is isolated in private schema'
+);
+SELECT ok(
+  has_function_privilege('authenticated','public.foodtrace_link_retail_product(bigint,bigint,text)','EXECUTE')
+  AND NOT has_function_privilege('anon','public.foodtrace_link_retail_product(bigint,bigint,text)','EXECUTE'),
+  'only authenticated users can invoke the guarded linker'
 );
 
 SELECT * FROM finish();
