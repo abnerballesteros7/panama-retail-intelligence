@@ -29,6 +29,7 @@ export function ImportsPage({principal,branches,selectedBranchId}:{principal:Pri
  const [kind,setKind]=useState<ImportKind>("products");
  const [parsed,setParsed]=useState<Parsed|null>(null);
  const [fileName,setFileName]=useState("");
+ const [fileHash,setFileHash]=useState("");
  const [error,setError]=useState("");
  const [history,setHistory]=useState<HistoryRow[]>([]);
  const [loading,setLoading]=useState(false);
@@ -48,7 +49,7 @@ export function ImportsPage({principal,branches,selectedBranchId}:{principal:Pri
  }
  useEffect(()=>{if(branchId)void loadHistory(branchId);else setHistory([]);},[branchId]);
  async function commitImport(){
-  if(!supabase||!branch||!parsed||saving||missing.length||!permissions)return;
+  if(!supabase||!branch||!parsed||saving||missing.length||!permissions||!fileHash)return;
   setSaving(true);setError("");setResult(null);
   const validation:{source_row_number:number;status:"rejected"|"unknown";error_code:string}[]=[];
   const details:{row:number;error:string}[]=[];
@@ -75,8 +76,18 @@ export function ImportsPage({principal,branches,selectedBranchId}:{principal:Pri
   });
   let importId:number|undefined;
   try{
-   const {data:log,error:logError}=await supabase.from("csv_imports").insert({supermarket_id:branch.id,uploaded_by:principal.user_id,file_name:fileName.slice(0,255),import_type:"products",status:"processing",rows_processed:0,rows_failed:validation.length,error_details:details.slice(0,100)}).select("id").single();
-   if(logError)throw logError;
+   const {data:existing,error:existingError}=await supabase.from("csv_imports").select("id,status,rows_processed,rows_failed").eq("supermarket_id",branch.id).eq("import_type","products").eq("file_hash",fileHash).limit(1).maybeSingle();
+   if(existingError)throw existingError;
+   if(existing){
+    if(existing.status==="completed"){setResult({importId:Number(existing.id),processed:Number(existing.rows_processed??0),failed:Number(existing.rows_failed??0),status:"duplicate"});return;}
+    throw new Error("Este archivo ya tiene una importación "+existing.status+". No se repetirá para evitar duplicar movimientos. Requiere conciliación/recuperación de esa importación.");
+   }
+   const {data:log,error:logError}=await supabase.from("csv_imports").insert({supermarket_id:branch.id,uploaded_by:principal.user_id,file_name:fileName.slice(0,255),import_type:"products",status:"processing",rows_processed:0,rows_failed:validation.length,error_details:details.slice(0,100),file_hash:fileHash}).select("id").single();
+   if(logError){
+    const {data:race}=await supabase.from("csv_imports").select("id,status,rows_processed,rows_failed").eq("supermarket_id",branch.id).eq("import_type","products").eq("file_hash",fileHash).limit(1).maybeSingle();
+    if(race?.status==="completed"){setResult({importId:Number(race.id),processed:Number(race.rows_processed??0),failed:Number(race.rows_failed??0),status:"duplicate"});return;}
+    throw logError;
+   }
    importId=Number(log.id);if(!Number.isSafeInteger(importId)||importId<=0)throw new Error("No se recibió un identificador válido para la importación.");
    let processed=0;
    for(const record of prepared){
@@ -107,16 +118,16 @@ export function ImportsPage({principal,branches,selectedBranchId}:{principal:Pri
    const {error:updateError}=await supabase.from("csv_imports").update({status,rows_processed:committed,rows_failed:rejected,error_details:details.slice(0,100)}).eq("id",importId).eq("supermarket_id",branch.id);
    if(updateError)throw new Error("Los resultados están en el ledger, pero no se pudo actualizar el resumen de la importación.");
    setResult({importId,processed:committed,failed:rejected,status});
-   setParsed(null);setFileName("");await loadHistory(branch.id);
+   setParsed(null);setFileName("");setFileHash("");await loadHistory(branch.id);
   }catch(e){setError(e instanceof Error?e.message:"No se pudo completar la importación.");if(importId)await loadHistory(branch.id);}
   finally{setSaving(false);}
  }
  async function chooseFile(file?:File){
-  setError("");setParsed(null);setFileName("");setResult(null);
+  setError("");setParsed(null);setFileName("");setFileHash("");setResult(null);
   if(!file)return;
   if(!file.name.toLowerCase().endsWith(".csv")){setError("Por ahora el validador web acepta CSV UTF-8. XLSX se habilitará en la siguiente integración.");return;}
   if(file.size===0||file.size>10*1024*1024){setError("El archivo debe tener contenido y no superar 10 MB.");return;}
-  try{const text=await file.text();const result=parseCsv(text);setParsed(result);setFileName(file.name);}
+  try{const [text,buffer]=await Promise.all([file.text(),file.arrayBuffer()]);const result=parseCsv(text);const digest=await crypto.subtle.digest("SHA-256",buffer);const hash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");setParsed(result);setFileName(file.name);setFileHash(hash);}
   catch(e){setError(e instanceof Error?e.message:"No se pudo leer el archivo.");}
  }
  return <div className="content import-page">
