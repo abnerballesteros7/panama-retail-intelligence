@@ -50,7 +50,7 @@ INSERT INTO public.profiles (id,full_name,role,is_active)
 VALUES
   ('93100000-0000-0000-0000-000000000001','PRI Tenant Owner','employee',true),
   ('93100000-0000-0000-0000-000000000002','PRI Multi Tenant Employee','employee',true),
-  ('93100000-0000-0000-0000-000000000003','PRI Tenant Manager','employee',true);
+  ('93100000-0000-0000-0000-000000000003','PRI Tenant Manager','employee',true)
 ON CONFLICT (id) DO UPDATE SET
   full_name=EXCLUDED.full_name,
   role='employee',
