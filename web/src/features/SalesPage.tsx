@@ -57,7 +57,7 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
       for (const row of priceResult.data ?? []) if (!prices.has(row.product_id)) prices.set(row.product_id, Number(row.price));
       setProducts((productResult.data ?? []).flatMap(row => {
         const price = prices.get(row.id);
-        if (price == null || !Number.isFinite(price) || price < 0) return [];
+        if (price == null || !Number.isFinite(price) || price <= 0) return [];
         return [{ id: row.id, sku: row.sku, name: row.name, unit: row.unit, price, stock: stock.get(row.id) ?? 0 }];
       }));
       setCart([]);
