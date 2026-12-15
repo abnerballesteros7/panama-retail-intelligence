@@ -1776,3 +1776,36 @@ body{font-size:var(--pri-type-body);line-height:1.65}
   .content table th{font-size:.66rem!important}
   .content table td{font-size:.72rem!important}
 }
+
+
+/* PRI · importación empresarial: prevalidación y densidad de datos */
+.import-workspace{display:grid;gap:18px;padding:24px}
+.import-workspace-head{display:flex;align-items:flex-start;justify-content:space-between;gap:20px}
+.import-workspace-head h2,.import-next-stage h2{margin:7px 0;font-size:1.35rem}
+.import-workspace-head p,.import-next-stage p{margin:0;color:var(--muted,#8792a5);font-size:1rem;line-height:1.65}
+.import-step{font-size:.72rem;font-weight:800;letter-spacing:.12em;color:var(--accent,#6d8cff)}
+.import-field-label{font-size:.88rem;font-weight:700}
+.import-branch-select{width:min(100%,420px);min-height:44px;padding:10px 12px;border:1px solid var(--border,#dce1ea);border-radius:10px;background:var(--surface,#fff);color:inherit}
+.import-dropzone{display:flex;min-height:150px;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:24px;border:1.5px dashed var(--border-strong,#aeb8ca);border-radius:14px;background:var(--surface-muted,rgba(120,130,150,.045));text-align:center;cursor:pointer}
+.import-dropzone svg{color:var(--accent,#6d8cff)}
+.import-dropzone strong{font-size:1rem}
+.import-dropzone span{font-size:.82rem;color:var(--muted,#8792a5)}
+.import-dropzone input{max-width:240px;font-size:.8rem}
+.import-validation{display:grid;gap:16px}
+.import-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.import-summary>div{display:grid;gap:6px;padding:14px;border:1px solid var(--border,#dce1ea);border-radius:12px}
+.import-summary small{font-size:.7rem;letter-spacing:.08em;color:var(--muted,#8792a5);font-weight:800}
+.import-summary strong{font-size:1.45rem;font-variant-numeric:tabular-nums}
+.import-good{color:#16865b}.import-bad{color:#c34c4c}
+.import-validation-title{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.import-validation-title h3{margin:0;font-size:1.05rem}
+.import-validation-title span{font-size:.8rem;color:var(--muted,#8792a5)}
+.import-preview-scroll{max-width:100%;overflow:auto;border:1px solid var(--border,#dce1ea);border-radius:10px}
+.import-preview-scroll table{width:100%;border-collapse:collapse;font-size:.78rem;white-space:nowrap}
+.import-preview-scroll th,.import-preview-scroll td{padding:9px 11px;border-bottom:1px solid var(--border,#dce1ea);text-align:left}
+.import-preview-scroll th{font-size:.7rem;letter-spacing:.04em;color:var(--muted,#8792a5);background:var(--surface-muted,rgba(120,130,150,.045))}
+.import-row-error,.import-row-valid{display:inline-flex;align-items:center;gap:5px;max-width:280px;white-space:normal;font-size:.75rem}
+.import-row-error{color:#c34c4c}.import-row-valid{color:#16865b}
+.import-next-stage{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:22px 24px;border:1px solid var(--border,#dce1ea);border-radius:14px}
+.import-stage-status{flex:none;padding:7px 10px;border-radius:999px;background:var(--surface-muted,rgba(120,130,150,.08));font-size:.75rem;font-weight:700;color:var(--muted,#8792a5)}
+@media(max-width:720px){.import-workspace{padding:16px}.import-workspace-head,.import-next-stage{flex-direction:column;align-items:stretch}.import-summary{gap:7px}.import-summary>div{padding:10px}.import-summary strong{font-size:1.2rem}.import-validation-title{align-items:flex-start;flex-direction:column}}
