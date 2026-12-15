@@ -452,6 +452,9 @@ function App() {
   const visibleNav = nav.map(group => ({ ...group, items: group.items.filter(item => {
     if (group.label === "Centro de control") return profile.is_super_admin;
     if (group.label === "Administración") return !profile.is_super_admin && profile.organization_roles.some(role => role.role_slug === "owner" && (selectedOrganizationId === "all" || role.organization_id === selectedOrganizationId));
+    // Catálogo e Inventario unifica las antiguas entradas de Productos e Inventario.
+    // Debe mostrarse si el usuario puede consultar cualquiera de las dos áreas.
+    if (item.name === "Catálogo e Inventario") return (hasPermission("products.read") || hasPermission("inventory.read")) && moduleEnabled("retail_core");
     const required: Record<string, string> = { Inventario: "inventory.read", Productos: "products.read", Ventas: "sales.read", Precios: "prices.read", Importaciones: "imports.read", FoodTrace: "inventory.read", Análisis: "intelligence.evaluations.read", Reportes: "reports.read" };
     const module = ["Análisis","PRI AI"].includes(item.name) ? "pri_intelligence" : item.name === "FoodTrace" ? "foodtrace" : ["Inventario","Productos","Ventas","Precios","Importaciones","Reportes"].includes(item.name) ? "retail_core" : null;
     if (item.name === "PRI AI") return moduleEnabled("pri_intelligence");
