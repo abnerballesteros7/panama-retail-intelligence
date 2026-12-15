@@ -9,6 +9,7 @@ This checklist tracks the React/Cloudflare rollout. A task is complete only afte
 - [x] Retail Core and central inventory target architecture documented (PR #312).
 - [x] Tenant role identity separated from platform Super Admin identity; onboarding and module entitlement guardrails merged (PR #319).
 - [ ] Security-definer owner-organization RPC moved behind a SECURITY INVOKER adapter; pgTAP proof pending (PR #325).
+- [ ] Super Admin UI no longer bypasses branch-scoped tenant permissions (PR #329).
 - [ ] Review Supabase security advisories and enable leaked-password protection in Auth settings.
 - [ ] Restore reliable CI runner allocation; all current Actions attempts end before runner assignment (runner_id=0, no steps).
 - [ ] Run full TypeScript/Vite and PostgreSQL 17 + pgTAP suites after CI is available.
