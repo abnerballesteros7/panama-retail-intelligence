@@ -1,0 +1,2721 @@
+fecha,producto,departamento,cantidad,ingreso_total
+2026-11-01,Arroz premium,Abarrotes,24,36.0
+2026-11-02,Leche entera,Lácteos,18,22.5
+2026-11-03,Pollo entero,Carnes,12,42.0
+2026-11-04,Agua 600ml,Bebidas,40,20.0
+2026-11-05,Pan molde,Panadería,15,22.5
+2026-11-06,Tomate,Frutas y verduras,20,16.0
+2026-11-07,Queso amarillo,Lácteos,10,25.0
+2026-11-01,Café molido,Abarrotes,8,32.0
+2026-11-02,Jugo naranja,Bebidas,16,24.0
+2026-11-03,Carne molida,Carnes,9,40.5
+2026-11-04,Galletas,Abarrotes,22,33.0
+2026-11-05,Banano,Frutas y verduras,30,15.0
+2026-11-06,Yogur,Lácteos,14,21.0
+2026-11-07,Pan francés,Panadería,35,17.5
+2026-11-01,Soda 2L,Bebidas,12,18.0
+2026-11-02,Aceite,Abarrotes,7,17.5
+2026-11-03,Chuleta,Carnes,11,44.0
+2026-11-04,Papa,Frutas y verduras,25,20.0
+2026-11-05,Mantequilla,Lácteos,6,18.0
+2026-11-06,Bizcocho,Panadería,13,19.5
+2026-08-01,Arroz,Abarrotes,21,26.25
+2026-08-01,Frijoles,Abarrotes,27,40.5
+2026-08-01,Azúcar,Abarrotes,26,28.6
+2026-08-01,Leche,Lácteos,25,43.75
+2026-08-01,Queso,Lácteos,9,31.5
+2026-08-01,Yogur,Lácteos,24,30.0
+2026-08-01,Pollo,Carnes,3,9.75
+2026-08-01,Carne molida,Carnes,27,121.5
+2026-08-01,Chuleta,Carnes,15,56.25
+2026-08-01,Tomate,Frutas y verduras,16,19.2
+2026-08-01,Papa,Frutas y verduras,22,22.0
+2026-08-01,Cebolla,Frutas y verduras,16,20.8
+2026-08-01,Soda,Bebidas,15,15.0
+2026-08-01,Agua,Bebidas,5,3.75
+2026-08-01,Jugo,Bebidas,12,15.0
+2026-08-01,Pan,Panadería,11,5.5
+2026-08-01,Dulce,Panadería,13,13.0
+2026-08-01,Galletas,Panadería,11,13.75
+2026-08-01,Pasta,Abarrotes,28,32.2
+2026-08-01,Aceite,Abarrotes,13,32.5
+2026-08-01,Harina,Abarrotes,26,26.0
+2026-08-01,Mantequilla,Lácteos,21,47.25
+2026-08-01,Crema,Lácteos,11,19.25
+2026-08-01,Salchicha,Carnes,12,24.0
+2026-08-01,Jamón,Carnes,4,12.0
+2026-08-01,Manzana,Frutas y verduras,14,10.5
+2026-08-01,Zanahoria,Frutas y verduras,17,18.7
+2026-08-01,Café,Bebidas,7,24.5
+2026-08-01,Té,Bebidas,6,9.0
+2026-08-01,Bizcocho,Panadería,21,36.75
+2026-08-02,Arroz,Abarrotes,12,15.0
+2026-08-02,Frijoles,Abarrotes,13,19.5
+2026-08-02,Azúcar,Abarrotes,26,28.6
+2026-08-02,Leche,Lácteos,8,14.0
+2026-08-02,Queso,Lácteos,29,101.5
+2026-08-02,Yogur,Lácteos,8,10.0
+2026-08-02,Pollo,Carnes,27,87.75
+2026-08-02,Carne molida,Carnes,11,49.5
+2026-08-02,Chuleta,Carnes,10,37.5
+2026-08-02,Tomate,Frutas y verduras,12,14.4
+2026-08-02,Papa,Frutas y verduras,8,8.0
+2026-08-02,Cebolla,Frutas y verduras,11,14.3
+2026-08-02,Soda,Bebidas,18,18.0
+2026-08-02,Agua,Bebidas,1,0.75
+2026-08-02,Jugo,Bebidas,3,3.75
+2026-08-02,Pan,Panadería,22,11.0
+2026-08-02,Dulce,Panadería,23,23.0
+2026-08-02,Galletas,Panadería,19,23.75
+2026-08-02,Pasta,Abarrotes,10,11.5
+2026-08-02,Aceite,Abarrotes,29,72.5
+2026-08-02,Harina,Abarrotes,12,12.0
+2026-08-02,Mantequilla,Lácteos,17,38.25
+2026-08-02,Crema,Lácteos,18,31.5
+2026-08-02,Salchicha,Carnes,24,48.0
+2026-08-02,Jamón,Carnes,27,81.0
+2026-08-02,Manzana,Frutas y verduras,13,9.75
+2026-08-02,Zanahoria,Frutas y verduras,14,15.4
+2026-08-02,Café,Bebidas,1,3.5
+2026-08-02,Té,Bebidas,14,21.0
+2026-08-02,Bizcocho,Panadería,12,21.0
+2026-08-03,Arroz,Abarrotes,26,32.5
+2026-08-03,Frijoles,Abarrotes,16,24.0
+2026-08-03,Azúcar,Abarrotes,29,31.9
+2026-08-03,Leche,Lácteos,26,45.5
+2026-08-03,Queso,Lácteos,14,49.0
+2026-08-03,Yogur,Lácteos,22,27.5
+2026-08-03,Pollo,Carnes,10,32.5
+2026-08-03,Carne molida,Carnes,26,117.0
+2026-08-03,Chuleta,Carnes,7,26.25
+2026-08-03,Tomate,Frutas y verduras,24,28.8
+2026-08-03,Papa,Frutas y verduras,6,6.0
+2026-08-03,Cebolla,Frutas y verduras,5,6.5
+2026-08-03,Soda,Bebidas,26,26.0
+2026-08-03,Agua,Bebidas,17,12.75
+2026-08-03,Jugo,Bebidas,8,10.0
+2026-08-03,Pan,Panadería,4,2.0
+2026-08-03,Dulce,Panadería,3,3.0
+2026-08-03,Galletas,Panadería,23,28.75
+2026-08-03,Pasta,Abarrotes,23,26.45
+2026-08-03,Aceite,Abarrotes,14,35.0
+2026-08-03,Harina,Abarrotes,8,8.0
+2026-08-03,Mantequilla,Lácteos,10,22.5
+2026-08-03,Crema,Lácteos,26,45.5
+2026-08-03,Salchicha,Carnes,29,58.0
+2026-08-03,Jamón,Carnes,13,39.0
+2026-08-03,Manzana,Frutas y verduras,22,16.5
+2026-08-03,Zanahoria,Frutas y verduras,22,24.2
+2026-08-03,Café,Bebidas,24,84.0
+2026-08-03,Té,Bebidas,8,12.0
+2026-08-03,Bizcocho,Panadería,11,19.25
+2026-08-04,Arroz,Abarrotes,6,7.5
+2026-08-04,Frijoles,Abarrotes,27,40.5
+2026-08-04,Azúcar,Abarrotes,14,15.4
+2026-08-04,Leche,Lácteos,22,38.5
+2026-08-04,Queso,Lácteos,18,63.0
+2026-08-04,Yogur,Lácteos,27,33.75
+2026-08-04,Pollo,Carnes,4,13.0
+2026-08-04,Carne molida,Carnes,1,4.5
+2026-08-04,Chuleta,Carnes,20,75.0
+2026-08-04,Tomate,Frutas y verduras,12,14.4
+2026-08-04,Papa,Frutas y verduras,13,13.0
+2026-08-04,Cebolla,Frutas y verduras,14,18.2
+2026-08-04,Soda,Bebidas,29,29.0
+2026-08-04,Agua,Bebidas,23,17.25
+2026-08-04,Jugo,Bebidas,8,10.0
+2026-08-04,Pan,Panadería,4,2.0
+2026-08-04,Dulce,Panadería,15,15.0
+2026-08-04,Galletas,Panadería,7,8.75
+2026-08-04,Pasta,Abarrotes,26,29.9
+2026-08-04,Aceite,Abarrotes,11,27.5
+2026-08-04,Harina,Abarrotes,11,11.0
+2026-08-04,Mantequilla,Lácteos,5,11.25
+2026-08-04,Crema,Lácteos,14,24.5
+2026-08-04,Salchicha,Carnes,4,8.0
+2026-08-04,Jamón,Carnes,19,57.0
+2026-08-04,Manzana,Frutas y verduras,26,19.5
+2026-08-04,Zanahoria,Frutas y verduras,10,11.0
+2026-08-04,Café,Bebidas,8,28.0
+2026-08-04,Té,Bebidas,19,28.5
+2026-08-04,Bizcocho,Panadería,20,35.0
+2026-08-05,Arroz,Abarrotes,24,30.0
+2026-08-05,Frijoles,Abarrotes,2,3.0
+2026-08-05,Azúcar,Abarrotes,20,22.0
+2026-08-05,Leche,Lácteos,1,1.75
+2026-08-05,Queso,Lácteos,11,38.5
+2026-08-05,Yogur,Lácteos,29,36.25
+2026-08-05,Pollo,Carnes,13,42.25
+2026-08-05,Carne molida,Carnes,28,126.0
+2026-08-05,Chuleta,Carnes,6,22.5
+2026-08-05,Tomate,Frutas y verduras,15,18.0
+2026-08-05,Papa,Frutas y verduras,25,25.0
+2026-08-05,Cebolla,Frutas y verduras,26,33.8
+2026-08-05,Soda,Bebidas,17,17.0
+2026-08-05,Agua,Bebidas,12,9.0
+2026-08-05,Jugo,Bebidas,19,23.75
+2026-08-05,Pan,Panadería,25,12.5
+2026-08-05,Dulce,Panadería,11,11.0
+2026-08-05,Galletas,Panadería,9,11.25
+2026-08-05,Pasta,Abarrotes,27,31.05
+2026-08-05,Aceite,Abarrotes,6,15.0
+2026-08-05,Harina,Abarrotes,13,13.0
+2026-08-05,Mantequilla,Lácteos,28,63.0
+2026-08-05,Crema,Lácteos,20,35.0
+2026-08-05,Salchicha,Carnes,27,54.0
+2026-08-05,Jamón,Carnes,15,45.0
+2026-08-05,Manzana,Frutas y verduras,10,7.5
+2026-08-05,Zanahoria,Frutas y verduras,9,9.9
+2026-08-05,Café,Bebidas,17,59.5
+2026-08-05,Té,Bebidas,21,31.5
+2026-08-05,Bizcocho,Panadería,28,49.0
+2026-08-06,Arroz,Abarrotes,22,27.5
+2026-08-06,Frijoles,Abarrotes,12,18.0
+2026-08-06,Azúcar,Abarrotes,5,5.5
+2026-08-06,Leche,Lácteos,4,7.0
+2026-08-06,Queso,Lácteos,19,66.5
+2026-08-06,Yogur,Lácteos,25,31.25
+2026-08-06,Pollo,Carnes,16,52.0
+2026-08-06,Carne molida,Carnes,7,31.5
+2026-08-06,Chuleta,Carnes,2,7.5
+2026-08-06,Tomate,Frutas y verduras,16,19.2
+2026-08-06,Papa,Frutas y verduras,5,5.0
+2026-08-06,Cebolla,Frutas y verduras,5,6.5
+2026-08-06,Soda,Bebidas,20,20.0
+2026-08-06,Agua,Bebidas,19,14.25
+2026-08-06,Jugo,Bebidas,25,31.25
+2026-08-06,Pan,Panadería,24,12.0
+2026-08-06,Dulce,Panadería,10,10.0
+2026-08-06,Galletas,Panadería,21,26.25
+2026-08-06,Pasta,Abarrotes,20,23.0
+2026-08-06,Aceite,Abarrotes,16,40.0
+2026-08-06,Harina,Abarrotes,23,23.0
+2026-08-06,Mantequilla,Lácteos,14,31.5
+2026-08-06,Crema,Lácteos,14,24.5
+2026-08-06,Salchicha,Carnes,19,38.0
+2026-08-06,Jamón,Carnes,18,54.0
+2026-08-06,Manzana,Frutas y verduras,25,18.75
+2026-08-06,Zanahoria,Frutas y verduras,15,16.5
+2026-08-06,Café,Bebidas,16,56.0
+2026-08-06,Té,Bebidas,2,3.0
+2026-08-06,Bizcocho,Panadería,3,5.25
+2026-08-07,Arroz,Abarrotes,2,2.5
+2026-08-07,Frijoles,Abarrotes,2,3.0
+2026-08-07,Azúcar,Abarrotes,6,6.6
+2026-08-07,Leche,Lácteos,4,7.0
+2026-08-07,Queso,Lácteos,26,91.0
+2026-08-07,Yogur,Lácteos,23,28.75
+2026-08-07,Pollo,Carnes,9,29.25
+2026-08-07,Carne molida,Carnes,12,54.0
+2026-08-07,Chuleta,Carnes,28,105.0
+2026-08-07,Tomate,Frutas y verduras,27,32.4
+2026-08-07,Papa,Frutas y verduras,1,1.0
+2026-08-07,Cebolla,Frutas y verduras,3,3.9
+2026-08-07,Soda,Bebidas,10,10.0
+2026-08-07,Agua,Bebidas,7,5.25
+2026-08-07,Jugo,Bebidas,18,22.5
+2026-08-07,Pan,Panadería,5,2.5
+2026-08-07,Dulce,Panadería,13,13.0
+2026-08-07,Galletas,Panadería,26,32.5
+2026-08-07,Pasta,Abarrotes,19,21.85
+2026-08-07,Aceite,Abarrotes,22,55.0
+2026-08-07,Harina,Abarrotes,11,11.0
+2026-08-07,Mantequilla,Lácteos,4,9.0
+2026-08-07,Crema,Lácteos,24,42.0
+2026-08-07,Salchicha,Carnes,22,44.0
+2026-08-07,Jamón,Carnes,15,45.0
+2026-08-07,Manzana,Frutas y verduras,23,17.25
+2026-08-07,Zanahoria,Frutas y verduras,15,16.5
+2026-08-07,Café,Bebidas,7,24.5
+2026-08-07,Té,Bebidas,2,3.0
+2026-08-07,Bizcocho,Panadería,11,19.25
+2026-08-08,Arroz,Abarrotes,7,8.75
+2026-08-08,Frijoles,Abarrotes,19,28.5
+2026-08-08,Azúcar,Abarrotes,18,19.8
+2026-08-08,Leche,Lácteos,9,15.75
+2026-08-08,Queso,Lácteos,9,31.5
+2026-08-08,Yogur,Lácteos,29,36.25
+2026-08-08,Pollo,Carnes,28,91.0
+2026-08-08,Carne molida,Carnes,15,67.5
+2026-08-08,Chuleta,Carnes,14,52.5
+2026-08-08,Tomate,Frutas y verduras,6,7.2
+2026-08-08,Papa,Frutas y verduras,12,12.0
+2026-08-08,Cebolla,Frutas y verduras,28,36.4
+2026-08-08,Soda,Bebidas,29,29.0
+2026-08-08,Agua,Bebidas,13,9.75
+2026-08-08,Jugo,Bebidas,12,15.0
+2026-08-08,Pan,Panadería,10,5.0
+2026-08-08,Dulce,Panadería,18,18.0
+2026-08-08,Galletas,Panadería,8,10.0
+2026-08-08,Pasta,Abarrotes,2,2.3
+2026-08-08,Aceite,Abarrotes,14,35.0
+2026-08-08,Harina,Abarrotes,3,3.0
+2026-08-08,Mantequilla,Lácteos,2,4.5
+2026-08-08,Crema,Lácteos,9,15.75
+2026-08-08,Salchicha,Carnes,20,40.0
+2026-08-08,Jamón,Carnes,27,81.0
+2026-08-08,Manzana,Frutas y verduras,17,12.75
+2026-08-08,Zanahoria,Frutas y verduras,13,14.3
+2026-08-08,Café,Bebidas,13,45.5
+2026-08-08,Té,Bebidas,4,6.0
+2026-08-08,Bizcocho,Panadería,7,12.25
+2026-08-09,Arroz,Abarrotes,12,15.0
+2026-08-09,Frijoles,Abarrotes,8,12.0
+2026-08-09,Azúcar,Abarrotes,7,7.7
+2026-08-09,Leche,Lácteos,27,47.25
+2026-08-09,Queso,Lácteos,16,56.0
+2026-08-09,Yogur,Lácteos,1,1.25
+2026-08-09,Pollo,Carnes,11,35.75
+2026-08-09,Carne molida,Carnes,6,27.0
+2026-08-09,Chuleta,Carnes,1,3.75
+2026-08-09,Tomate,Frutas y verduras,5,6.0
+2026-08-09,Papa,Frutas y verduras,18,18.0
+2026-08-09,Cebolla,Frutas y verduras,28,36.4
+2026-08-09,Soda,Bebidas,13,13.0
+2026-08-09,Agua,Bebidas,23,17.25
+2026-08-09,Jugo,Bebidas,23,28.75
+2026-08-09,Pan,Panadería,18,9.0
+2026-08-09,Dulce,Panadería,29,29.0
+2026-08-09,Galletas,Panadería,10,12.5
+2026-08-09,Pasta,Abarrotes,19,21.85
+2026-08-09,Aceite,Abarrotes,26,65.0
+2026-08-09,Harina,Abarrotes,17,17.0
+2026-08-09,Mantequilla,Lácteos,24,54.0
+2026-08-09,Crema,Lácteos,14,24.5
+2026-08-09,Salchicha,Carnes,19,38.0
+2026-08-09,Jamón,Carnes,19,57.0
+2026-08-09,Manzana,Frutas y verduras,14,10.5
+2026-08-09,Zanahoria,Frutas y verduras,18,19.8
+2026-08-09,Café,Bebidas,28,98.0
+2026-08-09,Té,Bebidas,19,28.5
+2026-08-09,Bizcocho,Panadería,22,38.5
+2026-08-10,Arroz,Abarrotes,21,26.25
+2026-08-10,Frijoles,Abarrotes,8,12.0
+2026-08-10,Azúcar,Abarrotes,8,8.8
+2026-08-10,Leche,Lácteos,5,8.75
+2026-08-10,Queso,Lácteos,29,101.5
+2026-08-10,Yogur,Lácteos,14,17.5
+2026-08-10,Pollo,Carnes,11,35.75
+2026-08-10,Carne molida,Carnes,25,112.5
+2026-08-10,Chuleta,Carnes,20,75.0
+2026-08-10,Tomate,Frutas y verduras,21,25.2
+2026-08-10,Papa,Frutas y verduras,9,9.0
+2026-08-10,Cebolla,Frutas y verduras,13,16.9
+2026-08-10,Soda,Bebidas,7,7.0
+2026-08-10,Agua,Bebidas,13,9.75
+2026-08-10,Jugo,Bebidas,2,2.5
+2026-08-10,Pan,Panadería,16,8.0
+2026-08-10,Dulce,Panadería,14,14.0
+2026-08-10,Galletas,Panadería,5,6.25
+2026-08-10,Pasta,Abarrotes,14,16.1
+2026-08-10,Aceite,Abarrotes,8,20.0
+2026-08-10,Harina,Abarrotes,4,4.0
+2026-08-10,Mantequilla,Lácteos,26,58.5
+2026-08-10,Crema,Lácteos,15,26.25
+2026-08-10,Salchicha,Carnes,12,24.0
+2026-08-10,Jamón,Carnes,11,33.0
+2026-08-10,Manzana,Frutas y verduras,14,10.5
+2026-08-10,Zanahoria,Frutas y verduras,1,1.1
+2026-08-10,Café,Bebidas,12,42.0
+2026-08-10,Té,Bebidas,28,42.0
+2026-08-10,Bizcocho,Panadería,28,49.0
+2026-08-11,Arroz,Abarrotes,12,15.0
+2026-08-11,Frijoles,Abarrotes,8,12.0
+2026-08-11,Azúcar,Abarrotes,26,28.6
+2026-08-11,Leche,Lácteos,7,12.25
+2026-08-11,Queso,Lácteos,9,31.5
+2026-08-11,Yogur,Lácteos,23,28.75
+2026-08-11,Pollo,Carnes,25,81.25
+2026-08-11,Carne molida,Carnes,11,49.5
+2026-08-11,Chuleta,Carnes,29,108.75
+2026-08-11,Tomate,Frutas y verduras,16,19.2
+2026-08-11,Papa,Frutas y verduras,24,24.0
+2026-08-11,Cebolla,Frutas y verduras,17,22.1
+2026-08-11,Soda,Bebidas,20,20.0
+2026-08-11,Agua,Bebidas,1,0.75
+2026-08-11,Jugo,Bebidas,21,26.25
+2026-08-11,Pan,Panadería,27,13.5
+2026-08-11,Dulce,Panadería,26,26.0
+2026-08-11,Galletas,Panadería,9,11.25
+2026-08-11,Pasta,Abarrotes,3,3.45
+2026-08-11,Aceite,Abarrotes,29,72.5
+2026-08-11,Harina,Abarrotes,5,5.0
+2026-08-11,Mantequilla,Lácteos,16,36.0
+2026-08-11,Crema,Lácteos,15,26.25
+2026-08-11,Salchicha,Carnes,27,54.0
+2026-08-11,Jamón,Carnes,2,6.0
+2026-08-11,Manzana,Frutas y verduras,26,19.5
+2026-08-11,Zanahoria,Frutas y verduras,28,30.8
+2026-08-11,Café,Bebidas,6,21.0
+2026-08-11,Té,Bebidas,17,25.5
+2026-08-11,Bizcocho,Panadería,14,24.5
+2026-08-12,Arroz,Abarrotes,20,25.0
+2026-08-12,Frijoles,Abarrotes,24,36.0
+2026-08-12,Azúcar,Abarrotes,27,29.7
+2026-08-12,Leche,Lácteos,29,50.75
+2026-08-12,Queso,Lácteos,12,42.0
+2026-08-12,Yogur,Lácteos,20,25.0
+2026-08-12,Pollo,Carnes,29,94.25
+2026-08-12,Carne molida,Carnes,18,81.0
+2026-08-12,Chuleta,Carnes,25,93.75
+2026-08-12,Tomate,Frutas y verduras,18,21.6
+2026-08-12,Papa,Frutas y verduras,11,11.0
+2026-08-12,Cebolla,Frutas y verduras,9,11.7
+2026-08-12,Soda,Bebidas,19,19.0
+2026-08-12,Agua,Bebidas,22,16.5
+2026-08-12,Jugo,Bebidas,27,33.75
+2026-08-12,Pan,Panadería,17,8.5
+2026-08-12,Dulce,Panadería,14,14.0
+2026-08-12,Galletas,Panadería,18,22.5
+2026-08-12,Pasta,Abarrotes,19,21.85
+2026-08-12,Aceite,Abarrotes,15,37.5
+2026-08-12,Harina,Abarrotes,4,4.0
+2026-08-12,Mantequilla,Lácteos,25,56.25
+2026-08-12,Crema,Lácteos,24,42.0
+2026-08-12,Salchicha,Carnes,25,50.0
+2026-08-12,Jamón,Carnes,15,45.0
+2026-08-12,Manzana,Frutas y verduras,23,17.25
+2026-08-12,Zanahoria,Frutas y verduras,2,2.2
+2026-08-12,Café,Bebidas,1,3.5
+2026-08-12,Té,Bebidas,9,13.5
+2026-08-12,Bizcocho,Panadería,18,31.5
+2026-08-13,Arroz,Abarrotes,26,32.5
+2026-08-13,Frijoles,Abarrotes,20,30.0
+2026-08-13,Azúcar,Abarrotes,9,9.9
+2026-08-13,Leche,Lácteos,15,26.25
+2026-08-13,Queso,Lácteos,3,10.5
+2026-08-13,Yogur,Lácteos,22,27.5
+2026-08-13,Pollo,Carnes,7,22.75
+2026-08-13,Carne molida,Carnes,4,18.0
+2026-08-13,Chuleta,Carnes,2,7.5
+2026-08-13,Tomate,Frutas y verduras,15,18.0
+2026-08-13,Papa,Frutas y verduras,19,19.0
+2026-08-13,Cebolla,Frutas y verduras,26,33.8
+2026-08-13,Soda,Bebidas,18,18.0
+2026-08-13,Agua,Bebidas,25,18.75
+2026-08-13,Jugo,Bebidas,4,5.0
+2026-08-13,Pan,Panadería,3,1.5
+2026-08-13,Dulce,Panadería,13,13.0
+2026-08-13,Galletas,Panadería,17,21.25
+2026-08-13,Pasta,Abarrotes,26,29.9
+2026-08-13,Aceite,Abarrotes,7,17.5
+2026-08-13,Harina,Abarrotes,5,5.0
+2026-08-13,Mantequilla,Lácteos,2,4.5
+2026-08-13,Crema,Lácteos,19,33.25
+2026-08-13,Salchicha,Carnes,7,14.0
+2026-08-13,Jamón,Carnes,2,6.0
+2026-08-13,Manzana,Frutas y verduras,14,10.5
+2026-08-13,Zanahoria,Frutas y verduras,20,22.0
+2026-08-13,Café,Bebidas,6,21.0
+2026-08-13,Té,Bebidas,5,7.5
+2026-08-13,Bizcocho,Panadería,21,36.75
+2026-08-14,Arroz,Abarrotes,3,3.75
+2026-08-14,Frijoles,Abarrotes,8,12.0
+2026-08-14,Azúcar,Abarrotes,6,6.6
+2026-08-14,Leche,Lácteos,14,24.5
+2026-08-14,Queso,Lácteos,16,56.0
+2026-08-14,Yogur,Lácteos,3,3.75
+2026-08-14,Pollo,Carnes,4,13.0
+2026-08-14,Carne molida,Carnes,25,112.5
+2026-08-14,Chuleta,Carnes,25,93.75
+2026-08-14,Tomate,Frutas y verduras,8,9.6
+2026-08-14,Papa,Frutas y verduras,4,4.0
+2026-08-14,Cebolla,Frutas y verduras,25,32.5
+2026-08-14,Soda,Bebidas,21,21.0
+2026-08-14,Agua,Bebidas,26,19.5
+2026-08-14,Jugo,Bebidas,23,28.75
+2026-08-14,Pan,Panadería,23,11.5
+2026-08-14,Dulce,Panadería,4,4.0
+2026-08-14,Galletas,Panadería,25,31.25
+2026-08-14,Pasta,Abarrotes,2,2.3
+2026-08-14,Aceite,Abarrotes,17,42.5
+2026-08-14,Harina,Abarrotes,8,8.0
+2026-08-14,Mantequilla,Lácteos,25,56.25
+2026-08-14,Crema,Lácteos,28,49.0
+2026-08-14,Salchicha,Carnes,12,24.0
+2026-08-14,Jamón,Carnes,18,54.0
+2026-08-14,Manzana,Frutas y verduras,2,1.5
+2026-08-14,Zanahoria,Frutas y verduras,22,24.2
+2026-08-14,Café,Bebidas,17,59.5
+2026-08-14,Té,Bebidas,1,1.5
+2026-08-14,Bizcocho,Panadería,15,26.25
+2026-08-15,Arroz,Abarrotes,2,2.5
+2026-08-15,Frijoles,Abarrotes,2,3.0
+2026-08-15,Azúcar,Abarrotes,24,26.4
+2026-08-15,Leche,Lácteos,5,8.75
+2026-08-15,Queso,Lácteos,2,7.0
+2026-08-15,Yogur,Lácteos,12,15.0
+2026-08-15,Pollo,Carnes,20,65.0
+2026-08-15,Carne molida,Carnes,14,63.0
+2026-08-15,Chuleta,Carnes,21,78.75
+2026-08-15,Tomate,Frutas y verduras,7,8.4
+2026-08-15,Papa,Frutas y verduras,29,29.0
+2026-08-15,Cebolla,Frutas y verduras,22,28.6
+2026-08-15,Soda,Bebidas,29,29.0
+2026-08-15,Agua,Bebidas,16,12.0
+2026-08-15,Jugo,Bebidas,17,21.25
+2026-08-15,Pan,Panadería,24,12.0
+2026-08-15,Dulce,Panadería,13,13.0
+2026-08-15,Galletas,Panadería,3,3.75
+2026-08-15,Pasta,Abarrotes,26,29.9
+2026-08-15,Aceite,Abarrotes,23,57.5
+2026-08-15,Harina,Abarrotes,13,13.0
+2026-08-15,Mantequilla,Lácteos,28,63.0
+2026-08-15,Crema,Lácteos,17,29.75
+2026-08-15,Salchicha,Carnes,25,50.0
+2026-08-15,Jamón,Carnes,5,15.0
+2026-08-15,Manzana,Frutas y verduras,23,17.25
+2026-08-15,Zanahoria,Frutas y verduras,2,2.2
+2026-08-15,Café,Bebidas,9,31.5
+2026-08-15,Té,Bebidas,27,40.5
+2026-08-15,Bizcocho,Panadería,5,8.75
+2026-08-16,Arroz,Abarrotes,4,5.0
+2026-08-16,Frijoles,Abarrotes,5,7.5
+2026-08-16,Azúcar,Abarrotes,16,17.6
+2026-08-16,Leche,Lácteos,4,7.0
+2026-08-16,Queso,Lácteos,19,66.5
+2026-08-16,Yogur,Lácteos,9,11.25
+2026-08-16,Pollo,Carnes,18,58.5
+2026-08-16,Carne molida,Carnes,9,40.5
+2026-08-16,Chuleta,Carnes,7,26.25
+2026-08-16,Tomate,Frutas y verduras,25,30.0
+2026-08-16,Papa,Frutas y verduras,19,19.0
+2026-08-16,Cebolla,Frutas y verduras,21,27.3
+2026-08-16,Soda,Bebidas,6,6.0
+2026-08-16,Agua,Bebidas,23,17.25
+2026-08-16,Jugo,Bebidas,8,10.0
+2026-08-16,Pan,Panadería,11,5.5
+2026-08-16,Dulce,Panadería,27,27.0
+2026-08-16,Galletas,Panadería,13,16.25
+2026-08-16,Pasta,Abarrotes,14,16.1
+2026-08-16,Aceite,Abarrotes,27,67.5
+2026-08-16,Harina,Abarrotes,11,11.0
+2026-08-16,Mantequilla,Lácteos,12,27.0
+2026-08-16,Crema,Lácteos,2,3.5
+2026-08-16,Salchicha,Carnes,14,28.0
+2026-08-16,Jamón,Carnes,18,54.0
+2026-08-16,Manzana,Frutas y verduras,6,4.5
+2026-08-16,Zanahoria,Frutas y verduras,8,8.8
+2026-08-16,Café,Bebidas,29,101.5
+2026-08-16,Té,Bebidas,5,7.5
+2026-08-16,Bizcocho,Panadería,29,50.75
+2026-08-17,Arroz,Abarrotes,17,21.25
+2026-08-17,Frijoles,Abarrotes,1,1.5
+2026-08-17,Azúcar,Abarrotes,7,7.7
+2026-08-17,Leche,Lácteos,6,10.5
+2026-08-17,Queso,Lácteos,20,70.0
+2026-08-17,Yogur,Lácteos,4,5.0
+2026-08-17,Pollo,Carnes,7,22.75
+2026-08-17,Carne molida,Carnes,25,112.5
+2026-08-17,Chuleta,Carnes,28,105.0
+2026-08-17,Tomate,Frutas y verduras,17,20.4
+2026-08-17,Papa,Frutas y verduras,10,10.0
+2026-08-17,Cebolla,Frutas y verduras,21,27.3
+2026-08-17,Soda,Bebidas,23,23.0
+2026-08-17,Agua,Bebidas,6,4.5
+2026-08-17,Jugo,Bebidas,25,31.25
+2026-08-17,Pan,Panadería,21,10.5
+2026-08-17,Dulce,Panadería,5,5.0
+2026-08-17,Galletas,Panadería,20,25.0
+2026-08-17,Pasta,Abarrotes,3,3.45
+2026-08-17,Aceite,Abarrotes,9,22.5
+2026-08-17,Harina,Abarrotes,6,6.0
+2026-08-17,Mantequilla,Lácteos,18,40.5
+2026-08-17,Crema,Lácteos,27,47.25
+2026-08-17,Salchicha,Carnes,14,28.0
+2026-08-17,Jamón,Carnes,20,60.0
+2026-08-17,Manzana,Frutas y verduras,1,0.75
+2026-08-17,Zanahoria,Frutas y verduras,27,29.7
+2026-08-17,Café,Bebidas,13,45.5
+2026-08-17,Té,Bebidas,14,21.0
+2026-08-17,Bizcocho,Panadería,8,14.0
+2026-08-18,Arroz,Abarrotes,28,35.0
+2026-08-18,Frijoles,Abarrotes,14,21.0
+2026-08-18,Azúcar,Abarrotes,3,3.3
+2026-08-18,Leche,Lácteos,20,35.0
+2026-08-18,Queso,Lácteos,16,56.0
+2026-08-18,Yogur,Lácteos,9,11.25
+2026-08-18,Pollo,Carnes,13,42.25
+2026-08-18,Carne molida,Carnes,6,27.0
+2026-08-18,Chuleta,Carnes,19,71.25
+2026-08-18,Tomate,Frutas y verduras,16,19.2
+2026-08-18,Papa,Frutas y verduras,28,28.0
+2026-08-18,Cebolla,Frutas y verduras,14,18.2
+2026-08-18,Soda,Bebidas,21,21.0
+2026-08-18,Agua,Bebidas,15,11.25
+2026-08-18,Jugo,Bebidas,19,23.75
+2026-08-18,Pan,Panadería,21,10.5
+2026-08-18,Dulce,Panadería,7,7.0
+2026-08-18,Galletas,Panadería,1,1.25
+2026-08-18,Pasta,Abarrotes,13,14.95
+2026-08-18,Aceite,Abarrotes,1,2.5
+2026-08-18,Harina,Abarrotes,7,7.0
+2026-08-18,Mantequilla,Lácteos,16,36.0
+2026-08-18,Crema,Lácteos,7,12.25
+2026-08-18,Salchicha,Carnes,22,44.0
+2026-08-18,Jamón,Carnes,1,3.0
+2026-08-18,Manzana,Frutas y verduras,26,19.5
+2026-08-18,Zanahoria,Frutas y verduras,17,18.7
+2026-08-18,Café,Bebidas,6,21.0
+2026-08-18,Té,Bebidas,9,13.5
+2026-08-18,Bizcocho,Panadería,19,33.25
+2026-08-19,Arroz,Abarrotes,26,32.5
+2026-08-19,Frijoles,Abarrotes,2,3.0
+2026-08-19,Azúcar,Abarrotes,14,15.4
+2026-08-19,Leche,Lácteos,14,24.5
+2026-08-19,Queso,Lácteos,13,45.5
+2026-08-19,Yogur,Lácteos,25,31.25
+2026-08-19,Pollo,Carnes,3,9.75
+2026-08-19,Carne molida,Carnes,10,45.0
+2026-08-19,Chuleta,Carnes,3,11.25
+2026-08-19,Tomate,Frutas y verduras,15,18.0
+2026-08-19,Papa,Frutas y verduras,15,15.0
+2026-08-19,Cebolla,Frutas y verduras,12,15.6
+2026-08-19,Soda,Bebidas,4,4.0
+2026-08-19,Agua,Bebidas,22,16.5
+2026-08-19,Jugo,Bebidas,24,30.0
+2026-08-19,Pan,Panadería,10,5.0
+2026-08-19,Dulce,Panadería,12,12.0
+2026-08-19,Galletas,Panadería,27,33.75
+2026-08-19,Pasta,Abarrotes,18,20.7
+2026-08-19,Aceite,Abarrotes,25,62.5
+2026-08-19,Harina,Abarrotes,24,24.0
+2026-08-19,Mantequilla,Lácteos,25,56.25
+2026-08-19,Crema,Lácteos,1,1.75
+2026-08-19,Salchicha,Carnes,20,40.0
+2026-08-19,Jamón,Carnes,17,51.0
+2026-08-19,Manzana,Frutas y verduras,25,18.75
+2026-08-19,Zanahoria,Frutas y verduras,23,25.3
+2026-08-19,Café,Bebidas,28,98.0
+2026-08-19,Té,Bebidas,29,43.5
+2026-08-19,Bizcocho,Panadería,8,14.0
+2026-08-20,Arroz,Abarrotes,24,30.0
+2026-08-20,Frijoles,Abarrotes,27,40.5
+2026-08-20,Azúcar,Abarrotes,25,27.5
+2026-08-20,Leche,Lácteos,29,50.75
+2026-08-20,Queso,Lácteos,28,98.0
+2026-08-20,Yogur,Lácteos,9,11.25
+2026-08-20,Pollo,Carnes,12,39.0
+2026-08-20,Carne molida,Carnes,19,85.5
+2026-08-20,Chuleta,Carnes,18,67.5
+2026-08-20,Tomate,Frutas y verduras,22,26.4
+2026-08-20,Papa,Frutas y verduras,26,26.0
+2026-08-20,Cebolla,Frutas y verduras,21,27.3
+2026-08-20,Soda,Bebidas,3,3.0
+2026-08-20,Agua,Bebidas,13,9.75
+2026-08-20,Jugo,Bebidas,21,26.25
+2026-08-20,Pan,Panadería,9,4.5
+2026-08-20,Dulce,Panadería,28,28.0
+2026-08-20,Galletas,Panadería,7,8.75
+2026-08-20,Pasta,Abarrotes,9,10.35
+2026-08-20,Aceite,Abarrotes,4,10.0
+2026-08-20,Harina,Abarrotes,21,21.0
+2026-08-20,Mantequilla,Lácteos,25,56.25
+2026-08-20,Crema,Lácteos,18,31.5
+2026-08-20,Salchicha,Carnes,11,22.0
+2026-08-20,Jamón,Carnes,3,9.0
+2026-08-20,Manzana,Frutas y verduras,22,16.5
+2026-08-20,Zanahoria,Frutas y verduras,16,17.6
+2026-08-20,Café,Bebidas,29,101.5
+2026-08-20,Té,Bebidas,20,30.0
+2026-08-20,Bizcocho,Panadería,27,47.25
+2026-08-21,Arroz,Abarrotes,18,22.5
+2026-08-21,Frijoles,Abarrotes,20,30.0
+2026-08-21,Azúcar,Abarrotes,28,30.8
+2026-08-21,Leche,Lácteos,21,36.75
+2026-08-21,Queso,Lácteos,21,73.5
+2026-08-21,Yogur,Lácteos,20,25.0
+2026-08-21,Pollo,Carnes,18,58.5
+2026-08-21,Carne molida,Carnes,23,103.5
+2026-08-21,Chuleta,Carnes,21,78.75
+2026-08-21,Tomate,Frutas y verduras,17,20.4
+2026-08-21,Papa,Frutas y verduras,23,23.0
+2026-08-21,Cebolla,Frutas y verduras,24,31.2
+2026-08-21,Soda,Bebidas,24,24.0
+2026-08-21,Agua,Bebidas,6,4.5
+2026-08-21,Jugo,Bebidas,15,18.75
+2026-08-21,Pan,Panadería,7,3.5
+2026-08-21,Dulce,Panadería,16,16.0
+2026-08-21,Galletas,Panadería,5,6.25
+2026-08-21,Pasta,Abarrotes,6,6.9
+2026-08-21,Aceite,Abarrotes,24,60.0
+2026-08-21,Harina,Abarrotes,21,21.0
+2026-08-21,Mantequilla,Lácteos,15,33.75
+2026-08-21,Crema,Lácteos,7,12.25
+2026-08-21,Salchicha,Carnes,3,6.0
+2026-08-21,Jamón,Carnes,10,30.0
+2026-08-21,Manzana,Frutas y verduras,21,15.75
+2026-08-21,Zanahoria,Frutas y verduras,11,12.1
+2026-08-21,Café,Bebidas,21,73.5
+2026-08-21,Té,Bebidas,25,37.5
+2026-08-21,Bizcocho,Panadería,1,1.75
+2026-08-22,Arroz,Abarrotes,27,33.75
+2026-08-22,Frijoles,Abarrotes,4,6.0
+2026-08-22,Azúcar,Abarrotes,16,17.6
+2026-08-22,Leche,Lácteos,28,49.0
+2026-08-22,Queso,Lácteos,2,7.0
+2026-08-22,Yogur,Lácteos,16,20.0
+2026-08-22,Pollo,Carnes,13,42.25
+2026-08-22,Carne molida,Carnes,21,94.5
+2026-08-22,Chuleta,Carnes,27,101.25
+2026-08-22,Tomate,Frutas y verduras,29,34.8
+2026-08-22,Papa,Frutas y verduras,12,12.0
+2026-08-22,Cebolla,Frutas y verduras,22,28.6
+2026-08-22,Soda,Bebidas,8,8.0
+2026-08-22,Agua,Bebidas,14,10.5
+2026-08-22,Jugo,Bebidas,7,8.75
+2026-08-22,Pan,Panadería,9,4.5
+2026-08-22,Dulce,Panadería,22,22.0
+2026-08-22,Galletas,Panadería,7,8.75
+2026-08-22,Pasta,Abarrotes,6,6.9
+2026-08-22,Aceite,Abarrotes,6,15.0
+2026-08-22,Harina,Abarrotes,26,26.0
+2026-08-22,Mantequilla,Lácteos,19,42.75
+2026-08-22,Crema,Lácteos,25,43.75
+2026-08-22,Salchicha,Carnes,19,38.0
+2026-08-22,Jamón,Carnes,13,39.0
+2026-08-22,Manzana,Frutas y verduras,23,17.25
+2026-08-22,Zanahoria,Frutas y verduras,12,13.2
+2026-08-22,Café,Bebidas,20,70.0
+2026-08-22,Té,Bebidas,19,28.5
+2026-08-22,Bizcocho,Panadería,20,35.0
+2026-08-23,Arroz,Abarrotes,25,31.25
+2026-08-23,Frijoles,Abarrotes,5,7.5
+2026-08-23,Azúcar,Abarrotes,14,15.4
+2026-08-23,Leche,Lácteos,28,49.0
+2026-08-23,Queso,Lácteos,21,73.5
+2026-08-23,Yogur,Lácteos,26,32.5
+2026-08-23,Pollo,Carnes,22,71.5
+2026-08-23,Carne molida,Carnes,10,45.0
+2026-08-23,Chuleta,Carnes,23,86.25
+2026-08-23,Tomate,Frutas y verduras,9,10.8
+2026-08-23,Papa,Frutas y verduras,7,7.0
+2026-08-23,Cebolla,Frutas y verduras,28,36.4
+2026-08-23,Soda,Bebidas,1,1.0
+2026-08-23,Agua,Bebidas,23,17.25
+2026-08-23,Jugo,Bebidas,10,12.5
+2026-08-23,Pan,Panadería,13,6.5
+2026-08-23,Dulce,Panadería,1,1.0
+2026-08-23,Galletas,Panadería,7,8.75
+2026-08-23,Pasta,Abarrotes,4,4.6
+2026-08-23,Aceite,Abarrotes,5,12.5
+2026-08-23,Harina,Abarrotes,20,20.0
+2026-08-23,Mantequilla,Lácteos,10,22.5
+2026-08-23,Crema,Lácteos,14,24.5
+2026-08-23,Salchicha,Carnes,8,16.0
+2026-08-23,Jamón,Carnes,7,21.0
+2026-08-23,Manzana,Frutas y verduras,20,15.0
+2026-08-23,Zanahoria,Frutas y verduras,19,20.9
+2026-08-23,Café,Bebidas,26,91.0
+2026-08-23,Té,Bebidas,22,33.0
+2026-08-23,Bizcocho,Panadería,15,26.25
+2026-08-24,Arroz,Abarrotes,10,12.5
+2026-08-24,Frijoles,Abarrotes,9,13.5
+2026-08-24,Azúcar,Abarrotes,26,28.6
+2026-08-24,Leche,Lácteos,27,47.25
+2026-08-24,Queso,Lácteos,10,35.0
+2026-08-24,Yogur,Lácteos,4,5.0
+2026-08-24,Pollo,Carnes,6,19.5
+2026-08-24,Carne molida,Carnes,1,4.5
+2026-08-24,Chuleta,Carnes,23,86.25
+2026-08-24,Tomate,Frutas y verduras,14,16.8
+2026-08-24,Papa,Frutas y verduras,3,3.0
+2026-08-24,Cebolla,Frutas y verduras,23,29.9
+2026-08-24,Soda,Bebidas,9,9.0
+2026-08-24,Agua,Bebidas,13,9.75
+2026-08-24,Jugo,Bebidas,25,31.25
+2026-08-24,Pan,Panadería,15,7.5
+2026-08-24,Dulce,Panadería,19,19.0
+2026-08-24,Galletas,Panadería,19,23.75
+2026-08-24,Pasta,Abarrotes,17,19.55
+2026-08-24,Aceite,Abarrotes,17,42.5
+2026-08-24,Harina,Abarrotes,18,18.0
+2026-08-24,Mantequilla,Lácteos,21,47.25
+2026-08-24,Crema,Lácteos,19,33.25
+2026-08-24,Salchicha,Carnes,10,20.0
+2026-08-24,Jamón,Carnes,26,78.0
+2026-08-24,Manzana,Frutas y verduras,29,21.75
+2026-08-24,Zanahoria,Frutas y verduras,20,22.0
+2026-08-24,Café,Bebidas,19,66.5
+2026-08-24,Té,Bebidas,19,28.5
+2026-08-24,Bizcocho,Panadería,5,8.75
+2026-08-25,Arroz,Abarrotes,16,20.0
+2026-08-25,Frijoles,Abarrotes,1,1.5
+2026-08-25,Azúcar,Abarrotes,27,29.7
+2026-08-25,Leche,Lácteos,16,28.0
+2026-08-25,Queso,Lácteos,21,73.5
+2026-08-25,Yogur,Lácteos,21,26.25
+2026-08-25,Pollo,Carnes,16,52.0
+2026-08-25,Carne molida,Carnes,9,40.5
+2026-08-25,Chuleta,Carnes,15,56.25
+2026-08-25,Tomate,Frutas y verduras,26,31.2
+2026-08-25,Papa,Frutas y verduras,23,23.0
+2026-08-25,Cebolla,Frutas y verduras,13,16.9
+2026-08-25,Soda,Bebidas,22,22.0
+2026-08-25,Agua,Bebidas,25,18.75
+2026-08-25,Jugo,Bebidas,19,23.75
+2026-08-25,Pan,Panadería,22,11.0
+2026-08-25,Dulce,Panadería,1,1.0
+2026-08-25,Galletas,Panadería,18,22.5
+2026-08-25,Pasta,Abarrotes,1,1.15
+2026-08-25,Aceite,Abarrotes,26,65.0
+2026-08-25,Harina,Abarrotes,14,14.0
+2026-08-25,Mantequilla,Lácteos,12,27.0
+2026-08-25,Crema,Lácteos,27,47.25
+2026-08-25,Salchicha,Carnes,1,2.0
+2026-08-25,Jamón,Carnes,27,81.0
+2026-08-25,Manzana,Frutas y verduras,17,12.75
+2026-08-25,Zanahoria,Frutas y verduras,14,15.4
+2026-08-25,Café,Bebidas,25,87.5
+2026-08-25,Té,Bebidas,12,18.0
+2026-08-25,Bizcocho,Panadería,2,3.5
+2026-08-26,Arroz,Abarrotes,18,22.5
+2026-08-26,Frijoles,Abarrotes,23,34.5
+2026-08-26,Azúcar,Abarrotes,11,12.1
+2026-08-26,Leche,Lácteos,9,15.75
+2026-08-26,Queso,Lácteos,4,14.0
+2026-08-26,Yogur,Lácteos,14,17.5
+2026-08-26,Pollo,Carnes,14,45.5
+2026-08-26,Carne molida,Carnes,3,13.5
+2026-08-26,Chuleta,Carnes,4,15.0
+2026-08-26,Tomate,Frutas y verduras,16,19.2
+2026-08-26,Papa,Frutas y verduras,1,1.0
+2026-08-26,Cebolla,Frutas y verduras,29,37.7
+2026-08-26,Soda,Bebidas,26,26.0
+2026-08-26,Agua,Bebidas,13,9.75
+2026-08-26,Jugo,Bebidas,29,36.25
+2026-08-26,Pan,Panadería,3,1.5
+2026-08-26,Dulce,Panadería,25,25.0
+2026-08-26,Galletas,Panadería,8,10.0
+2026-08-26,Pasta,Abarrotes,15,17.25
+2026-08-26,Aceite,Abarrotes,6,15.0
+2026-08-26,Harina,Abarrotes,5,5.0
+2026-08-26,Mantequilla,Lácteos,25,56.25
+2026-08-26,Crema,Lácteos,12,21.0
+2026-08-26,Salchicha,Carnes,21,42.0
+2026-08-26,Jamón,Carnes,17,51.0
+2026-08-26,Manzana,Frutas y verduras,17,12.75
+2026-08-26,Zanahoria,Frutas y verduras,19,20.9
+2026-08-26,Café,Bebidas,19,66.5
+2026-08-26,Té,Bebidas,10,15.0
+2026-08-26,Bizcocho,Panadería,9,15.75
+2026-08-27,Arroz,Abarrotes,24,30.0
+2026-08-27,Frijoles,Abarrotes,4,6.0
+2026-08-27,Azúcar,Abarrotes,20,22.0
+2026-08-27,Leche,Lácteos,25,43.75
+2026-08-27,Queso,Lácteos,29,101.5
+2026-08-27,Yogur,Lácteos,18,22.5
+2026-08-27,Pollo,Carnes,7,22.75
+2026-08-27,Carne molida,Carnes,21,94.5
+2026-08-27,Chuleta,Carnes,11,41.25
+2026-08-27,Tomate,Frutas y verduras,17,20.4
+2026-08-27,Papa,Frutas y verduras,20,20.0
+2026-08-27,Cebolla,Frutas y verduras,12,15.6
+2026-08-27,Soda,Bebidas,25,25.0
+2026-08-27,Agua,Bebidas,12,9.0
+2026-08-27,Jugo,Bebidas,16,20.0
+2026-08-27,Pan,Panadería,13,6.5
+2026-08-27,Dulce,Panadería,6,6.0
+2026-08-27,Galletas,Panadería,6,7.5
+2026-08-27,Pasta,Abarrotes,25,28.75
+2026-08-27,Aceite,Abarrotes,21,52.5
+2026-08-27,Harina,Abarrotes,24,24.0
+2026-08-27,Mantequilla,Lácteos,14,31.5
+2026-08-27,Crema,Lácteos,1,1.75
+2026-08-27,Salchicha,Carnes,4,8.0
+2026-08-27,Jamón,Carnes,21,63.0
+2026-08-27,Manzana,Frutas y verduras,17,12.75
+2026-08-27,Zanahoria,Frutas y verduras,25,27.5
+2026-08-27,Café,Bebidas,27,94.5
+2026-08-27,Té,Bebidas,1,1.5
+2026-08-27,Bizcocho,Panadería,7,12.25
+2026-08-28,Arroz,Abarrotes,11,13.75
+2026-08-28,Frijoles,Abarrotes,28,42.0
+2026-08-28,Azúcar,Abarrotes,18,19.8
+2026-08-28,Leche,Lácteos,22,38.5
+2026-08-28,Queso,Lácteos,6,21.0
+2026-08-28,Yogur,Lácteos,25,31.25
+2026-08-28,Pollo,Carnes,3,9.75
+2026-08-28,Carne molida,Carnes,29,130.5
+2026-08-28,Chuleta,Carnes,9,33.75
+2026-08-28,Tomate,Frutas y verduras,4,4.8
+2026-08-28,Papa,Frutas y verduras,9,9.0
+2026-08-28,Cebolla,Frutas y verduras,1,1.3
+2026-08-28,Soda,Bebidas,9,9.0
+2026-08-28,Agua,Bebidas,9,6.75
+2026-08-28,Jugo,Bebidas,27,33.75
+2026-08-28,Pan,Panadería,17,8.5
+2026-08-28,Dulce,Panadería,12,12.0
+2026-08-28,Galletas,Panadería,2,2.5
+2026-08-28,Pasta,Abarrotes,5,5.75
+2026-08-28,Aceite,Abarrotes,28,70.0
+2026-08-28,Harina,Abarrotes,14,14.0
+2026-08-28,Mantequilla,Lácteos,1,2.25
+2026-08-28,Crema,Lácteos,8,14.0
+2026-08-28,Salchicha,Carnes,9,18.0
+2026-08-28,Jamón,Carnes,20,60.0
+2026-08-28,Manzana,Frutas y verduras,14,10.5
+2026-08-28,Zanahoria,Frutas y verduras,15,16.5
+2026-08-28,Café,Bebidas,18,63.0
+2026-08-28,Té,Bebidas,16,24.0
+2026-08-28,Bizcocho,Panadería,2,3.5
+2026-08-29,Arroz,Abarrotes,9,11.25
+2026-08-29,Frijoles,Abarrotes,25,37.5
+2026-08-29,Azúcar,Abarrotes,9,9.9
+2026-08-29,Leche,Lácteos,1,1.75
+2026-08-29,Queso,Lácteos,27,94.5
+2026-08-29,Yogur,Lácteos,17,21.25
+2026-08-29,Pollo,Carnes,21,68.25
+2026-08-29,Carne molida,Carnes,17,76.5
+2026-08-29,Chuleta,Carnes,22,82.5
+2026-08-29,Tomate,Frutas y verduras,6,7.2
+2026-08-29,Papa,Frutas y verduras,11,11.0
+2026-08-29,Cebolla,Frutas y verduras,22,28.6
+2026-08-29,Soda,Bebidas,12,12.0
+2026-08-29,Agua,Bebidas,29,21.75
+2026-08-29,Jugo,Bebidas,13,16.25
+2026-08-29,Pan,Panadería,4,2.0
+2026-08-29,Dulce,Panadería,19,19.0
+2026-08-29,Galletas,Panadería,11,13.75
+2026-08-29,Pasta,Abarrotes,21,24.15
+2026-08-29,Aceite,Abarrotes,7,17.5
+2026-08-29,Harina,Abarrotes,10,10.0
+2026-08-29,Mantequilla,Lácteos,11,24.75
+2026-08-29,Crema,Lácteos,3,5.25
+2026-08-29,Salchicha,Carnes,5,10.0
+2026-08-29,Jamón,Carnes,6,18.0
+2026-08-29,Manzana,Frutas y verduras,5,3.75
+2026-08-29,Zanahoria,Frutas y verduras,8,8.8
+2026-08-29,Café,Bebidas,27,94.5
+2026-08-29,Té,Bebidas,8,12.0
+2026-08-29,Bizcocho,Panadería,20,35.0
+2026-08-30,Arroz,Abarrotes,15,18.75
+2026-08-30,Frijoles,Abarrotes,8,12.0
+2026-08-30,Azúcar,Abarrotes,20,22.0
+2026-08-30,Leche,Lácteos,24,42.0
+2026-08-30,Queso,Lácteos,1,3.5
+2026-08-30,Yogur,Lácteos,26,32.5
+2026-08-30,Pollo,Carnes,4,13.0
+2026-08-30,Carne molida,Carnes,19,85.5
+2026-08-30,Chuleta,Carnes,17,63.75
+2026-08-30,Tomate,Frutas y verduras,25,30.0
+2026-08-30,Papa,Frutas y verduras,26,26.0
+2026-08-30,Cebolla,Frutas y verduras,11,14.3
+2026-08-30,Soda,Bebidas,29,29.0
+2026-08-30,Agua,Bebidas,21,15.75
+2026-08-30,Jugo,Bebidas,11,13.75
+2026-08-30,Pan,Panadería,4,2.0
+2026-08-30,Dulce,Panadería,16,16.0
+2026-08-30,Galletas,Panadería,22,27.5
+2026-08-30,Pasta,Abarrotes,1,1.15
+2026-08-30,Aceite,Abarrotes,29,72.5
+2026-08-30,Harina,Abarrotes,22,22.0
+2026-08-30,Mantequilla,Lácteos,15,33.75
+2026-08-30,Crema,Lácteos,16,28.0
+2026-08-30,Salchicha,Carnes,22,44.0
+2026-08-30,Jamón,Carnes,17,51.0
+2026-08-30,Manzana,Frutas y verduras,2,1.5
+2026-08-30,Zanahoria,Frutas y verduras,1,1.1
+2026-08-30,Café,Bebidas,20,70.0
+2026-08-30,Té,Bebidas,24,36.0
+2026-08-30,Bizcocho,Panadería,26,45.5
+2026-08-31,Arroz,Abarrotes,18,22.5
+2026-08-31,Frijoles,Abarrotes,18,27.0
+2026-08-31,Azúcar,Abarrotes,11,12.1
+2026-08-31,Leche,Lácteos,18,31.5
+2026-08-31,Queso,Lácteos,20,70.0
+2026-08-31,Yogur,Lácteos,17,21.25
+2026-08-31,Pollo,Carnes,8,26.0
+2026-08-31,Carne molida,Carnes,13,58.5
+2026-08-31,Chuleta,Carnes,18,67.5
+2026-08-31,Tomate,Frutas y verduras,18,21.6
+2026-08-31,Papa,Frutas y verduras,1,1.0
+2026-08-31,Cebolla,Frutas y verduras,29,37.7
+2026-08-31,Soda,Bebidas,24,24.0
+2026-08-31,Agua,Bebidas,19,14.25
+2026-08-31,Jugo,Bebidas,17,21.25
+2026-08-31,Pan,Panadería,2,1.0
+2026-08-31,Dulce,Panadería,26,26.0
+2026-08-31,Galletas,Panadería,1,1.25
+2026-08-31,Pasta,Abarrotes,11,12.65
+2026-08-31,Aceite,Abarrotes,28,70.0
+2026-08-31,Harina,Abarrotes,22,22.0
+2026-08-31,Mantequilla,Lácteos,11,24.75
+2026-08-31,Crema,Lácteos,10,17.5
+2026-08-31,Salchicha,Carnes,21,42.0
+2026-08-31,Jamón,Carnes,4,12.0
+2026-08-31,Manzana,Frutas y verduras,11,8.25
+2026-08-31,Zanahoria,Frutas y verduras,6,6.6
+2026-08-31,Café,Bebidas,2,7.0
+2026-08-31,Té,Bebidas,9,13.5
+2026-08-31,Bizcocho,Panadería,11,19.25
+2026-09-01,Arroz,Abarrotes,28,35.0
+2026-09-01,Frijoles,Abarrotes,27,40.5
+2026-09-01,Azúcar,Abarrotes,27,29.7
+2026-09-01,Leche,Lácteos,18,31.5
+2026-09-01,Queso,Lácteos,14,49.0
+2026-09-01,Yogur,Lácteos,14,17.5
+2026-09-01,Pollo,Carnes,19,61.75
+2026-09-01,Carne molida,Carnes,19,85.5
+2026-09-01,Chuleta,Carnes,25,93.75
+2026-09-01,Tomate,Frutas y verduras,14,16.8
+2026-09-01,Papa,Frutas y verduras,12,12.0
+2026-09-01,Cebolla,Frutas y verduras,23,29.9
+2026-09-01,Soda,Bebidas,13,13.0
+2026-09-01,Agua,Bebidas,9,6.75
+2026-09-01,Jugo,Bebidas,18,22.5
+2026-09-01,Pan,Panadería,10,5.0
+2026-09-01,Dulce,Panadería,27,27.0
+2026-09-01,Galletas,Panadería,3,3.75
+2026-09-01,Pasta,Abarrotes,25,28.75
+2026-09-01,Aceite,Abarrotes,14,35.0
+2026-09-01,Harina,Abarrotes,16,16.0
+2026-09-01,Mantequilla,Lácteos,16,36.0
+2026-09-01,Crema,Lácteos,17,29.75
+2026-09-01,Salchicha,Carnes,23,46.0
+2026-09-01,Jamón,Carnes,10,30.0
+2026-09-01,Manzana,Frutas y verduras,3,2.25
+2026-09-01,Zanahoria,Frutas y verduras,17,18.7
+2026-09-01,Café,Bebidas,20,70.0
+2026-09-01,Té,Bebidas,17,25.5
+2026-09-01,Bizcocho,Panadería,14,24.5
+2026-09-02,Arroz,Abarrotes,22,27.5
+2026-09-02,Frijoles,Abarrotes,12,18.0
+2026-09-02,Azúcar,Abarrotes,26,28.6
+2026-09-02,Leche,Lácteos,3,5.25
+2026-09-02,Queso,Lácteos,9,31.5
+2026-09-02,Yogur,Lácteos,5,6.25
+2026-09-02,Pollo,Carnes,25,81.25
+2026-09-02,Carne molida,Carnes,1,4.5
+2026-09-02,Chuleta,Carnes,12,45.0
+2026-09-02,Tomate,Frutas y verduras,19,22.8
+2026-09-02,Papa,Frutas y verduras,22,22.0
+2026-09-02,Cebolla,Frutas y verduras,28,36.4
+2026-09-02,Soda,Bebidas,20,20.0
+2026-09-02,Agua,Bebidas,6,4.5
+2026-09-02,Jugo,Bebidas,10,12.5
+2026-09-02,Pan,Panadería,17,8.5
+2026-09-02,Dulce,Panadería,17,17.0
+2026-09-02,Galletas,Panadería,10,12.5
+2026-09-02,Pasta,Abarrotes,13,14.95
+2026-09-02,Aceite,Abarrotes,10,25.0
+2026-09-02,Harina,Abarrotes,9,9.0
+2026-09-02,Mantequilla,Lácteos,17,38.25
+2026-09-02,Crema,Lácteos,9,15.75
+2026-09-02,Salchicha,Carnes,25,50.0
+2026-09-02,Jamón,Carnes,12,36.0
+2026-09-02,Manzana,Frutas y verduras,13,9.75
+2026-09-02,Zanahoria,Frutas y verduras,13,14.3
+2026-09-02,Café,Bebidas,16,56.0
+2026-09-02,Té,Bebidas,12,18.0
+2026-09-02,Bizcocho,Panadería,15,26.25
+2026-09-03,Arroz,Abarrotes,4,5.0
+2026-09-03,Frijoles,Abarrotes,19,28.5
+2026-09-03,Azúcar,Abarrotes,17,18.7
+2026-09-03,Leche,Lácteos,22,38.5
+2026-09-03,Queso,Lácteos,26,91.0
+2026-09-03,Yogur,Lácteos,23,28.75
+2026-09-03,Pollo,Carnes,18,58.5
+2026-09-03,Carne molida,Carnes,14,63.0
+2026-09-03,Chuleta,Carnes,25,93.75
+2026-09-03,Tomate,Frutas y verduras,27,32.4
+2026-09-03,Papa,Frutas y verduras,4,4.0
+2026-09-03,Cebolla,Frutas y verduras,26,33.8
+2026-09-03,Soda,Bebidas,3,3.0
+2026-09-03,Agua,Bebidas,19,14.25
+2026-09-03,Jugo,Bebidas,28,35.0
+2026-09-03,Pan,Panadería,3,1.5
+2026-09-03,Dulce,Panadería,15,15.0
+2026-09-03,Galletas,Panadería,6,7.5
+2026-09-03,Pasta,Abarrotes,11,12.65
+2026-09-03,Aceite,Abarrotes,13,32.5
+2026-09-03,Harina,Abarrotes,25,25.0
+2026-09-03,Mantequilla,Lácteos,15,33.75
+2026-09-03,Crema,Lácteos,1,1.75
+2026-09-03,Salchicha,Carnes,15,30.0
+2026-09-03,Jamón,Carnes,11,33.0
+2026-09-03,Manzana,Frutas y verduras,9,6.75
+2026-09-03,Zanahoria,Frutas y verduras,8,8.8
+2026-09-03,Café,Bebidas,27,94.5
+2026-09-03,Té,Bebidas,1,1.5
+2026-09-03,Bizcocho,Panadería,11,19.25
+2026-09-04,Arroz,Abarrotes,25,31.25
+2026-09-04,Frijoles,Abarrotes,27,40.5
+2026-09-04,Azúcar,Abarrotes,19,20.9
+2026-09-04,Leche,Lácteos,10,17.5
+2026-09-04,Queso,Lácteos,14,49.0
+2026-09-04,Yogur,Lácteos,19,23.75
+2026-09-04,Pollo,Carnes,2,6.5
+2026-09-04,Carne molida,Carnes,12,54.0
+2026-09-04,Chuleta,Carnes,5,18.75
+2026-09-04,Tomate,Frutas y verduras,1,1.2
+2026-09-04,Papa,Frutas y verduras,23,23.0
+2026-09-04,Cebolla,Frutas y verduras,19,24.7
+2026-09-04,Soda,Bebidas,25,25.0
+2026-09-04,Agua,Bebidas,19,14.25
+2026-09-04,Jugo,Bebidas,12,15.0
+2026-09-04,Pan,Panadería,19,9.5
+2026-09-04,Dulce,Panadería,25,25.0
+2026-09-04,Galletas,Panadería,23,28.75
+2026-09-04,Pasta,Abarrotes,23,26.45
+2026-09-04,Aceite,Abarrotes,26,65.0
+2026-09-04,Harina,Abarrotes,16,16.0
+2026-09-04,Mantequilla,Lácteos,21,47.25
+2026-09-04,Crema,Lácteos,10,17.5
+2026-09-04,Salchicha,Carnes,5,10.0
+2026-09-04,Jamón,Carnes,29,87.0
+2026-09-04,Manzana,Frutas y verduras,2,1.5
+2026-09-04,Zanahoria,Frutas y verduras,12,13.2
+2026-09-04,Café,Bebidas,10,35.0
+2026-09-04,Té,Bebidas,12,18.0
+2026-09-04,Bizcocho,Panadería,22,38.5
+2026-09-05,Arroz,Abarrotes,11,13.75
+2026-09-05,Frijoles,Abarrotes,15,22.5
+2026-09-05,Azúcar,Abarrotes,8,8.8
+2026-09-05,Leche,Lácteos,21,36.75
+2026-09-05,Queso,Lácteos,18,63.0
+2026-09-05,Yogur,Lácteos,26,32.5
+2026-09-05,Pollo,Carnes,19,61.75
+2026-09-05,Carne molida,Carnes,19,85.5
+2026-09-05,Chuleta,Carnes,26,97.5
+2026-09-05,Tomate,Frutas y verduras,3,3.6
+2026-09-05,Papa,Frutas y verduras,7,7.0
+2026-09-05,Cebolla,Frutas y verduras,9,11.7
+2026-09-05,Soda,Bebidas,6,6.0
+2026-09-05,Agua,Bebidas,10,7.5
+2026-09-05,Jugo,Bebidas,25,31.25
+2026-09-05,Pan,Panadería,17,8.5
+2026-09-05,Dulce,Panadería,16,16.0
+2026-09-05,Galletas,Panadería,18,22.5
+2026-09-05,Pasta,Abarrotes,14,16.1
+2026-09-05,Aceite,Abarrotes,16,40.0
+2026-09-05,Harina,Abarrotes,6,6.0
+2026-09-05,Mantequilla,Lácteos,5,11.25
+2026-09-05,Crema,Lácteos,5,8.75
+2026-09-05,Salchicha,Carnes,8,16.0
+2026-09-05,Jamón,Carnes,26,78.0
+2026-09-05,Manzana,Frutas y verduras,17,12.75
+2026-09-05,Zanahoria,Frutas y verduras,24,26.4
+2026-09-05,Café,Bebidas,4,14.0
+2026-09-05,Té,Bebidas,23,34.5
+2026-09-05,Bizcocho,Panadería,17,29.75
+2026-09-06,Arroz,Abarrotes,2,2.5
+2026-09-06,Frijoles,Abarrotes,17,25.5
+2026-09-06,Azúcar,Abarrotes,22,24.2
+2026-09-06,Leche,Lácteos,10,17.5
+2026-09-06,Queso,Lácteos,22,77.0
+2026-09-06,Yogur,Lácteos,16,20.0
+2026-09-06,Pollo,Carnes,6,19.5
+2026-09-06,Carne molida,Carnes,18,81.0
+2026-09-06,Chuleta,Carnes,29,108.75
+2026-09-06,Tomate,Frutas y verduras,28,33.6
+2026-09-06,Papa,Frutas y verduras,26,26.0
+2026-09-06,Cebolla,Frutas y verduras,10,13.0
+2026-09-06,Soda,Bebidas,9,9.0
+2026-09-06,Agua,Bebidas,13,9.75
+2026-09-06,Jugo,Bebidas,17,21.25
+2026-09-06,Pan,Panadería,17,8.5
+2026-09-06,Dulce,Panadería,29,29.0
+2026-09-06,Galletas,Panadería,5,6.25
+2026-09-06,Pasta,Abarrotes,14,16.1
+2026-09-06,Aceite,Abarrotes,18,45.0
+2026-09-06,Harina,Abarrotes,27,27.0
+2026-09-06,Mantequilla,Lácteos,24,54.0
+2026-09-06,Crema,Lácteos,27,47.25
+2026-09-06,Salchicha,Carnes,13,26.0
+2026-09-06,Jamón,Carnes,23,69.0
+2026-09-06,Manzana,Frutas y verduras,12,9.0
+2026-09-06,Zanahoria,Frutas y verduras,23,25.3
+2026-09-06,Café,Bebidas,4,14.0
+2026-09-06,Té,Bebidas,1,1.5
+2026-09-06,Bizcocho,Panadería,11,19.25
+2026-09-07,Arroz,Abarrotes,6,7.5
+2026-09-07,Frijoles,Abarrotes,3,4.5
+2026-09-07,Azúcar,Abarrotes,11,12.1
+2026-09-07,Leche,Lácteos,24,42.0
+2026-09-07,Queso,Lácteos,17,59.5
+2026-09-07,Yogur,Lácteos,13,16.25
+2026-09-07,Pollo,Carnes,16,52.0
+2026-09-07,Carne molida,Carnes,27,121.5
+2026-09-07,Chuleta,Carnes,1,3.75
+2026-09-07,Tomate,Frutas y verduras,23,27.6
+2026-09-07,Papa,Frutas y verduras,3,3.0
+2026-09-07,Cebolla,Frutas y verduras,22,28.6
+2026-09-07,Soda,Bebidas,20,20.0
+2026-09-07,Agua,Bebidas,5,3.75
+2026-09-07,Jugo,Bebidas,3,3.75
+2026-09-07,Pan,Panadería,10,5.0
+2026-09-07,Dulce,Panadería,26,26.0
+2026-09-07,Galletas,Panadería,12,15.0
+2026-09-07,Pasta,Abarrotes,4,4.6
+2026-09-07,Aceite,Abarrotes,4,10.0
+2026-09-07,Harina,Abarrotes,12,12.0
+2026-09-07,Mantequilla,Lácteos,20,45.0
+2026-09-07,Crema,Lácteos,5,8.75
+2026-09-07,Salchicha,Carnes,28,56.0
+2026-09-07,Jamón,Carnes,20,60.0
+2026-09-07,Manzana,Frutas y verduras,10,7.5
+2026-09-07,Zanahoria,Frutas y verduras,29,31.9
+2026-09-07,Café,Bebidas,25,87.5
+2026-09-07,Té,Bebidas,27,40.5
+2026-09-07,Bizcocho,Panadería,15,26.25
+2026-09-08,Arroz,Abarrotes,28,35.0
+2026-09-08,Frijoles,Abarrotes,8,12.0
+2026-09-08,Azúcar,Abarrotes,10,11.0
+2026-09-08,Leche,Lácteos,11,19.25
+2026-09-08,Queso,Lácteos,26,91.0
+2026-09-08,Yogur,Lácteos,14,17.5
+2026-09-08,Pollo,Carnes,7,22.75
+2026-09-08,Carne molida,Carnes,2,9.0
+2026-09-08,Chuleta,Carnes,25,93.75
+2026-09-08,Tomate,Frutas y verduras,19,22.8
+2026-09-08,Papa,Frutas y verduras,22,22.0
+2026-09-08,Cebolla,Frutas y verduras,6,7.8
+2026-09-08,Soda,Bebidas,10,10.0
+2026-09-08,Agua,Bebidas,17,12.75
+2026-09-08,Jugo,Bebidas,9,11.25
+2026-09-08,Pan,Panadería,26,13.0
+2026-09-08,Dulce,Panadería,19,19.0
+2026-09-08,Galletas,Panadería,7,8.75
+2026-09-08,Pasta,Abarrotes,19,21.85
+2026-09-08,Aceite,Abarrotes,26,65.0
+2026-09-08,Harina,Abarrotes,13,13.0
+2026-09-08,Mantequilla,Lácteos,19,42.75
+2026-09-08,Crema,Lácteos,27,47.25
+2026-09-08,Salchicha,Carnes,9,18.0
+2026-09-08,Jamón,Carnes,10,30.0
+2026-09-08,Manzana,Frutas y verduras,23,17.25
+2026-09-08,Zanahoria,Frutas y verduras,20,22.0
+2026-09-08,Café,Bebidas,21,73.5
+2026-09-08,Té,Bebidas,2,3.0
+2026-09-08,Bizcocho,Panadería,1,1.75
+2026-09-09,Arroz,Abarrotes,27,33.75
+2026-09-09,Frijoles,Abarrotes,17,25.5
+2026-09-09,Azúcar,Abarrotes,2,2.2
+2026-09-09,Leche,Lácteos,29,50.75
+2026-09-09,Queso,Lácteos,19,66.5
+2026-09-09,Yogur,Lácteos,26,32.5
+2026-09-09,Pollo,Carnes,16,52.0
+2026-09-09,Carne molida,Carnes,22,99.0
+2026-09-09,Chuleta,Carnes,21,78.75
+2026-09-09,Tomate,Frutas y verduras,25,30.0
+2026-09-09,Papa,Frutas y verduras,29,29.0
+2026-09-09,Cebolla,Frutas y verduras,8,10.4
+2026-09-09,Soda,Bebidas,16,16.0
+2026-09-09,Agua,Bebidas,26,19.5
+2026-09-09,Jugo,Bebidas,29,36.25
+2026-09-09,Pan,Panadería,19,9.5
+2026-09-09,Dulce,Panadería,23,23.0
+2026-09-09,Galletas,Panadería,17,21.25
+2026-09-09,Pasta,Abarrotes,11,12.65
+2026-09-09,Aceite,Abarrotes,27,67.5
+2026-09-09,Harina,Abarrotes,9,9.0
+2026-09-09,Mantequilla,Lácteos,3,6.75
+2026-09-09,Crema,Lácteos,20,35.0
+2026-09-09,Salchicha,Carnes,11,22.0
+2026-09-09,Jamón,Carnes,21,63.0
+2026-09-09,Manzana,Frutas y verduras,20,15.0
+2026-09-09,Zanahoria,Frutas y verduras,27,29.7
+2026-09-09,Café,Bebidas,18,63.0
+2026-09-09,Té,Bebidas,2,3.0
+2026-09-09,Bizcocho,Panadería,20,35.0
+2026-09-10,Arroz,Abarrotes,26,32.5
+2026-09-10,Frijoles,Abarrotes,24,36.0
+2026-09-10,Azúcar,Abarrotes,20,22.0
+2026-09-10,Leche,Lácteos,17,29.75
+2026-09-10,Queso,Lácteos,25,87.5
+2026-09-10,Yogur,Lácteos,21,26.25
+2026-09-10,Pollo,Carnes,26,84.5
+2026-09-10,Carne molida,Carnes,15,67.5
+2026-09-10,Chuleta,Carnes,16,60.0
+2026-09-10,Tomate,Frutas y verduras,5,6.0
+2026-09-10,Papa,Frutas y verduras,3,3.0
+2026-09-10,Cebolla,Frutas y verduras,4,5.2
+2026-09-10,Soda,Bebidas,12,12.0
+2026-09-10,Agua,Bebidas,19,14.25
+2026-09-10,Jugo,Bebidas,16,20.0
+2026-09-10,Pan,Panadería,12,6.0
+2026-09-10,Dulce,Panadería,5,5.0
+2026-09-10,Galletas,Panadería,28,35.0
+2026-09-10,Pasta,Abarrotes,27,31.05
+2026-09-10,Aceite,Abarrotes,29,72.5
+2026-09-10,Harina,Abarrotes,20,20.0
+2026-09-10,Mantequilla,Lácteos,25,56.25
+2026-09-10,Crema,Lácteos,19,33.25
+2026-09-10,Salchicha,Carnes,26,52.0
+2026-09-10,Jamón,Carnes,28,84.0
+2026-09-10,Manzana,Frutas y verduras,24,18.0
+2026-09-10,Zanahoria,Frutas y verduras,4,4.4
+2026-09-10,Café,Bebidas,25,87.5
+2026-09-10,Té,Bebidas,8,12.0
+2026-09-10,Bizcocho,Panadería,29,50.75
+2026-09-11,Arroz,Abarrotes,13,16.25
+2026-09-11,Frijoles,Abarrotes,12,18.0
+2026-09-11,Azúcar,Abarrotes,11,12.1
+2026-09-11,Leche,Lácteos,23,40.25
+2026-09-11,Queso,Lácteos,14,49.0
+2026-09-11,Yogur,Lácteos,18,22.5
+2026-09-11,Pollo,Carnes,13,42.25
+2026-09-11,Carne molida,Carnes,8,36.0
+2026-09-11,Chuleta,Carnes,13,48.75
+2026-09-11,Tomate,Frutas y verduras,17,20.4
+2026-09-11,Papa,Frutas y verduras,22,22.0
+2026-09-11,Cebolla,Frutas y verduras,27,35.1
+2026-09-11,Soda,Bebidas,21,21.0
+2026-09-11,Agua,Bebidas,20,15.0
+2026-09-11,Jugo,Bebidas,24,30.0
+2026-09-11,Pan,Panadería,17,8.5
+2026-09-11,Dulce,Panadería,8,8.0
+2026-09-11,Galletas,Panadería,4,5.0
+2026-09-11,Pasta,Abarrotes,29,33.35
+2026-09-11,Aceite,Abarrotes,3,7.5
+2026-09-11,Harina,Abarrotes,25,25.0
+2026-09-11,Mantequilla,Lácteos,26,58.5
+2026-09-11,Crema,Lácteos,24,42.0
+2026-09-11,Salchicha,Carnes,25,50.0
+2026-09-11,Jamón,Carnes,27,81.0
+2026-09-11,Manzana,Frutas y verduras,1,0.75
+2026-09-11,Zanahoria,Frutas y verduras,20,22.0
+2026-09-11,Café,Bebidas,15,52.5
+2026-09-11,Té,Bebidas,6,9.0
+2026-09-11,Bizcocho,Panadería,19,33.25
+2026-09-12,Arroz,Abarrotes,27,33.75
+2026-09-12,Frijoles,Abarrotes,18,27.0
+2026-09-12,Azúcar,Abarrotes,12,13.2
+2026-09-12,Leche,Lácteos,11,19.25
+2026-09-12,Queso,Lácteos,6,21.0
+2026-09-12,Yogur,Lácteos,23,28.75
+2026-09-12,Pollo,Carnes,12,39.0
+2026-09-12,Carne molida,Carnes,21,94.5
+2026-09-12,Chuleta,Carnes,19,71.25
+2026-09-12,Tomate,Frutas y verduras,12,14.4
+2026-09-12,Papa,Frutas y verduras,14,14.0
+2026-09-12,Cebolla,Frutas y verduras,26,33.8
+2026-09-12,Soda,Bebidas,10,10.0
+2026-09-12,Agua,Bebidas,18,13.5
+2026-09-12,Jugo,Bebidas,19,23.75
+2026-09-12,Pan,Panadería,7,3.5
+2026-09-12,Dulce,Panadería,14,14.0
+2026-09-12,Galletas,Panadería,29,36.25
+2026-09-12,Pasta,Abarrotes,6,6.9
+2026-09-12,Aceite,Abarrotes,21,52.5
+2026-09-12,Harina,Abarrotes,23,23.0
+2026-09-12,Mantequilla,Lácteos,29,65.25
+2026-09-12,Crema,Lácteos,15,26.25
+2026-09-12,Salchicha,Carnes,23,46.0
+2026-09-12,Jamón,Carnes,5,15.0
+2026-09-12,Manzana,Frutas y verduras,10,7.5
+2026-09-12,Zanahoria,Frutas y verduras,18,19.8
+2026-09-12,Café,Bebidas,29,101.5
+2026-09-12,Té,Bebidas,13,19.5
+2026-09-12,Bizcocho,Panadería,25,43.75
+2026-09-13,Arroz,Abarrotes,14,17.5
+2026-09-13,Frijoles,Abarrotes,29,43.5
+2026-09-13,Azúcar,Abarrotes,23,25.3
+2026-09-13,Leche,Lácteos,15,26.25
+2026-09-13,Queso,Lácteos,22,77.0
+2026-09-13,Yogur,Lácteos,10,12.5
+2026-09-13,Pollo,Carnes,28,91.0
+2026-09-13,Carne molida,Carnes,24,108.0
+2026-09-13,Chuleta,Carnes,13,48.75
+2026-09-13,Tomate,Frutas y verduras,19,22.8
+2026-09-13,Papa,Frutas y verduras,15,15.0
+2026-09-13,Cebolla,Frutas y verduras,12,15.6
+2026-09-13,Soda,Bebidas,8,8.0
+2026-09-13,Agua,Bebidas,9,6.75
+2026-09-13,Jugo,Bebidas,10,12.5
+2026-09-13,Pan,Panadería,3,1.5
+2026-09-13,Dulce,Panadería,20,20.0
+2026-09-13,Galletas,Panadería,9,11.25
+2026-09-13,Pasta,Abarrotes,14,16.1
+2026-09-13,Aceite,Abarrotes,15,37.5
+2026-09-13,Harina,Abarrotes,9,9.0
+2026-09-13,Mantequilla,Lácteos,22,49.5
+2026-09-13,Crema,Lácteos,5,8.75
+2026-09-13,Salchicha,Carnes,25,50.0
+2026-09-13,Jamón,Carnes,26,78.0
+2026-09-13,Manzana,Frutas y verduras,21,15.75
+2026-09-13,Zanahoria,Frutas y verduras,15,16.5
+2026-09-13,Café,Bebidas,28,98.0
+2026-09-13,Té,Bebidas,3,4.5
+2026-09-13,Bizcocho,Panadería,28,49.0
+2026-09-14,Arroz,Abarrotes,7,8.75
+2026-09-14,Frijoles,Abarrotes,28,42.0
+2026-09-14,Azúcar,Abarrotes,29,31.9
+2026-09-14,Leche,Lácteos,17,29.75
+2026-09-14,Queso,Lácteos,29,101.5
+2026-09-14,Yogur,Lácteos,2,2.5
+2026-09-14,Pollo,Carnes,2,6.5
+2026-09-14,Carne molida,Carnes,26,117.0
+2026-09-14,Chuleta,Carnes,24,90.0
+2026-09-14,Tomate,Frutas y verduras,26,31.2
+2026-09-14,Papa,Frutas y verduras,20,20.0
+2026-09-14,Cebolla,Frutas y verduras,5,6.5
+2026-09-14,Soda,Bebidas,1,1.0
+2026-09-14,Agua,Bebidas,11,8.25
+2026-09-14,Jugo,Bebidas,23,28.75
+2026-09-14,Pan,Panadería,24,12.0
+2026-09-14,Dulce,Panadería,4,4.0
+2026-09-14,Galletas,Panadería,16,20.0
+2026-09-14,Pasta,Abarrotes,29,33.35
+2026-09-14,Aceite,Abarrotes,17,42.5
+2026-09-14,Harina,Abarrotes,7,7.0
+2026-09-14,Mantequilla,Lácteos,25,56.25
+2026-09-14,Crema,Lácteos,2,3.5
+2026-09-14,Salchicha,Carnes,13,26.0
+2026-09-14,Jamón,Carnes,22,66.0
+2026-09-14,Manzana,Frutas y verduras,5,3.75
+2026-09-14,Zanahoria,Frutas y verduras,29,31.9
+2026-09-14,Café,Bebidas,10,35.0
+2026-09-14,Té,Bebidas,5,7.5
+2026-09-14,Bizcocho,Panadería,17,29.75
+2026-09-15,Arroz,Abarrotes,18,22.5
+2026-09-15,Frijoles,Abarrotes,15,22.5
+2026-09-15,Azúcar,Abarrotes,23,25.3
+2026-09-15,Leche,Lácteos,1,1.75
+2026-09-15,Queso,Lácteos,23,80.5
+2026-09-15,Yogur,Lácteos,9,11.25
+2026-09-15,Pollo,Carnes,7,22.75
+2026-09-15,Carne molida,Carnes,6,27.0
+2026-09-15,Chuleta,Carnes,7,26.25
+2026-09-15,Tomate,Frutas y verduras,5,6.0
+2026-09-15,Papa,Frutas y verduras,6,6.0
+2026-09-15,Cebolla,Frutas y verduras,6,7.8
+2026-09-15,Soda,Bebidas,2,2.0
+2026-09-15,Agua,Bebidas,9,6.75
+2026-09-15,Jugo,Bebidas,29,36.25
+2026-09-15,Pan,Panadería,6,3.0
+2026-09-15,Dulce,Panadería,29,29.0
+2026-09-15,Galletas,Panadería,11,13.75
+2026-09-15,Pasta,Abarrotes,15,17.25
+2026-09-15,Aceite,Abarrotes,13,32.5
+2026-09-15,Harina,Abarrotes,7,7.0
+2026-09-15,Mantequilla,Lácteos,18,40.5
+2026-09-15,Crema,Lácteos,26,45.5
+2026-09-15,Salchicha,Carnes,19,38.0
+2026-09-15,Jamón,Carnes,8,24.0
+2026-09-15,Manzana,Frutas y verduras,11,8.25
+2026-09-15,Zanahoria,Frutas y verduras,27,29.7
+2026-09-15,Café,Bebidas,14,49.0
+2026-09-15,Té,Bebidas,9,13.5
+2026-09-15,Bizcocho,Panadería,15,26.25
+2026-09-16,Arroz,Abarrotes,18,22.5
+2026-09-16,Frijoles,Abarrotes,6,9.0
+2026-09-16,Azúcar,Abarrotes,23,25.3
+2026-09-16,Leche,Lácteos,9,15.75
+2026-09-16,Queso,Lácteos,14,49.0
+2026-09-16,Yogur,Lácteos,24,30.0
+2026-09-16,Pollo,Carnes,27,87.75
+2026-09-16,Carne molida,Carnes,18,81.0
+2026-09-16,Chuleta,Carnes,15,56.25
+2026-09-16,Tomate,Frutas y verduras,2,2.4
+2026-09-16,Papa,Frutas y verduras,18,18.0
+2026-09-16,Cebolla,Frutas y verduras,19,24.7
+2026-09-16,Soda,Bebidas,9,9.0
+2026-09-16,Agua,Bebidas,3,2.25
+2026-09-16,Jugo,Bebidas,26,32.5
+2026-09-16,Pan,Panadería,11,5.5
+2026-09-16,Dulce,Panadería,8,8.0
+2026-09-16,Galletas,Panadería,24,30.0
+2026-09-16,Pasta,Abarrotes,20,23.0
+2026-09-16,Aceite,Abarrotes,27,67.5
+2026-09-16,Harina,Abarrotes,6,6.0
+2026-09-16,Mantequilla,Lácteos,15,33.75
+2026-09-16,Crema,Lácteos,21,36.75
+2026-09-16,Salchicha,Carnes,27,54.0
+2026-09-16,Jamón,Carnes,7,21.0
+2026-09-16,Manzana,Frutas y verduras,2,1.5
+2026-09-16,Zanahoria,Frutas y verduras,27,29.7
+2026-09-16,Café,Bebidas,29,101.5
+2026-09-16,Té,Bebidas,18,27.0
+2026-09-16,Bizcocho,Panadería,20,35.0
+2026-09-17,Arroz,Abarrotes,28,35.0
+2026-09-17,Frijoles,Abarrotes,12,18.0
+2026-09-17,Azúcar,Abarrotes,12,13.2
+2026-09-17,Leche,Lácteos,13,22.75
+2026-09-17,Queso,Lácteos,1,3.5
+2026-09-17,Yogur,Lácteos,23,28.75
+2026-09-17,Pollo,Carnes,14,45.5
+2026-09-17,Carne molida,Carnes,4,18.0
+2026-09-17,Chuleta,Carnes,29,108.75
+2026-09-17,Tomate,Frutas y verduras,16,19.2
+2026-09-17,Papa,Frutas y verduras,15,15.0
+2026-09-17,Cebolla,Frutas y verduras,2,2.6
+2026-09-17,Soda,Bebidas,4,4.0
+2026-09-17,Agua,Bebidas,5,3.75
+2026-09-17,Jugo,Bebidas,22,27.5
+2026-09-17,Pan,Panadería,2,1.0
+2026-09-17,Dulce,Panadería,29,29.0
+2026-09-17,Galletas,Panadería,14,17.5
+2026-09-17,Pasta,Abarrotes,17,19.55
+2026-09-17,Aceite,Abarrotes,3,7.5
+2026-09-17,Harina,Abarrotes,17,17.0
+2026-09-17,Mantequilla,Lácteos,20,45.0
+2026-09-17,Crema,Lácteos,26,45.5
+2026-09-17,Salchicha,Carnes,4,8.0
+2026-09-17,Jamón,Carnes,19,57.0
+2026-09-17,Manzana,Frutas y verduras,3,2.25
+2026-09-17,Zanahoria,Frutas y verduras,20,22.0
+2026-09-17,Café,Bebidas,26,91.0
+2026-09-17,Té,Bebidas,3,4.5
+2026-09-17,Bizcocho,Panadería,2,3.5
+2026-09-18,Arroz,Abarrotes,8,10.0
+2026-09-18,Frijoles,Abarrotes,10,15.0
+2026-09-18,Azúcar,Abarrotes,6,6.6
+2026-09-18,Leche,Lácteos,12,21.0
+2026-09-18,Queso,Lácteos,15,52.5
+2026-09-18,Yogur,Lácteos,18,22.5
+2026-09-18,Pollo,Carnes,7,22.75
+2026-09-18,Carne molida,Carnes,18,81.0
+2026-09-18,Chuleta,Carnes,2,7.5
+2026-09-18,Tomate,Frutas y verduras,24,28.8
+2026-09-18,Papa,Frutas y verduras,16,16.0
+2026-09-18,Cebolla,Frutas y verduras,20,26.0
+2026-09-18,Soda,Bebidas,7,7.0
+2026-09-18,Agua,Bebidas,11,8.25
+2026-09-18,Jugo,Bebidas,19,23.75
+2026-09-18,Pan,Panadería,13,6.5
+2026-09-18,Dulce,Panadería,9,9.0
+2026-09-18,Galletas,Panadería,19,23.75
+2026-09-18,Pasta,Abarrotes,22,25.3
+2026-09-18,Aceite,Abarrotes,27,67.5
+2026-09-18,Harina,Abarrotes,16,16.0
+2026-09-18,Mantequilla,Lácteos,12,27.0
+2026-09-18,Crema,Lácteos,27,47.25
+2026-09-18,Salchicha,Carnes,6,12.0
+2026-09-18,Jamón,Carnes,11,33.0
+2026-09-18,Manzana,Frutas y verduras,9,6.75
+2026-09-18,Zanahoria,Frutas y verduras,8,8.8
+2026-09-18,Café,Bebidas,12,42.0
+2026-09-18,Té,Bebidas,13,19.5
+2026-09-18,Bizcocho,Panadería,19,33.25
+2026-09-19,Arroz,Abarrotes,17,21.25
+2026-09-19,Frijoles,Abarrotes,17,25.5
+2026-09-19,Azúcar,Abarrotes,27,29.7
+2026-09-19,Leche,Lácteos,10,17.5
+2026-09-19,Queso,Lácteos,13,45.5
+2026-09-19,Yogur,Lácteos,29,36.25
+2026-09-19,Pollo,Carnes,10,32.5
+2026-09-19,Carne molida,Carnes,6,27.0
+2026-09-19,Chuleta,Carnes,5,18.75
+2026-09-19,Tomate,Frutas y verduras,27,32.4
+2026-09-19,Papa,Frutas y verduras,22,22.0
+2026-09-19,Cebolla,Frutas y verduras,25,32.5
+2026-09-19,Soda,Bebidas,17,17.0
+2026-09-19,Agua,Bebidas,15,11.25
+2026-09-19,Jugo,Bebidas,11,13.75
+2026-09-19,Pan,Panadería,20,10.0
+2026-09-19,Dulce,Panadería,7,7.0
+2026-09-19,Galletas,Panadería,23,28.75
+2026-09-19,Pasta,Abarrotes,20,23.0
+2026-09-19,Aceite,Abarrotes,4,10.0
+2026-09-19,Harina,Abarrotes,19,19.0
+2026-09-19,Mantequilla,Lácteos,26,58.5
+2026-09-19,Crema,Lácteos,28,49.0
+2026-09-19,Salchicha,Carnes,23,46.0
+2026-09-19,Jamón,Carnes,26,78.0
+2026-09-19,Manzana,Frutas y verduras,5,3.75
+2026-09-19,Zanahoria,Frutas y verduras,21,23.1
+2026-09-19,Café,Bebidas,9,31.5
+2026-09-19,Té,Bebidas,15,22.5
+2026-09-19,Bizcocho,Panadería,29,50.75
+2026-09-20,Arroz,Abarrotes,19,23.75
+2026-09-20,Frijoles,Abarrotes,4,6.0
+2026-09-20,Azúcar,Abarrotes,25,27.5
+2026-09-20,Leche,Lácteos,26,45.5
+2026-09-20,Queso,Lácteos,22,77.0
+2026-09-20,Yogur,Lácteos,14,17.5
+2026-09-20,Pollo,Carnes,4,13.0
+2026-09-20,Carne molida,Carnes,25,112.5
+2026-09-20,Chuleta,Carnes,25,93.75
+2026-09-20,Tomate,Frutas y verduras,16,19.2
+2026-09-20,Papa,Frutas y verduras,16,16.0
+2026-09-20,Cebolla,Frutas y verduras,23,29.9
+2026-09-20,Soda,Bebidas,25,25.0
+2026-09-20,Agua,Bebidas,26,19.5
+2026-09-20,Jugo,Bebidas,25,31.25
+2026-09-20,Pan,Panadería,24,12.0
+2026-09-20,Dulce,Panadería,26,26.0
+2026-09-20,Galletas,Panadería,17,21.25
+2026-09-20,Pasta,Abarrotes,23,26.45
+2026-09-20,Aceite,Abarrotes,1,2.5
+2026-09-20,Harina,Abarrotes,10,10.0
+2026-09-20,Mantequilla,Lácteos,9,20.25
+2026-09-20,Crema,Lácteos,25,43.75
+2026-09-20,Salchicha,Carnes,18,36.0
+2026-09-20,Jamón,Carnes,12,36.0
+2026-09-20,Manzana,Frutas y verduras,3,2.25
+2026-09-20,Zanahoria,Frutas y verduras,6,6.6
+2026-09-20,Café,Bebidas,1,3.5
+2026-09-20,Té,Bebidas,12,18.0
+2026-09-20,Bizcocho,Panadería,26,45.5
+2026-09-21,Arroz,Abarrotes,4,5.0
+2026-09-21,Frijoles,Abarrotes,12,18.0
+2026-09-21,Azúcar,Abarrotes,3,3.3
+2026-09-21,Leche,Lácteos,25,43.75
+2026-09-21,Queso,Lácteos,29,101.5
+2026-09-21,Yogur,Lácteos,17,21.25
+2026-09-21,Pollo,Carnes,23,74.75
+2026-09-21,Carne molida,Carnes,29,130.5
+2026-09-21,Chuleta,Carnes,4,15.0
+2026-09-21,Tomate,Frutas y verduras,15,18.0
+2026-09-21,Papa,Frutas y verduras,5,5.0
+2026-09-21,Cebolla,Frutas y verduras,9,11.7
+2026-09-21,Soda,Bebidas,5,5.0
+2026-09-21,Agua,Bebidas,15,11.25
+2026-09-21,Jugo,Bebidas,24,30.0
+2026-09-21,Pan,Panadería,15,7.5
+2026-09-21,Dulce,Panadería,22,22.0
+2026-09-21,Galletas,Panadería,3,3.75
+2026-09-21,Pasta,Abarrotes,23,26.45
+2026-09-21,Aceite,Abarrotes,12,30.0
+2026-09-21,Harina,Abarrotes,3,3.0
+2026-09-21,Mantequilla,Lácteos,17,38.25
+2026-09-21,Crema,Lácteos,9,15.75
+2026-09-21,Salchicha,Carnes,7,14.0
+2026-09-21,Jamón,Carnes,10,30.0
+2026-09-21,Manzana,Frutas y verduras,28,21.0
+2026-09-21,Zanahoria,Frutas y verduras,29,31.9
+2026-09-21,Café,Bebidas,22,77.0
+2026-09-21,Té,Bebidas,16,24.0
+2026-09-21,Bizcocho,Panadería,28,49.0
+2026-09-22,Arroz,Abarrotes,12,15.0
+2026-09-22,Frijoles,Abarrotes,23,34.5
+2026-09-22,Azúcar,Abarrotes,12,13.2
+2026-09-22,Leche,Lácteos,27,47.25
+2026-09-22,Queso,Lácteos,23,80.5
+2026-09-22,Yogur,Lácteos,10,12.5
+2026-09-22,Pollo,Carnes,8,26.0
+2026-09-22,Carne molida,Carnes,9,40.5
+2026-09-22,Chuleta,Carnes,27,101.25
+2026-09-22,Tomate,Frutas y verduras,8,9.6
+2026-09-22,Papa,Frutas y verduras,25,25.0
+2026-09-22,Cebolla,Frutas y verduras,14,18.2
+2026-09-22,Soda,Bebidas,14,14.0
+2026-09-22,Agua,Bebidas,19,14.25
+2026-09-22,Jugo,Bebidas,11,13.75
+2026-09-22,Pan,Panadería,21,10.5
+2026-09-22,Dulce,Panadería,24,24.0
+2026-09-22,Galletas,Panadería,25,31.25
+2026-09-22,Pasta,Abarrotes,24,27.6
+2026-09-22,Aceite,Abarrotes,14,35.0
+2026-09-22,Harina,Abarrotes,13,13.0
+2026-09-22,Mantequilla,Lácteos,11,24.75
+2026-09-22,Crema,Lácteos,14,24.5
+2026-09-22,Salchicha,Carnes,9,18.0
+2026-09-22,Jamón,Carnes,6,18.0
+2026-09-22,Manzana,Frutas y verduras,8,6.0
+2026-09-22,Zanahoria,Frutas y verduras,3,3.3
+2026-09-22,Café,Bebidas,5,17.5
+2026-09-22,Té,Bebidas,18,27.0
+2026-09-22,Bizcocho,Panadería,9,15.75
+2026-09-23,Arroz,Abarrotes,26,32.5
+2026-09-23,Frijoles,Abarrotes,6,9.0
+2026-09-23,Azúcar,Abarrotes,4,4.4
+2026-09-23,Leche,Lácteos,7,12.25
+2026-09-23,Queso,Lácteos,13,45.5
+2026-09-23,Yogur,Lácteos,2,2.5
+2026-09-23,Pollo,Carnes,29,94.25
+2026-09-23,Carne molida,Carnes,24,108.0
+2026-09-23,Chuleta,Carnes,8,30.0
+2026-09-23,Tomate,Frutas y verduras,22,26.4
+2026-09-23,Papa,Frutas y verduras,5,5.0
+2026-09-23,Cebolla,Frutas y verduras,5,6.5
+2026-09-23,Soda,Bebidas,25,25.0
+2026-09-23,Agua,Bebidas,21,15.75
+2026-09-23,Jugo,Bebidas,21,26.25
+2026-09-23,Pan,Panadería,1,0.5
+2026-09-23,Dulce,Panadería,29,29.0
+2026-09-23,Galletas,Panadería,24,30.0
+2026-09-23,Pasta,Abarrotes,10,11.5
+2026-09-23,Aceite,Abarrotes,21,52.5
+2026-09-23,Harina,Abarrotes,20,20.0
+2026-09-23,Mantequilla,Lácteos,25,56.25
+2026-09-23,Crema,Lácteos,4,7.0
+2026-09-23,Salchicha,Carnes,10,20.0
+2026-09-23,Jamón,Carnes,16,48.0
+2026-09-23,Manzana,Frutas y verduras,15,11.25
+2026-09-23,Zanahoria,Frutas y verduras,6,6.6
+2026-09-23,Café,Bebidas,5,17.5
+2026-09-23,Té,Bebidas,15,22.5
+2026-09-23,Bizcocho,Panadería,8,14.0
+2026-09-24,Arroz,Abarrotes,5,6.25
+2026-09-24,Frijoles,Abarrotes,3,4.5
+2026-09-24,Azúcar,Abarrotes,6,6.6
+2026-09-24,Leche,Lácteos,11,19.25
+2026-09-24,Queso,Lácteos,4,14.0
+2026-09-24,Yogur,Lácteos,25,31.25
+2026-09-24,Pollo,Carnes,3,9.75
+2026-09-24,Carne molida,Carnes,26,117.0
+2026-09-24,Chuleta,Carnes,12,45.0
+2026-09-24,Tomate,Frutas y verduras,20,24.0
+2026-09-24,Papa,Frutas y verduras,15,15.0
+2026-09-24,Cebolla,Frutas y verduras,7,9.1
+2026-09-24,Soda,Bebidas,9,9.0
+2026-09-24,Agua,Bebidas,25,18.75
+2026-09-24,Jugo,Bebidas,10,12.5
+2026-09-24,Pan,Panadería,19,9.5
+2026-09-24,Dulce,Panadería,17,17.0
+2026-09-24,Galletas,Panadería,29,36.25
+2026-09-24,Pasta,Abarrotes,20,23.0
+2026-09-24,Aceite,Abarrotes,6,15.0
+2026-09-24,Harina,Abarrotes,11,11.0
+2026-09-24,Mantequilla,Lácteos,29,65.25
+2026-09-24,Crema,Lácteos,27,47.25
+2026-09-24,Salchicha,Carnes,22,44.0
+2026-09-24,Jamón,Carnes,23,69.0
+2026-09-24,Manzana,Frutas y verduras,3,2.25
+2026-09-24,Zanahoria,Frutas y verduras,13,14.3
+2026-09-24,Café,Bebidas,17,59.5
+2026-09-24,Té,Bebidas,8,12.0
+2026-09-24,Bizcocho,Panadería,20,35.0
+2026-09-25,Arroz,Abarrotes,2,2.5
+2026-09-25,Frijoles,Abarrotes,29,43.5
+2026-09-25,Azúcar,Abarrotes,17,18.7
+2026-09-25,Leche,Lácteos,25,43.75
+2026-09-25,Queso,Lácteos,2,7.0
+2026-09-25,Yogur,Lácteos,14,17.5
+2026-09-25,Pollo,Carnes,28,91.0
+2026-09-25,Carne molida,Carnes,18,81.0
+2026-09-25,Chuleta,Carnes,9,33.75
+2026-09-25,Tomate,Frutas y verduras,3,3.6
+2026-09-25,Papa,Frutas y verduras,5,5.0
+2026-09-25,Cebolla,Frutas y verduras,14,18.2
+2026-09-25,Soda,Bebidas,9,9.0
+2026-09-25,Agua,Bebidas,20,15.0
+2026-09-25,Jugo,Bebidas,23,28.75
+2026-09-25,Pan,Panadería,24,12.0
+2026-09-25,Dulce,Panadería,23,23.0
+2026-09-25,Galletas,Panadería,29,36.25
+2026-09-25,Pasta,Abarrotes,20,23.0
+2026-09-25,Aceite,Abarrotes,14,35.0
+2026-09-25,Harina,Abarrotes,22,22.0
+2026-09-25,Mantequilla,Lácteos,9,20.25
+2026-09-25,Crema,Lácteos,18,31.5
+2026-09-25,Salchicha,Carnes,26,52.0
+2026-09-25,Jamón,Carnes,10,30.0
+2026-09-25,Manzana,Frutas y verduras,8,6.0
+2026-09-25,Zanahoria,Frutas y verduras,26,28.6
+2026-09-25,Café,Bebidas,21,73.5
+2026-09-25,Té,Bebidas,19,28.5
+2026-09-25,Bizcocho,Panadería,21,36.75
+2026-09-26,Arroz,Abarrotes,27,33.75
+2026-09-26,Frijoles,Abarrotes,6,9.0
+2026-09-26,Azúcar,Abarrotes,17,18.7
+2026-09-26,Leche,Lácteos,16,28.0
+2026-09-26,Queso,Lácteos,24,84.0
+2026-09-26,Yogur,Lácteos,5,6.25
+2026-09-26,Pollo,Carnes,24,78.0
+2026-09-26,Carne molida,Carnes,5,22.5
+2026-09-26,Chuleta,Carnes,12,45.0
+2026-09-26,Tomate,Frutas y verduras,23,27.6
+2026-09-26,Papa,Frutas y verduras,13,13.0
+2026-09-26,Cebolla,Frutas y verduras,20,26.0
+2026-09-26,Soda,Bebidas,15,15.0
+2026-09-26,Agua,Bebidas,24,18.0
+2026-09-26,Jugo,Bebidas,29,36.25
+2026-09-26,Pan,Panadería,17,8.5
+2026-09-26,Dulce,Panadería,17,17.0
+2026-09-26,Galletas,Panadería,7,8.75
+2026-09-26,Pasta,Abarrotes,25,28.75
+2026-09-26,Aceite,Abarrotes,6,15.0
+2026-09-26,Harina,Abarrotes,12,12.0
+2026-09-26,Mantequilla,Lácteos,23,51.75
+2026-09-26,Crema,Lácteos,21,36.75
+2026-09-26,Salchicha,Carnes,6,12.0
+2026-09-26,Jamón,Carnes,4,12.0
+2026-09-26,Manzana,Frutas y verduras,17,12.75
+2026-09-26,Zanahoria,Frutas y verduras,9,9.9
+2026-09-26,Café,Bebidas,12,42.0
+2026-09-26,Té,Bebidas,10,15.0
+2026-09-26,Bizcocho,Panadería,1,1.75
+2026-09-27,Arroz,Abarrotes,20,25.0
+2026-09-27,Frijoles,Abarrotes,8,12.0
+2026-09-27,Azúcar,Abarrotes,10,11.0
+2026-09-27,Leche,Lácteos,17,29.75
+2026-09-27,Queso,Lácteos,10,35.0
+2026-09-27,Yogur,Lácteos,19,23.75
+2026-09-27,Pollo,Carnes,26,84.5
+2026-09-27,Carne molida,Carnes,16,72.0
+2026-09-27,Chuleta,Carnes,3,11.25
+2026-09-27,Tomate,Frutas y verduras,7,8.4
+2026-09-27,Papa,Frutas y verduras,17,17.0
+2026-09-27,Cebolla,Frutas y verduras,11,14.3
+2026-09-27,Soda,Bebidas,21,21.0
+2026-09-27,Agua,Bebidas,1,0.75
+2026-09-27,Jugo,Bebidas,16,20.0
+2026-09-27,Pan,Panadería,4,2.0
+2026-09-27,Dulce,Panadería,25,25.0
+2026-09-27,Galletas,Panadería,22,27.5
+2026-09-27,Pasta,Abarrotes,28,32.2
+2026-09-27,Aceite,Abarrotes,11,27.5
+2026-09-27,Harina,Abarrotes,4,4.0
+2026-09-27,Mantequilla,Lácteos,23,51.75
+2026-09-27,Crema,Lácteos,11,19.25
+2026-09-27,Salchicha,Carnes,28,56.0
+2026-09-27,Jamón,Carnes,19,57.0
+2026-09-27,Manzana,Frutas y verduras,20,15.0
+2026-09-27,Zanahoria,Frutas y verduras,27,29.7
+2026-09-27,Café,Bebidas,18,63.0
+2026-09-27,Té,Bebidas,11,16.5
+2026-09-27,Bizcocho,Panadería,16,28.0
+2026-09-28,Arroz,Abarrotes,23,28.75
+2026-09-28,Frijoles,Abarrotes,14,21.0
+2026-09-28,Azúcar,Abarrotes,11,12.1
+2026-09-28,Leche,Lácteos,7,12.25
+2026-09-28,Queso,Lácteos,28,98.0
+2026-09-28,Yogur,Lácteos,16,20.0
+2026-09-28,Pollo,Carnes,4,13.0
+2026-09-28,Carne molida,Carnes,10,45.0
+2026-09-28,Chuleta,Carnes,22,82.5
+2026-09-28,Tomate,Frutas y verduras,25,30.0
+2026-09-28,Papa,Frutas y verduras,29,29.0
+2026-09-28,Cebolla,Frutas y verduras,14,18.2
+2026-09-28,Soda,Bebidas,17,17.0
+2026-09-28,Agua,Bebidas,14,10.5
+2026-09-28,Jugo,Bebidas,22,27.5
+2026-09-28,Pan,Panadería,26,13.0
+2026-09-28,Dulce,Panadería,5,5.0
+2026-09-28,Galletas,Panadería,27,33.75
+2026-09-28,Pasta,Abarrotes,6,6.9
+2026-09-28,Aceite,Abarrotes,24,60.0
+2026-09-28,Harina,Abarrotes,9,9.0
+2026-09-28,Mantequilla,Lácteos,16,36.0
+2026-09-28,Crema,Lácteos,5,8.75
+2026-09-28,Salchicha,Carnes,15,30.0
+2026-09-28,Jamón,Carnes,16,48.0
+2026-09-28,Manzana,Frutas y verduras,2,1.5
+2026-09-28,Zanahoria,Frutas y verduras,18,19.8
+2026-09-28,Café,Bebidas,22,77.0
+2026-09-28,Té,Bebidas,9,13.5
+2026-09-28,Bizcocho,Panadería,16,28.0
+2026-09-29,Arroz,Abarrotes,1,1.25
+2026-09-29,Frijoles,Abarrotes,11,16.5
+2026-09-29,Azúcar,Abarrotes,27,29.7
+2026-09-29,Leche,Lácteos,13,22.75
+2026-09-29,Queso,Lácteos,23,80.5
+2026-09-29,Yogur,Lácteos,16,20.0
+2026-09-29,Pollo,Carnes,23,74.75
+2026-09-29,Carne molida,Carnes,7,31.5
+2026-09-29,Chuleta,Carnes,4,15.0
+2026-09-29,Tomate,Frutas y verduras,29,34.8
+2026-09-29,Papa,Frutas y verduras,1,1.0
+2026-09-29,Cebolla,Frutas y verduras,28,36.4
+2026-09-29,Soda,Bebidas,2,2.0
+2026-09-29,Agua,Bebidas,7,5.25
+2026-09-29,Jugo,Bebidas,14,17.5
+2026-09-29,Pan,Panadería,11,5.5
+2026-09-29,Dulce,Panadería,11,11.0
+2026-09-29,Galletas,Panadería,27,33.75
+2026-09-29,Pasta,Abarrotes,27,31.05
+2026-09-29,Aceite,Abarrotes,8,20.0
+2026-09-29,Harina,Abarrotes,28,28.0
+2026-09-29,Mantequilla,Lácteos,29,65.25
+2026-09-29,Crema,Lácteos,12,21.0
+2026-09-29,Salchicha,Carnes,11,22.0
+2026-09-29,Jamón,Carnes,12,36.0
+2026-09-29,Manzana,Frutas y verduras,23,17.25
+2026-09-29,Zanahoria,Frutas y verduras,12,13.2
+2026-09-29,Café,Bebidas,10,35.0
+2026-09-29,Té,Bebidas,11,16.5
+2026-09-29,Bizcocho,Panadería,13,22.75
+2026-09-30,Arroz,Abarrotes,18,22.5
+2026-09-30,Frijoles,Abarrotes,28,42.0
+2026-09-30,Azúcar,Abarrotes,25,27.5
+2026-09-30,Leche,Lácteos,11,19.25
+2026-09-30,Queso,Lácteos,7,24.5
+2026-09-30,Yogur,Lácteos,9,11.25
+2026-09-30,Pollo,Carnes,8,26.0
+2026-09-30,Carne molida,Carnes,25,112.5
+2026-09-30,Chuleta,Carnes,6,22.5
+2026-09-30,Tomate,Frutas y verduras,1,1.2
+2026-09-30,Papa,Frutas y verduras,16,16.0
+2026-09-30,Cebolla,Frutas y verduras,10,13.0
+2026-09-30,Soda,Bebidas,28,28.0
+2026-09-30,Agua,Bebidas,4,3.0
+2026-09-30,Jugo,Bebidas,10,12.5
+2026-09-30,Pan,Panadería,8,4.0
+2026-09-30,Dulce,Panadería,5,5.0
+2026-09-30,Galletas,Panadería,19,23.75
+2026-09-30,Pasta,Abarrotes,13,14.95
+2026-09-30,Aceite,Abarrotes,25,62.5
+2026-09-30,Harina,Abarrotes,4,4.0
+2026-09-30,Mantequilla,Lácteos,17,38.25
+2026-09-30,Crema,Lácteos,27,47.25
+2026-09-30,Salchicha,Carnes,14,28.0
+2026-09-30,Jamón,Carnes,24,72.0
+2026-09-30,Manzana,Frutas y verduras,11,8.25
+2026-09-30,Zanahoria,Frutas y verduras,25,27.5
+2026-09-30,Café,Bebidas,2,7.0
+2026-09-30,Té,Bebidas,4,6.0
+2026-09-30,Bizcocho,Panadería,22,38.5
+2026-10-01,Arroz,Abarrotes,17,21.25
+2026-10-01,Frijoles,Abarrotes,28,42.0
+2026-10-01,Azúcar,Abarrotes,22,24.2
+2026-10-01,Leche,Lácteos,25,43.75
+2026-10-01,Queso,Lácteos,9,31.5
+2026-10-01,Yogur,Lácteos,7,8.75
+2026-10-01,Pollo,Carnes,10,32.5
+2026-10-01,Carne molida,Carnes,2,9.0
+2026-10-01,Chuleta,Carnes,26,97.5
+2026-10-01,Tomate,Frutas y verduras,27,32.4
+2026-10-01,Papa,Frutas y verduras,26,26.0
+2026-10-01,Cebolla,Frutas y verduras,20,26.0
+2026-10-01,Soda,Bebidas,5,5.0
+2026-10-01,Agua,Bebidas,1,0.75
+2026-10-01,Jugo,Bebidas,25,31.25
+2026-10-01,Pan,Panadería,21,10.5
+2026-10-01,Dulce,Panadería,4,4.0
+2026-10-01,Galletas,Panadería,13,16.25
+2026-10-01,Pasta,Abarrotes,29,33.35
+2026-10-01,Aceite,Abarrotes,27,67.5
+2026-10-01,Harina,Abarrotes,2,2.0
+2026-10-01,Mantequilla,Lácteos,24,54.0
+2026-10-01,Crema,Lácteos,18,31.5
+2026-10-01,Salchicha,Carnes,14,28.0
+2026-10-01,Jamón,Carnes,27,81.0
+2026-10-01,Manzana,Frutas y verduras,13,9.75
+2026-10-01,Zanahoria,Frutas y verduras,16,17.6
+2026-10-01,Café,Bebidas,2,7.0
+2026-10-01,Té,Bebidas,8,12.0
+2026-10-01,Bizcocho,Panadería,11,19.25
+2026-10-02,Arroz,Abarrotes,6,7.5
+2026-10-02,Frijoles,Abarrotes,8,12.0
+2026-10-02,Azúcar,Abarrotes,21,23.1
+2026-10-02,Leche,Lácteos,19,33.25
+2026-10-02,Queso,Lácteos,5,17.5
+2026-10-02,Yogur,Lácteos,16,20.0
+2026-10-02,Pollo,Carnes,27,87.75
+2026-10-02,Carne molida,Carnes,26,117.0
+2026-10-02,Chuleta,Carnes,21,78.75
+2026-10-02,Tomate,Frutas y verduras,25,30.0
+2026-10-02,Papa,Frutas y verduras,28,28.0
+2026-10-02,Cebolla,Frutas y verduras,19,24.7
+2026-10-02,Soda,Bebidas,23,23.0
+2026-10-02,Agua,Bebidas,23,17.25
+2026-10-02,Jugo,Bebidas,23,28.75
+2026-10-02,Pan,Panadería,14,7.0
+2026-10-02,Dulce,Panadería,24,24.0
+2026-10-02,Galletas,Panadería,29,36.25
+2026-10-02,Pasta,Abarrotes,9,10.35
+2026-10-02,Aceite,Abarrotes,2,5.0
+2026-10-02,Harina,Abarrotes,5,5.0
+2026-10-02,Mantequilla,Lácteos,17,38.25
+2026-10-02,Crema,Lácteos,12,21.0
+2026-10-02,Salchicha,Carnes,21,42.0
+2026-10-02,Jamón,Carnes,23,69.0
+2026-10-02,Manzana,Frutas y verduras,27,20.25
+2026-10-02,Zanahoria,Frutas y verduras,20,22.0
+2026-10-02,Café,Bebidas,16,56.0
+2026-10-02,Té,Bebidas,29,43.5
+2026-10-02,Bizcocho,Panadería,26,45.5
+2026-10-03,Arroz,Abarrotes,28,35.0
+2026-10-03,Frijoles,Abarrotes,11,16.5
+2026-10-03,Azúcar,Abarrotes,2,2.2
+2026-10-03,Leche,Lácteos,5,8.75
+2026-10-03,Queso,Lácteos,13,45.5
+2026-10-03,Yogur,Lácteos,25,31.25
+2026-10-03,Pollo,Carnes,11,35.75
+2026-10-03,Carne molida,Carnes,2,9.0
+2026-10-03,Chuleta,Carnes,24,90.0
+2026-10-03,Tomate,Frutas y verduras,13,15.6
+2026-10-03,Papa,Frutas y verduras,1,1.0
+2026-10-03,Cebolla,Frutas y verduras,23,29.9
+2026-10-03,Soda,Bebidas,8,8.0
+2026-10-03,Agua,Bebidas,10,7.5
+2026-10-03,Jugo,Bebidas,16,20.0
+2026-10-03,Pan,Panadería,5,2.5
+2026-10-03,Dulce,Panadería,29,29.0
+2026-10-03,Galletas,Panadería,7,8.75
+2026-10-03,Pasta,Abarrotes,13,14.95
+2026-10-03,Aceite,Abarrotes,9,22.5
+2026-10-03,Harina,Abarrotes,26,26.0
+2026-10-03,Mantequilla,Lácteos,6,13.5
+2026-10-03,Crema,Lácteos,12,21.0
+2026-10-03,Salchicha,Carnes,29,58.0
+2026-10-03,Jamón,Carnes,29,87.0
+2026-10-03,Manzana,Frutas y verduras,24,18.0
+2026-10-03,Zanahoria,Frutas y verduras,4,4.4
+2026-10-03,Café,Bebidas,15,52.5
+2026-10-03,Té,Bebidas,29,43.5
+2026-10-03,Bizcocho,Panadería,20,35.0
+2026-10-04,Arroz,Abarrotes,3,3.75
+2026-10-04,Frijoles,Abarrotes,25,37.5
+2026-10-04,Azúcar,Abarrotes,16,17.6
+2026-10-04,Leche,Lácteos,26,45.5
+2026-10-04,Queso,Lácteos,19,66.5
+2026-10-04,Yogur,Lácteos,11,13.75
+2026-10-04,Pollo,Carnes,18,58.5
+2026-10-04,Carne molida,Carnes,21,94.5
+2026-10-04,Chuleta,Carnes,29,108.75
+2026-10-04,Tomate,Frutas y verduras,21,25.2
+2026-10-04,Papa,Frutas y verduras,13,13.0
+2026-10-04,Cebolla,Frutas y verduras,13,16.9
+2026-10-04,Soda,Bebidas,7,7.0
+2026-10-04,Agua,Bebidas,24,18.0
+2026-10-04,Jugo,Bebidas,22,27.5
+2026-10-04,Pan,Panadería,14,7.0
+2026-10-04,Dulce,Panadería,10,10.0
+2026-10-04,Galletas,Panadería,21,26.25
+2026-10-04,Pasta,Abarrotes,27,31.05
+2026-10-04,Aceite,Abarrotes,17,42.5
+2026-10-04,Harina,Abarrotes,4,4.0
+2026-10-04,Mantequilla,Lácteos,1,2.25
+2026-10-04,Crema,Lácteos,26,45.5
+2026-10-04,Salchicha,Carnes,24,48.0
+2026-10-04,Jamón,Carnes,28,84.0
+2026-10-04,Manzana,Frutas y verduras,26,19.5
+2026-10-04,Zanahoria,Frutas y verduras,12,13.2
+2026-10-04,Café,Bebidas,5,17.5
+2026-10-04,Té,Bebidas,12,18.0
+2026-10-04,Bizcocho,Panadería,5,8.75
+2026-10-05,Arroz,Abarrotes,6,7.5
+2026-10-05,Frijoles,Abarrotes,8,12.0
+2026-10-05,Azúcar,Abarrotes,15,16.5
+2026-10-05,Leche,Lácteos,29,50.75
+2026-10-05,Queso,Lácteos,10,35.0
+2026-10-05,Yogur,Lácteos,25,31.25
+2026-10-05,Pollo,Carnes,15,48.75
+2026-10-05,Carne molida,Carnes,15,67.5
+2026-10-05,Chuleta,Carnes,27,101.25
+2026-10-05,Tomate,Frutas y verduras,19,22.8
+2026-10-05,Papa,Frutas y verduras,25,25.0
+2026-10-05,Cebolla,Frutas y verduras,7,9.1
+2026-10-05,Soda,Bebidas,16,16.0
+2026-10-05,Agua,Bebidas,10,7.5
+2026-10-05,Jugo,Bebidas,16,20.0
+2026-10-05,Pan,Panadería,11,5.5
+2026-10-05,Dulce,Panadería,6,6.0
+2026-10-05,Galletas,Panadería,11,13.75
+2026-10-05,Pasta,Abarrotes,23,26.45
+2026-10-05,Aceite,Abarrotes,12,30.0
+2026-10-05,Harina,Abarrotes,10,10.0
+2026-10-05,Mantequilla,Lácteos,8,18.0
+2026-10-05,Crema,Lácteos,5,8.75
+2026-10-05,Salchicha,Carnes,23,46.0
+2026-10-05,Jamón,Carnes,19,57.0
+2026-10-05,Manzana,Frutas y verduras,23,17.25
+2026-10-05,Zanahoria,Frutas y verduras,20,22.0
+2026-10-05,Café,Bebidas,11,38.5
+2026-10-05,Té,Bebidas,19,28.5
+2026-10-05,Bizcocho,Panadería,5,8.75
+2026-10-06,Arroz,Abarrotes,6,7.5
+2026-10-06,Frijoles,Abarrotes,1,1.5
+2026-10-06,Azúcar,Abarrotes,29,31.9
+2026-10-06,Leche,Lácteos,8,14.0
+2026-10-06,Queso,Lácteos,3,10.5
+2026-10-06,Yogur,Lácteos,14,17.5
+2026-10-06,Pollo,Carnes,8,26.0
+2026-10-06,Carne molida,Carnes,29,130.5
+2026-10-06,Chuleta,Carnes,7,26.25
+2026-10-06,Tomate,Frutas y verduras,24,28.8
+2026-10-06,Papa,Frutas y verduras,24,24.0
+2026-10-06,Cebolla,Frutas y verduras,27,35.1
+2026-10-06,Soda,Bebidas,3,3.0
+2026-10-06,Agua,Bebidas,20,15.0
+2026-10-06,Jugo,Bebidas,6,7.5
+2026-10-06,Pan,Panadería,9,4.5
+2026-10-06,Dulce,Panadería,13,13.0
+2026-10-06,Galletas,Panadería,23,28.75
+2026-10-06,Pasta,Abarrotes,20,23.0
+2026-10-06,Aceite,Abarrotes,29,72.5
+2026-10-06,Harina,Abarrotes,17,17.0
+2026-10-06,Mantequilla,Lácteos,18,40.5
+2026-10-06,Crema,Lácteos,20,35.0
+2026-10-06,Salchicha,Carnes,19,38.0
+2026-10-06,Jamón,Carnes,13,39.0
+2026-10-06,Manzana,Frutas y verduras,7,5.25
+2026-10-06,Zanahoria,Frutas y verduras,16,17.6
+2026-10-06,Café,Bebidas,10,35.0
+2026-10-06,Té,Bebidas,14,21.0
+2026-10-06,Bizcocho,Panadería,4,7.0
+2026-10-07,Arroz,Abarrotes,15,18.75
+2026-10-07,Frijoles,Abarrotes,12,18.0
+2026-10-07,Azúcar,Abarrotes,9,9.9
+2026-10-07,Leche,Lácteos,15,26.25
+2026-10-07,Queso,Lácteos,21,73.5
+2026-10-07,Yogur,Lácteos,20,25.0
+2026-10-07,Pollo,Carnes,15,48.75
+2026-10-07,Carne molida,Carnes,29,130.5
+2026-10-07,Chuleta,Carnes,3,11.25
+2026-10-07,Tomate,Frutas y verduras,26,31.2
+2026-10-07,Papa,Frutas y verduras,15,15.0
+2026-10-07,Cebolla,Frutas y verduras,27,35.1
+2026-10-07,Soda,Bebidas,26,26.0
+2026-10-07,Agua,Bebidas,13,9.75
+2026-10-07,Jugo,Bebidas,6,7.5
+2026-10-07,Pan,Panadería,9,4.5
+2026-10-07,Dulce,Panadería,6,6.0
+2026-10-07,Galletas,Panadería,17,21.25
+2026-10-07,Pasta,Abarrotes,29,33.35
+2026-10-07,Aceite,Abarrotes,21,52.5
+2026-10-07,Harina,Abarrotes,9,9.0
+2026-10-07,Mantequilla,Lácteos,21,47.25
+2026-10-07,Crema,Lácteos,29,50.75
+2026-10-07,Salchicha,Carnes,3,6.0
+2026-10-07,Jamón,Carnes,14,42.0
+2026-10-07,Manzana,Frutas y verduras,14,10.5
+2026-10-07,Zanahoria,Frutas y verduras,25,27.5
+2026-10-07,Café,Bebidas,8,28.0
+2026-10-07,Té,Bebidas,25,37.5
+2026-10-07,Bizcocho,Panadería,3,5.25
+2026-10-08,Arroz,Abarrotes,27,33.75
+2026-10-08,Frijoles,Abarrotes,7,10.5
+2026-10-08,Azúcar,Abarrotes,13,14.3
+2026-10-08,Leche,Lácteos,4,7.0
+2026-10-08,Queso,Lácteos,28,98.0
+2026-10-08,Yogur,Lácteos,26,32.5
+2026-10-08,Pollo,Carnes,5,16.25
+2026-10-08,Carne molida,Carnes,3,13.5
+2026-10-08,Chuleta,Carnes,24,90.0
+2026-10-08,Tomate,Frutas y verduras,2,2.4
+2026-10-08,Papa,Frutas y verduras,28,28.0
+2026-10-08,Cebolla,Frutas y verduras,20,26.0
+2026-10-08,Soda,Bebidas,28,28.0
+2026-10-08,Agua,Bebidas,5,3.75
+2026-10-08,Jugo,Bebidas,10,12.5
+2026-10-08,Pan,Panadería,16,8.0
+2026-10-08,Dulce,Panadería,4,4.0
+2026-10-08,Galletas,Panadería,26,32.5
+2026-10-08,Pasta,Abarrotes,3,3.45
+2026-10-08,Aceite,Abarrotes,7,17.5
+2026-10-08,Harina,Abarrotes,4,4.0
+2026-10-08,Mantequilla,Lácteos,17,38.25
+2026-10-08,Crema,Lácteos,19,33.25
+2026-10-08,Salchicha,Carnes,17,34.0
+2026-10-08,Jamón,Carnes,26,78.0
+2026-10-08,Manzana,Frutas y verduras,6,4.5
+2026-10-08,Zanahoria,Frutas y verduras,19,20.9
+2026-10-08,Café,Bebidas,21,73.5
+2026-10-08,Té,Bebidas,9,13.5
+2026-10-08,Bizcocho,Panadería,3,5.25
+2026-10-09,Arroz,Abarrotes,9,11.25
+2026-10-09,Frijoles,Abarrotes,7,10.5
+2026-10-09,Azúcar,Abarrotes,7,7.7
+2026-10-09,Leche,Lácteos,27,47.25
+2026-10-09,Queso,Lácteos,11,38.5
+2026-10-09,Yogur,Lácteos,3,3.75
+2026-10-09,Pollo,Carnes,7,22.75
+2026-10-09,Carne molida,Carnes,15,67.5
+2026-10-09,Chuleta,Carnes,7,26.25
+2026-10-09,Tomate,Frutas y verduras,21,25.2
+2026-10-09,Papa,Frutas y verduras,5,5.0
+2026-10-09,Cebolla,Frutas y verduras,24,31.2
+2026-10-09,Soda,Bebidas,20,20.0
+2026-10-09,Agua,Bebidas,5,3.75
+2026-10-09,Jugo,Bebidas,8,10.0
+2026-10-09,Pan,Panadería,7,3.5
+2026-10-09,Dulce,Panadería,8,8.0
+2026-10-09,Galletas,Panadería,24,30.0
+2026-10-09,Pasta,Abarrotes,18,20.7
+2026-10-09,Aceite,Abarrotes,16,40.0
+2026-10-09,Harina,Abarrotes,22,22.0
+2026-10-09,Mantequilla,Lácteos,1,2.25
+2026-10-09,Crema,Lácteos,27,47.25
+2026-10-09,Salchicha,Carnes,20,40.0
+2026-10-09,Jamón,Carnes,3,9.0
+2026-10-09,Manzana,Frutas y verduras,7,5.25
+2026-10-09,Zanahoria,Frutas y verduras,7,7.7
+2026-10-09,Café,Bebidas,17,59.5
+2026-10-09,Té,Bebidas,16,24.0
+2026-10-09,Bizcocho,Panadería,8,14.0
+2026-10-10,Arroz,Abarrotes,14,17.5
+2026-10-10,Frijoles,Abarrotes,4,6.0
+2026-10-10,Azúcar,Abarrotes,17,18.7
+2026-10-10,Leche,Lácteos,6,10.5
+2026-10-10,Queso,Lácteos,29,101.5
+2026-10-10,Yogur,Lácteos,5,6.25
+2026-10-10,Pollo,Carnes,14,45.5
+2026-10-10,Carne molida,Carnes,7,31.5
+2026-10-10,Chuleta,Carnes,13,48.75
+2026-10-10,Tomate,Frutas y verduras,18,21.6
+2026-10-10,Papa,Frutas y verduras,16,16.0
+2026-10-10,Cebolla,Frutas y verduras,16,20.8
+2026-10-10,Soda,Bebidas,25,25.0
+2026-10-10,Agua,Bebidas,13,9.75
+2026-10-10,Jugo,Bebidas,19,23.75
+2026-10-10,Pan,Panadería,27,13.5
+2026-10-10,Dulce,Panadería,8,8.0
+2026-10-10,Galletas,Panadería,24,30.0
+2026-10-10,Pasta,Abarrotes,22,25.3
+2026-10-10,Aceite,Abarrotes,18,45.0
+2026-10-10,Harina,Abarrotes,20,20.0
+2026-10-10,Mantequilla,Lácteos,21,47.25
+2026-10-10,Crema,Lácteos,24,42.0
+2026-10-10,Salchicha,Carnes,20,40.0
+2026-10-10,Jamón,Carnes,13,39.0
+2026-10-10,Manzana,Frutas y verduras,28,21.0
+2026-10-10,Zanahoria,Frutas y verduras,8,8.8
+2026-10-10,Café,Bebidas,8,28.0
+2026-10-10,Té,Bebidas,6,9.0
+2026-10-10,Bizcocho,Panadería,24,42.0
+2026-10-11,Arroz,Abarrotes,19,23.75
+2026-10-11,Frijoles,Abarrotes,9,13.5
+2026-10-11,Azúcar,Abarrotes,24,26.4
+2026-10-11,Leche,Lácteos,18,31.5
+2026-10-11,Queso,Lácteos,6,21.0
+2026-10-11,Yogur,Lácteos,13,16.25
+2026-10-11,Pollo,Carnes,20,65.0
+2026-10-11,Carne molida,Carnes,16,72.0
+2026-10-11,Chuleta,Carnes,25,93.75
+2026-10-11,Tomate,Frutas y verduras,10,12.0
+2026-10-11,Papa,Frutas y verduras,8,8.0
+2026-10-11,Cebolla,Frutas y verduras,22,28.6
+2026-10-11,Soda,Bebidas,13,13.0
+2026-10-11,Agua,Bebidas,19,14.25
+2026-10-11,Jugo,Bebidas,11,13.75
+2026-10-11,Pan,Panadería,27,13.5
+2026-10-11,Dulce,Panadería,20,20.0
+2026-10-11,Galletas,Panadería,9,11.25
+2026-10-11,Pasta,Abarrotes,29,33.35
+2026-10-11,Aceite,Abarrotes,15,37.5
+2026-10-11,Harina,Abarrotes,18,18.0
+2026-10-11,Mantequilla,Lácteos,18,40.5
+2026-10-11,Crema,Lácteos,6,10.5
+2026-10-11,Salchicha,Carnes,24,48.0
+2026-10-11,Jamón,Carnes,21,63.0
+2026-10-11,Manzana,Frutas y verduras,5,3.75
+2026-10-11,Zanahoria,Frutas y verduras,11,12.1
+2026-10-11,Café,Bebidas,13,45.5
+2026-10-11,Té,Bebidas,11,16.5
+2026-10-11,Bizcocho,Panadería,22,38.5
+2026-10-12,Arroz,Abarrotes,1,1.25
+2026-10-12,Frijoles,Abarrotes,29,43.5
+2026-10-12,Azúcar,Abarrotes,2,2.2
+2026-10-12,Leche,Lácteos,27,47.25
+2026-10-12,Queso,Lácteos,15,52.5
+2026-10-12,Yogur,Lácteos,7,8.75
+2026-10-12,Pollo,Carnes,1,3.25
+2026-10-12,Carne molida,Carnes,1,4.5
+2026-10-12,Chuleta,Carnes,16,60.0
+2026-10-12,Tomate,Frutas y verduras,28,33.6
+2026-10-12,Papa,Frutas y verduras,18,18.0
+2026-10-12,Cebolla,Frutas y verduras,23,29.9
+2026-10-12,Soda,Bebidas,12,12.0
+2026-10-12,Agua,Bebidas,20,15.0
+2026-10-12,Jugo,Bebidas,9,11.25
+2026-10-12,Pan,Panadería,20,10.0
+2026-10-12,Dulce,Panadería,19,19.0
+2026-10-12,Galletas,Panadería,15,18.75
+2026-10-12,Pasta,Abarrotes,29,33.35
+2026-10-12,Aceite,Abarrotes,28,70.0
+2026-10-12,Harina,Abarrotes,28,28.0
+2026-10-12,Mantequilla,Lácteos,10,22.5
+2026-10-12,Crema,Lácteos,11,19.25
+2026-10-12,Salchicha,Carnes,25,50.0
+2026-10-12,Jamón,Carnes,1,3.0
+2026-10-12,Manzana,Frutas y verduras,1,0.75
+2026-10-12,Zanahoria,Frutas y verduras,16,17.6
+2026-10-12,Café,Bebidas,29,101.5
+2026-10-12,Té,Bebidas,11,16.5
+2026-10-12,Bizcocho,Panadería,13,22.75
+2026-10-13,Arroz,Abarrotes,19,23.75
+2026-10-13,Frijoles,Abarrotes,17,25.5
+2026-10-13,Azúcar,Abarrotes,3,3.3
+2026-10-13,Leche,Lácteos,17,29.75
+2026-10-13,Queso,Lácteos,9,31.5
+2026-10-13,Yogur,Lácteos,3,3.75
+2026-10-13,Pollo,Carnes,27,87.75
+2026-10-13,Carne molida,Carnes,16,72.0
+2026-10-13,Chuleta,Carnes,24,90.0
+2026-10-13,Tomate,Frutas y verduras,5,6.0
+2026-10-13,Papa,Frutas y verduras,19,19.0
+2026-10-13,Cebolla,Frutas y verduras,17,22.1
+2026-10-13,Soda,Bebidas,11,11.0
+2026-10-13,Agua,Bebidas,17,12.75
+2026-10-13,Jugo,Bebidas,3,3.75
+2026-10-13,Pan,Panadería,2,1.0
+2026-10-13,Dulce,Panadería,11,11.0
+2026-10-13,Galletas,Panadería,21,26.25
+2026-10-13,Pasta,Abarrotes,9,10.35
+2026-10-13,Aceite,Abarrotes,25,62.5
+2026-10-13,Harina,Abarrotes,1,1.0
+2026-10-13,Mantequilla,Lácteos,13,29.25
+2026-10-13,Crema,Lácteos,23,40.25
+2026-10-13,Salchicha,Carnes,4,8.0
+2026-10-13,Jamón,Carnes,28,84.0
+2026-10-13,Manzana,Frutas y verduras,4,3.0
+2026-10-13,Zanahoria,Frutas y verduras,11,12.1
+2026-10-13,Café,Bebidas,2,7.0
+2026-10-13,Té,Bebidas,15,22.5
+2026-10-13,Bizcocho,Panadería,6,10.5
+2026-10-14,Arroz,Abarrotes,11,13.75
+2026-10-14,Frijoles,Abarrotes,26,39.0
+2026-10-14,Azúcar,Abarrotes,25,27.5
+2026-10-14,Leche,Lácteos,1,1.75
+2026-10-14,Queso,Lácteos,20,70.0
+2026-10-14,Yogur,Lácteos,11,13.75
+2026-10-14,Pollo,Carnes,18,58.5
+2026-10-14,Carne molida,Carnes,5,22.5
+2026-10-14,Chuleta,Carnes,6,22.5
+2026-10-14,Tomate,Frutas y verduras,19,22.8
+2026-10-14,Papa,Frutas y verduras,17,17.0
+2026-10-14,Cebolla,Frutas y verduras,20,26.0
+2026-10-14,Soda,Bebidas,20,20.0
+2026-10-14,Agua,Bebidas,27,20.25
+2026-10-14,Jugo,Bebidas,20,25.0
+2026-10-14,Pan,Panadería,6,3.0
+2026-10-14,Dulce,Panadería,25,25.0
+2026-10-14,Galletas,Panadería,2,2.5
+2026-10-14,Pasta,Abarrotes,24,27.6
+2026-10-14,Aceite,Abarrotes,16,40.0
+2026-10-14,Harina,Abarrotes,4,4.0
+2026-10-14,Mantequilla,Lácteos,20,45.0
+2026-10-14,Crema,Lácteos,16,28.0
+2026-10-14,Salchicha,Carnes,6,12.0
+2026-10-14,Jamón,Carnes,14,42.0
+2026-10-14,Manzana,Frutas y verduras,11,8.25
+2026-10-14,Zanahoria,Frutas y verduras,29,31.9
+2026-10-14,Café,Bebidas,20,70.0
+2026-10-14,Té,Bebidas,3,4.5
+2026-10-14,Bizcocho,Panadería,27,47.25
+2026-10-15,Arroz,Abarrotes,2,2.5
+2026-10-15,Frijoles,Abarrotes,23,34.5
+2026-10-15,Azúcar,Abarrotes,13,14.3
+2026-10-15,Leche,Lácteos,12,21.0
+2026-10-15,Queso,Lácteos,3,10.5
+2026-10-15,Yogur,Lácteos,5,6.25
+2026-10-15,Pollo,Carnes,10,32.5
+2026-10-15,Carne molida,Carnes,8,36.0
+2026-10-15,Chuleta,Carnes,28,105.0
+2026-10-15,Tomate,Frutas y verduras,28,33.6
+2026-10-15,Papa,Frutas y verduras,6,6.0
+2026-10-15,Cebolla,Frutas y verduras,22,28.6
+2026-10-15,Soda,Bebidas,4,4.0
+2026-10-15,Agua,Bebidas,25,18.75
+2026-10-15,Jugo,Bebidas,17,21.25
+2026-10-15,Pan,Panadería,17,8.5
+2026-10-15,Dulce,Panadería,14,14.0
+2026-10-15,Galletas,Panadería,13,16.25
+2026-10-15,Pasta,Abarrotes,21,24.15
+2026-10-15,Aceite,Abarrotes,26,65.0
+2026-10-15,Harina,Abarrotes,4,4.0
+2026-10-15,Mantequilla,Lácteos,12,27.0
+2026-10-15,Crema,Lácteos,19,33.25
+2026-10-15,Salchicha,Carnes,29,58.0
+2026-10-15,Jamón,Carnes,1,3.0
+2026-10-15,Manzana,Frutas y verduras,13,9.75
+2026-10-15,Zanahoria,Frutas y verduras,9,9.9
+2026-10-15,Café,Bebidas,21,73.5
+2026-10-15,Té,Bebidas,4,6.0
+2026-10-15,Bizcocho,Panadería,5,8.75
+2026-10-16,Arroz,Abarrotes,1,1.25
+2026-10-16,Frijoles,Abarrotes,3,4.5
+2026-10-16,Azúcar,Abarrotes,15,16.5
+2026-10-16,Leche,Lácteos,3,5.25
+2026-10-16,Queso,Lácteos,7,24.5
+2026-10-16,Yogur,Lácteos,13,16.25
+2026-10-16,Pollo,Carnes,6,19.5
+2026-10-16,Carne molida,Carnes,9,40.5
+2026-10-16,Chuleta,Carnes,22,82.5
+2026-10-16,Tomate,Frutas y verduras,6,7.2
+2026-10-16,Papa,Frutas y verduras,17,17.0
+2026-10-16,Cebolla,Frutas y verduras,13,16.9
+2026-10-16,Soda,Bebidas,28,28.0
+2026-10-16,Agua,Bebidas,22,16.5
+2026-10-16,Jugo,Bebidas,17,21.25
+2026-10-16,Pan,Panadería,4,2.0
+2026-10-16,Dulce,Panadería,20,20.0
+2026-10-16,Galletas,Panadería,5,6.25
+2026-10-16,Pasta,Abarrotes,9,10.35
+2026-10-16,Aceite,Abarrotes,11,27.5
+2026-10-16,Harina,Abarrotes,6,6.0
+2026-10-16,Mantequilla,Lácteos,28,63.0
+2026-10-16,Crema,Lácteos,17,29.75
+2026-10-16,Salchicha,Carnes,2,4.0
+2026-10-16,Jamón,Carnes,12,36.0
+2026-10-16,Manzana,Frutas y verduras,20,15.0
+2026-10-16,Zanahoria,Frutas y verduras,2,2.2
+2026-10-16,Café,Bebidas,4,14.0
+2026-10-16,Té,Bebidas,6,9.0
+2026-10-16,Bizcocho,Panadería,5,8.75
+2026-10-17,Arroz,Abarrotes,2,2.5
+2026-10-17,Frijoles,Abarrotes,23,34.5
+2026-10-17,Azúcar,Abarrotes,29,31.9
+2026-10-17,Leche,Lácteos,15,26.25
+2026-10-17,Queso,Lácteos,11,38.5
+2026-10-17,Yogur,Lácteos,12,15.0
+2026-10-17,Pollo,Carnes,9,29.25
+2026-10-17,Carne molida,Carnes,1,4.5
+2026-10-17,Chuleta,Carnes,15,56.25
+2026-10-17,Tomate,Frutas y verduras,3,3.6
+2026-10-17,Papa,Frutas y verduras,18,18.0
+2026-10-17,Cebolla,Frutas y verduras,6,7.8
+2026-10-17,Soda,Bebidas,22,22.0
+2026-10-17,Agua,Bebidas,21,15.75
+2026-10-17,Jugo,Bebidas,22,27.5
+2026-10-17,Pan,Panadería,1,0.5
+2026-10-17,Dulce,Panadería,3,3.0
+2026-10-17,Galletas,Panadería,27,33.75
+2026-10-17,Pasta,Abarrotes,17,19.55
+2026-10-17,Aceite,Abarrotes,6,15.0
+2026-10-17,Harina,Abarrotes,13,13.0
+2026-10-17,Mantequilla,Lácteos,22,49.5
+2026-10-17,Crema,Lácteos,4,7.0
+2026-10-17,Salchicha,Carnes,29,58.0
+2026-10-17,Jamón,Carnes,11,33.0
+2026-10-17,Manzana,Frutas y verduras,13,9.75
+2026-10-17,Zanahoria,Frutas y verduras,13,14.3
+2026-10-17,Café,Bebidas,8,28.0
+2026-10-17,Té,Bebidas,15,22.5
+2026-10-17,Bizcocho,Panadería,29,50.75
+2026-10-18,Arroz,Abarrotes,8,10.0
+2026-10-18,Frijoles,Abarrotes,8,12.0
+2026-10-18,Azúcar,Abarrotes,23,25.3
+2026-10-18,Leche,Lácteos,29,50.75
+2026-10-18,Queso,Lácteos,7,24.5
+2026-10-18,Yogur,Lácteos,26,32.5
+2026-10-18,Pollo,Carnes,18,58.5
+2026-10-18,Carne molida,Carnes,26,117.0
+2026-10-18,Chuleta,Carnes,22,82.5
+2026-10-18,Tomate,Frutas y verduras,20,24.0
+2026-10-18,Papa,Frutas y verduras,12,12.0
+2026-10-18,Cebolla,Frutas y verduras,9,11.7
+2026-10-18,Soda,Bebidas,29,29.0
+2026-10-18,Agua,Bebidas,21,15.75
+2026-10-18,Jugo,Bebidas,8,10.0
+2026-10-18,Pan,Panadería,11,5.5
+2026-10-18,Dulce,Panadería,7,7.0
+2026-10-18,Galletas,Panadería,18,22.5
+2026-10-18,Pasta,Abarrotes,27,31.05
+2026-10-18,Aceite,Abarrotes,29,72.5
+2026-10-18,Harina,Abarrotes,28,28.0
+2026-10-18,Mantequilla,Lácteos,11,24.75
+2026-10-18,Crema,Lácteos,29,50.75
+2026-10-18,Salchicha,Carnes,2,4.0
+2026-10-18,Jamón,Carnes,7,21.0
+2026-10-18,Manzana,Frutas y verduras,13,9.75
+2026-10-18,Zanahoria,Frutas y verduras,7,7.7
+2026-10-18,Café,Bebidas,6,21.0
+2026-10-18,Té,Bebidas,24,36.0
+2026-10-18,Bizcocho,Panadería,4,7.0
+2026-10-19,Arroz,Abarrotes,28,35.0
+2026-10-19,Frijoles,Abarrotes,4,6.0
+2026-10-19,Azúcar,Abarrotes,29,31.9
+2026-10-19,Leche,Lácteos,5,8.75
+2026-10-19,Queso,Lácteos,12,42.0
+2026-10-19,Yogur,Lácteos,8,10.0
+2026-10-19,Pollo,Carnes,12,39.0
+2026-10-19,Carne molida,Carnes,22,99.0
+2026-10-19,Chuleta,Carnes,24,90.0
+2026-10-19,Tomate,Frutas y verduras,5,6.0
+2026-10-19,Papa,Frutas y verduras,3,3.0
+2026-10-19,Cebolla,Frutas y verduras,14,18.2
+2026-10-19,Soda,Bebidas,1,1.0
+2026-10-19,Agua,Bebidas,5,3.75
+2026-10-19,Jugo,Bebidas,14,17.5
+2026-10-19,Pan,Panadería,17,8.5
+2026-10-19,Dulce,Panadería,10,10.0
+2026-10-19,Galletas,Panadería,13,16.25
+2026-10-19,Pasta,Abarrotes,9,10.35
+2026-10-19,Aceite,Abarrotes,16,40.0
+2026-10-19,Harina,Abarrotes,23,23.0
+2026-10-19,Mantequilla,Lácteos,29,65.25
+2026-10-19,Crema,Lácteos,17,29.75
+2026-10-19,Salchicha,Carnes,15,30.0
+2026-10-19,Jamón,Carnes,19,57.0
+2026-10-19,Manzana,Frutas y verduras,12,9.0
+2026-10-19,Zanahoria,Frutas y verduras,23,25.3
+2026-10-19,Café,Bebidas,6,21.0
+2026-10-19,Té,Bebidas,27,40.5
+2026-10-19,Bizcocho,Panadería,14,24.5
+2026-10-20,Arroz,Abarrotes,25,31.25
+2026-10-20,Frijoles,Abarrotes,11,16.5
+2026-10-20,Azúcar,Abarrotes,14,15.4
+2026-10-20,Leche,Lácteos,3,5.25
+2026-10-20,Queso,Lácteos,22,77.0
+2026-10-20,Yogur,Lácteos,23,28.75
+2026-10-20,Pollo,Carnes,18,58.5
+2026-10-20,Carne molida,Carnes,1,4.5
+2026-10-20,Chuleta,Carnes,26,97.5
+2026-10-20,Tomate,Frutas y verduras,2,2.4
+2026-10-20,Papa,Frutas y verduras,2,2.0
+2026-10-20,Cebolla,Frutas y verduras,18,23.4
+2026-10-20,Soda,Bebidas,6,6.0
+2026-10-20,Agua,Bebidas,6,4.5
+2026-10-20,Jugo,Bebidas,2,2.5
+2026-10-20,Pan,Panadería,14,7.0
+2026-10-20,Dulce,Panadería,20,20.0
+2026-10-20,Galletas,Panadería,14,17.5
+2026-10-20,Pasta,Abarrotes,20,23.0
+2026-10-20,Aceite,Abarrotes,4,10.0
+2026-10-20,Harina,Abarrotes,9,9.0
+2026-10-20,Mantequilla,Lácteos,8,18.0
+2026-10-20,Crema,Lácteos,8,14.0
+2026-10-20,Salchicha,Carnes,26,52.0
+2026-10-20,Jamón,Carnes,9,27.0
+2026-10-20,Manzana,Frutas y verduras,15,11.25
+2026-10-20,Zanahoria,Frutas y verduras,15,16.5
+2026-10-20,Café,Bebidas,11,38.5
+2026-10-20,Té,Bebidas,29,43.5
+2026-10-20,Bizcocho,Panadería,1,1.75
+2026-10-21,Arroz,Abarrotes,28,35.0
+2026-10-21,Frijoles,Abarrotes,29,43.5
+2026-10-21,Azúcar,Abarrotes,11,12.1
+2026-10-21,Leche,Lácteos,14,24.5
+2026-10-21,Queso,Lácteos,1,3.5
+2026-10-21,Yogur,Lácteos,25,31.25
+2026-10-21,Pollo,Carnes,7,22.75
+2026-10-21,Carne molida,Carnes,29,130.5
+2026-10-21,Chuleta,Carnes,15,56.25
+2026-10-21,Tomate,Frutas y verduras,4,4.8
+2026-10-21,Papa,Frutas y verduras,23,23.0
+2026-10-21,Cebolla,Frutas y verduras,2,2.6
+2026-10-21,Soda,Bebidas,12,12.0
+2026-10-21,Agua,Bebidas,29,21.75
+2026-10-21,Jugo,Bebidas,10,12.5
+2026-10-21,Pan,Panadería,11,5.5
+2026-10-21,Dulce,Panadería,11,11.0
+2026-10-21,Galletas,Panadería,3,3.75
+2026-10-21,Pasta,Abarrotes,12,13.8
+2026-10-21,Aceite,Abarrotes,26,65.0
+2026-10-21,Harina,Abarrotes,12,12.0
+2026-10-21,Mantequilla,Lácteos,2,4.5
+2026-10-21,Crema,Lácteos,6,10.5
+2026-10-21,Salchicha,Carnes,16,32.0
+2026-10-21,Jamón,Carnes,6,18.0
+2026-10-21,Manzana,Frutas y verduras,25,18.75
+2026-10-21,Zanahoria,Frutas y verduras,14,15.4
+2026-10-21,Café,Bebidas,15,52.5
+2026-10-21,Té,Bebidas,13,19.5
+2026-10-21,Bizcocho,Panadería,7,12.25
+2026-10-22,Arroz,Abarrotes,22,27.5
+2026-10-22,Frijoles,Abarrotes,25,37.5
+2026-10-22,Azúcar,Abarrotes,19,20.9
+2026-10-22,Leche,Lácteos,20,35.0
+2026-10-22,Queso,Lácteos,29,101.5
+2026-10-22,Yogur,Lácteos,4,5.0
+2026-10-22,Pollo,Carnes,18,58.5
+2026-10-22,Carne molida,Carnes,2,9.0
+2026-10-22,Chuleta,Carnes,6,22.5
+2026-10-22,Tomate,Frutas y verduras,12,14.4
+2026-10-22,Papa,Frutas y verduras,2,2.0
+2026-10-22,Cebolla,Frutas y verduras,6,7.8
+2026-10-22,Soda,Bebidas,3,3.0
+2026-10-22,Agua,Bebidas,28,21.0
+2026-10-22,Jugo,Bebidas,1,1.25
+2026-10-22,Pan,Panadería,21,10.5
+2026-10-22,Dulce,Panadería,17,17.0
+2026-10-22,Galletas,Panadería,27,33.75
+2026-10-22,Pasta,Abarrotes,28,32.2
+2026-10-22,Aceite,Abarrotes,13,32.5
+2026-10-22,Harina,Abarrotes,12,12.0
+2026-10-22,Mantequilla,Lácteos,9,20.25
+2026-10-22,Crema,Lácteos,4,7.0
+2026-10-22,Salchicha,Carnes,16,32.0
+2026-10-22,Jamón,Carnes,27,81.0
+2026-10-22,Manzana,Frutas y verduras,11,8.25
+2026-10-22,Zanahoria,Frutas y verduras,28,30.8
+2026-10-22,Café,Bebidas,26,91.0
+2026-10-22,Té,Bebidas,22,33.0
+2026-10-22,Bizcocho,Panadería,11,19.25
+2026-10-23,Arroz,Abarrotes,19,23.75
+2026-10-23,Frijoles,Abarrotes,8,12.0
+2026-10-23,Azúcar,Abarrotes,17,18.7
+2026-10-23,Leche,Lácteos,24,42.0
+2026-10-23,Queso,Lácteos,17,59.5
+2026-10-23,Yogur,Lácteos,14,17.5
+2026-10-23,Pollo,Carnes,11,35.75
+2026-10-23,Carne molida,Carnes,1,4.5
+2026-10-23,Chuleta,Carnes,22,82.5
+2026-10-23,Tomate,Frutas y verduras,23,27.6
+2026-10-23,Papa,Frutas y verduras,23,23.0
+2026-10-23,Cebolla,Frutas y verduras,26,33.8
+2026-10-23,Soda,Bebidas,11,11.0
+2026-10-23,Agua,Bebidas,11,8.25
+2026-10-23,Jugo,Bebidas,2,2.5
+2026-10-23,Pan,Panadería,15,7.5
+2026-10-23,Dulce,Panadería,7,7.0
+2026-10-23,Galletas,Panadería,1,1.25
+2026-10-23,Pasta,Abarrotes,12,13.8
+2026-10-23,Aceite,Abarrotes,27,67.5
+2026-10-23,Harina,Abarrotes,24,24.0
+2026-10-23,Mantequilla,Lácteos,29,65.25
+2026-10-23,Crema,Lácteos,22,38.5
+2026-10-23,Salchicha,Carnes,1,2.0
+2026-10-23,Jamón,Carnes,21,63.0
+2026-10-23,Manzana,Frutas y verduras,20,15.0
+2026-10-23,Zanahoria,Frutas y verduras,5,5.5
+2026-10-23,Café,Bebidas,10,35.0
+2026-10-23,Té,Bebidas,19,28.5
+2026-10-23,Bizcocho,Panadería,12,21.0
+2026-10-24,Arroz,Abarrotes,14,17.5
+2026-10-24,Frijoles,Abarrotes,8,12.0
+2026-10-24,Azúcar,Abarrotes,2,2.2
+2026-10-24,Leche,Lácteos,18,31.5
+2026-10-24,Queso,Lácteos,19,66.5
+2026-10-24,Yogur,Lácteos,14,17.5
+2026-10-24,Pollo,Carnes,17,55.25
+2026-10-24,Carne molida,Carnes,18,81.0
+2026-10-24,Chuleta,Carnes,13,48.75
+2026-10-24,Tomate,Frutas y verduras,15,18.0
+2026-10-24,Papa,Frutas y verduras,28,28.0
+2026-10-24,Cebolla,Frutas y verduras,6,7.8
+2026-10-24,Soda,Bebidas,27,27.0
+2026-10-24,Agua,Bebidas,12,9.0
+2026-10-24,Jugo,Bebidas,18,22.5
+2026-10-24,Pan,Panadería,11,5.5
+2026-10-24,Dulce,Panadería,8,8.0
+2026-10-24,Galletas,Panadería,17,21.25
+2026-10-24,Pasta,Abarrotes,2,2.3
+2026-10-24,Aceite,Abarrotes,28,70.0
+2026-10-24,Harina,Abarrotes,2,2.0
+2026-10-24,Mantequilla,Lácteos,29,65.25
+2026-10-24,Crema,Lácteos,7,12.25
+2026-10-24,Salchicha,Carnes,24,48.0
+2026-10-24,Jamón,Carnes,28,84.0
+2026-10-24,Manzana,Frutas y verduras,3,2.25
+2026-10-24,Zanahoria,Frutas y verduras,15,16.5
+2026-10-24,Café,Bebidas,1,3.5
+2026-10-24,Té,Bebidas,26,39.0
+2026-10-24,Bizcocho,Panadería,27,47.25
+2026-10-25,Arroz,Abarrotes,22,27.5
+2026-10-25,Frijoles,Abarrotes,16,24.0
+2026-10-25,Azúcar,Abarrotes,1,1.1
+2026-10-25,Leche,Lácteos,7,12.25
+2026-10-25,Queso,Lácteos,5,17.5
+2026-10-25,Yogur,Lácteos,4,5.0
+2026-10-25,Pollo,Carnes,24,78.0
+2026-10-25,Carne molida,Carnes,9,40.5
+2026-10-25,Chuleta,Carnes,10,37.5
+2026-10-25,Tomate,Frutas y verduras,16,19.2
+2026-10-25,Papa,Frutas y verduras,20,20.0
+2026-10-25,Cebolla,Frutas y verduras,26,33.8
+2026-10-25,Soda,Bebidas,5,5.0
+2026-10-25,Agua,Bebidas,17,12.75
+2026-10-25,Jugo,Bebidas,27,33.75
+2026-10-25,Pan,Panadería,21,10.5
+2026-10-25,Dulce,Panadería,14,14.0
+2026-10-25,Galletas,Panadería,28,35.0
+2026-10-25,Pasta,Abarrotes,19,21.85
+2026-10-25,Aceite,Abarrotes,17,42.5
+2026-10-25,Harina,Abarrotes,21,21.0
+2026-10-25,Mantequilla,Lácteos,13,29.25
+2026-10-25,Crema,Lácteos,26,45.5
+2026-10-25,Salchicha,Carnes,3,6.0
+2026-10-25,Jamón,Carnes,12,36.0
+2026-10-25,Manzana,Frutas y verduras,25,18.75
+2026-10-25,Zanahoria,Frutas y verduras,7,7.7
+2026-10-25,Café,Bebidas,23,80.5
+2026-10-25,Té,Bebidas,21,31.5
+2026-10-25,Bizcocho,Panadería,10,17.5
+2026-10-26,Arroz,Abarrotes,9,11.25
+2026-10-26,Frijoles,Abarrotes,11,16.5
+2026-10-26,Azúcar,Abarrotes,12,13.2
+2026-10-26,Leche,Lácteos,11,19.25
+2026-10-26,Queso,Lácteos,19,66.5
+2026-10-26,Yogur,Lácteos,29,36.25
+2026-10-26,Pollo,Carnes,21,68.25
+2026-10-26,Carne molida,Carnes,6,27.0
+2026-10-26,Chuleta,Carnes,18,67.5
+2026-10-26,Tomate,Frutas y verduras,20,24.0
+2026-10-26,Papa,Frutas y verduras,14,14.0
+2026-10-26,Cebolla,Frutas y verduras,27,35.1
+2026-10-26,Soda,Bebidas,13,13.0
+2026-10-26,Agua,Bebidas,28,21.0
+2026-10-26,Jugo,Bebidas,3,3.75
+2026-10-26,Pan,Panadería,24,12.0
+2026-10-26,Dulce,Panadería,2,2.0
+2026-10-26,Galletas,Panadería,19,23.75
+2026-10-26,Pasta,Abarrotes,21,24.15
+2026-10-26,Aceite,Abarrotes,10,25.0
+2026-10-26,Harina,Abarrotes,26,26.0
+2026-10-26,Mantequilla,Lácteos,29,65.25
+2026-10-26,Crema,Lácteos,22,38.5
+2026-10-26,Salchicha,Carnes,18,36.0
+2026-10-26,Jamón,Carnes,25,75.0
+2026-10-26,Manzana,Frutas y verduras,21,15.75
+2026-10-26,Zanahoria,Frutas y verduras,18,19.8
+2026-10-26,Café,Bebidas,9,31.5
+2026-10-26,Té,Bebidas,22,33.0
+2026-10-26,Bizcocho,Panadería,11,19.25
+2026-10-27,Arroz,Abarrotes,23,28.75
+2026-10-27,Frijoles,Abarrotes,2,3.0
+2026-10-27,Azúcar,Abarrotes,23,25.3
+2026-10-27,Leche,Lácteos,7,12.25
+2026-10-27,Queso,Lácteos,26,91.0
+2026-10-27,Yogur,Lácteos,22,27.5
+2026-10-27,Pollo,Carnes,15,48.75
+2026-10-27,Carne molida,Carnes,8,36.0
+2026-10-27,Chuleta,Carnes,25,93.75
+2026-10-27,Tomate,Frutas y verduras,18,21.6
+2026-10-27,Papa,Frutas y verduras,5,5.0
+2026-10-27,Cebolla,Frutas y verduras,9,11.7
+2026-10-27,Soda,Bebidas,18,18.0
+2026-10-27,Agua,Bebidas,6,4.5
+2026-10-27,Jugo,Bebidas,25,31.25
+2026-10-27,Pan,Panadería,7,3.5
+2026-10-27,Dulce,Panadería,17,17.0
+2026-10-27,Galletas,Panadería,18,22.5
+2026-10-27,Pasta,Abarrotes,14,16.1
+2026-10-27,Aceite,Abarrotes,8,20.0
+2026-10-27,Harina,Abarrotes,13,13.0
+2026-10-27,Mantequilla,Lácteos,5,11.25
+2026-10-27,Crema,Lácteos,8,14.0
+2026-10-27,Salchicha,Carnes,8,16.0
+2026-10-27,Jamón,Carnes,24,72.0
+2026-10-27,Manzana,Frutas y verduras,27,20.25
+2026-10-27,Zanahoria,Frutas y verduras,2,2.2
+2026-10-27,Café,Bebidas,12,42.0
+2026-10-27,Té,Bebidas,16,24.0
+2026-10-27,Bizcocho,Panadería,2,3.5
+2026-10-28,Arroz,Abarrotes,11,13.75
+2026-10-28,Frijoles,Abarrotes,2,3.0
+2026-10-28,Azúcar,Abarrotes,14,15.4
+2026-10-28,Leche,Lácteos,27,47.25
+2026-10-28,Queso,Lácteos,24,84.0
+2026-10-28,Yogur,Lácteos,2,2.5
+2026-10-28,Pollo,Carnes,7,22.75
+2026-10-28,Carne molida,Carnes,15,67.5
+2026-10-28,Chuleta,Carnes,7,26.25
+2026-10-28,Tomate,Frutas y verduras,27,32.4
+2026-10-28,Papa,Frutas y verduras,13,13.0
+2026-10-28,Cebolla,Frutas y verduras,23,29.9
+2026-10-28,Soda,Bebidas,6,6.0
+2026-10-28,Agua,Bebidas,26,19.5
+2026-10-28,Jugo,Bebidas,7,8.75
+2026-10-28,Pan,Panadería,15,7.5
+2026-10-28,Dulce,Panadería,20,20.0
+2026-10-28,Galletas,Panadería,12,15.0
+2026-10-28,Pasta,Abarrotes,9,10.35
+2026-10-28,Aceite,Abarrotes,1,2.5
+2026-10-28,Harina,Abarrotes,15,15.0
+2026-10-28,Mantequilla,Lácteos,23,51.75
+2026-10-28,Crema,Lácteos,8,14.0
+2026-10-28,Salchicha,Carnes,8,16.0
+2026-10-28,Jamón,Carnes,2,6.0
+2026-10-28,Manzana,Frutas y verduras,2,1.5
+2026-10-28,Zanahoria,Frutas y verduras,12,13.2
+2026-10-28,Café,Bebidas,21,73.5
+2026-10-28,Té,Bebidas,29,43.5
+2026-10-28,Bizcocho,Panadería,20,35.0
+2026-10-29,Arroz,Abarrotes,27,33.75
+2026-10-29,Frijoles,Abarrotes,3,4.5
+2026-10-29,Azúcar,Abarrotes,10,11.0
+2026-10-29,Leche,Lácteos,25,43.75
+2026-10-29,Queso,Lácteos,25,87.5
+2026-10-29,Yogur,Lácteos,26,32.5
+2026-10-29,Pollo,Carnes,15,48.75
+2026-10-29,Carne molida,Carnes,15,67.5
+2026-10-29,Chuleta,Carnes,26,97.5
+2026-10-29,Tomate,Frutas y verduras,19,22.8
+2026-10-29,Papa,Frutas y verduras,17,17.0
+2026-10-29,Cebolla,Frutas y verduras,12,15.6
+2026-10-29,Soda,Bebidas,9,9.0
+2026-10-29,Agua,Bebidas,24,18.0
+2026-10-29,Jugo,Bebidas,27,33.75
+2026-10-29,Pan,Panadería,20,10.0
+2026-10-29,Dulce,Panadería,13,13.0
+2026-10-29,Galletas,Panadería,19,23.75
+2026-10-29,Pasta,Abarrotes,15,17.25
+2026-10-29,Aceite,Abarrotes,19,47.5
+2026-10-29,Harina,Abarrotes,14,14.0
+2026-10-29,Mantequilla,Lácteos,14,31.5
+2026-10-29,Crema,Lácteos,8,14.0
+2026-10-29,Salchicha,Carnes,6,12.0
+2026-10-29,Jamón,Carnes,11,33.0
+2026-10-29,Manzana,Frutas y verduras,3,2.25
+2026-10-29,Zanahoria,Frutas y verduras,11,12.1
+2026-10-29,Café,Bebidas,13,45.5
+2026-10-29,Té,Bebidas,23,34.5
+2026-10-29,Bizcocho,Panadería,21,36.75
