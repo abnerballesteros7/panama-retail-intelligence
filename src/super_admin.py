@@ -1810,7 +1810,7 @@ def obtener_url_pri():
     """Return the production web app URL for Supabase Auth email redirects."""
     configured = str(st.secrets.get("APP_URL", "") or "").strip()
     if not configured or "streamlit.app" in configured.lower():
-        configured = "https://pri-web-app.abnerballester7.workers.dev/"
+        configured = "https://pri-web-app.abnerballesteros7.workers.dev/"
     return configured.rstrip("/") + "/"
 
 
