@@ -167,10 +167,23 @@ export function ImportPage({ principal, branches }: { principal: Principal; bran
       const importId=Number(created.data.id);
       let processed=0,failed=invalidRows.length;
       const rowErrors=invalidRows.map(row=>({row:row.sourceRow,error:row.error??"Fila inválida"}));
+      const skippedRows=new Set<number>();
+      const rejectDuplicateKeys=(keyFor:(row:ImportRow)=>string|undefined,message:string)=>{
+        const groups=new Map<string,ImportRow[]>();
+        for(const row of validRows){const key=keyFor(row);if(key)groups.set(key,[...(groups.get(key)??[]),row]);}
+        for(const group of groups.values())if(group.length>1)for(const row of group){skippedRows.add(row.sourceRow);failed++;rowErrors.push({row:row.sourceRow,error:message});}
+      };
+      if(importKind==="inventory")rejectDuplicateKeys(row=>{const id=resolved(row);return id?String(id):undefined;},"No repitas el mismo producto en un archivo de saldo; usa una sola fila por producto.");
+      if(importKind==="daily_sales")rejectDuplicateKeys(row=>{const id=resolved(row);return id&&row.saleDate?id+":"+row.saleDate:undefined;},"No repitas producto y fecha en ventas diarias dentro del mismo archivo.");
+      if(importKind==="inventory"){
+        const productIds=Array.from(new Set(validRows.filter(row=>!skippedRows.has(row.sourceRow)).map(resolved).filter((id):id is number=>Boolean(id))));
+        const baseline=await supabase.rpc("pri_capture_csv_inventory_baseline",{p_import_id:importId,p_supermarket_id:branch.id,p_product_ids:productIds});
+        if(baseline.error){await supabase.from("csv_imports").update({status:"failed",rows_processed:0,rows_failed:validRows.length+invalidRows.length,error_details:[...rowErrors,{row:0,error:"No se pudo capturar la línea base de inventario: "+baseline.error.message.slice(0,180)}]}).eq("id",importId).eq("supermarket_id",branch.id);throw new Error("No se pudo capturar la línea base del inventario. No se modificó ningún saldo.");}
+      }
       const handleError=(row:ImportRow,message:string)=>{failed++;rowErrors.push({row:row.sourceRow,error:message.slice(0,240)});};
       if(importKind==="individual_sales"){
         const groups=new Map<string,ImportRow[]>();
-        for(const row of validRows){const id=row.externalId??"";groups.set(id,[...(groups.get(id)??[]),row]);}
+        for(const row of validRows){if(skippedRows.has(row.sourceRow))continue;const id=row.externalId??"";groups.set(id,[...(groups.get(id)??[]),row]);}
         for(const [externalId,items] of groups){
           const missing=items.find(row=>!resolved(row));
           if(missing){for(const row of items)handleError(row,"SKU/código de barras no existe o no es único en esta sucursal.");continue;}
@@ -183,6 +196,7 @@ export function ImportPage({ principal, branches }: { principal: Principal; bran
         }
       } else {
         for(const row of validRows){
+          if(skippedRows.has(row.sourceRow))continue;
           let result:any;
           if(importKind==="products"){
             result=row.price!=null||row.stockQuantity!=null||row.minimumStock!=null
