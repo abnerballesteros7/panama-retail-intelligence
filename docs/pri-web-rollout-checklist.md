@@ -67,6 +67,7 @@ This checklist tracks the React/Cloudflare rollout. A task is complete only afte
 
 ### Employee
 - [ ] Can read assigned operational catalog, sales and inventory.
+- [ ] Can post POS tickets through sales.create + inventory.sale_post; cannot perform manual inventory.update.
 - [ ] Receives no user/role administration, imports, integration management or platform controls by default.
 
 ## FoodTrace and intelligence
