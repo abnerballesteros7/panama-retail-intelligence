@@ -45,6 +45,29 @@ This checklist tracks the React/Cloudflare rollout. A task is complete only afte
 - [ ] Execute pgTAP positive and negative cases for each role, organization and branch boundary.
 - [ ] Confirm no tenant can read or mutate another tenant's rows.
 
+### Super Admin
+- [ ] Can create and suspend organizations and branches, manage platform entitlements, global configuration and audit.
+- [ ] Cannot gain tenant sales/inventory access merely from the platform role.
+
+### Owner
+- [ ] Can bootstrap and administer the organization, branches, users, roles and modules.
+- [ ] Can create products, prices, inventory adjustments, imports, POS sales and integration requests within authorized branches.
+- [ ] Can inspect audit and organization-level reporting.
+
+### Manager
+- [ ] Can manage assigned branches and operational users within delegated scope.
+- [ ] Can create products, prices, inventory adjustments, imports, POS sales and integration requests only in assigned branches.
+- [ ] Cannot access Super Admin controls or branches outside assignment.
+
+### Analyst
+- [ ] Can read catalog, inventory, prices, sales, reports, import history and integration registry in assigned scope.
+- [ ] Cannot create products, change prices/stock, import files, post POS tickets or manage integrations.
+- [ ] The separate evaluation-artifact capability is append-only and does not grant commercial data edits.
+
+### Employee
+- [ ] Can read assigned operational catalog, sales and inventory.
+- [ ] Receives no user/role administration, imports, integration management or platform controls by default.
+
 ## FoodTrace and intelligence
 
 - [ ] Integrate FoodTrace classifications with the shared Retail Core product catalog without duplicate product records (PR #328).
