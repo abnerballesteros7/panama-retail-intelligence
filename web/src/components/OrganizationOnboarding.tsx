@@ -50,9 +50,9 @@ export function OrganizationOnboarding({ fullName, email, onComplete, onLogout }
     }
   }
 
-  return <main className="login-shell">
-    <section className="login-panel" style={{ width: "100%", minHeight: "100vh", justifyContent: "center" }}>
-      <div className="login-card" style={{ width: "min(100% - 32px, 560px)", margin: "48px auto" }}>
+  return <main className="login-shell onboarding-shell">
+    <section className="login-panel onboarding-panel">
+      <div className="login-card">
         <div className="brand-mark">PRI<span>·</span></div>
         <div className="eyebrow">CONFIGURA TU ESPACIO DE TRABAJO</div>
         <h1>¡Bienvenido a PRI, {fullName.split(" ")[0] || "nuevo cliente"}!</h1>
