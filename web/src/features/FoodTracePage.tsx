@@ -278,13 +278,13 @@ export function FoodTracePage({ principal, branches }: Props) {
       <div className="panel"><div className="panel-head"><Truck size={17}/><span>Despachos</span></div><strong className="foodtrace-kpi">{loading ? "—" : dispatches.length}</strong><small>Salidas registradas</small></div>
       <div className="panel"><div className="panel-head"><CalendarClock size={17}/><span>Vencen en 30 días</span></div><strong className="foodtrace-kpi">{loading ? "—" : expiringSoon}</strong><small>Según fecha de vencimiento registrada</small></div>
     </div>
-    {canManage && selectedBranch && <section className="panel foodtrace-mapping">
+    {selectedBranch && <section className="panel foodtrace-mapping">
       <div className="panel-head"><div><h3>Catálogo Retail Core vinculado</h3><p>FoodTrace clasifica y rastrea; Retail Core conserva el producto comercial único por sucursal.</p></div><Package size={18}/></div>
-      <form className="foodtrace-form" onSubmit={postMapping}>
+      {canManage && <form className="foodtrace-form" onSubmit={postMapping}>
         <label>Producto existente de Retail Core<select required value={mapProductId} onChange={event => setMapProductId(event.target.value)}><option value="">Seleccionar producto</option>{unlinkedProducts.map(product => <option key={product.id} value={product.id}>{product.name} · {product.sku || "Sin SKU"} · {product.unit || "Sin unidad"}</option>)}</select></label>
         <label>Clasificación de trazabilidad<select value={mapItemType} onChange={event => setMapItemType(event.target.value)}><option value="raw_material">Materia prima</option><option value="ingredient">Ingrediente</option><option value="packaging">Empaque</option><option value="work_in_process">Producto en proceso</option><option value="finished_good">Producto terminado</option></select></label>
         <button className="primary-btn" disabled={saving || !mapProductId || !unlinkedProducts.length}>{saving ? "Vinculando…" : "Crear clasificación y vincular producto"}</button>
-      </form>
+      </form>}
       {branchLinks.length ? <div className="table-scroll"><table className="data-table"><thead><tr><th>Clasificación FoodTrace</th><th>Producto Retail Core</th><th>SKU</th><th>Unidad</th></tr></thead><tbody>{branchLinks.map(link=>{const item=itemById.get(link.item_id);const product=retailProducts.find(row=>row.id===link.product_id);return <tr key={link.item_id}><td>{item?.name ?? "Artículo"} · {item?.item_code ?? ""}</td><td>{product?.name ?? "Producto"}</td><td>{product?.sku ?? "—"}</td><td>{product?.unit ?? item?.base_unit ?? "—"}</td></tr>;})}</tbody></table></div> : <p className="muted">Aún no hay clasificaciones FoodTrace vinculadas a productos de esta sucursal. Selecciona un producto existente para crear su clasificación de trazabilidad.</p>}
     </section>}
     {canManage && selectedBranch && <section className="dashboard-grid foodtrace-actions">
