@@ -1,0 +1,16 @@
+project_id = "panama-retail-intelligence"
+
+[api]
+enabled = true
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+major_version = 17
+
+[db.migrations]
+schema_paths = []
+
+[db.seed]
+enabled = false
