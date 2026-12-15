@@ -67,7 +67,7 @@ export function OrganizationOnboarding({ fullName, email, onComplete, onLogout }
         <div className="login-security"><Building2 size={15}/> La organización y la sucursal se crean de forma atómica.</div>
         <div className="login-security"><Store size={15}/> Tu rol Owner se limita a esta empresa; no concede acceso de plataforma.</div>
         <div className="login-security"><ShieldCheck size={15}/> Cuenta protegida por autenticación y permisos de PRI.</div>
-        <button type="button" className="back-login-link" onClick={onLogout}>Cerrar sesión</button>
+        <div className="onboarding-logout-wrap"><span>¿No eres tú?</span><button type="button" className="back-login-link onboarding-logout" onClick={onLogout}>Cerrar sesión</button></div>
       </div>
     </section>
   </main>;
