@@ -13,7 +13,7 @@ Updated: 2026-12-15
 - [x] Verify the test organization, pgTAP extension, proposed indexes, and catalog RPCs left no persistent objects.
 - [ ] Run the complete Dockerized PostgreSQL 17 / pgTAP suite on a functioning GitHub Actions runner.
 - [ ] Review the full migration diff and reconcile any source SQL that differs from the production migration ledger.
-- [ ] Apply pending migrations to production only after an explicit release approval and a fresh backup.
+- [ ] Apply pending migrations to production/pilot only after explicit release approval, environment confirmation and a fresh backup.
 
 ### Application and deployment
 - [x] Add a guarded manual Cloudflare production deployment workflow; it only runs from `main` and requires the exact confirmation value `DEPLOY`.
@@ -35,6 +35,8 @@ Updated: 2026-12-15
 
 ### Security and operations
 - [ ] Resolve the GitHub Actions runner issue; the latest job attempt failed before any step ran, so it provides no build or Docker test result.
+- [ ] Apply and validate the pending canonical role backfill: the Lácteos Rafa pilot currently reports Owner 24, Manager 20, Analyst 9 and Employee 3 grants; Manager/Analyst currently include `intelligence.evaluations.write`, contrary to the intended 18/8 read/write boundary.
+- [ ] Apply the pending legacy ticket RPC grant hardening: the Lácteos Rafa database currently grants `anon` EXECUTE on `public.pri_import_sale_with_items`; the RPC checks `auth.uid()` and branch permission, but anonymous EXECUTE is unnecessary and is being revoked.
 - [ ] Review the Supabase leaked-password protection warning and enable the control if available for the project.
 - [ ] Re-run Supabase security and performance advisors after the pending migrations are applied.
 - [ ] Configure alerting and operational ownership for failed imports, POS posting failures, inventory anomalies and authentication issues.
@@ -51,10 +53,12 @@ Updated: 2026-12-15
 
 ## Current verified state
 
-- Production Supabase project is active on PostgreSQL 17.12.
+- Supabase pilot `PRI-Don-Rafa` is ACTIVE_HEALTHY on PostgreSQL 17.12; it contains one organization (`Lácteos Rafa`), one branch, one profile and one active membership, with no products, sales or inventory rows.
+- The pilot migration ledger currently ends at `20261212223411`; the role backfill, POS posting and legacy ticket grant hardening migrations remain pending there.
 - Production migration history remains unchanged at version `20261214081340`.
 - The web Importaciones center now exposes five CSV flows (products, inventory, prices, daily sales and POS tickets) on the development branch; TypeScript/Vite build and browser tests have not yet run.
-- The React POS calls `public.pri_post_sale_with_inventory`; its canonical Supabase CLI migration is now staged as `20261215050000_pri_atomic_sale_inventory_posting.sql`, still pending and not applied to production.
+- The React POS calls `public.pri_post_sale_with_inventory`; its canonical Supabase CLI migration is staged as `20261215050000_pri_atomic_sale_inventory_posting.sql`, still pending and not applied to the pilot.
+- Legacy ticket RPC grant hardening is staged as `20261215060000_pri_harden_legacy_ticket_import_grants.sql`; pgTAP test 69 checks authenticated-only execution.
 - No production migration or deployment was performed during this preparation.
 - The 47/47 SQL validation was transactional against the production schema and fully rolled back.
 - Static packaging check: 93 Docker copy sources exist; 49 database init scripts are ordered; 44 pgTAP files are copied and invoked by the workflow.
