@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Building2, ShieldCheck, Store } from "lucide-react";
+import { Building2, ChevronDown, ShieldCheck, Store } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
 type Props = {
@@ -65,25 +65,36 @@ export function OrganizationOnboarding({ fullName, email, onComplete, onLogout }
           <button className="primary-btn" disabled={busy}>{busy ? <><span className="button-spinner"/> Creando organización…</> : "Crear mi organización →"}</button>
         </form>
 
-        <section className="onboarding-security-panel" aria-label="Información importante sobre tu cuenta">
-          <div className="onboarding-security-heading">
-            <ShieldCheck size={19} aria-hidden="true"/>
-            <div><strong>Tu cuenta y tu organización están protegidas</strong><span>Información importante antes de continuar</span></div>
+        <div className="onboarding-account-tools">
+          <details className="onboarding-security-details">
+            <summary>
+              <span className="onboarding-security-summary-icon"><ShieldCheck size={18} aria-hidden="true"/></span>
+              <span className="onboarding-security-summary-copy">
+                <strong>Tu cuenta y tu organización están protegidas</strong>
+                <small>Consulta la información de seguridad</small>
+              </span>
+              <ChevronDown className="onboarding-security-chevron" size={18} aria-hidden="true"/>
+            </summary>
+            <div className="onboarding-security-content">
+              <div className="onboarding-security-item">
+                <span className="onboarding-security-icon"><Building2 size={19}/></span>
+                <p><strong>Creación coordinada.</strong> La organización y la primera sucursal se crean de forma atómica: ambas se registran juntas.</p>
+              </div>
+              <div className="onboarding-security-item">
+                <span className="onboarding-security-icon"><Store size={19}/></span>
+                <p><strong>Acceso limitado a tu empresa.</strong> Tu rol Owner administra esta organización; no concede acceso de plataforma ni a otras empresas.</p>
+              </div>
+              <div className="onboarding-security-item">
+                <span className="onboarding-security-icon"><ShieldCheck size={19}/></span>
+                <p><strong>Acceso seguro.</strong> Tu cuenta está protegida por la autenticación y los permisos de PRI.</p>
+              </div>
+            </div>
+          </details>
+          <div className="onboarding-logout-wrap">
+            <span>¿No eres tú?</span>
+            <button type="button" className="back-login-link onboarding-logout" onClick={onLogout}>Cerrar sesión</button>
           </div>
-          <div className="onboarding-security-item">
-            <span className="onboarding-security-icon"><Building2 size={19}/></span>
-            <p><strong>Creación coordinada.</strong> La organización y la primera sucursal se crean de forma atómica: ambas se registran juntas.</p>
-          </div>
-          <div className="onboarding-security-item">
-            <span className="onboarding-security-icon"><Store size={19}/></span>
-            <p><strong>Acceso limitado a tu empresa.</strong> Tu rol Owner administra esta organización; no concede acceso de plataforma ni a otras empresas.</p>
-          </div>
-          <div className="onboarding-security-item">
-            <span className="onboarding-security-icon"><ShieldCheck size={19}/></span>
-            <p><strong>Acceso seguro.</strong> Tu cuenta está protegida por la autenticación y los permisos de PRI.</p>
-          </div>
-        </section>
-        <div className="onboarding-logout-wrap"><span>¿No eres tú?</span><button type="button" className="back-login-link onboarding-logout" onClick={onLogout}>Cerrar sesión</button></div>
+        </div>
       </div>
     </section>
   </main>;
