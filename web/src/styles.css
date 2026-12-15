@@ -1955,3 +1955,30 @@ body{font-size:var(--pri-type-body);line-height:1.65}
 .catalog-tabs button.active small{color:#93c5fd}
 .catalog-tabs button:focus-visible{outline:2px solid #60a5fa;outline-offset:2px}
 @media(max-width:640px){.catalog-tabs{gap:6px}.catalog-tabs button{flex-direction:column;align-items:flex-start;gap:6px;padding:12px}.catalog-tabs button small{margin-left:0;font-size:.7rem}}
+
+
+/* PRI · operaciones reales de inventario */
+.inventory-operations{display:flex;flex-direction:column;gap:16px;margin:18px 0 22px;padding:20px;border:1px solid #263c51;border-radius:14px;background:linear-gradient(145deg,rgba(17,37,54,.82),rgba(11,25,39,.94))}
+.inventory-ops-heading,.inventory-history-heading{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.inventory-ops-heading h2,.inventory-history-heading h3{margin:0;color:#edf5fa;font:750 19px Manrope,sans-serif}
+.inventory-ops-heading p,.inventory-history-heading p{margin:5px 0 0;color:#91a5b7;font-size:13px}
+.inventory-branch-select{display:grid;gap:6px;min-width:210px;color:#9fb2c2;font-size:12px;font-weight:650}
+.inventory-branch-select select,.inventory-form-grid select,.inventory-form-grid input{width:100%;min-width:0;min-height:42px;padding:9px 11px;border:1px solid #2a4056;border-radius:9px;background:#0b1727;color:#edf5fa;font:inherit}
+.inventory-ops-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.inventory-ops-metrics>div{display:grid;gap:7px;padding:13px 15px;border:1px solid #263c51;border-radius:10px;background:#0d1a2a}
+.inventory-ops-metrics span{color:#8fa4b7;font-size:11px}
+.inventory-ops-metrics b{color:#edf5fa;font:750 22px Manrope,sans-serif}
+.inventory-ops-metrics .inventory-low-value{color:#f0b66a}
+.inventory-ops-actions{display:flex;flex-wrap:wrap;gap:10px}
+.inventory-operation-form{display:grid;gap:15px;padding:17px;border:1px solid #315064;border-radius:12px;background:#0b1928}
+.inventory-form-title b,.inventory-form-title small{display:block}.inventory-form-title b{color:#edf5fa;font-size:15px}.inventory-form-title small{margin-top:4px;color:#91a5b7;font-size:12px}
+.inventory-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.inventory-form-grid label{display:grid;gap:6px;color:#a9bac9;font-size:12px;font-weight:650}
+.inventory-form-wide{grid-column:1/-1}
+.inventory-form-footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.inventory-form-footer small{color:#91a5b7;font-size:11px}
+.inventory-history-heading{padding-top:5px}
+.inventory-history-table{min-width:1000px}
+.inventory-history-note,.inventory-readonly-note,.inventory-ledger-note{display:flex;align-items:center;gap:7px;margin:0;color:#91a5b7;font-size:11px;line-height:1.6}
+.inventory-negative{color:#f0a0a0!important;font-weight:700}.inventory-positive{color:#70d5b8!important;font-weight:700}
+@media(max-width:720px){.inventory-operations{padding:14px}.inventory-ops-heading{align-items:stretch;flex-direction:column}.inventory-branch-select{min-width:0}.inventory-ops-metrics{grid-template-columns:1fr}.inventory-form-grid{grid-template-columns:1fr}.inventory-form-wide{grid-column:auto}.inventory-form-footer{align-items:stretch;flex-direction:column}.inventory-history-heading{align-items:flex-start;flex-direction:column}}
