@@ -78,7 +78,8 @@ export function UserAccessCenter({ principal, selectedOrganizationId }: { princi
       setSaving(false);
       return false;
     }
-    setNotice(data?.audit_warning ? `${success} Advertencia: ${data.audit_warning}` : success);
+    const resolvedSuccess = data?.existing_user ? "La cuenta existente fue vinculada a esta organización y sus sucursales autorizadas." : success;
+    setNotice(data?.audit_warning ? `${resolvedSuccess} Advertencia: ${data.audit_warning}` : resolvedSuccess);
     await load();
     setSaving(false);
     return true;
