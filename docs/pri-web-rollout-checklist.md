@@ -47,11 +47,12 @@ This checklist tracks the React/Cloudflare rollout. A task is complete only afte
 
 ## FoodTrace and intelligence
 
-- [ ] Integrate FoodTrace classifications with the shared Retail Core product catalog without duplicate product records.
+- [ ] Integrate FoodTrace classifications with the shared Retail Core product catalog without duplicate product records (PR #328).
 - [ ] Preserve lot movement ledger, expiry, quality status, production and dispatch traceability.
 - [ ] Port the Streamlit FoodTrace workflows and test organization/branch isolation.
 - [ ] Port PRI AI as read-only, Qwen-only and grounded exclusively in authorized live data.
-- [ ] Port reports, dashboard KPIs, Demo Center and synthetic public demo isolation.
+- [ ] Port reports and dashboard KPIs.
+- [ ] Public synthetic Demo Center isolated from Supabase Auth and tenant data (PR #327).
 
 ## Release and operations
 
