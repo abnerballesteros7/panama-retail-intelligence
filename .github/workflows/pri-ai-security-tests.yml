@@ -7,6 +7,8 @@ on:
       - infra/azure-container-prep
       - feat/pri-web-experience
       - 'stage6/**'
+      - 'fix/**'
+      - 'feat/**'
     paths:
       - "src/pri_ai_core/**"
       - "src/**"
