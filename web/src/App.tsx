@@ -21,6 +21,7 @@ import { UserAccessCenter } from "./components/UserAccessCenter";
 import { FoodTracePage } from "./features/FoodTracePage";
 import { SuperAdminExtended } from "./components/SuperAdminExtended";
 import { OrganizationOnboarding } from "./components/OrganizationOnboarding";
+import { PriAIPage } from "./features/PriAIPage";
 
 type Profile = Principal;
 
@@ -44,7 +45,7 @@ const nav = [
     { name: "Importaciones", icon: ClipboardList }, { name: "FoodTrace", icon: ClipboardList },
   ]},
   { label: "Inteligencia", items: [
-    { name: "Análisis", icon: Activity }, { name: "Reportes", icon: FileChartColumn },
+    { name: "Análisis", icon: Activity }, { name: "Reportes", icon: FileChartColumn }, { name: "PRI AI", icon: BrainCircuit },
   ]},
 ];
 
@@ -374,11 +375,12 @@ function App() {
     if (group.label === "Centro de control") return profile.is_super_admin;
     if (group.label === "Administración") return !profile.is_super_admin && profile.organization_roles.some(role => role.role_slug === "owner" && (selectedOrganizationId === "all" || role.organization_id === selectedOrganizationId));
     const required: Record<string, string> = { Inventario: "inventory.read", Productos: "products.read", Ventas: "sales.read", Precios: "prices.read", Importaciones: "imports.read", FoodTrace: "inventory.read", Análisis: "intelligence.evaluations.read", Reportes: "reports.read" };
-    const module = item.name === "Análisis" ? "pri_intelligence" : item.name === "FoodTrace" ? "foodtrace" : ["Inventario","Productos","Ventas","Precios","Importaciones","Reportes"].includes(item.name) ? "retail_core" : null;
+    const module = ["Análisis","PRI AI"].includes(item.name) ? "pri_intelligence" : item.name === "FoodTrace" ? "foodtrace" : ["Inventario","Productos","Ventas","Precios","Importaciones","Reportes"].includes(item.name) ? "retail_core" : null;
+    if (item.name === "PRI AI") return moduleEnabled("pri_intelligence");
     return item.name === "Panel principal" || (required[item.name] ? hasPermission(required[item.name]) && (!module || moduleEnabled(module)) : false);
   }) })).filter(group => group.items.length > 0);
 
-  const adminSections = ["Resumen de plataforma", "Organizaciones", "Sucursales", "Usuarios y accesos", "Módulos y licencias", "Auditoría", "Configuración global", "Vista previa del Workspace", "PRI AI"];
+  const adminSections = ["Resumen de plataforma", "Organizaciones", "Sucursales", "Usuarios y accesos", "Módulos y licencias", "Auditoría", "Configuración global", "Vista previa del Workspace"];
   const isAdminSection = profile.is_super_admin && adminSections.includes(active);
 
   return <div className="app-shell">
@@ -408,7 +410,7 @@ function App() {
     </aside>
     <main className="main-area">
       <header className="topbar"><button className="icon-btn menu-toggle" onClick={()=>setMobileOpen(true)}><Menu size={19}/></button><div className="breadcrumbs">PRI <span>/</span> {active}</div><div className="top-actions"><div className="search-box"><Search size={16}/><span>Buscar en PRI</span><kbd>{getShortcutLabel()}</kbd></div><button className="icon-btn" title="Notificaciones"><Bell size={18}/><i className="notification-dot"/></button><div className="top-avatar">{initials}</div></div></header>
-      {active === "Usuarios y accesos" ? <UserAccessCenter principal={profile} selectedOrganizationId={selectedOrganizationId}/> : ["Vista previa del Workspace", "PRI AI"].includes(active) && profile.is_super_admin ? <SuperAdminExtended section={active}/> : isAdminSection ? <SuperAdminCenter section={active} organizations={profile.organizations} branches={profile.branches} onNavigate={setActive} principal={profile}/> : active === "Análisis" && moduleEnabled("pri_intelligence") && hasPermission("intelligence.evaluations.read") ? <div className="content"><DashboardHeader firstName={displayName.split(" ")[0]}/><section className="panel intelligence-empty"><div className="empty-chart-icon"><BrainCircuit size={23}/></div><h2>PRI Intelligence</h2><p>El módulo está habilitado para esta organización. Conecta o importa información operativa para generar análisis basados en datos reales.</p><div className="intelligence-capabilities"><span>Ventas</span><span>Inventario</span><span>Precios</span><span>Rendimiento por sucursal</span></div></section></div> : active === "Productos" && moduleEnabled("retail_core") && hasPermission("products.read") ? <ProductsPage principal={profile} branches={visibleBranches}/> : active === "Inventario" && moduleEnabled("retail_core") && hasPermission("inventory.read") ? <ProductsPage principal={profile} branches={visibleBranches}/> : active === "FoodTrace" && moduleEnabled("foodtrace") && hasPermission("inventory.read") ? <FoodTracePage principal={profile} branches={visibleBranches}/> : active === "Importaciones" && canImport ? <div className="content import-page"><div className="welcome-row"><div><div className="eyebrow">OPERACIONES</div><h1>Importaciones</h1><p>Prepara los datos de tu organización para comenzar a trabajar en PRI.</p></div></div><section className="panel import-placeholder"><div className="empty-chart-icon"><ClipboardList size={23}/></div><h2>Centro de importaciones</h2><p>La conexión de carga y validación de archivos todavía está en preparación para esta versión web. No se ha importado ni modificado ningún dato.</p></section></div> : <div className="content">
+      {active === "Usuarios y accesos" ? <UserAccessCenter principal={profile} selectedOrganizationId={selectedOrganizationId}/> : ["Vista previa del Workspace", "PRI AI"].includes(active) && profile.is_super_admin ? <SuperAdminExtended section={active}/> : isAdminSection ? <SuperAdminCenter section={active} organizations={profile.organizations} branches={profile.branches} onNavigate={setActive} principal={profile}/> : active === "PRI AI" && moduleEnabled("pri_intelligence") ? <PriAIPage principal={profile} organizationName={selectedOrganization?.name ?? (profile.organizations.length === 1 ? profile.organizations[0].name : "Organizaciones autorizadas")}/> : active === "Análisis" && moduleEnabled("pri_intelligence") && hasPermission("intelligence.evaluations.read") ? <div className="content"><DashboardHeader firstName={displayName.split(" ")[0]}/><section className="panel intelligence-empty"><div className="empty-chart-icon"><BrainCircuit size={23}/></div><h2>PRI Intelligence</h2><p>El módulo está habilitado para esta organización. Conecta o importa información operativa para generar análisis basados en datos reales.</p><div className="intelligence-capabilities"><span>Ventas</span><span>Inventario</span><span>Precios</span><span>Rendimiento por sucursal</span></div></section></div> : active === "Productos" && moduleEnabled("retail_core") && hasPermission("products.read") ? <ProductsPage principal={profile} branches={visibleBranches}/> : active === "Inventario" && moduleEnabled("retail_core") && hasPermission("inventory.read") ? <ProductsPage principal={profile} branches={visibleBranches}/> : active === "FoodTrace" && moduleEnabled("foodtrace") && hasPermission("inventory.read") ? <FoodTracePage principal={profile} branches={visibleBranches}/> : active === "Importaciones" && canImport ? <div className="content import-page"><div className="welcome-row"><div><div className="eyebrow">OPERACIONES</div><h1>Importaciones</h1><p>Prepara los datos de tu organización para comenzar a trabajar en PRI.</p></div></div><section className="panel import-placeholder"><div className="empty-chart-icon"><ClipboardList size={23}/></div><h2>Centro de importaciones</h2><p>La conexión de carga y validación de archivos todavía está en preparación para esta versión web. No se ha importado ni modificado ningún dato.</p></section></div> : <div className="content">
         <DashboardHeader
           firstName={displayName.split(" ")[0]}
           scopeSelector={
