@@ -4,7 +4,7 @@ import { supabase } from "../lib/supabase";
 import { can } from "../lib/workspace";
 import type { Branch, Principal } from "../lib/workspace";
 
-type ImportRow = { name: string; sku: string | null; barcode: string | null; brand: string | null; category: string | null; unit: string | null; sourceRow: number; error?: string };
+type ImportRow = { name: string; sku: string | null; barcode: string | null; brand: string | null; category: string | null; unit: string | null; price: number | null; stockQuantity: number | null; minimumStock: number | null; sourceRow: number; error?: string };
 type ImportRecord = { id: number; file_name: string; import_type: string; status: string; rows_processed: number; rows_failed: number; created_at: string };
 type Tab = "files" | "pos" | "databases" | "api";
 
@@ -15,6 +15,9 @@ const aliases: Record<string, string[]> = {
   brand: ["brand", "marca"],
   category: ["category", "categoria", "categoría", "familia"],
   unit: ["unit", "unidad", "uom"],
+  price: ["price", "precio", "precio venta", "precio de venta", "sale price"],
+  stockQuantity: ["stock", "existencia", "existencias", "cantidad", "stock quantity", "inventario inicial"],
+  minimumStock: ["minimum stock", "stock minimo", "stock mínimo", "minimo", "mínimo"],
 };
 
 function normalize(value: string) {
@@ -53,7 +56,20 @@ function parseProducts(text: string): ImportRow[] {
   return matrix.slice(1).map((cells, index) => {
     const value = (key: string) => columns[key] >= 0 ? (cells[columns[key]] ?? "").trim() : "";
     const name = value("name");
-    return { name, sku: value("sku") || null, barcode: value("barcode") || null, brand: value("brand") || null, category: value("category") || null, unit: value("unit") || null, sourceRow: index + 2, ...(!name ? { error: "Falta el nombre del producto." } : {}) };
+    const numeric = (key: string, label: string): { value: number | null; error?: string } => {
+      const raw = value(key);
+      if (!raw) return { value: null };
+      const parsed = Number(raw.replace(",", "."));
+      if (!Number.isFinite(parsed) || parsed < 0 || (key === "price" && parsed === 0)) return { value: null, error: label + " debe ser un número válido y no negativo." };
+      const decimals = key === "price" ? 2 : 3;
+      if (Number(parsed.toFixed(decimals)) !== parsed) return { value: null, error: label + " admite máximo " + decimals + " decimales." };
+      return { value: parsed };
+    };
+    const price = numeric("price", "Precio");
+    const stock = numeric("stockQuantity", "Existencia");
+    const minimum = numeric("minimumStock", "Stock mínimo");
+    const rowError = !name ? "Falta el nombre del producto." : price.error || stock.error || minimum.error || (minimum.value != null && stock.value == null ? "El stock mínimo requiere una existencia inicial." : undefined);
+    return { name, sku: value("sku") || null, barcode: value("barcode") || null, brand: value("brand") || null, category: value("category") || null, unit: value("unit") || null, price: price.value, stockQuantity: stock.value, minimumStock: minimum.value, sourceRow: index + 2, ...(rowError ? { error: rowError } : {}) };
   }).filter(row => row.name || row.error);
 }
 function date(value: string) { return new Intl.DateTimeFormat("es-PA", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)); }
@@ -72,6 +88,9 @@ export function ImportPage({ principal, branches }: { principal: Principal; bran
   const [notice, setNotice] = useState("");
   const branch = branches.find(item => String(item.id) === branchId);
   const canWrite = writable.some(item => String(item.id) === branchId);
+  const selectedRows = rows.filter(row => !row.error);
+  const missingPricePermission = selectedRows.some(row => row.price != null) && !can(principal, "prices.create", { branchId: Number(branchId) });
+  const missingInventoryPermission = selectedRows.some(row => row.stockQuantity != null) && !can(principal, "inventory.update", { branchId: Number(branchId) });
   const validRows = rows.filter(row => !row.error);
   const invalidRows = rows.filter(row => row.error);
 
@@ -121,11 +140,18 @@ export function ImportPage({ principal, branches }: { principal: Principal; bran
       let processed = 0, failed = invalidRows.length;
       const rowErrors = invalidRows.map(row => ({ row: row.sourceRow, error: row.error ?? "Fila inválida" }));
       for (const row of validRows) {
-        const result = await supabase.rpc("pri_import_product_with_provenance", {
-          p_import_id: importId, p_supermarket_id: branch.id, p_source_row_number: row.sourceRow,
-          p_name: row.name, p_sku: row.sku, p_barcode: row.barcode, p_brand: row.brand,
-          p_category: row.category, p_unit: row.unit,
-        });
+        const result = row.price != null || row.stockQuantity != null || row.minimumStock != null
+          ? await supabase.rpc("pri_import_product_catalog_row", {
+              p_import_id: importId, p_supermarket_id: branch.id, p_source_row_number: row.sourceRow,
+              p_name: row.name, p_sku: row.sku, p_barcode: row.barcode, p_brand: row.brand,
+              p_category: row.category, p_unit: row.unit, p_price: row.price,
+              p_stock_quantity: row.stockQuantity, p_minimum_stock: row.minimumStock,
+            })
+          : await supabase.rpc("pri_import_product_with_provenance", {
+              p_import_id: importId, p_supermarket_id: branch.id, p_source_row_number: row.sourceRow,
+              p_name: row.name, p_sku: row.sku, p_barcode: row.barcode, p_brand: row.brand,
+              p_category: row.category, p_unit: row.unit,
+            });
         if (result.error) { failed++; rowErrors.push({ row: row.sourceRow, error: result.error.message.slice(0, 240) }); }
         else processed++;
       }
@@ -158,10 +184,10 @@ export function ImportPage({ principal, branches }: { principal: Principal; bran
     {tab === "files" ? <>
       <section className="panel import-section">
         <div className="panel-head"><div><h3>Importación de catálogo de productos</h3><p>CSV UTF-8 · hasta 10 MB y 10,000 filas · no se conserva el archivo.</p></div><span className="inventory-state good">Operativo</span></div>
-        <div className="import-dropzone"><Upload size={24}/><b>Selecciona un archivo CSV</b><span>Columnas admitidas: Nombre, SKU, Código de barras, Marca, Categoría y Unidad.</span><input type="file" accept=".csv,text/csv" onChange={event => void inspect(event.target.files?.[0] ?? null)}/></div>
+        <div className="import-dropzone"><Upload size={24}/><b>Selecciona un archivo CSV</b><span>Columnas admitidas: Nombre, SKU, Código de barras, Marca, Categoría, Unidad, Precio, Existencia y Stock mínimo. Precio y existencias son opcionales y se registran en la misma transacción.</span><input type="file" accept=".csv,text/csv" onChange={event => void inspect(event.target.files?.[0] ?? null)}/></div>
         {file && <div className="import-file-row"><FileSpreadsheet size={18}/><span><b>{file.name}</b><small>{(file.size / 1024).toFixed(1)} KB</small></span><button className="icon-btn" type="button" onClick={() => { setFile(null); setRows([]); }} aria-label="Quitar archivo"><XCircle size={17}/></button></div>}
-        {rows.length > 0 && <><div className="import-summary"><span>{validRows.length} filas válidas</span><span>{invalidRows.length} filas con error</span></div><div className="products-table-wrap"><table className="products-table"><thead><tr><th>Fila</th><th>Producto</th><th>SKU</th><th>Código de barras</th><th>Estado</th></tr></thead><tbody>{rows.slice(0,30).map(row => <tr key={row.sourceRow}><td>{row.sourceRow}</td><td>{row.name || "—"}</td><td>{row.sku || "—"}</td><td>{row.barcode || "—"}</td><td>{row.error ? <span className="inventory-state empty">{row.error}</span> : <span className="inventory-state good">Válida</span>}</td></tr>)}</tbody></table></div>{rows.length > 30 && <p className="muted-note">Vista previa de las primeras 30 de {rows.length} filas.</p>}</>}
-        <div className="import-actions"><button className="primary-btn" type="button" onClick={() => void commit()} disabled={!canWrite || saving || !validRows.length}>{saving ? "Procesando…" : "Confirmar importación"}</button>{!canWrite && <small>Tu rol tiene acceso de consulta, pero necesita imports.create y products.create para importar.</small>}</div>
+        {rows.length > 0 && <><div className="import-summary"><span>{validRows.length} filas válidas</span><span>{invalidRows.length} filas con error</span></div><div className="products-table-wrap"><table className="products-table"><thead><tr><th>Fila</th><th>Producto</th><th>SKU</th><th>Código de barras</th><th>Precio</th><th>Existencia inicial</th><th>Stock mínimo</th><th>Estado</th></tr></thead><tbody>{rows.slice(0,30).map(row => <tr key={row.sourceRow}><td>{row.sourceRow}</td><td>{row.name || "—"}</td><td>{row.sku || "—"}</td><td>{row.barcode || "—"}</td><td>{row.price == null ? "—" : row.price.toFixed(2)}</td><td>{row.stockQuantity == null ? "—" : row.stockQuantity}</td><td>{row.minimumStock == null ? "—" : row.minimumStock}</td><td>{row.error ? <span className="inventory-state empty">{row.error}</span> : <span className="inventory-state good">Válida</span>}</td></tr>)}</tbody></table></div>{rows.length > 30 && <p className="muted-note">Vista previa de las primeras 30 de {rows.length} filas.</p>}</>}
+        <div className="import-actions"><button className="primary-btn" type="button" onClick={() => void commit()} disabled={!canWrite || saving || !validRows.length || missingPricePermission || missingInventoryPermission}>{saving ? "Procesando…" : "Confirmar importación"}</button>{!canWrite && <small>Tu rol necesita imports.create y products.create para importar.</small>}{missingPricePermission && <small>El archivo incluye precios y requiere prices.create en esta sucursal.</small>}{missingInventoryPermission && <small>El archivo incluye existencias y requiere inventory.update en esta sucursal.</small>}</div>
       </section>
       <section className="panel import-section"><div className="panel-head"><div><h3>Historial de importaciones</h3><p>Últimas 100 operaciones visibles para tu rol y sucursales.</p></div><ClipboardList size={19}/></div>{loading ? <div className="empty-products">Cargando historial…</div> : <div className="products-table-wrap"><table className="products-table"><thead><tr><th>Archivo</th><th>Tipo</th><th>Estado</th><th>Registradas</th><th>Con error</th><th>Fecha</th></tr></thead><tbody>{history.map(item => <tr key={item.id}><td>{item.file_name}</td><td>{item.import_type}</td><td>{item.status}</td><td>{item.rows_processed}</td><td>{item.rows_failed}</td><td>{date(item.created_at)}</td></tr>)}</tbody></table>{!history.length && <div className="empty-products">Aún no hay importaciones registradas.</div>}</div>}</section>
     </> : <section className="panel import-section"><div className="panel-head"><div><h3>{tab === "pos" ? "Conectores POS y ERP" : tab === "databases" ? "Conexiones a bases de datos" : "API, webhooks y sincronización"}</h3><p>Preparación técnica; no representa una conexión activa.</p></div><ClipboardList size={20}/></div>{(tab === "pos" ? ["Alegra POS","Odoo","SAP Business One","Microsoft Dynamics 365","POS propio"] : tab === "databases" ? ["PostgreSQL","MySQL / MariaDB","Microsoft SQL Server","Oracle Database"] : ["API REST autenticada","Webhooks con firma HMAC","SFTP","Importaciones programadas"]).map(item => <div className="connector-row" key={item}><span>{item}</span><span className="inventory-state low">Por integrar</span></div>)}<p className="muted-note">Cada conector requiere implementación específica, autorización del proveedor, secretos del lado servidor, pruebas de idempotencia y validación de aislamiento por organización. No introduzcas credenciales en esta pantalla.</p></section>}
