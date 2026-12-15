@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Activity, AlertTriangle, Boxes, RefreshCw, TrendingUp } from "lucide-react";
-import type { Branch, Principal } from "../lib/workspace";
+import type { Branch } from "../lib/workspace";
 import { supabase } from "../lib/supabase";
 
-type Props = { principal: Principal; branches: Branch[] };
+type Props = { branches: Branch[] };
 type SaleRow = { sale_date: string; total_amount: number | string; quantity_sold: number | string; supermarket_id: number };
 type InventoryRow = { stock_quantity: number | string; minimum_stock: number | string; supermarket_id: number };
 type ProductRow = { id: number; is_active: boolean; supermarket_id: number };
@@ -11,7 +11,7 @@ type ProductRow = { id: number; is_active: boolean; supermarket_id: number };
 const money = (value:number) => new Intl.NumberFormat("es-PA",{style:"currency",currency:"USD",maximumFractionDigits:2}).format(value);
 const number = (value:number) => new Intl.NumberFormat("es-PA",{maximumFractionDigits:0}).format(value);
 
-export function IntelligencePage({ principal, branches }: Props) {
+export function IntelligencePage({ branches }: Props) {
   const [sales,setSales]=useState<SaleRow[]>([]);
   const [inventory,setInventory]=useState<InventoryRow[]>([]);
   const [products,setProducts]=useState<ProductRow[]>([]);
