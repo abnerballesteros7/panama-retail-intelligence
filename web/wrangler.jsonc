@@ -11,11 +11,9 @@
     "enabled": true
   },
   "main": "src/index.ts",
-  "ai": [
-    {
-      "binding": "AI"
-    }
-  ],
+  "ai": {
+    "binding": "AI"
+  },
   "vars": {
     "SUPABASE_URL": "https://zirernbajgmoqhusnccw.supabase.co"
   }
