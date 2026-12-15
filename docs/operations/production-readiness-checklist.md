@@ -64,3 +64,13 @@ Updated: 2026-12-15
 - The 47/47 SQL validation was transactional against the production schema and fully rolled back.
 - Static packaging check: 93 Docker copy sources exist; 49 database init scripts are ordered; 44 pgTAP files are copied and invoked by the workflow.
 - GitHub Actions still needs a successful runner assignment before its complete build and isolated database suite can be considered passed.
+
+
+### Usuarios y accesos — auditoría 2026-12-15
+- [x] Revisar las acciones invocadas por `UserAccessCenter.tsx` y sus RPC: `pri_register_org_invited_user_atomic`, `pri_update_org_member_access_atomic`, `pri_set_org_member_active_atomic`, `pri_set_platform_admin_atomic` y `pri_set_profile_active_atomic`.
+- [x] Corregir en la Edge Function la comprobación de permiso `users.manage` a `organization.manage`, que es la clave exigida por `private.assert_org_user_admin` y concedida al rol Owner en el piloto. Commit de desarrollo: `00ea35985954966f0ca6dcf77d138f4c62b5dd25`.
+- [ ] Desplegar `manage-organization-users` en el proyecto Rafa: la consulta de Edge Functions devuelve una lista vacía; por tanto `supabase.functions.invoke("manage-organization-users")` no tiene destino desplegado.
+- [ ] Aplicar, en orden y después de reconciliar el ledger, las migraciones de operaciones administrativas `20261213072637`, controles de plataforma `20261213072737`, guardas de transición `20261213072809`, endurecimiento de actor `20261213072834`, registro de invitaciones `20261213072924` y actualización atómica de rol/sucursales `20261214195700`. Ninguna aparece en el ledger actual del piloto (que termina en `20261212223411`).
+- [x] Confirmar que existen pruebas SQL para actualización atómica de rol/sucursales (`tests/database/60_atomic_member_role_and_branch_access.sql`) y ciclo de invitación/suspensión/reactivación (`tests/database/64_invitation_membership_lifecycle.sql`); todavía no se ejecutaron contra una base aislada en esta auditoría.
+- [ ] Añadir/ejecutar prueba de integración de la Edge Function con sesión real de Owner y Super Admin, más rechazos de Manager/Analyst/Employee, y verificar invitación por correo.
+- **Seguridad:** no se desplegó la Edge Function ni se aplicó ninguna migración en Rafa durante esta auditoría. El código corregido está solo en la rama de desarrollo.
