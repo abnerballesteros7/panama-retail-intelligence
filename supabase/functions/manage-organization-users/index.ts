@@ -58,8 +58,48 @@ Deno.serve(async (req: Request) => {
     const action = String(body.action ?? "");
 
     // Global Super Admin directory and account lifecycle actions do not require an organization.
-    if (action === "global_list" || action === "global_invite" || action === "delete_user") {
+    if (action === "global_list" || action === "global_invite" || action === "delete_user" || action === "bulk_delete_users") {
       if (!isSuperAdmin) return json({ error: "Solo un Super Admin puede administrar el directorio global." }, 403);
+
+
+      if (action === "bulk_delete_users") {
+        const requested = Array.isArray(body.users) ? body.users : [];
+        if (requested.length < 1 || requested.length > 100) return json({ error: "Selecciona entre 1 y 100 cuentas." }, 400);
+        const ids = requested.map((item: any) => String(item?.user_id ?? ""));
+        const uniqueIds = [...new Set(ids)];
+        if (uniqueIds.length !== requested.length || uniqueIds.some((id: string) => !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id) || id === actorId)) return json({ error: "La selección contiene cuentas duplicadas, inválidas o tu propia cuenta." }, 400);
+        if (String(body.confirmation ?? "") !== "ELIMINAR " + requested.length + " CUENTAS") return json({ error: "La confirmación de eliminación masiva no coincide." }, 400);
+        const checks = await Promise.all(uniqueIds.map(async (id: string) => {
+          const [authResult, profileResult, membershipResult] = await Promise.all([
+            admin.auth.admin.getUserById(id),
+            admin.from("profiles").select("role,is_active").eq("id", id).maybeSingle(),
+            admin.from("organization_members").select("organization_id,role,is_active").eq("user_id", id),
+          ]);
+          if (authResult.error || profileResult.error || membershipResult.error) throw authResult.error ?? profileResult.error ?? membershipResult.error;
+          const actualEmail = String(authResult.data.user?.email ?? "").trim().toLowerCase();
+          const submitted = requested.find((item: any) => item.user_id === id);
+          if (!authResult.data.user || !actualEmail) return { id, reason: "Cuenta no encontrada o sin correo." };
+          if (String(submitted?.email ?? "").trim().toLowerCase() !== actualEmail) return { id, reason: "El correo cambió; actualiza el directorio." };
+          if ((membershipResult.data ?? []).some((m: any) => m.role === "owner")) return { id, reason: "Es Owner de una organización; transfiere primero la propiedad." };
+          return { id, role: profileResult.data?.role ?? "sin_perfil", is_active: profileResult.data?.is_active === true };
+        }));
+        const invalid = checks.filter((item: any) => item.reason);
+        if (invalid.length) return json({ error: "No se eliminó ninguna cuenta porque hay cuentas protegidas o desactualizadas.", blocked: invalid.map((item: any) => ({ user_id: item.id, reason: item.reason })) }, 409);
+        const adminCount = checks.filter((item: any) => item.role === "super_admin" && item.is_active).length;
+        if (adminCount) {
+          const { count, error: countError } = await admin.from("profiles").select("id", { count: "exact", head: true }).eq("role", "super_admin").eq("is_active", true);
+          if (countError) throw countError;
+          if ((count ?? 0) - adminCount < 1) return json({ error: "La selección eliminaría al último Super Admin activo. No se eliminó ninguna cuenta." }, 409);
+        }
+        const deleted: string[] = [];
+        const failed: { user_id: string; reason: string }[] = [];
+        for (const item of checks) {
+          const { error: deleteError } = await admin.auth.admin.deleteUser(item.id);
+          if (deleteError) failed.push({ user_id: item.id, reason: deleteError.message });
+          else deleted.push(item.id);
+        }
+        return json({ success: failed.length === 0, deleted_user_ids: deleted, failed, message: deleted.length + " cuenta(s) eliminada(s)." + (failed.length ? " " + failed.length + " no pudieron eliminarse." : "") }, failed.length ? 207 : 200);
+      }
 
       if (action === "global_list") {
         const authUsers: any[] = [];
