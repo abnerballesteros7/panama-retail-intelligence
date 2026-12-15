@@ -24,11 +24,16 @@ VALUES
 -- La inserción de organizaciones crea sus roles predeterminados.
 INSERT INTO public.profiles (id, full_name, role, is_active)
 VALUES
-    ('94000000-0000-0000-0000-000000000001', 'PRI Table Owner', 'owner', true),
-    ('94000000-0000-0000-0000-000000000002', 'PRI Table Manager', 'manager', true),
-    ('94000000-0000-0000-0000-000000000003', 'PRI Table Analyst', 'analyst', true),
+    ('94000000-0000-0000-0000-000000000001', 'PRI Table Owner', 'employee', true),
+    ('94000000-0000-0000-0000-000000000002', 'PRI Table Manager', 'employee', true),
+    ('94000000-0000-0000-0000-000000000003', 'PRI Table Analyst', 'employee', true),
     ('94000000-0000-0000-0000-000000000004', 'PRI Table Employee', 'employee', true),
-    ('94000000-0000-0000-0000-000000000005', 'PRI Table Super Admin', 'super_admin', true);
+    ('94000000-0000-0000-0000-000000000005', 'PRI Table Super Admin', 'super_admin', true)
+ON CONFLICT (id) DO UPDATE
+SET full_name=EXCLUDED.full_name,
+    role=CASE WHEN EXCLUDED.id='94000000-0000-0000-0000-000000000005'::uuid
+              THEN 'super_admin' ELSE 'employee' END,
+    is_active=true;
 
 INSERT INTO public.organization_members (
     organization_id, user_id, role_id, is_active
@@ -88,7 +93,9 @@ VALUES (
 );
 
 INSERT INTO public.pri_ai_settings (id, model, updated_by)
-VALUES (1, 'gemini-3.8-flash', '94000000-0000-0000-0000-000000000005');
+VALUES (1, '@cf/qwen/qwen3.8-27b', '94000000-0000-0000-0000-000000000005')
+ON CONFLICT (id) DO UPDATE
+SET model=EXCLUDED.model, updated_by=EXCLUDED.updated_by;
 
 -- =========================================================
 -- MANAGER: lectura y escritura operativa dentro de su sucursal
@@ -538,7 +545,7 @@ SELECT is(
 
 WITH changed AS (
     UPDATE public.pri_ai_settings
-       SET model = 'gemini-3.5-flash-lite',
+       SET model = '@cf/qwen/qwen3.8-27b',
            updated_by = auth.uid()
     RETURNING id
 )
@@ -717,7 +724,7 @@ SELECT ok(
 
 WITH changed AS (
     UPDATE public.pri_ai_settings
-       SET model = 'gemini-3.5-flash-lite',
+       SET model = '@cf/qwen/qwen3.8-27b',
            updated_by = auth.uid()
     RETURNING id
 )
@@ -769,8 +776,12 @@ SELECT is(
     'La solicitud recuperada puede reservarse de nuevo de forma atómica'
 );
 
+-- The isolated fixture simulates account creation through the database owner;
+-- production Auth users are created through the Auth Admin API, not by service_role SQL.
+RESET ROLE;
 INSERT INTO auth.users (id, email)
 VALUES ('94000000-0000-0000-0000-000000000006', 'nuevo.empleado@example.com');
+SET LOCAL ROLE service_role;
 
 SELECT is(
     public.reopen_user_access_request_if_no_auth_user(
@@ -800,7 +811,8 @@ SELECT is(
 
 SELECT is(
     (SELECT count(*) FROM public.audit_logs
-      WHERE table_name = 'user_access_requests'
+      WHERE supermarket_id = 940001
+        AND table_name = 'user_access_requests'
         AND action = 'UPDATE'),
     4::bigint,
     'La reserva, recuperación, nueva reserva y aprobación generan eventos de auditoría'
