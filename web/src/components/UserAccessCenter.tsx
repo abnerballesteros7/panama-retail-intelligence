@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useRef, type FormEvent } from "react";
-import { AlertCircle, Mail, Pencil, Power, RefreshCw, Search, ShieldCheck, UserPlus } from "lucide-react";
+import { AlertCircle, Globe2, Mail, Pencil, Power, RefreshCw, Search, ShieldCheck, Trash2, UserPlus } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import type { Principal } from "../lib/workspace";
 
@@ -9,6 +9,7 @@ type ManagedUser = {
   profile: { id: string; full_name: string | null; role: string | null; is_active: boolean } | null;
 };
 type Role = { id: number; name: string; slug: string; is_system: boolean };
+type GlobalUser = { user_id: string; email: string; full_name: string; role: string; is_active: boolean; created_at: string; organizations: { organization_id: number; organization_name: string; role: string; is_active: boolean }[] };
 type Branch = { id: number; name: string; is_active: boolean };
 
 export function UserAccessCenter({ principal, selectedOrganizationId }: { principal: Principal; selectedOrganizationId?: number | "all" }) {
@@ -17,6 +18,8 @@ export function UserAccessCenter({ principal, selectedOrganizationId }: { princi
     ? principal.organizations
     : principal.organizations.filter(o => ownerOrgIds.includes(o.id));
   const [organizationId, setOrganizationId] = useState<number>(() => availableOrganizations.find(o => o.id === selectedOrganizationId)?.id ?? availableOrganizations[0]?.id ?? 0);
+  const [globalMode, setGlobalMode] = useState(principal.is_super_admin);
+  const [globalUsers, setGlobalUsers] = useState<GlobalUser[]>([]);
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
@@ -67,7 +70,48 @@ export function UserAccessCenter({ principal, selectedOrganizationId }: { princi
     }
     setLoading(false);
   }
-  useEffect(() => { void load(); }, [organizationId]);
+  async function loadGlobal() {
+    if (!supabase) { setLoading(false); return; }
+    setLoading(true); setError("");
+    const { data, error: invokeError } = await supabase.functions.invoke("manage-organization-users", { body: { action: "global_list" } });
+    if (invokeError || data?.error) setError(data?.error || invokeError?.message || "No se pudo cargar el directorio global.");
+    else setGlobalUsers((data.global_users ?? []) as GlobalUser[]);
+    setLoading(false);
+  }
+
+  async function runGlobalAction(body: Record<string, unknown>, success: string): Promise<boolean> {
+    if (!supabase || saving) return false;
+    setSaving(true); setError(""); setNotice("");
+    const { data, error: invokeError } = await supabase.functions.invoke("manage-organization-users", { body });
+    if (invokeError || data?.error) {
+      setError(data?.error || invokeError?.message || "No se pudo completar la operación.");
+      setSaving(false);
+      return false;
+    }
+    setNotice(success);
+    await loadGlobal();
+    setSaving(false);
+    return true;
+  }
+
+  async function inviteGlobal(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!fullName.trim() || !email.trim()) { setError("Completa nombre y correo electrónico."); return; }
+    const success = await runGlobalAction({ action: "global_invite", full_name: fullName.trim(), email: email.trim() }, "Invitación enviada. La persona podrá activar su cuenta y configurar su acceso a PRI.");
+    if (success) { setFullName(""); setEmail(""); setShowInvite(false); }
+  }
+
+  async function deleteGlobalUser(user: GlobalUser) {
+    const typedEmail = window.prompt(`Para eliminar permanentemente esta cuenta, escribe su correo exacto:\\n\\n${user.email}`);
+    if (typedEmail === null) return;
+    if (typedEmail.trim().toLowerCase() !== user.email.trim().toLowerCase()) {
+      setError("El correo no coincide. No se eliminó ninguna cuenta.");
+      return;
+    }
+    await runGlobalAction({ action: "delete_user", user_id: user.user_id, confirm_email: typedEmail }, "Cuenta eliminada permanentemente. Sus membresías y accesos asociados fueron retirados; los datos empresariales se conservaron.");
+  }
+
+  useEffect(() => { if (principal.is_super_admin && globalMode) void loadGlobal(); else void load(); }, [organizationId, globalMode]);
 
   async function runAction(body: Record<string, unknown>, success: string): Promise<boolean> {
     if (!supabase || saving) return false;
@@ -120,6 +164,26 @@ export function UserAccessCenter({ principal, selectedOrganizationId }: { princi
       setEditRoleId("");
       setEditBranchIds([]);
     }
+  }
+
+  if (principal.is_super_admin && globalMode) {
+    const filteredGlobalUsers = globalUsers.filter(u => [u.full_name, u.email, u.role, u.user_id, ...u.organizations.map(o => o.organization_name)].some(v => (v ?? "").toLocaleLowerCase("es").includes(query.trim().toLocaleLowerCase("es"))));
+    return <div className="content admin-page">
+      <div className="admin-page-heading"><div><div className="eyebrow">CENTRO DE CONTROL / SUPER ADMIN</div><h1>Directorio global de usuarios</h1><p>Administra todas las cuentas de PRI, incluidas las que todavía no pertenecen a una organización.</p></div><div className="admin-heading-actions"><button className="admin-secondary-action" onClick={()=>{setGlobalMode(false);setShowInvite(false);setError("");setNotice("");}}><Globe2 size={15}/> Usuarios por organización</button><button className="admin-primary-action" onClick={()=>{setShowInvite(v=>!v);setError("");setNotice("");}}><UserPlus size={16}/>{showInvite ? "Cerrar formulario" : "Crear usuario"}</button></div></div>
+      {error && <div className="admin-form-message error" role="alert"><AlertCircle size={15}/>{error}</div>}
+      {notice && <div className="admin-form-message success" role="status"><ShieldCheck size={15}/>{notice}</div>}
+      {showInvite && <form className="admin-create-form" onSubmit={inviteGlobal}>
+        <div className="admin-form-heading"><div><h2>Crear cuenta mediante invitación</h2><p>PRI enviará un correo seguro para activar la cuenta y definir la contraseña. La cuenta podrá configurar su organización al entrar.</p></div></div>
+        <div className="admin-form-grid"><label>Nombre completo<input required minLength={2} maxLength={120} value={fullName} onChange={e=>setFullName(e.target.value)} placeholder="Nombre y apellido"/></label><label>Correo electrónico<input required type="email" maxLength={254} value={email} onChange={e=>setEmail(e.target.value)} placeholder="usuario@empresa.com"/></label></div>
+        <button className="admin-primary-action" disabled={saving}><Mail size={15}/>{saving ? "Enviando invitación…" : "Enviar invitación"}</button>
+      </form>}
+      <div className="admin-stat-grid"><article className="admin-stat"><span>Cuentas registradas</span><strong>{globalUsers.length}</strong></article><article className="admin-stat"><span>Cuentas activas</span><strong>{globalUsers.filter(u=>u.is_active).length}</strong></article><article className="admin-stat"><span>Sin organización</span><strong>{globalUsers.filter(u=>!u.organizations.length).length}</strong></article></div>
+      <div className="products-controls"><label className="products-search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar por nombre, correo, rol u organización…"/></label><button className="admin-secondary-action" onClick={()=>void loadGlobal()} disabled={loading}><RefreshCw size={15}/> Actualizar</button></div>
+      <section className="admin-panel"><div className="admin-panel-head"><div><h2>Todas las cuentas</h2><p>{filteredGlobalUsers.length} resultados</p></div></div>
+        {loading ? <div className="admin-card-empty">Cargando directorio global…</div> : filteredGlobalUsers.length ? <div className="products-table-wrap"><table className="products-table"><thead><tr><th>Usuario</th><th>Correo</th><th>Rol de plataforma</th><th>Organizaciones</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>{filteredGlobalUsers.map(u=><tr key={u.user_id}><td><b>{u.full_name || "Sin nombre"}</b><div className="admin-user-id">{u.user_id.slice(0,8)}…</div></td><td>{u.email || "Sin correo"}</td><td>{u.role === "super_admin" ? <span className="status-pill active">Super Admin</span> : u.role === "owner" ? "Owner" : u.role === "sin_perfil" ? "Sin perfil" : u.role}</td><td>{u.organizations.length ? u.organizations.map(o=>`${o.organization_name} (${o.role}${o.is_active ? "" : ", suspendido"})`).join(", ") : "Sin organización"}</td><td><span className={u.is_active ? "status-pill active" : "status-pill"}>{u.is_active ? "Activo" : "Suspendido"}</span></td><td>{u.user_id !== principal.user_id && <button className="admin-danger-action" disabled={saving || u.role === "owner" || (u.role === "super_admin" && globalUsers.filter(x=>x.role==="super_admin" && x.is_active).length <= 1)} title={u.role === "owner" ? "Transfiere la propiedad de sus organizaciones antes de eliminar esta cuenta." : "Eliminar cuenta permanentemente"} onClick={()=>void deleteGlobalUser(u)}><Trash2 size={14}/>Eliminar cuenta</button>}</td></tr>)}</tbody></table></div> : <div className="admin-card-empty">No hay cuentas que coincidan con la búsqueda.</div>}
+      </section>
+      <div className="footer-note"><ShieldCheck size={14}/> Solo Super Admin puede usar este directorio. La eliminación exige confirmar el correo y protege tu cuenta, el último Super Admin y las cuentas Owner.</div>
+    </div>;
   }
 
   if (!availableOrganizations.length) return <div className="content admin-page"><section className="admin-panel admin-card-empty">No tienes permisos de Owner para administrar usuarios.</section></div>;
