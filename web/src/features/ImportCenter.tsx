@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, FileUp, ShieldCheck, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, Download, FileUp, ShieldCheck, X } from "lucide-react";
 import type { Branch, Principal } from "../lib/workspace";
 import { can } from "../lib/workspace";
 
@@ -183,3 +183,4 @@ export function ImportCenter({ principal, branches, selectedBranchId }: {
     </section>
   </div>;
 }
+
