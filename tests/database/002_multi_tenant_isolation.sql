@@ -24,8 +24,10 @@ INSERT INTO public.profiles (
     id, full_name, role, is_active
 )
 VALUES
-    ('91000000-0000-0000-0000-000000000001', 'PRI Test Owner A', 'owner', true),
-    ('91000000-0000-0000-0000-000000000002', 'PRI Test Owner B', 'owner', true);
+    ('91000000-0000-0000-0000-000000000001', 'PRI Test Owner A', 'employee', true),
+    ('91000000-0000-0000-0000-000000000002', 'PRI Test Owner B', 'employee', true)
+ON CONFLICT (id) DO UPDATE
+SET full_name=EXCLUDED.full_name, role='employee', is_active=true;
 
 INSERT INTO public.organization_members (
     organization_id, user_id, role_id, is_active
