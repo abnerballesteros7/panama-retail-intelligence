@@ -13,8 +13,12 @@ const specs: Record<ImportKind,{label:string;required:string[];permission:string
 };
 const aliases:Record<string,string> = {producto:"name",nombre:"name",nombre_del_producto:"name",codigo:"sku",codigo_producto:"sku",codigo_de_barras:"barcode",codigo_barras:"barcode",marca:"brand",categoria:"category",unidad:"unit",precio:"price",precio_venta:"price",pvp:"price",existencia:"stock_quantity",existencias:"stock_quantity",stock:"stock_quantity",stock_actual:"stock_quantity",stock_minimo:"minimum_stock",cantidad:"quantity_sold",unidades_vendidas:"quantity_sold",fecha:"sale_date",fecha_venta:"sale_date",ventas:"total_amount",monto:"total_amount",total:"total_amount",ticket:"external_id",factura:"external_id",numero_ticket:"external_id",fecha_hora:"sold_at",precio_unitario:"unit_price",cantidad_vendida:"quantity",descuento:"discount"};
 function parseCsv(text:string):Parsed {
+ const firstLine=text.split(/\r?\n/,1)[0]??"";
+ const counts={",":0,";":0,"\t":0};let headerQuoted=false;
+ for(let i=0;i<firstLine.length;i++){const c=firstLine[i];if(c==='"'&&firstLine[i+1]==='"'){i++;continue;}if(c==='"'){headerQuoted=!headerQuoted;continue;}if(!headerQuoted&&Object.prototype.hasOwnProperty.call(counts,c))counts[c as keyof typeof counts]++;}
+ const delimiter=Object.entries(counts).sort((a,b)=>b[1]-a[1])[0]?.[0]??",";
  const rows:string[][]=[]; let row:string[]=[], cell="", quoted=false;
- for(let i=0;i<text.length;i++){const c=text[i]; if(quoted){if(c==='"'&&text[i+1]==='"'){cell+='"';i++;}else if(c==='"')quoted=false;else cell+=c;}else if(c==='"'){quoted=true;}else if(c===","){row.push(cell);cell="";}else if(c==="\n"){row.push(cell.replace(/\r$/,""));if(row.some(v=>v.trim()))rows.push(row);row=[];cell="";}else cell+=c;}
+ for(let i=0;i<text.length;i++){const c=text[i]; if(quoted){if(c==='"'&&text[i+1]==='"'){cell+='"';i++;}else if(c==='"')quoted=false;else cell+=c;}else if(c==='"'){quoted=true;}else if(c===delimiter){row.push(cell);cell="";}else if(c==="\n"){row.push(cell.replace(/\r$/,""));if(row.some(v=>v.trim()))rows.push(row);row=[];cell="";}else cell+=c;}
  if(quoted)throw new Error("El archivo contiene una comilla sin cerrar.");
  row.push(cell.replace(/\r$/,""));if(row.some(v=>v.trim()))rows.push(row);
  if(rows.length<2)throw new Error("El CSV debe incluir encabezados y al menos una fila.");
@@ -129,7 +133,7 @@ export function ImportsPage({principal,branches,selectedBranchId}:{principal:Pri
   if(!file)return;
   if(!file.name.toLowerCase().endsWith(".csv")){setError("Por ahora el validador web acepta CSV UTF-8. XLSX se habilitará en la siguiente integración.");return;}
   if(file.size===0||file.size>10*1024*1024){setError("El archivo debe tener contenido y no superar 10 MB.");return;}
-  try{const [text,buffer]=await Promise.all([file.text(),file.arrayBuffer()]);const result=parseCsv(text);const digest=await crypto.subtle.digest("SHA-256",buffer);const hash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");setParsed(result);setFileName(file.name);setFileHash(hash);}
+  try{const [rawText,buffer]=await Promise.all([file.text(),file.arrayBuffer()]);const text=rawText.includes("\uFFFD")?new TextDecoder("windows-1252").decode(buffer):rawText;const result=parseCsv(text);const digest=await crypto.subtle.digest("SHA-256",buffer);const hash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");setParsed(result);setFileName(file.name);setFileHash(hash);}
   catch(e){setError(e instanceof Error?e.message:"No se pudo leer el archivo.");}
  }
  return <div className="content import-page">
@@ -152,7 +156,7 @@ export function ImportsPage({principal,branches,selectedBranchId}:{principal:Pri
   </section>
   <section className="panel">
    <div className="panel-head"><div><h3>2. Archivo CSV</h3><p>Máximo 10 MB y 10,000 filas. No se envía el archivo a almacenamiento.</p></div><FileSpreadsheet size={20}/></div>
-   <label className="pri-import-drop"><UploadCloud size={26}/><b>Selecciona o arrastra un archivo CSV</b><span>{fileName||"CSV UTF-8 · Separador coma · Encabezados en español o inglés"}</span><input type="file" accept=".csv,text/csv" onChange={e=>void chooseFile(e.target.files?.[0])}/></label>
+   <label className="pri-import-drop"><UploadCloud size={26}/><b>Selecciona o arrastra un archivo CSV</b><span>{fileName||"CSV UTF-8/Windows-1252 · Separador automático · Encabezados en español o inglés"}</span><input type="file" accept=".csv,text/csv" onChange={e=>void chooseFile(e.target.files?.[0])}/></label>
    {error&&<div className="notice pri-import-error" role="alert">{error}</div>}
    {result&&<div className="notice pri-import-ok" role="status">Importación #{result.importId}: {result.processed} filas confirmadas, {result.failed} rechazadas. Estado: {result.status}.</div>}
    {parsed&&<div className="pri-import-validation"><div className="panel-head"><div><h3>3. Resultado de validación</h3><p>{parsed.rows.length.toLocaleString("es-PA")} filas detectadas · mostrando las primeras {preview.length}</p></div><span className={missing.length?"pri-status-warn":"pri-status-ok"}>{missing.length? "Faltan columnas":"Encabezados correctos"}</span></div>
