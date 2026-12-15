@@ -310,7 +310,6 @@ function App() {
     async function loadProfile(user: User) {
       if (!supabase) return;
       setProfile(null);
-      setProfile(null);
       setProfileError("");
       try {
         const resolved = await resolvePrincipal(user);
