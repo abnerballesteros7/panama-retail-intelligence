@@ -977,3 +977,26 @@ body{overflow:hidden}
   background:rgba(74,164,160,.09);
   color:#9edbd3;
 }
+
+
+/* PRI · empty states: remove nested frames while preserving the parent card. */
+.content :is([class*="card"],[class*="panel"]) :is(
+  [class*="empty"],[class*="Empty"],[class*="placeholder"],[class*="Placeholder"],
+  [class*="no-data"],[class*="noData"],[class*="no-results"],[class*="noResults"]
+){
+  background:transparent!important;
+  border:0!important;
+  outline:0!important;
+  box-shadow:none!important;
+  border-radius:0!important;
+}
+.content :is([class*="card"],[class*="panel"]) :is(
+  [class*="empty"],[class*="Empty"],[class*="placeholder"],[class*="Placeholder"],
+  [class*="no-data"],[class*="noData"],[class*="no-results"],[class*="noResults"]
+)::before,
+.content :is([class*="card"],[class*="panel"]) :is(
+  [class*="empty"],[class*="Empty"],[class*="placeholder"],[class*="Placeholder"],
+  [class*="no-data"],[class*="noData"],[class*="no-results"],[class*="noResults"]
+)::after{
+  box-shadow:none!important;
+}
