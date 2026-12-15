@@ -384,4 +384,4 @@ GRANT EXECUTE ON FUNCTION public.pri_post_sale_with_inventory(
 COMMENT ON FUNCTION public.pri_post_sale_with_inventory(
     bigint, text, timestamptz, text, jsonb
 ) IS
-'SECURITY INVOKER adapter for atomic branch-scoped sale posting. The private implementation enforces sales.create, inventory.update, price, stock and idempotency rules.';
+'SECURITY INVOKER adapter for atomic branch-scoped sale posting. The private implementation enforces sales.create, inventory.sale_post, branch scope, current price, stock and idempotency rules.';
