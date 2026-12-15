@@ -15,8 +15,10 @@ VALUES
 
 INSERT INTO public.profiles (id, full_name, role, is_active)
 VALUES
-    ('95000000-0000-0000-0000-000000000001', 'PRI Import Manager', 'manager', true),
-    ('95000000-0000-0000-0000-000000000002', 'PRI Import Analyst', 'analyst', true);
+    ('95000000-0000-0000-0000-000000000001', 'PRI Import Manager', 'employee', true),
+    ('95000000-0000-0000-0000-000000000002', 'PRI Import Analyst', 'employee', true)
+ON CONFLICT (id) DO UPDATE
+SET full_name=EXCLUDED.full_name, role='employee', is_active=true;
 
 INSERT INTO public.organization_members (organization_id, user_id, role_id, is_active)
 SELECT 950001, u.user_id, r.id, true
