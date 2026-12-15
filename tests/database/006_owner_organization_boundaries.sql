@@ -16,9 +16,14 @@ VALUES
 
 INSERT INTO public.profiles (id, full_name, role, is_active)
 VALUES
-    ('96000000-0000-0000-0000-000000000001', 'PRI Owner A', 'owner', true),
-    ('96000000-0000-0000-0000-000000000002', 'PRI Owner B', 'owner', true),
-    ('96000000-0000-0000-0000-000000000003', 'PRI Super Admin', 'super_admin', true);
+    ('96000000-0000-0000-0000-000000000001', 'PRI Owner A', 'employee', true),
+    ('96000000-0000-0000-0000-000000000002', 'PRI Owner B', 'employee', true),
+    ('96000000-0000-0000-0000-000000000003', 'PRI Super Admin', 'super_admin', true)
+ON CONFLICT (id) DO UPDATE
+SET full_name=EXCLUDED.full_name,
+    role=CASE WHEN EXCLUDED.id='96000000-0000-0000-0000-000000000003'::uuid
+              THEN 'super_admin' ELSE 'employee' END,
+    is_active=true;
 
 INSERT INTO public.organization_members (organization_id, user_id, role_id, is_active)
 SELECT o.id, u.user_id, r.id, true
