@@ -58,6 +58,7 @@ Updated: 2026-12-15
 - Production migration history remains unchanged at version `20261214081340`.
 - The web Importaciones center now exposes five CSV flows (products, inventory, prices, daily sales and POS tickets) on the development branch; TypeScript/Vite build and browser tests have not yet run.
 - The React POS calls `public.pri_post_sale_with_inventory`; its canonical Supabase CLI migration is staged as `20261215050000_pri_atomic_sale_inventory_posting.sql`, still pending and not applied to the pilot.
+- `InventoryPage` also reads `public.inventory_alerts`; that table/trigger is absent in the Rafa pilot, so its canonical migration `20261215051000_pri_inventory_threshold_alerts.sql` is staged and pending.
 - Legacy ticket RPC grant hardening is staged as `20261215060000_pri_harden_legacy_ticket_import_grants.sql`; pgTAP test 69 checks authenticated-only execution.
 - No production migration or deployment was performed during this preparation.
 - The 47/47 SQL validation was transactional against the production schema and fully rolled back.
