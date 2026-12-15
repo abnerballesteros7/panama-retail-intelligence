@@ -1,7 +1,8 @@
 interface Env {
   AI: { run(model: string, input: { messages: Array<{role:string;content:string}>; max_tokens?: number; temperature?: number }): Promise<{response?: string}> };
   SUPABASE_URL: string;
-  SUPABASE_ANON_KEY: string;
+  SUPABASE_URL: string;
+  ASSETS: { fetch(request: Request): Promise<Response> };
 }
 const MODEL = "@cf/qwen/qwen3.8-27b";
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
@@ -13,8 +14,9 @@ export default {
     if (request.method !== "POST") return json({error:"Método no permitido."},405);
     const token = request.headers.get("Authorization")?.replace(/^Bearer\s+/i,"") || "";
     if (!token || token.length > 8192) return json({error:"Autenticación requerida."},401);
-    if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) return json({error:"PRI AI requiere configurar las credenciales de validación de sesión en el Worker."},503);
-    const headers = { apikey: env.SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` };
+    const anonKey = request.headers.get("apikey") || "";
+    if (!env.SUPABASE_URL || !anonKey) return json({error:"No se pudo inicializar la validación segura de la sesión."},503);
+    const headers = { apikey: anonKey, Authorization: `Bearer ${token}` };
     try {
       const auth = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, { headers });
       if (!auth.ok) return json({error:"La sesión no es válida o ha expirado."},401);
