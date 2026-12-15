@@ -130,7 +130,7 @@ export function ImportPage({ principal, branches }: { principal: Principal; bran
         else processed++;
       }
       const status = failed === 0 ? "completed" : processed > 0 ? "partial" : "failed";
-      const updated = await supabase.from("csv_imports").update({ status, rows_processed: processed, rows_failed: failed }).eq("id", importId).eq("supermarket_id", branch.id);
+      const updated = await supabase.from("csv_imports").update({ status, rows_processed: processed, rows_failed: failed, error_details: rowErrors }).eq("id", importId).eq("supermarket_id", branch.id);
       if (updated.error) throw new Error("Los registros se procesaron, pero no se pudo cerrar el historial. Conserva el ID de importación: " + importId);
       setNotice("Importación #" + importId + " finalizada: " + processed + " productos registrados; " + failed + " filas con error.");
       setFile(null); setRows([]);
