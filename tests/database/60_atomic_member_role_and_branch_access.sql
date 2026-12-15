@@ -24,6 +24,10 @@ VALUES
   ('93200000-0000-0000-0000-000000000001','PRI Atomic Owner','employee',true),
   ('93200000-0000-0000-0000-000000000002','PRI Atomic Target','employee',true),
   ('93200000-0000-0000-0000-000000000003','PRI Atomic Manager','employee',true);
+ON CONFLICT (id) DO UPDATE SET
+  full_name=EXCLUDED.full_name,
+  role='employee',
+  is_active=true;
 
 INSERT INTO public.organization_members (organization_id,user_id,role,role_id,is_active)
 SELECT 932001,'93200000-0000-0000-0000-000000000001','owner',r.id,true
