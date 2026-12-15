@@ -9,6 +9,8 @@ on:
       - 'stage6/**'
       - feat/owner-barcode-capture
       - feat/atomic-sale-inventory-posting
+      - feat/pri-role-experience-audit
+      - feat/pri-retail-core-catalog-schema
     paths:
       - "src/pri_ai_core/**"
       - "src/**"
@@ -36,6 +38,8 @@ on:
       - infra/azure-container-prep
       - feat/pri-web-experience
       - feat/owner-barcode-capture
+      - feat/pri-role-experience-audit
+      - feat/pri-retail-core-catalog-schema
   workflow_dispatch:
 
 permissions:
