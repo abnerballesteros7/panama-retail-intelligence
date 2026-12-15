@@ -104,7 +104,7 @@ Deno.serve(async (req: Request) => {
         const fullName = String(body.full_name ?? "").trim();
         const email = String(body.email ?? "").trim().toLowerCase();
         if (fullName.length < 2 || fullName.length > 120) return json({ error: "El nombre debe tener entre 2 y 120 caracteres." }, 400);
-        if (!/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}$/i.test(email)) return json({ error: "Correo electrónico no válido." }, 400);
+        if (!/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(email)) return json({ error: "Correo electrónico no válido." }, 400);
         const { data: invitation, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
           data: { full_name: fullName },
           redirectTo: Deno.env.get("PRI_APP_URL") ?? undefined,
