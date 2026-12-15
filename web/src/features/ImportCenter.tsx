@@ -1,0 +1,184 @@
+import { useMemo, useState } from "react";
+import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, FileUp, ShieldCheck, X } from "lucide-react";
+import type { Branch, Principal } from "../lib/workspace";
+import { can } from "../lib/workspace";
+
+type ImportRow = {
+  line: number;
+  sku: string;
+  barcode: string;
+  name: string;
+  brand: string;
+  category: string;
+  unit: string;
+  cost: number | null;
+  price: number | null;
+  stock: number | null;
+  minimum: number | null;
+  errors: string[];
+};
+
+const MAX_FILE_BYTES = 20 * 1024 * 1024;
+const MAX_ROWS = 100000;
+const TEMPLATE = "sku,barcode,name,brand,category,unit,cost_price,sale_price,stock_quantity,minimum_stock\nSKU-001,7450000000012,Producto de ejemplo,Marca,Categoría,unidad,1.25,2.50,100,10\n";
+
+function parseCsvLine(line: string, delimiter: string): string[] {
+  const cells: string[] = [];
+  let value = "";
+  let quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const char = line[i];
+    if (char === '"') {
+      if (quoted && line[i + 1] === '"') { value += '"'; i++; }
+      else quoted = !quoted;
+    } else if (char === delimiter && !quoted) {
+      cells.push(value.trim()); value = "";
+    } else value += char;
+  }
+  cells.push(value.trim());
+  return cells;
+}
+
+function normalizeHeader(value: string): string {
+  return value.trim().toLocaleLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\s-]+/g, "_");
+}
+
+function numberOrNull(value: string): number | null {
+  if (!value.trim()) return null;
+  const parsed = Number(value.trim().replace(",", "."));
+  return Number.isFinite(parsed) ? parsed : Number.NaN;
+}
+
+function readCsv(text: string): { rows: ImportRow[]; errors: string[] } {
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter(line => line.trim().length > 0);
+  if (!lines.length) return { rows: [], errors: ["El archivo está vacío."] };
+  const first = lines[0];
+  const delimiter = [",", ";", "\t"].sort((a, b) => parseCsvLine(first, b).length - parseCsvLine(first, a).length)[0];
+  const headers = parseCsvLine(first, delimiter).map(normalizeHeader);
+  const aliases: Record<string, string[]> = {
+    sku: ["sku", "codigo_sku", "codigo_producto"], barcode: ["barcode", "codigo_de_barras", "ean", "upc"],
+    name: ["name", "nombre", "producto", "descripcion"], brand: ["brand", "marca"],
+    category: ["category", "categoria"], unit: ["unit", "unidad"],
+    cost_price: ["cost_price", "costo", "precio_costo"], sale_price: ["sale_price", "precio_venta", "precio"],
+    stock_quantity: ["stock_quantity", "existencia", "stock", "cantidad"],
+    minimum_stock: ["minimum_stock", "stock_minimo", "minimo"],
+  };
+  const index: Record<string, number> = {};
+  for (const [field, names] of Object.entries(aliases)) index[field] = headers.findIndex(h => names.includes(h));
+  const requiredMissing = ["name", "sku"].filter(field => index[field] < 0);
+  if (requiredMissing.length) return { rows: [], errors: [`Faltan columnas obligatorias: ${requiredMissing.join(", ")}.`] };
+  if (new Set(headers).size !== headers.length) return { rows: [], errors: ["Hay encabezados duplicados. Corrige los nombres de columnas y vuelve a cargar el archivo."] };
+  if (lines.length - 1 > MAX_ROWS) return { rows: [], errors: [`El archivo supera el máximo de ${MAX_ROWS.toLocaleString("es-PA")} filas por archivo en esta etapa.`] };
+  const rows: ImportRow[] = lines.slice(1).map((line, offset) => {
+    const cells = parseCsvLine(line, delimiter);
+    const get = (field: string) => index[field] >= 0 ? (cells[index[field]] ?? "") : "";
+    const cost = numberOrNull(get("cost_price"));
+    const price = numberOrNull(get("sale_price"));
+    const stock = numberOrNull(get("stock_quantity"));
+    const minimum = numberOrNull(get("minimum_stock"));
+    const row: ImportRow = {
+      line: offset + 2, sku: get("sku"), barcode: get("barcode"), name: get("name"),
+      brand: get("brand"), category: get("category"), unit: get("unit") || "unidad",
+      cost, price, stock, minimum, errors: [],
+    };
+    if (!row.sku) row.errors.push("SKU vacío");
+    if (!row.name) row.errors.push("Nombre vacío");
+    for (const [label, value] of [["Costo", cost], ["Precio", price], ["Existencia", stock], ["Stock mínimo", minimum]] as const) {
+      if (Number.isNaN(value)) row.errors.push(`${label}: número inválido`);
+      else if (value !== null && value < 0) row.errors.push(`${label}: no puede ser negativo`);
+    }
+    if (row.price === null) row.errors.push("Precio de venta requerido");
+    return row;
+  });
+  const seenSku = new Set<string>();
+  const seenBarcode = new Set<string>();
+  for (const row of rows) {
+    const sku = row.sku.toLocaleLowerCase();
+    const barcode = row.barcode.trim();
+    if (sku && seenSku.has(sku)) row.errors.push("SKU duplicado dentro del archivo");
+    if (sku) seenSku.add(sku);
+    if (barcode && seenBarcode.has(barcode)) row.errors.push("Código de barras duplicado dentro del archivo");
+    if (barcode) seenBarcode.add(barcode);
+  }
+  return { rows, errors: [] };
+}
+
+export function ImportCenter({ principal, branches, selectedBranchId }: {
+  principal: Principal; branches: Branch[]; selectedBranchId: number | "all";
+}) {
+  const writableBranches = useMemo(() => branches.filter(branch =>
+    can(principal, "imports.read", { branchId: branch.id }) &&
+    can(principal, "products.create", { branchId: branch.id }) &&
+    can(principal, "inventory.update", { branchId: branch.id }) &&
+    can(principal, "prices.create", { branchId: branch.id })
+  ), [principal, branches]);
+  const initialBranch = selectedBranchId !== "all" && writableBranches.some(b => b.id === selectedBranchId)
+    ? String(selectedBranchId) : String(writableBranches[0]?.id ?? "");
+  const [branchId, setBranchId] = useState(initialBranch);
+  const [fileName, setFileName] = useState("");
+  const [rows, setRows] = useState<ImportRow[]>([]);
+  const [fileErrors, setFileErrors] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const invalidCount = rows.filter(row => row.errors.length).length;
+  const validCount = rows.length - invalidCount;
+
+  async function handleFile(file?: File) {
+    setRows([]); setFileErrors([]); setFileName("");
+    if (!file) return;
+    if (!file.name.toLocaleLowerCase().endsWith(".csv")) {
+      setFileErrors(["En esta primera etapa se admite CSV UTF-8. La lectura de Excel y la importación histórica se incorporarán en la siguiente fase."]);
+      return;
+    }
+    if (file.size > MAX_FILE_BYTES) {
+      setFileErrors(["El archivo supera el límite de 20 MB. Divídelo en archivos más pequeños."]);
+      return;
+    }
+    setBusy(true);
+    try {
+      const parsed = readCsv(await file.text());
+      setFileName(file.name); setRows(parsed.rows); setFileErrors(parsed.errors);
+      if (!parsed.errors.length && !parsed.rows.length) setFileErrors(["No se encontraron filas de datos para validar."]);
+    } catch {
+      setFileErrors(["No se pudo leer el archivo. Comprueba que sea un CSV UTF-8 válido."]);
+    } finally { setBusy(false); }
+  }
+
+  function downloadTemplate() {
+    const blob = new Blob([TEMPLATE], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url; anchor.download = "plantilla_catalogo_pri.csv"; anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
+  return <div className="content import-page">
+    <div className="welcome-row"><div><div className="eyebrow">OPERACIONES · CENTRO DE DATOS</div><h1>Importar datos</h1><p>Prepara catálogos y existencias de tus sucursales con validación antes de incorporarlos a PRI.</p></div></div>
+    <div className="security-strip"><ShieldCheck size={17}/><span>Sesión autenticada</span><b>·</b><span>Validación local</span><b>·</b><span>Alcance por sucursal</span></div>
+    <section className="import-workspace panel">
+      <div className="import-workspace-head"><div><span className="import-step">01 · PREPARAR</span><h2>Catálogo de productos y saldos iniciales</h2><p>Sube un CSV con SKU, código de barras, descripción, unidad, costo, precio y existencias.</p></div><button type="button" className="outline-btn" onClick={downloadTemplate}><Download size={16}/> Descargar plantilla</button></div>
+      <label className="import-field-label" htmlFor="pri-import-branch">Sucursal de destino</label>
+      <select id="pri-import-branch" className="import-branch-select" value={branchId} onChange={e=>setBranchId(e.target.value)}>
+        {writableBranches.map(branch=><option key={branch.id} value={branch.id}>{branch.name}</option>)}
+      </select>
+      <label className="import-dropzone" htmlFor="pri-import-file">
+        <FileUp size={25}/><strong>{busy ? "Leyendo archivo…" : fileName || "Selecciona o arrastra un archivo CSV"}</strong>
+        <span>CSV UTF-8 · Hasta 20 MB · Máximo 100.000 filas en esta etapa</span>
+        <input id="pri-import-file" type="file" accept=".csv,text/csv" disabled={busy || !branchId} onChange={e=>void handleFile(e.target.files?.[0])}/>
+      </label>
+      {fileErrors.map((error,i)=><div className="error-banner" role="alert" key={i}><AlertCircle size={16}/>{error}</div>)}
+      {rows.length > 0 && <div className="import-validation">
+        <div className="import-summary"><div><small>FILAS LEÍDAS</small><strong>{rows.length.toLocaleString("es-PA")}</strong></div><div><small>VÁLIDAS</small><strong className="import-good">{validCount.toLocaleString("es-PA")}</strong></div><div><small>CON ERRORES</small><strong className={invalidCount ? "import-bad" : "import-good"}>{invalidCount.toLocaleString("es-PA")}</strong></div></div>
+        <div className="import-validation-title"><h3>Vista previa de validación</h3><span>{Math.min(rows.length, 100)} de {rows.length.toLocaleString("es-PA")} filas</span></div>
+        <div className="import-preview-scroll"><table><thead><tr><th>Línea</th><th>SKU</th><th>Producto</th><th>Código de barras</th><th>Costo</th><th>Precio</th><th>Existencia</th><th>Resultado</th></tr></thead><tbody>
+          {rows.slice(0,100).map(row=><tr key={row.line}><td>{row.line}</td><td>{row.sku || "—"}</td><td>{row.name || "—"}</td><td>{row.barcode || "—"}</td><td>{row.cost ?? "—"}</td><td>{row.price ?? "—"}</td><td>{row.stock ?? "—"}</td><td>{row.errors.length ? <span className="import-row-error" title={row.errors.join("; ")}><AlertCircle size={14}/>{row.errors.join("; ")}</span> : <span className="import-row-valid"><CheckCircle2 size={14}/> Válida</span>}</td></tr>)}
+        </tbody></table></div>
+        <button type="button" className="outline-btn" onClick={()=>{setRows([]);setFileName("");setFileErrors([]);}}><X size={15}/> Quitar archivo</button>
+      </div>}
+      {!writableBranches.length && <div className="notice">Tu cuenta no tiene una sucursal con todos los permisos necesarios para preparar una importación de catálogo e inventario.</div>}
+    </section>
+    <section className="import-next-stage">
+      <div><span className="import-step">SIGUIENTE ETAPA</span><h2>Confirmación e incorporación al inventario central</h2><p>La validación previa está disponible. La escritura definitiva requiere el procesador seguro por lotes, el registro de staging y la operación idempotente en el servidor. Esta pantalla no modifica datos ni crea productos todavía.</p></div>
+      <span className="import-stage-status">Procesamiento backend pendiente</span>
+    </section>
+  </div>;
+}
