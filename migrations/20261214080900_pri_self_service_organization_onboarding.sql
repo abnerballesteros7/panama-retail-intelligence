@@ -83,7 +83,7 @@ BEGIN
   IF v_slug !~ '^[a-z0-9]+(-[a-z0-9]+)*$' OR length(v_slug)>120 THEN
     RAISE EXCEPTION 'El identificador de la organización no es válido.' USING ERRCODE='22023';
   END IF;
-  IF v_email IS NOT NULL AND v_email !~* '^[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}$' THEN
+  IF v_email IS NOT NULL AND v_email !~* '^[A-Z0-9._%+-]+@[A-Z0-9.-]+[.][A-Z]{2,}$' THEN
     RAISE EXCEPTION 'El correo de contacto no es válido.' USING ERRCODE='22023';
   END IF;
   IF length(v_branch_name)<2 OR length(v_branch_name)>120 THEN
