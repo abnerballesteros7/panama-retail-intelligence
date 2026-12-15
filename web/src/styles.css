@@ -1076,3 +1076,8 @@ body{overflow:hidden}
 .success-banner{display:flex;align-items:center;gap:9px;padding:12px 14px;margin:0 0 18px;border:1px solid #1d554d;background:#102d2c;border-radius:8px;color:#9fe0d2;font-size:12px}
 .success-banner svg{flex:none}
 @media(max-width:720px){.import-section{padding:15px}.integration-tabs{overflow-x:auto;flex-wrap:nowrap}.integration-tab{white-space:nowrap;padding:11px 10px}.import-dropzone{padding:24px 12px}.import-actions{align-items:flex-start;flex-direction:column}}
+
+.import-error-details{margin-top:5px;max-width:280px;color:#f2b5a9;font-size:10px}
+.import-error-details summary{cursor:pointer;color:#e6a69a}
+.import-error-details ul{padding-left:16px;max-height:160px;overflow:auto}
+.import-error-details li{margin:4px 0;overflow-wrap:anywhere}
