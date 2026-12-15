@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, CheckCircle2, Download, FileUp, ShieldCheck, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, Download, FileUp, ShieldCheck, X, Package as PackageIcon, Warehouse as WarehouseIcon, ChevronDown, Building2 } from "lucide-react";
 import type { Branch, Principal } from "../lib/workspace";
 import { can } from "../lib/workspace";
 
@@ -20,7 +20,7 @@ type ImportRow = {
 
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const MAX_ROWS = 100000;
-const TEMPLATE = "sku,barcode,name,brand,category,unit,cost_price,sale_price,stock_quantity,minimum_stock\nSKU-001,7450000000012,Producto de ejemplo,Marca,Categoría,unidad,1.25,2.50,100,10\n";
+const PRODUCT_TEMPLATE = "sku,barcode,name,brand,category,unit,cost_price,sale_price\nSKU-001,7450000000012,Producto de ejemplo,Marca,Categoría,unidad,1.25,2.50\n";\nconst INVENTORY_TEMPLATE = "sku,barcode,stock_quantity,minimum_stock\nSKU-001,7450000000012,100,10\n";
 
 function parseCsvLine(line: string, delimiter: string): string[] {
   const cells: string[] = [];
@@ -49,7 +49,7 @@ function numberOrNull(value: string): number | null {
   return Number.isFinite(parsed) ? parsed : Number.NaN;
 }
 
-function readCsv(text: string): { rows: ImportRow[]; errors: string[] } {
+function readCsv(text: string, mode: "products" | "inventory"): { rows: ImportRow[]; errors: string[] } {
   const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter(line => line.trim().length > 0);
   if (!lines.length) return { rows: [], errors: ["El archivo está vacío."] };
   const first = lines[0];
@@ -65,7 +65,7 @@ function readCsv(text: string): { rows: ImportRow[]; errors: string[] } {
   };
   const index: Record<string, number> = {};
   for (const [field, names] of Object.entries(aliases)) index[field] = headers.findIndex(h => names.includes(h));
-  const requiredMissing = ["name", "sku"].filter(field => index[field] < 0);
+  const requiredMissing = (mode === "products" ? ["sku", "name", "sale_price"] : ["sku", "stock_quantity"]).filter(field => index[field] < 0);
   if (requiredMissing.length) return { rows: [], errors: [`Faltan columnas obligatorias: ${requiredMissing.join(", ")}.`] };
   if (new Set(headers).size !== headers.length) return { rows: [], errors: ["Hay encabezados duplicados. Corrige los nombres de columnas y vuelve a cargar el archivo."] };
   if (lines.length - 1 > MAX_ROWS) return { rows: [], errors: [`El archivo supera el máximo de ${MAX_ROWS.toLocaleString("es-PA")} filas por archivo en esta etapa.`] };
@@ -87,7 +87,7 @@ function readCsv(text: string): { rows: ImportRow[]; errors: string[] } {
       if (Number.isNaN(value)) row.errors.push(`${label}: número inválido`);
       else if (value !== null && value < 0) row.errors.push(`${label}: no puede ser negativo`);
     }
-    if (row.price === null) row.errors.push("Precio de venta requerido");
+    if (mode === "products" && row.price === null) row.errors.push("Precio de venta requerido");\n    if (mode === "inventory" && row.stock === null) row.errors.push("Existencia requerida");
     return row;
   });
   const seenSku = new Set<string>();
@@ -116,7 +116,7 @@ export function ImportCenter({ principal, branches, selectedBranchId }: {
     ? String(selectedBranchId) : String(writableBranches[0]?.id ?? "");
   const [branchId, setBranchId] = useState(initialBranch);
   useEffect(() => { if (!writableBranches.some(branch => String(branch.id) === branchId)) setBranchId(initialBranch); }, [writableBranches, branchId, initialBranch]);
-  const [fileName, setFileName] = useState("");
+  const [mode, setMode] = useState<"products" | "inventory">("products");\n  const [fileName, setFileName] = useState("");
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [fileErrors, setFileErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -136,7 +136,7 @@ export function ImportCenter({ principal, branches, selectedBranchId }: {
     }
     setBusy(true);
     try {
-      const parsed = readCsv(await file.text());
+      const parsed = readCsv(await file.text(), mode);
       setFileName(file.name); setRows(parsed.rows); setFileErrors(parsed.errors);
       if (!parsed.errors.length && !parsed.rows.length) setFileErrors(["No se encontraron filas de datos para validar."]);
     } catch {
@@ -145,10 +145,10 @@ export function ImportCenter({ principal, branches, selectedBranchId }: {
   }
 
   function downloadTemplate() {
-    const blob = new Blob([TEMPLATE], { type: "text/csv;charset=utf-8" });
+    const blob = new Blob([mode === "products" ? PRODUCT_TEMPLATE : INVENTORY_TEMPLATE], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
-    anchor.href = url; anchor.download = "plantilla_catalogo_pri.csv"; anchor.click();
+    anchor.href = url; anchor.download = mode === "products" ? "plantilla_productos_pri.csv" : "plantilla_inventario_pri.csv"; anchor.click();
     URL.revokeObjectURL(url);
   }
 
@@ -156,16 +156,15 @@ export function ImportCenter({ principal, branches, selectedBranchId }: {
     <div className="welcome-row"><div><div className="eyebrow">OPERACIONES · CENTRO DE DATOS</div><h1>Importar datos</h1><p>Prepara catálogos y existencias de tus sucursales con validación antes de incorporarlos a PRI.</p></div></div>
     <div className="security-strip"><ShieldCheck size={17}/><span>Sesión autenticada</span><b>·</b><span>Validación local</span><b>·</b><span>Alcance por sucursal</span></div>
     <section className="import-workspace panel">
-      <div className="import-workspace-head"><div><span className="import-step">01 · PREPARAR</span><h2>Catálogo de productos y saldos iniciales</h2><p>Sube un CSV con SKU, código de barras, descripción, unidad, costo, precio y existencias.</p></div><button type="button" className="outline-btn" onClick={downloadTemplate}><Download size={16}/> Descargar plantilla</button></div>
-      <label className="import-field-label" htmlFor="pri-import-branch">Sucursal de destino</label>
-      <select id="pri-import-branch" className="import-branch-select" value={branchId} onChange={e=>setBranchId(e.target.value)}>
-        {writableBranches.map(branch=><option key={branch.id} value={branch.id}>{branch.name}</option>)}
-      </select>
-      <label className="import-dropzone" htmlFor="pri-import-file">
-        <FileUp size={25}/><strong>{busy ? "Leyendo archivo…" : fileName || "Selecciona un archivo CSV"}</strong>
-        <span>CSV UTF-8 · Hasta 20 MB · Máximo 100.000 filas en esta etapa</span>
-        <input id="pri-import-file" type="file" accept=".csv,text/csv" disabled={busy || !branchId} onChange={e=>void handleFile(e.target.files?.[0])}/>
-      </label>
+      <div className="import-workspace-head"><div><span className="import-step">01 · PREPARAR</span><h2>Prepara la información que vas a incorporar</h2><p>Productos e inventario son operaciones independientes conectadas al catálogo central de PRI.</p></div></div>
+      <div className="import-mode-switch" role="tablist" aria-label="Tipo de importación">
+        <button type="button" role="tab" aria-selected={mode === "products"} className={mode === "products" ? "active" : ""} onClick={()=>{setMode("products");setRows([]);setFileName("");setFileErrors([]);}}><span className="import-mode-icon"><PackageIcon size={21}/></span><span><strong>Productos</strong><small>Crear o actualizar catálogo maestro</small></span></button>
+        <button type="button" role="tab" aria-selected={mode === "inventory"} className={mode === "inventory" ? "active" : ""} onClick={()=>{setMode("inventory");setRows([]);setFileName("");setFileErrors([]);}}><span className="import-mode-icon"><WarehouseIcon size={21}/></span><span><strong>Inventario</strong><small>Cargar existencias por sucursal</small></span></button>
+      </div>
+      <div className="import-operation-note">{mode === "products" ? "Catálogo maestro · SKU, código de barras, descripción, marca, categoría, unidad, costo y precio de venta." : "Saldos de inventario · SKU o código de barras existente, cantidad disponible y stock mínimo. No crea productos."}</div>
+      <div className="import-workspace-head import-template-row"><div><span className="import-step">ARCHIVO DE DATOS</span><p>{mode === "products" ? "Usa la plantilla de productos para registrar el catálogo." : "Usa la plantilla de inventario para actualizar saldos de productos existentes."}</p></div><button type="button" className="outline-btn" onClick={downloadTemplate}><Download size={16}/> Descargar plantilla</button></div>
+      <div className="import-branch-field"><label className="import-field-label" htmlFor="pri-import-branch">Sucursal de destino</label><div className="import-branch-control"><Building2 size={18}/><select id="pri-import-branch" value={branchId} onChange={e=>setBranchId(e.target.value)}>{writableBranches.map(branch=><option key={branch.id} value={branch.id}>{branch.name}</option>)}</select><ChevronDown size={16}/></div><small>Los datos se procesarán dentro del alcance autorizado de esta sucursal.</small></div>
+      <div className="import-dropzone"><div className="import-upload-icon"><FileUp size={24}/></div><strong>{busy ? "Leyendo archivo…" : fileName || "Arrastra tu archivo CSV aquí"}</strong><span>CSV UTF-8 · Hasta 20 MB · Máximo 100.000 filas</span><label className="import-file-button" htmlFor="pri-import-file">{fileName ? "Cambiar archivo" : "Seleccionar archivo"}</label><input id="pri-import-file" type="file" accept=".csv,text/csv" disabled={busy || !branchId} onChange={e=>void handleFile(e.target.files?.[0])}/></div>
       {fileErrors.map((error,i)=><div className="error-banner" role="alert" key={i}><AlertCircle size={16}/>{error}</div>)}
       {rows.length > 0 && <div className="import-validation">
         <div className="import-summary"><div><small>FILAS LEÍDAS</small><strong>{rows.length.toLocaleString("es-PA")}</strong></div><div><small>VÁLIDAS</small><strong className="import-good">{validCount.toLocaleString("es-PA")}</strong></div><div><small>CON ERRORES</small><strong className={invalidCount ? "import-bad" : "import-good"}>{invalidCount.toLocaleString("es-PA")}</strong></div></div>
@@ -178,7 +177,7 @@ export function ImportCenter({ principal, branches, selectedBranchId }: {
       {!writableBranches.length && <div className="notice">Tu cuenta no tiene una sucursal con todos los permisos necesarios para preparar una importación de catálogo e inventario.</div>}
     </section>
     <section className="import-next-stage">
-      <div><span className="import-step">SIGUIENTE ETAPA</span><h2>Confirmación e incorporación al inventario central</h2><p>La validación previa está disponible. La escritura definitiva requiere el procesador seguro por lotes, el registro de staging y la operación idempotente en el servidor. Esta pantalla no modifica datos ni crea productos todavía.</p></div>
+      <div><span className="import-step">SIGUIENTE ETAPA</span><h2>{mode === "products" ? "Confirmación e incorporación al catálogo maestro" : "Confirmación y actualización de existencias"}</h2><p>La validación previa está disponible. La incorporación definitiva requiere el procesador seguro por lotes, staging persistente y operaciones idempotentes en el servidor. Esta pantalla todavía no modifica datos.</p></div>
       <span className="import-stage-status">Procesamiento backend pendiente</span>
     </section>
   </div>;
