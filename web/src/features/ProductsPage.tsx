@@ -4,6 +4,7 @@ import { Search, RefreshCw, Package, AlertCircle, Plus, X, ShieldCheck, Boxes, W
 import { supabase } from "../lib/supabase";
 import { can } from "../lib/workspace";
 import type { Branch, Principal } from "../lib/workspace";
+import { InventoryOperations } from "./InventoryOperations";
 
 type Product = {
   id: number; supermarket_id: number; sku: string | null; barcode: string | null;
@@ -174,6 +175,7 @@ export function ProductsPage({ principal, branches }: { principal: Principal; br
       <button className="admin-primary-action" disabled={saving}>{saving ? "Guardando producto…" : "Guardar producto e inventario"}</button>
     </form>}
     
+    {activeTab === "inventory" && tabReadable && <InventoryOperations principal={principal} branches={stockReadable} products={products.filter(p => stockReadableIds.has(p.supermarket_id))} onRefresh={load} />}
     {tabReadable && <div className="products-controls"><label className="products-search"><Search size={17}/><input value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}} placeholder={activeTab === "products" ? "Buscar producto, SKU, código de barras o marca" : "Buscar existencia por producto, SKU o código de barras"}/></label><label className="products-active"><input type="checkbox" checked={activeOnly} onChange={e=>{setActiveOnly(e.target.checked);setPage(0);}}/> Solo activos</label><button className="outline-btn" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/> Actualizar</button></div>}
     {loading ? <div className="panel empty-products">Consultando catálogo autorizado…</div> : !error && tabReadable && <div className="panel products-table-panel">
       <div className="products-table-wrap"><table className="products-table"><thead><tr><th>Producto</th><th>SKU</th><th>Código de barras</th>{activeTab === "products" && <><th>Marca</th><th>Categoría</th><th>Unidad</th>{priceReadable.length > 0 && <><th>Costo</th><th>Precio venta</th></>}</>}{activeTab === "inventory" && <>{stockReadable.length > 0 && <><th>Existencia</th><th>Stock mínimo</th></>}</>}{activeTab === "products" && stockReadable.length > 0 && <><th>Existencia</th><th>Stock mínimo</th></>}<th>Sucursal</th><th>Estado</th></tr></thead><tbody>
