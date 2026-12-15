@@ -138,6 +138,13 @@ export async function resolvePrincipal(user: User): Promise<Principal> {
     organization_id, organization_name: activeOrganizations.find(o => o.id === organization_id)?.name ?? "",
     role_id: role.id, role_name: role.name, role_slug: role.slug,
   }));
+  // The profile role is only the platform/onboarding role. Once memberships
+  // exist, expose the effective organization role instead of the technical
+  // initial "employee" value.
+  const effectiveRoleSlugs = [...new Set(principal.organization_roles.map(role => role.role_slug))];
+  principal.role_label = effectiveRoleSlugs.length === 1
+    ? (ROLE_LABELS[effectiveRoleSlugs[0]] ?? principal.organization_roles[0].role_name)
+    : effectiveRoleSlugs.length > 1 ? "Acceso multi-organización" : principal.role_label;
 
   const [allBranches, access, rolePermissions] = await Promise.all([
     allRows<Branch>("Supermarkets", "id,name,organization_id,contact_email,is_active",
