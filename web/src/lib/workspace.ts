@@ -189,7 +189,7 @@ export async function resolvePrincipal(user: User): Promise<Principal> {
 
 export function can(principal: Principal, permission: string, scope: {branchId?: number; organizationId?: number}): boolean {
   if (!principal || !permission || (scope.branchId != null && scope.organizationId != null)) return false;
-  if (principal.is_super_admin) return true;
+  if (principal.is_super_admin) return false;
   if (scope.branchId != null) {
     if (!principal.branches.some(b => b.id === scope.branchId)) return false;
     return principal.permissions_by_branch[String(scope.branchId)]?.includes(permission) ?? false;
