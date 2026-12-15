@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import { ArrowDownToLine, ArrowUpFromLine, ClipboardList, RefreshCw, Settings2, ShieldCheck, AlertTriangle } from "lucide-react";
+import { ArrowUpFromLine, ClipboardList, RefreshCw, Settings2, ShieldCheck, AlertTriangle } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { can } from "../lib/workspace";
 import type { Branch, Principal } from "../lib/workspace";
@@ -80,6 +80,11 @@ export function InventoryOperations({ principal, branches, products, onRefresh }
     if (!branchProducts.some(item => String(item.id) === minimumProductId)) setMinimumProductId(String(branchProducts[0]?.id ?? ""));
   }, [branchProducts, productId, minimumProductId]);
 
+  useEffect(() => {
+    const selected = branchProducts.find(item => String(item.id) === minimumProductId);
+    if (selected) setMinimumValue(String(selected.minimum_stock ?? 0));
+  }, [branchProducts, minimumProductId]);
+
   const loadHistory = useCallback(async () => {
     if (!supabase || !branch) { setMovements([]); return; }
     setHistoryLoading(true);
@@ -140,7 +145,7 @@ export function InventoryOperations({ principal, branches, products, onRefresh }
     setSaving(false);
   }
 
-  async function saveMinimum(event: React.FormEvent<HTMLFormElement>) {
+  async function saveMinimum(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(""); setNotice("");
     const selectedProduct = Number(minimumProductId);
