@@ -977,3 +977,34 @@ body{overflow:hidden}
   background:rgba(74,164,160,.09);
   color:#9edbd3;
 }
+
+
+/* PRI Import Center */
+.pri-import-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:16px 0}
+.pri-import-grid label{display:flex;flex-direction:column;gap:7px;color:var(--pri-muted,#9eb6c6);font-size:12px}
+.pri-import-grid select{min-height:40px;padding:9px 11px;border:1px solid var(--pri-border,#315368);border-radius:9px;background:rgba(4,17,29,.55);color:var(--pri-text,#e8f2f7)}
+.pri-import-drop{min-height:150px;border:1px dashed var(--pri-border,#52748a);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:20px;text-align:center;cursor:pointer;color:var(--pri-text,#e8f2f7);background:rgba(5,23,37,.32)}
+.pri-import-drop span{font-size:12px;color:var(--pri-muted,#9eb6c6)}
+.pri-import-drop input{max-width:100%;font-size:12px}
+.pri-import-validation{margin-top:18px}
+.pri-import-table{width:100%;overflow:auto;margin-top:12px}
+.pri-import-table table{width:100%;border-collapse:collapse;font-size:12px}
+.pri-import-table th,.pri-import-table td{padding:10px 9px;border-bottom:1px solid rgba(125,165,187,.14);text-align:left;white-space:nowrap}
+.pri-import-table th{color:var(--pri-muted,#9eb6c6);font-size:10px;text-transform:uppercase;letter-spacing:.05em}
+.pri-status-ok,.pri-import-ok{color:#78d9b9}
+.pri-status-warn,.pri-import-error{color:#ffb2a9}
+@media(max-width:720px){.pri-import-grid{grid-template-columns:1fr}}
+
+
+/* PRI unified data center and integration registry */
+.pri-data-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 18px;padding:6px;border:1px solid rgba(125,165,187,.18);border-radius:12px;background:rgba(5,23,37,.28)}
+.pri-data-tabs button{display:inline-flex;align-items:center;gap:8px;padding:10px 13px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--pri-muted,#9eb6c6);font-size:13px;cursor:pointer}
+.pri-data-tabs button.active{border-color:rgba(92,180,220,.32);background:rgba(35,116,154,.18);color:var(--pri-text,#e8f2f7)}
+.pri-integration-layout{display:grid;gap:18px}
+.pri-scope-checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:18px 0}
+.pri-scope-checks>b{grid-column:1/-1}
+.pri-scope-checks label{display:flex;align-items:center;gap:8px;color:var(--pri-muted,#9eb6c6);font-size:13px}
+.pri-scope-checks input{accent-color:#55b8d8}
+.pri-notes-label{display:flex;flex-direction:column;gap:8px;margin:14px 0;color:var(--pri-muted,#9eb6c6);font-size:12px}
+.pri-notes-label textarea{padding:10px;border:1px solid var(--pri-border,#315368);border-radius:9px;background:rgba(4,17,29,.55);color:var(--pri-text,#e8f2f7);resize:vertical}
+@media(max-width:720px){.pri-data-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.pri-scope-checks{grid-template-columns:1fr}}
