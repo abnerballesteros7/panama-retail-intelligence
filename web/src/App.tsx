@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import {
-  Activity, AlertTriangle, BarChart3, Bell, Boxes, Building2,
+  Activity, AlertTriangle, ArrowRight, BarChart3, Bell, Boxes, Building2, CheckCircle2,
   ChevronDown, CircleHelp, ClipboardList, Eye, EyeOff, FileChartColumn,
   LayoutDashboard, LockKeyhole, LogOut, Menu, Package, Search, Settings2,
   ShieldCheck, TrendingUp, X, Store, Users, Blocks, ScrollText, Settings, BrainCircuit,
@@ -367,7 +367,21 @@ function App() {
   if (!session) return <Login onLogin={login} onSignUp={signUp}/>;
   if (!profile) return <main className="setup-screen"><ShieldCheck size={34}/><h1>No pudimos validar tu espacio de trabajo</h1><p>{profileError || "No encontramos un perfil activo asociado a tu cuenta."}</p><div className="setup-actions"><button className="primary-btn" onClick={()=>{setProfileError("");setProfileRetry(value=>value+1);}}>Reintentar validación</button><button className="secondary-btn" onClick={logout}>Cerrar sesión</button></div><p className="setup-help">Tu sesión se mantiene protegida. Si el problema continúa, comparte este mensaje con soporte PRI.</p></main>;
 
-  if (profile.needs_organization_setup) return <>{authSuccessNotice && <div className="success-banner" role="status">{authSuccessNotice}</div>}<OrganizationOnboarding fullName={profile.full_name} email={profile.email} onComplete={refreshPrincipal} onLogout={logout}/></>;
+  if (profile.needs_organization_setup && authSuccessNotice) return <main className="email-verified-screen">
+    <div className="email-verified-glow email-verified-glow-one"/>
+    <div className="email-verified-glow email-verified-glow-two"/>
+    <section className="email-verified-card" role="status" aria-live="polite">
+      <div className="email-verified-brand"><div className="brand-mark">PRI<span>·</span></div><div><b>PANAMA RETAIL</b><small>INTELLIGENCE</small></div></div>
+      <div className="email-verified-icon"><CheckCircle2 size={34} strokeWidth={2.2}/></div>
+      <div className="eyebrow">VERIFICACIÓN COMPLETADA</div>
+      <h1>¡Tu correo está<br/><em>verificado!</em></h1>
+      <p className="email-verified-lead">Tu cuenta PRI está lista. Ya puedes configurar el espacio de trabajo de tu empresa y comenzar a conectar tus operaciones.</p>
+      <div className="email-verified-detail"><ShieldCheck size={18}/><span><b>Cuenta confirmada</b><small>Tu dirección de correo fue validada de forma segura.</small></span></div>
+      <button className="email-verified-continue" onClick={() => setAuthSuccessNotice("")}>Configurar mi espacio de trabajo <ArrowRight size={18}/></button>
+      <div className="email-verified-footer">PRI · PANAMA RETAIL INTELLIGENCE</div>
+    </section>
+  </main>;
+  if (profile.needs_organization_setup) return <OrganizationOnboarding fullName={profile.full_name} email={profile.email} onComplete={refreshPrincipal} onLogout={logout}/>;
 
   const selectedRoleSlugs = profile.organization_roles
     .filter(role => selectedOrganizationId === "all" || role.organization_id === selectedOrganizationId)

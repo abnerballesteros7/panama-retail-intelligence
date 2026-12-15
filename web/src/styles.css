@@ -1166,3 +1166,108 @@ body{overflow:hidden}
   .onboarding-shell{padding-left:14px;padding-right:14px}
   .onboarding-panel .login-card{width:100%!important;padding:24px 20px 30px}
 }
+
+
+/* Branded confirmation shown only after Supabase confirms the pending signup email. */
+.email-verified-screen{position:relative;isolation:isolate;min-height:100vh;min-height:100svh;overflow:hidden;display:grid;place-items:center;padding:34px 18px;background:radial-gradient(ellipse at 50% 12%,#153c40 0%,#0c1c2a 43%,#08131f 100%);color:#eaf2f7}
+.email-verified-glow{position:absolute;z-index:-1;width:460px;height:460px;border:1px solid #2b6660;border-radius:50%;opacity:.22;box-shadow:0 0 0 55px #2a6a6120,0 0 0 110px #2a6a6112}
+.email-verified-glow-one{top:-300px;right:-100px}.email-verified-glow-two{bottom:-350px;left:-130px;width:540px;height:540px}
+.email-verified-card{width:min(100%,520px);padding:clamp(28px,5vw,48px);border:1px solid #2b4856;border-radius:22px;background:linear-gradient(155deg,#142a39f5,#0e1d2cf5);box-shadow:0 32px 100px #0008;text-align:center;animation:verified-card-in .55s cubic-bezier(.2,.8,.2,1) both}
+@keyframes verified-card-in{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+.email-verified-brand{display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:38px;text-align:left}
+.email-verified-brand .brand-mark{font:800 29px Manrope,sans-serif;letter-spacing:-2px;color:#f2f7fb}
+.email-verified-brand .brand-mark span{color:#55c5b4}
+.email-verified-brand b,.email-verified-brand small{display:block;font-size:9px;letter-spacing:1.25px}
+.email-verified-brand b{color:#e1ebf3}.email-verified-brand small{color:#8197a9;margin-top:4px}
+.email-verified-icon{width:76px;height:76px;margin:0 auto 22px;display:grid;place-items:center;border-radius:24px;color:#75dfc8;background:linear-gradient(145deg,#1b514d,#173c43);border:1px solid #39736a;box-shadow:0 0 0 9px #55c5b410}
+.email-verified-card>.eyebrow{color:#75d9c7;font-size:10px;letter-spacing:1.8px}
+.email-verified-card h1{font:750 clamp(34px,7vw,46px)/1.08 Manrope,sans-serif;letter-spacing:-1.8px;color:#f4f8fb;margin:14px 0}
+.email-verified-card h1 em{font-style:normal;color:#72d9c8}
+.email-verified-lead{max-width:390px;margin:0 auto 26px;color:#a7bac8;font-size:14px;line-height:1.75}
+.email-verified-detail{display:flex;align-items:center;gap:12px;padding:14px 16px;margin:0 0 22px;border:1px solid #2b4c51;border-radius:12px;background:#102b32;text-align:left;color:#6dd2c1}
+.email-verified-detail span{display:grid;gap:4px}.email-verified-detail b{font-size:12px;color:#dcece9}.email-verified-detail small{font-size:11px;line-height:1.5;color:#91b4b1}
+.email-verified-continue{width:100%;min-height:52px;display:flex;align-items:center;justify-content:center;gap:12px;padding:12px 18px;border:0;border-radius:10px;background:linear-gradient(100deg,#68d7c3,#4db9ad);color:#08232a;font-size:13px;font-weight:750;box-shadow:0 10px 28px #43b9a52b;transition:transform .18s,filter .18s}
+.email-verified-continue:hover{transform:translateY(-2px);filter:brightness(1.06)}
+.email-verified-footer{margin-top:27px;color:#71899a;font-size:9px;letter-spacing:1.5px}
+@media(max-width:480px){.email-verified-card{padding:28px 22px;border-radius:18px}.email-verified-brand{margin-bottom:30px}.email-verified-lead{font-size:13px}}
+
+/* Laptop-friendly organization setup: document scrolls instead of clipping the card. */
+body:has(.onboarding-shell){
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+}
+.onboarding-shell{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr);
+  align-content:start!important;
+  justify-items:center;
+  min-height:100vh!important;
+  min-height:100dvh!important;
+  height:auto!important;
+  overflow:visible!important;
+  padding:clamp(22px,4vh,42px) 20px clamp(28px,5vh,48px)!important;
+}
+.onboarding-panel{
+  width:100%!important;
+  max-width:100%!important;
+  min-height:0!important;
+  height:auto!important;
+  align-self:start!important;
+  justify-content:center!important;
+  overflow:visible!important;
+}
+.onboarding-panel .login-card{
+  width:min(100%,680px)!important;
+  max-width:680px!important;
+  height:auto!important;
+  max-height:none!important;
+  overflow:visible!important;
+  padding:clamp(24px,3vw,38px)!important;
+  margin:0 auto!important;
+}
+.onboarding-panel .login-card .brand-mark{margin-bottom:18px}
+.onboarding-panel .login-card>p{margin:10px 0 18px;line-height:1.55}
+.onboarding-panel .login-form{gap:12px}
+.onboarding-panel .login-form input{height:46px}
+.onboarding-panel .login-security{margin-top:11px;line-height:1.45}
+.onboarding-logout-wrap{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  margin-top:22px;
+  padding-top:16px;
+  border-top:1px solid #263b4e;
+  color:#748ba0;
+  font-size:11px;
+}
+.onboarding-panel .back-login-link.onboarding-logout{
+  min-height:34px;
+  margin:0!important;
+  padding:6px 9px;
+  border:1px solid #30485b;
+  border-radius:7px;
+  color:#a9bdcc;
+  background:#132638;
+  font-size:11px;
+  text-decoration:none;
+}
+.onboarding-panel .back-login-link.onboarding-logout:hover{
+  border-color:#4c8e89;
+  color:#78d5c6;
+  background:#17333d;
+}
+@media(max-height:820px) and (min-width:601px){
+  .onboarding-shell{padding-top:18px!important;padding-bottom:24px!important}
+  .onboarding-panel .login-card{padding:24px 32px!important}
+  .onboarding-panel .login-card .brand-mark{margin-bottom:13px}
+  .onboarding-panel .login-card>p{margin:8px 0 14px}
+  .onboarding-panel .login-form{gap:10px}
+  .onboarding-panel .login-form input{height:43px}
+  .onboarding-panel .login-security{margin-top:8px;font-size:10px}
+  .onboarding-logout-wrap{margin-top:15px;padding-top:12px}
+}
+@media(max-width:600px){
+  .onboarding-shell{padding:18px 14px 28px!important}
+  .onboarding-panel .login-card{width:100%!important;padding:24px 20px 28px!important}
+}
