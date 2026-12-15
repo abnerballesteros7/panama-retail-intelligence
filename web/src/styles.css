@@ -1190,3 +1190,84 @@ body{overflow:hidden}
 .email-verified-continue:hover{transform:translateY(-2px);filter:brightness(1.06)}
 .email-verified-footer{margin-top:27px;color:#71899a;font-size:9px;letter-spacing:1.5px}
 @media(max-width:480px){.email-verified-card{padding:28px 22px;border-radius:18px}.email-verified-brand{margin-bottom:30px}.email-verified-lead{font-size:13px}}
+
+/* Laptop-friendly organization setup: document scrolls instead of clipping the card. */
+body:has(.onboarding-shell){
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+}
+.onboarding-shell{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr);
+  align-content:start!important;
+  justify-items:center;
+  min-height:100vh!important;
+  min-height:100dvh!important;
+  height:auto!important;
+  overflow:visible!important;
+  padding:clamp(22px,4vh,42px) 20px clamp(28px,5vh,48px)!important;
+}
+.onboarding-panel{
+  width:100%!important;
+  max-width:100%!important;
+  min-height:0!important;
+  height:auto!important;
+  align-self:start!important;
+  justify-content:center!important;
+  overflow:visible!important;
+}
+.onboarding-panel .login-card{
+  width:min(100%,680px)!important;
+  max-width:680px!important;
+  height:auto!important;
+  max-height:none!important;
+  overflow:visible!important;
+  padding:clamp(24px,3vw,38px)!important;
+  margin:0 auto!important;
+}
+.onboarding-panel .login-card .brand-mark{margin-bottom:18px}
+.onboarding-panel .login-card>p{margin:10px 0 18px;line-height:1.55}
+.onboarding-panel .login-form{gap:12px}
+.onboarding-panel .login-form input{height:46px}
+.onboarding-panel .login-security{margin-top:11px;line-height:1.45}
+.onboarding-logout-wrap{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  margin-top:22px;
+  padding-top:16px;
+  border-top:1px solid #263b4e;
+  color:#748ba0;
+  font-size:11px;
+}
+.onboarding-panel .back-login-link.onboarding-logout{
+  min-height:34px;
+  margin:0!important;
+  padding:6px 9px;
+  border:1px solid #30485b;
+  border-radius:7px;
+  color:#a9bdcc;
+  background:#132638;
+  font-size:11px;
+  text-decoration:none;
+}
+.onboarding-panel .back-login-link.onboarding-logout:hover{
+  border-color:#4c8e89;
+  color:#78d5c6;
+  background:#17333d;
+}
+@media(max-height:820px) and (min-width:601px){
+  .onboarding-shell{padding-top:18px!important;padding-bottom:24px!important}
+  .onboarding-panel .login-card{padding:24px 32px!important}
+  .onboarding-panel .login-card .brand-mark{margin-bottom:13px}
+  .onboarding-panel .login-card>p{margin:8px 0 14px}
+  .onboarding-panel .login-form{gap:10px}
+  .onboarding-panel .login-form input{height:43px}
+  .onboarding-panel .login-security{margin-top:8px;font-size:10px}
+  .onboarding-logout-wrap{margin-top:15px;padding-top:12px}
+}
+@media(max-width:600px){
+  .onboarding-shell{padding:18px 14px 28px!important}
+  .onboarding-panel .login-card{width:100%!important;padding:24px 20px 28px!important}
+}
