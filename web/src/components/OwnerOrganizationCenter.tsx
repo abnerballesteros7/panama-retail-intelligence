@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Building2, CheckCircle2, Mail, MapPin, Pencil, Plus, RefreshCw, Save, ShieldCheck, Store, X } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { can } from "../lib/workspace";
-import type { Branch, Organization, Principal } from "../lib/workspace";
+import type { Branch, Principal } from "../lib/workspace";
 
 type BranchForm = { name: string; email: string };
 const emptyBranch: BranchForm = { name: "", email: "" };
