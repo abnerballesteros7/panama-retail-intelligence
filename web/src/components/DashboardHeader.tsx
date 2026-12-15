@@ -13,7 +13,7 @@ export function DashboardHeader({ firstName, scopeSelector }: DashboardHeaderPro
     <header className="pri-pageheader">
       <div className="pri-pageheader__intro">
         <div className="eyebrow">PANEL DE CONTROL <span className="live-dot" /> SESIÓN ACTIVA</div>
-        <h1 className="pri-pageheader__title">{getGreeting()}, {firstName}.</h1>
+        <h1 className="pri-pageheader__title">{getGreeting()}, <span>{firstName}</span>.</h1>
         <p className="pri-pageheader__sub">Este es el resumen de tu espacio de trabajo.</p>
       </div>
       <div className="pri-pageheader__side">

@@ -1337,3 +1337,85 @@ body:has(.onboarding-shell){
   .onboarding-security-heading strong{font-size:14px}
   .onboarding-security-item p{font-size:13px!important}
 }
+
+
+/* Onboarding compact account tools: security details expand only on demand. */
+.onboarding-account-tools{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  gap:14px;
+  margin-top:22px;
+  padding:12px 14px;
+  border:1px solid #2e4c5e;
+  border-radius:12px;
+  background:rgba(14,34,49,.78);
+}
+.onboarding-security-details{min-width:0}
+.onboarding-security-details>summary{
+  display:flex;
+  align-items:center;
+  gap:11px;
+  min-height:42px;
+  cursor:pointer;
+  list-style:none;
+  color:#e9f5f4;
+}
+.onboarding-security-details>summary::-webkit-details-marker{display:none}
+.onboarding-security-summary-icon{
+  width:34px;height:34px;flex:0 0 34px;
+  display:grid;place-items:center;border-radius:9px;
+  color:#77d8c9;background:rgba(79,170,160,.14);
+  border:1px solid rgba(108,201,190,.25);
+}
+.onboarding-security-summary-copy{display:grid;gap:3px;min-width:0}
+.onboarding-security-summary-copy strong{font-size:13px;line-height:1.35}
+.onboarding-security-summary-copy small{font-size:11px;color:#9eb5c3;line-height:1.35}
+.onboarding-security-chevron{margin-left:auto;flex:0 0 auto;color:#8db8b8;transition:transform .18s ease}
+.onboarding-security-details[open] .onboarding-security-chevron{transform:rotate(180deg)}
+.onboarding-security-content{
+  display:grid;gap:12px;
+  margin-top:13px;padding:15px 2px 2px;
+  border-top:1px solid rgba(130,190,190,.2);
+}
+.onboarding-security-content .onboarding-security-item p{
+  font-size:13px!important;line-height:1.55!important;
+}
+.onboarding-account-tools .onboarding-logout-wrap{
+  display:flex;align-items:center;justify-content:flex-end;
+  gap:7px;margin:0;padding:0;border:0;white-space:nowrap;
+  color:#a9bbc8;font-size:11px;
+}
+.onboarding-account-tools .back-login-link.onboarding-logout{
+  min-height:35px;padding:6px 10px;margin:0!important;
+  border:1px solid #496579;border-radius:7px;
+  color:#e1edf4;background:#172f43;font-size:11px;font-weight:650;
+  text-decoration:none;
+}
+.onboarding-account-tools .back-login-link.onboarding-logout:hover{
+  border-color:#65cabb;color:#8de5d8;background:#1b3d49;
+}
+@media(max-width:540px){
+  .onboarding-account-tools{grid-template-columns:minmax(0,1fr);gap:10px;padding:12px}
+  .onboarding-account-tools .onboarding-logout-wrap{
+    justify-content:flex-start;padding-top:10px;border-top:1px solid #294356;
+  }
+  .onboarding-security-summary-copy strong{font-size:12px}
+}
+
+/* Long organization/account names must wrap instead of being truncated. */
+.pri-pageheader__intro{min-width:0;flex:1 1 auto}
+.pri-pageheader__title{
+  max-width:100%;min-width:0;
+  overflow-wrap:anywhere;word-break:normal;
+  white-space:normal;
+  line-height:1.16;
+  font-size:clamp(23px,2.4vw,34px);
+}
+.pri-pageheader__title span{
+  display:inline;
+  overflow-wrap:anywhere;
+}
+@media(max-width:720px){
+  .pri-pageheader__title{font-size:clamp(21px,6vw,29px);letter-spacing:-.7px}
+}
