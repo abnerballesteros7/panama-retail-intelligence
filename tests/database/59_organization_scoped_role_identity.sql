@@ -51,6 +51,10 @@ VALUES
   ('93100000-0000-0000-0000-000000000001','PRI Tenant Owner','employee',true),
   ('93100000-0000-0000-0000-000000000002','PRI Multi Tenant Employee','employee',true),
   ('93100000-0000-0000-0000-000000000003','PRI Tenant Manager','employee',true);
+ON CONFLICT (id) DO UPDATE SET
+  full_name=EXCLUDED.full_name,
+  role='employee',
+  is_active=true;
 
 INSERT INTO public.organization_members (organization_id,user_id,role,role_id,is_active)
 SELECT 931001,'93100000-0000-0000-0000-000000000001','owner',r.id,true
