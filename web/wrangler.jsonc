@@ -4,9 +4,17 @@
   "compatibility_date": "2026-12-12",
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
+    "not_found_handling": "single-page-application",
+    "binding": "ASSETS"
   },
   "observability": {
     "enabled": true
+  },
+  "main": "src/index.ts",
+  "ai": {
+    "binding": "AI"
+  },
+  "vars": {
+    "SUPABASE_URL": "https://zirernbajgmoqhusnccw.supabase.co"
   }
 }

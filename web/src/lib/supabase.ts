@@ -10,8 +10,9 @@ export const supabase = supabaseConfigured
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: true,
-        // Keep authentication scoped to this browser tab; closing it discards the session.
-        storage: window.sessionStorage,
+        // Use Supabase's default localStorage so PKCE verification survives
+        // the confirmation link opening in a separate browser tab.
+        // Sign-out and the inactivity timeout still explicitly clear sessions.
       },
     })
   : null;
