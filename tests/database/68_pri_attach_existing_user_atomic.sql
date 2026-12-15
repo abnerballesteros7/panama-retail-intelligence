@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(6);
+SELECT plan(8);
 
 INSERT INTO auth.users (id,email)
 VALUES
@@ -23,6 +23,26 @@ VALUES (987001,987001,'Existing User Branch','existing-user-branch',true);
 INSERT INTO public.organization_members (organization_id,user_id,role,role_id,is_active)
 SELECT 987001,'98700000-0000-0000-0000-000000000001'::uuid,'owner',r.id,true
 FROM public.roles r WHERE r.organization_id=987001 AND r.slug='owner';
+
+SELECT ok(
+  NOT (
+    SELECT p.prosecdef FROM pg_proc p
+    JOIN pg_namespace n ON n.oid=p.pronamespace
+    WHERE n.nspname='public'
+      AND p.oid='public.pri_attach_existing_user_atomic(uuid,bigint,uuid,bigint,bigint[])'::regprocedure
+  ),
+  'public existing-user adapter is SECURITY INVOKER'
+);
+
+SELECT ok(
+  (
+    SELECT p.prosecdef FROM pg_proc p
+    JOIN pg_namespace n ON n.oid=p.pronamespace
+    WHERE n.nspname='private'
+      AND p.oid='private.pri_attach_existing_user_atomic(uuid,bigint,uuid,bigint,bigint[])'::regprocedure
+  ),
+  'privileged existing-user attach is isolated in private schema'
+);
 
 SET LOCAL ROLE service_role;
 SELECT set_config('request.jwt.claim.sub','98700000-0000-0000-0000-000000000001',true);
