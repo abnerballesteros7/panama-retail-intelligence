@@ -1752,3 +1752,27 @@ body{font-size:var(--pri-type-body);line-height:1.65}
      .page-subtitle,.section-subtitle,.panel-subtitle,.module-subtitle,
      .help-intro,.guidance-copy,.empty-state p){font-size:var(--pri-type-subtitle)}
 }
+
+
+/* PRI · tablas de catálogo e inventario: densidad compacta para muchas columnas */
+.content table{
+  font-size:.78rem!important;
+  line-height:1.35!important;
+}
+.content table :is(th,td){
+  padding:8px 10px!important;
+  white-space:nowrap;
+}
+.content table th{
+  font-size:.7rem!important;
+  line-height:1.3!important;
+  letter-spacing:.015em;
+}
+.content table td{
+  font-size:.76rem!important;
+}
+@media(max-width:720px){
+  .content table :is(th,td){padding:7px 8px!important}
+  .content table th{font-size:.66rem!important}
+  .content table td{font-size:.72rem!important}
+}
