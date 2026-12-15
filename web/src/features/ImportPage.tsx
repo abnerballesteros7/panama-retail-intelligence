@@ -78,8 +78,13 @@ function parseImportRows(text: string, kind: ImportKind): ImportRow[] {
       if(Number(parsed.toFixed(decimals))!==parsed)return {value:null,error:label+" admite máximo "+decimals+" decimales."};
       return {value:parsed};
     };
-    const price=num("price","Precio",2,true), stock=num("stockQuantity","Existencia",3), minimum=num("minimumStock","Stock mínimo",3);
-    const quantity=num("quantity","Cantidad",3,kind==="individual_sales"), amount=num("amount","Monto",2), unitPrice=num("unitPrice","Precio unitario",2), discount=num("discount","Descuento",2);
+    const price=["products","prices"].includes(kind)?num("price","Precio",2,true):{value:null};
+    const stock=["products","inventory"].includes(kind)?num("stockQuantity","Existencia",3):{value:null};
+    const minimum=["products","inventory"].includes(kind)?num("minimumStock","Stock mínimo",3):{value:null};
+    const quantity=["daily_sales","individual_sales"].includes(kind)?num("quantity","Cantidad",3,kind==="individual_sales"):{value:null};
+    const amount=kind==="daily_sales"?num("amount","Monto",2):{value:null};
+    const unitPrice=kind==="individual_sales"?num("unitPrice","Precio unitario",2):{value:null};
+    const discount=kind==="individual_sales"?num("discount","Descuento",2):{value:0};
     const saleDate=value("saleDate"), soldAt=value("soldAt");
     let rowError:string|undefined;
     if(kind==="products"&&!value("name"))rowError="Falta el nombre del producto.";
