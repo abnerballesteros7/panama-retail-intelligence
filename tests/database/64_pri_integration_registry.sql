@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(7);
+SELECT plan(9);
 
 SELECT has_table('public', 'integration_connections', 'integration registry table exists');
 SELECT ok(
@@ -27,6 +27,37 @@ SELECT ok(
   EXISTS (SELECT 1 FROM public.permissions WHERE permission_key='integrations.manage')
   AND EXISTS (SELECT 1 FROM public.permissions WHERE permission_key='integrations.read'),
   'integration permissions are registered as feature add-ons'
+);
+
+
+SELECT ok(
+  EXISTS (
+    SELECT 1 FROM public.roles r
+    JOIN public.role_permissions rp ON rp.role_id=r.id
+    JOIN public.permissions p ON p.id=rp.permission_id
+    WHERE r.slug='manager' AND p.permission_key='integrations.manage'
+  ) AND EXISTS (
+    SELECT 1 FROM public.roles r
+    JOIN public.role_permissions rp ON rp.role_id=r.id
+    JOIN public.permissions p ON p.id=rp.permission_id
+    WHERE r.slug='manager' AND p.permission_key='integrations.read'
+  ),
+  'Manager receives integration read/manage feature grants'
+);
+
+SELECT ok(
+  EXISTS (
+    SELECT 1 FROM public.roles r
+    JOIN public.role_permissions rp ON rp.role_id=r.id
+    JOIN public.permissions p ON p.id=rp.permission_id
+    WHERE r.slug='analyst' AND p.permission_key='integrations.read'
+  ) AND NOT EXISTS (
+    SELECT 1 FROM public.roles r
+    JOIN public.role_permissions rp ON rp.role_id=r.id
+    JOIN public.permissions p ON p.id=rp.permission_id
+    WHERE r.slug='analyst' AND p.permission_key='integrations.manage'
+  ),
+  'Analyst receives read-only integration access'
 );
 
 SELECT * FROM finish();
