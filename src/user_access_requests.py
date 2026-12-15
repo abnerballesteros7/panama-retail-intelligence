@@ -103,7 +103,12 @@ def render_owner_access_requests(supabase, principal: dict[str, Any]) -> None:
                     role_id=int(role_labels[role_label]["id"]),
                     branch_ids=[branch_labels[label] for label in selected_branches],
                     full_name=clean_name, email=clean_email,
-                    redirect_url=str(st.secrets.get("APP_URL", "")).strip(),
+                    redirect_url=(
+                        str(st.secrets.get("APP_URL", "")).strip()
+                        if str(st.secrets.get("APP_URL", "")).strip()
+                        and "streamlit.app" not in str(st.secrets.get("APP_URL", "")).strip().lower()
+                        else "https://pri-web-app.abnerballesteros7.workers.dev/"
+                    ),
                     auth_users=auth_users, owner_organization_id=organization_id,
                 )
                 st.success("Invitación enviada. El usuario quedó vinculado únicamente a tu organización.")
