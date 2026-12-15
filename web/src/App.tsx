@@ -367,9 +367,9 @@ function App() {
     if (group.label === "Centro de control") return profile.is_super_admin;
     if (["Operación diaria", "Catálogo y datos", "Trazabilidad"].includes(group.label) && profile.is_super_admin) return false;
     if (group.label === "Administración de organización") return !profile.is_super_admin && profile.organization_roles.some(role => role.role_slug === "owner" && (selectedOrganizationId === "all" || role.organization_id === selectedOrganizationId));
-    const required: Record<string, string> = { Inventario: "inventory.read", Productos: "products.read", "Escáner y catálogo": "products.read", Ventas: "sales.create", Precios: "prices.read", Importaciones: "imports.read", FoodTrace: "inventory.read", Análisis: "intelligence.evaluations.read", Reportes: "reports.read" };
+    const required: Record<string, string> = { Inventario: "inventory.read", Productos: "products.read", "Escáner y catálogo": "products.read", Ventas: "sales.read", Precios: "prices.read", Importaciones: "imports.read", FoodTrace: "inventory.read", Análisis: "intelligence.evaluations.read", Reportes: "reports.read" };
     const module = item.name === "Análisis" ? "pri_intelligence" : item.name === "FoodTrace" ? "foodtrace" : ["Inventario","Productos","Escáner y catálogo","Ventas","Precios","Importaciones","Reportes"].includes(item.name) ? "retail_core" : null;
-    return item.name === "Panel principal" || (required[item.name] ? hasPermission(required[item.name]) && (!module || moduleEnabled(module)) && (item.name !== "Ventas" || (!profile.is_super_admin && hasPermission("inventory.update") && hasPermission("prices.read"))) : false);
+    return item.name === "Panel principal" || (required[item.name] ? hasPermission(required[item.name]) && (!module || moduleEnabled(module)) : false);
   }) })).filter(group => group.items.length > 0);
 
   const adminSections = ["Resumen de plataforma", "Organizaciones", "Sucursales", "Usuarios y accesos", "Módulos y licencias", "Auditoría", "Configuración global", "Vista previa del Workspace", "PRI AI"];
