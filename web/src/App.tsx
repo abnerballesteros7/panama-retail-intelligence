@@ -363,7 +363,7 @@ function App() {
 
   if (!supabaseConfigured) return <main className="setup-screen"><div className="brand-mark">PRI<span>·</span></div><h1>Configuración pendiente</h1><p>Define VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en el entorno de despliegue. No uses la clave service_role en el navegador.</p></main>;
   if (recoveryMode && session) return <RecoveryPassword/>;
-  if (loading || (session && !profile && !profileError)) return <div className="loading-screen"><div className="loader"/>Verificando sesión segura…</div>;
+  if (loading || (session && !profile && !profileError)) return <div className="loading-screen"><div className="loader"/><span>{authSuccessNotice ? "¡Correo verificado! Estamos preparando tu espacio de trabajo…" : "Verificando sesión segura…"}</span></div>;
   if (!session) return <Login onLogin={login} onSignUp={signUp}/>;
   if (!profile) return <main className="setup-screen"><ShieldCheck size={34}/><h1>No pudimos validar tu espacio de trabajo</h1><p>{profileError || "No encontramos un perfil activo asociado a tu cuenta."}</p><div className="setup-actions"><button className="primary-btn" onClick={()=>{setProfileError("");setProfileRetry(value=>value+1);}}>Reintentar validación</button><button className="secondary-btn" onClick={logout}>Cerrar sesión</button></div><p className="setup-help">Tu sesión se mantiene protegida. Si el problema continúa, comparte este mensaje con soporte PRI.</p></main>;
 
