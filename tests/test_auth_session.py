@@ -314,16 +314,43 @@ class PriAuthSessionTests(unittest.TestCase):
 
         self.assertNotIn("user_supermarket_access", supabase.queried_tables)
 
-    def test_profile_and_membership_role_mismatch_is_rejected(self):
+    def test_global_profile_role_may_differ_from_tenant_owner_role(self):
         state = session_state(role="manager")
         tables = tables_for(role="manager")
         tables["organization_members"][0]["role"] = "owner"
         supabase = FakeSupabase(tables)
 
         with patch("src.auth.st.session_state", state):
-            self.assertFalse(validate_session(supabase))
+            self.assertTrue(validate_session(supabase))
 
-        self.assertTrue(supabase.auth.signed_out)
+        self.assertFalse(supabase.auth.signed_out)
+        self.assertNotIn("user_supermarket_access", supabase.queried_tables)
+
+    def test_user_can_hold_different_roles_in_multiple_organizations(self):
+        state = session_state(role="employee")
+        tables = tables_for(role="employee")
+        tables["organization_members"] = [
+            {"user_id": USER_ID, "organization_id": 6, "role": "owner", "is_active": True},
+            {"user_id": USER_ID, "organization_id": 7, "role": "analyst", "is_active": True},
+        ]
+        tables["organizations"] = [
+            {"id": 6, "is_active": True},
+            {"id": 7, "is_active": True},
+        ]
+        tables["Supermarkets"] = [
+            {"id": 60, "organization_id": 6, "is_active": True},
+            {"id": 70, "organization_id": 7, "is_active": True},
+        ]
+        tables["user_supermarket_access"] = [
+            {"user_id": USER_ID, "supermarket_id": 60, "is_active": True},
+            {"user_id": USER_ID, "supermarket_id": 70, "is_active": True},
+        ]
+        supabase = FakeSupabase(tables)
+
+        with patch("src.auth.st.session_state", state):
+            self.assertTrue(validate_session(supabase))
+
+        self.assertFalse(supabase.auth.signed_out)
 
     def test_operational_member_without_active_branch_is_rejected(self):
         state = session_state(role="employee")

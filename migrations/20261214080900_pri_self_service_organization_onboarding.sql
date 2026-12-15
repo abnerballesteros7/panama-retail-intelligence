@@ -22,6 +22,8 @@ BEGIN
 END;
 $function$;
 
+REVOKE ALL ON FUNCTION private.handle_pri_new_auth_user() FROM PUBLIC, anon, authenticated;
+
 DROP TRIGGER IF EXISTS on_pri_auth_user_created ON auth.users;
 CREATE TRIGGER on_pri_auth_user_created
 AFTER INSERT ON auth.users
@@ -64,6 +66,9 @@ BEGIN
   IF v_profile_role='super_admin' THEN
     RAISE EXCEPTION 'Las cuentas Super Admin administran organizaciones desde el Centro de control.' USING ERRCODE='42501';
   END IF;
+  IF v_profile_role IS DISTINCT FROM 'employee' THEN
+    RAISE EXCEPTION 'Solo una cuenta nueva sin rol organizacional puede completar el alta inicial.' USING ERRCODE='42501';
+  END IF;
   IF EXISTS (
     SELECT 1 FROM public.organization_members om
     JOIN public.organizations o ON o.id=om.organization_id
@@ -78,7 +83,7 @@ BEGIN
   IF v_slug !~ '^[a-z0-9]+(-[a-z0-9]+)*$' OR length(v_slug)>120 THEN
     RAISE EXCEPTION 'El identificador de la organización no es válido.' USING ERRCODE='22023';
   END IF;
-  IF v_email IS NOT NULL AND v_email !~* '^[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}$' THEN
+  IF v_email IS NOT NULL AND v_email !~* '^[A-Z0-9._%+-]+@[A-Z0-9.-]+[.][A-Z]{2,}$' THEN
     RAISE EXCEPTION 'El correo de contacto no es válido.' USING ERRCODE='22023';
   END IF;
   IF length(v_branch_name)<2 OR length(v_branch_name)>120 THEN
@@ -99,9 +104,6 @@ BEGIN
 
   INSERT INTO public.organization_members(organization_id,user_id,role,role_id,is_active)
   VALUES(v_org_id,v_user_id,'owner',v_owner_role_id,TRUE);
-
-  -- profiles.role is PRI's application role (not a platform-admin grant).
-  UPDATE public.profiles SET role='owner', updated_at=now() WHERE id=v_user_id;
 
   INSERT INTO public."Supermarkets"(name,organization_id,contact_email,is_active)
   VALUES(v_branch_name,v_org_id,v_email,TRUE)
