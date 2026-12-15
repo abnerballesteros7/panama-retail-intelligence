@@ -91,3 +91,11 @@ COPY supabase/migrations/20261214195600_pri_organization_scoped_role_identity.sq
 COPY tests/database/59_organization_scoped_role_identity.sql /tests/59_organization_scoped_role_identity.sql
 COPY supabase/migrations/20261214195700_pri_atomic_member_role_and_branch_access.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-60-pri-atomic-member-access.sql
 COPY tests/database/60_atomic_member_role_and_branch_access.sql /tests/60_atomic_member_role_and_branch_access.sql
+COPY migrations/20261212050000_owner_self_service_organization_creation.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-65-pri-owner-organization-creation.sql
+
+# Include the onboarding and tenant-role hardening migrations exercised by
+# the latest regression tests. Keep their initdb filenames lexically ordered.
+COPY migrations/20261215034000_pri_onboarding_validation_hardening.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-70-pri-onboarding-validation.sql
+COPY supabase/migrations/20261215035000_pri_tenant_permission_and_billing_guard.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-80-pri-tenant-permission-billing-guard.sql
+COPY tests/database/61_onboarding_contact_email_validation.sql /tests/61_onboarding_contact_email_validation.sql
+COPY tests/database/62_tenant_permission_and_billing_guard.sql /tests/62_tenant_permission_and_billing_guard.sql

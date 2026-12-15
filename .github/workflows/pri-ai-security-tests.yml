@@ -7,6 +7,8 @@ on:
       - infra/azure-container-prep
       - feat/pri-web-experience
       - 'stage6/**'
+      - 'fix/**'
+      - 'feat/**'
     paths:
       - "src/pri_ai_core/**"
       - "src/**"
@@ -277,6 +279,14 @@ jobs:
           docker exec pri-db-tests \
             pg_prove -U postgres -d pri_security_rebuild \
             /tests/60_atomic_member_role_and_branch_access.sql
+
+          docker exec pri-db-tests \
+            pg_prove -U postgres -d pri_security_rebuild \
+            /tests/61_onboarding_contact_email_validation.sql
+
+          docker exec pri-db-tests \
+            pg_prove -U postgres -d pri_security_rebuild \
+            /tests/62_tenant_permission_and_billing_guard.sql
 
       - name: Remove database test container
         if: always()

@@ -1,34 +1,10 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const allowedOrigins = new Set(["https://panama-retail-intelligence.streamlit.app", "https://app.panamaretail.us.ci"]);
+const allowedOrigins = new Set(["https://panama-retail-intelligence.streamlit.app", "https://app.panamaretail.us.ci", "https://panamaretail.us.ci", "https://pri-web-app.abnerballesteros7.workers.dev"]);
 const configuredAppUrl = Deno.env.get("PRI_APP_URL");
 if (configuredAppUrl) {
   try { allowedOrigins.add(new URL(configuredAppUrl).origin); } catch { /* invalid optional URL ignored */ }
 }
-const allowedRoles = new Set(["owner", "manager", "analyst", "employee"]);
-const ownerRoles = new Set(["manager", "analyst", "employee"]);
-
-async function ensureNotLastOwner(admin: any, userId: string, orgId: number) {
-  const { data, error } = await admin.from("organization_members")
-    .select("user_id").eq("organization_id", orgId).eq("role", "owner").eq("is_active", true);
-  if (error) throw error;
-  const otherIds = [...new Set((data ?? []).map((row: any) => row.user_id).filter((id: string) => id !== userId))];
-  if (!otherIds.length) throw new Error("No puedes retirar o suspender al último Owner activo. Asigna otro Owner primero.");
-  const { data: activeProfiles, error: profileError } = await admin.from("profiles")
-    .select("id").in("id", otherIds).eq("is_active", true);
-  if (profileError) throw profileError;
-  if (!(activeProfiles ?? []).length) {
-    throw new Error("No puedes retirar o suspender al último Owner activo. Asigna otro Owner primero.");
-  }
-}
-
-async function ensureNotLastSuperAdmin(admin: any, userId: string) {
-  const { count, error } = await admin.from("profiles").select("id", { count: "exact", head: true })
-    .eq("role", "super_admin").eq("is_active", true);
-  if (error) throw error;
-  if ((count ?? 0) <= 1) throw new Error("No puedes retirar o suspender al último Super Admin activo.");
-}
-
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("Origin");
   if (origin && !allowedOrigins.has(origin)) {
