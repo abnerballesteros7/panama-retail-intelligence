@@ -59,8 +59,8 @@ function parseProducts(text: string): ImportRow[] {
 function date(value: string) { return new Intl.DateTimeFormat("es-PA", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)); }
 
 export function ImportPage({ principal, branches }: { principal: Principal; branches: Branch[] }) {
-  const readable = useMemo(() => branches.filter(branch => can(principal, "imports.read", { branchId: branch.id })), [branches, principal]);
-  const writable = useMemo(() => branches.filter(branch => can(principal, "imports.create", { branchId: branch.id }) && can(principal, "products.create", { branchId: branch.id })), [branches, principal]);
+  const readable = useMemo(() => principal.is_super_admin ? [] : branches.filter(branch => can(principal, "imports.read", { branchId: branch.id })), [branches, principal]);
+  const writable = useMemo(() => principal.is_super_admin ? [] : branches.filter(branch => can(principal, "imports.create", { branchId: branch.id }) && can(principal, "products.create", { branchId: branch.id })), [branches, principal]);
   const [branchId, setBranchId] = useState(String(writable[0]?.id ?? readable[0]?.id ?? ""));
   const [tab, setTab] = useState<Tab>("files");
   const [file, setFile] = useState<File | null>(null);
@@ -139,7 +139,7 @@ export function ImportPage({ principal, branches }: { principal: Principal; bran
     finally { setSaving(false); }
   }
 
-  if (!readable.length) return <section className="content import-page"><div className="welcome-row"><div><div className="eyebrow">DATOS · INTEGRACIONES</div><h1>Importaciones</h1><p>Centro de integración y carga de datos.</p></div></div><section className="panel"><h2>Sin sucursales autorizadas</h2><p>Tu rol necesita imports.read en al menos una sucursal.</p></section></section>;
+  if (!readable.length) return <section className="content import-page"><div className="welcome-row"><div><div className="eyebrow">DATOS · INTEGRACIONES</div><h1>Importaciones</h1><p>Centro de integración y carga de datos.</p></div></div><section className="panel"><h2>{principal.is_super_admin ? "Acceso comercial separado" : "Sin sucursales autorizadas"}</h2><p>{principal.is_super_admin ? "Super Admin administra la plataforma, pero no obtiene acceso a datos comerciales de clientes. Entra con una membresía de organización autorizada para importar." : "Tu rol necesita imports.read en al menos una sucursal."}</p></section></section>;
 
   return <section className="content import-page">
     <div className="welcome-row"><div><div className="eyebrow">DATOS · INTEGRACIONES</div><h1>Centro de Integración de Datos</h1><p>Importa información comercial y prepara conexiones con tus sistemas actuales.</p></div><div className="date-chip"><FileSpreadsheet size={15}/> {readable.length} sucursal(es) autorizadas</div></div>
