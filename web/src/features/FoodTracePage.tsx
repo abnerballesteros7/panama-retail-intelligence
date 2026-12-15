@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { AlertTriangle, CalendarClock, ClipboardCheck, Factory, Package, RefreshCw, Truck } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import { can } from "../lib/workspace";
 import type { Branch, Principal } from "../lib/workspace";
 
 type Props = { principal: Principal; branches: Branch[] };
@@ -26,10 +27,6 @@ type Named = { id: number; name: string; supplier_code?: string; customer_code?:
 type LotMovement = { lot_id: number; quantity_delta: number };
 type ItemProductLink = { item_id:number; branch_id:number; product_id:number };
 type RetailProduct = { id:number; supermarket_id:number; name:string; sku:string|null; unit:string|null };
-
-function principalRoleCanManage(principal: Principal, organizationIds: number[]) {
-  return principal.organization_roles.some(role => organizationIds.includes(role.organization_id) && ["owner", "manager"].includes(role.role_slug));
-}
 
 function dateLabel(value: string | null | undefined) {
   if (!value) return "—";
@@ -145,7 +142,7 @@ export function FoodTracePage({ principal, branches }: Props) {
   const branchProducts = retailProducts.filter(product => product.supermarket_id === selectedBranch?.id);
   const mappedProductIds = new Set(branchLinks.map(link => link.product_id));
   const unlinkedProducts = branchProducts.filter(product => !mappedProductIds.has(product.id));
-  const canManage = principalRoleCanManage(principal, organizationIds);
+  const canManage = !!selectedBranch && can(principal, "inventory.update", { branchId: selectedBranch.id });
   const balanceByLot = new Map<number, number>();
   for (const movement of movements) balanceByLot.set(movement.lot_id, (balanceByLot.get(movement.lot_id) ?? 0) + Number(movement.quantity_delta));
   const availableLots = lots.filter(lot => lot.branch_id === selectedBranch?.id && linkedItemIds.has(lot.item_id) && lot.quality_status === "released" && (balanceByLot.get(lot.id) ?? 0) > 0 && (!lot.expiry_date || lot.expiry_date >= new Date().toISOString().slice(0,10)));
