@@ -26,6 +26,27 @@ import { IntelligencePage } from "./features/IntelligencePage";
 
 type Profile = Principal;
 
+function authErrorMessage(error: unknown): string {
+  const value = error as { message?: string; code?: string; status?: number };
+  const message = String(value?.message ?? "").toLowerCase();
+  const code = String(value?.code ?? "").toLowerCase();
+  if (code.includes("email_not_confirmed") || message.includes("email not confirmed"))
+    return "Tu correo todavía no está confirmado. Abre el enlace de confirmación más reciente que recibiste y vuelve a iniciar sesión.";
+  if (code.includes("invalid_credentials") || message.includes("invalid login credentials"))
+    return "El correo o la contraseña no coinciden. Comprueba ambos datos e inténtalo de nuevo.";
+  if (message.includes("user not found"))
+    return "No encontramos una cuenta con ese correo. Comprueba la dirección o crea una cuenta.";
+  if (message.includes("too many") || message.includes("rate limit") || value?.status === 429)
+    return "Se realizaron demasiados intentos. Espera unos minutos antes de volver a intentarlo.";
+  if (message.includes("captcha") || message.includes("security check"))
+    return "La verificación de seguridad venció o no fue aceptada. Completa nuevamente el CAPTCHA.";
+  if (message.includes("network") || message.includes("fetch") || message.includes("timeout"))
+    return "No pudimos conectar con PRI. Comprueba tu conexión y vuelve a intentarlo.";
+  if (message.includes("password should") || message.includes("password is") || message.includes("weak password"))
+    return "La contraseña no cumple los requisitos de seguridad. Usa al menos 8 caracteres y combina mayúsculas, minúsculas, números y símbolos.";
+  return "No se pudo completar el acceso. Inténtalo nuevamente; si el problema continúa, contacta al administrador de PRI.";
+}
+
 const nav = [
   { label: "General", items: [{ name: "Panel principal", icon: LayoutDashboard }] },
   { label: "Administración", items: [{ name: "Usuarios y accesos", icon: Users }] },
@@ -109,7 +130,13 @@ function Login({ onLogin, onSignUp }: { onLogin: (email: string, password: strin
       } else await onLogin(email.trim(), password, captchaToken);
     }
     catch (err) {
-      setError(recovering && recoveryStep === "code" ? "El código no es válido o ha vencido. Comprueba el correo o solicita uno nuevo." : recovering ? "No se pudo procesar la solicitud. Verifica el correo e inténtalo nuevamente." : registering ? (err instanceof Error ? err.message : "No se pudo crear la cuenta. Verifica los datos e inténtalo nuevamente.") : "Correo o contraseña incorrectos.");
+      setError(recovering && recoveryStep === "code"
+        ? "El código no es válido o ha vencido. Comprueba el correo o solicita uno nuevo."
+        : recovering
+          ? authErrorMessage(err)
+          : registering
+            ? authErrorMessage(err)
+            : authErrorMessage(err));
       if (needsCaptcha) {
         setCaptchaToken("");
         const target = document.getElementById("pri-turnstile");
@@ -214,6 +241,7 @@ function App() {
   const [selectedBranchId, setSelectedBranchId] = useState<number | "all">("all");
   const [loading, setLoading] = useState(true);
   const [profileError, setProfileError] = useState("");
+  const [profileRetry, setProfileRetry] = useState(0);
   const [active, setActive] = useState("Panel principal");
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notice, setNotice] = useState("");
@@ -221,10 +249,19 @@ function App() {
   useEffect(() => {
     if (!supabase) { setLoading(false); return; }
     let alive = true;
-    supabase.auth.getSession().then(({ data }) => {
-      if (alive) setSession(data.session);
+    const { data: listener } = supabase.auth.onAuthStateChange((event, next) => {
+      if (!alive) return;
+      setSession(next);
+      if (event === "PASSWORD_RECOVERY") setRecoveryMode(true);
+      if (event === "SIGNED_OUT") { setRecoveryMode(false); setProfile(null); setProfileError(""); }
+    });
+    void supabase.auth.getSession().then(({ data, error }) => {
+      if (!alive) return;
+      if (error) setProfileError("No pudimos recuperar la sesión guardada. Recarga la página e inténtalo nuevamente.");
+      setSession(data.session);
+    }).catch(() => {
+      if (alive) setProfileError("No pudimos comprobar tu sesión por un problema de conexión.");
     }).finally(() => { if (alive) setLoading(false); });
-    const { data: listener } = supabase.auth.onAuthStateChange((event, next) => { setSession(next); if (event === "PASSWORD_RECOVERY") setRecoveryMode(true); if (event === "SIGNED_OUT") setRecoveryMode(false); });
     return () => { alive = false; listener.subscription.unsubscribe(); };
   }, []);
 
@@ -265,6 +302,7 @@ function App() {
     let alive = true;
     async function loadProfile(user: User) {
       if (!supabase) return;
+      setProfile(null);
       setProfileError("");
       try {
         const resolved = await resolvePrincipal(user);
@@ -273,13 +311,14 @@ function App() {
         if (!alive) return;
         setProfile(null);
         setProfileError(err instanceof Error ? err.message : "No fue posible verificar tu autorización PRI.");
-        await supabase.auth.signOut();
+        // Do not destroy a valid Supabase session because a profile/RLS query
+        // failed. Keep the user signed in and offer a safe retry.
       }
     }
     if (session?.user && !recoveryMode) void loadProfile(session.user);
     else if (!session?.user) { setProfile(null); setProfileError(""); setSelectedOrganizationId("all"); setSelectedBranchId("all"); }
     return () => { alive = false; };
-  }, [session, recoveryMode]);
+  }, [session?.user?.id, recoveryMode, profileRetry]);
 
   async function login(email: string, password: string, captchaToken: string) {
     if (!supabase) throw new Error("La conexión de PRI no está configurada.");
@@ -305,7 +344,7 @@ function App() {
   if (recoveryMode && session) return <RecoveryPassword/>;
   if (loading || (session && !profile && !profileError)) return <div className="loading-screen"><div className="loader"/>Verificando sesión segura…</div>;
   if (!session) return <Login onLogin={login} onSignUp={signUp}/>;
-  if (!profile) return <main className="setup-screen"><ShieldCheck size={34}/><h1>Acceso no validado</h1><p>{profileError || "No encontramos un perfil activo asociado a tu cuenta."}</p><button className="secondary-btn" onClick={logout}>Cerrar sesión</button></main>;
+  if (!profile) return <main className="setup-screen"><ShieldCheck size={34}/><h1>No pudimos validar tu espacio de trabajo</h1><p>{profileError || "No encontramos un perfil activo asociado a tu cuenta."}</p><div className="setup-actions"><button className="primary-btn" onClick={()=>{setProfileError("");setProfileRetry(value=>value+1);}}>Reintentar validación</button><button className="secondary-btn" onClick={logout}>Cerrar sesión</button></div><p className="setup-help">Tu sesión se mantiene protegida. Si el problema continúa, comparte este mensaje con soporte PRI.</p></main>;
 
   if (profile.needs_organization_setup) return <OrganizationOnboarding fullName={profile.full_name} email={profile.email} onComplete={refreshPrincipal} onLogout={logout}/>;
 
