@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(10);
+SELECT plan(12);
 
 SELECT has_table('public', 'integration_connections', 'integration registry table exists');
 SELECT ok(
@@ -71,6 +71,32 @@ SELECT ok(
       AND NOT t.tgisinternal
   ),
   'new tenant roles receive integration feature grants'
+);
+
+
+SELECT ok(
+  EXISTS (
+    SELECT 1 FROM public.roles r
+    JOIN public.role_permissions rp ON rp.role_id=r.id
+    JOIN public.permissions p ON p.id=rp.permission_id
+    WHERE r.slug='owner' AND p.permission_key='integrations.manage'
+  ) AND EXISTS (
+    SELECT 1 FROM public.roles r
+    JOIN public.role_permissions rp ON rp.role_id=r.id
+    JOIN public.permissions p ON p.id=rp.permission_id
+    WHERE r.slug='owner' AND p.permission_key='integrations.read'
+  ),
+  'Owner receives full integration registry permissions'
+);
+
+SELECT ok(
+  NOT EXISTS (
+    SELECT 1 FROM public.roles r
+    JOIN public.role_permissions rp ON rp.role_id=r.id
+    JOIN public.permissions p ON p.id=rp.permission_id
+    WHERE r.slug='employee' AND p.permission_key IN ('integrations.read','integrations.manage')
+  ),
+  'Employee receives no integration registry permissions by default'
 );
 
 SELECT * FROM finish();
