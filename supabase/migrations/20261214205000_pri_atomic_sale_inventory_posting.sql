@@ -98,42 +98,10 @@ BEGIN
         SELECT 1
         FROM pg_catalog.jsonb_to_recordset(p_items)
           AS x(product_id bigint, quantity numeric, unit_price numeric, discount numeric)
-        LEFT JOIN public.products p
-          ON p.id = x.product_id AND p.supermarket_id = p_supermarket_id
-        WHERE p.id IS NULL OR p.is_active IS DISTINCT FROM true
-    ) THEN
-        RAISE EXCEPTION 'One or more products are inactive or outside this branch'
-            USING ERRCODE = '23503';
-    END IF;
-
-    IF EXISTS (
-        SELECT 1
-        FROM pg_catalog.jsonb_to_recordset(p_items)
-          AS x(product_id bigint, quantity numeric, unit_price numeric, discount numeric)
         WHERE coalesce(x.discount, 0) <> 0
     ) THEN
         RAISE EXCEPTION 'POS discounts are not enabled in this release'
             USING ERRCODE = '42501';
-    END IF;
-
-    -- The client cannot choose or override a selling price. The latest price
-    -- recorded for this exact branch/product pair is authoritative.
-    IF EXISTS (
-        SELECT 1
-        FROM pg_catalog.jsonb_to_recordset(p_items)
-          AS x(product_id bigint, quantity numeric, unit_price numeric, discount numeric)
-        LEFT JOIN LATERAL (
-            SELECT ph.price
-            FROM public.price_history ph
-            WHERE ph.supermarket_id = p_supermarket_id
-              AND ph.product_id = x.product_id
-            ORDER BY ph.recorded_at DESC, ph.id DESC
-            LIMIT 1
-        ) latest ON true
-        WHERE latest.price IS NULL OR x.unit_price IS DISTINCT FROM latest.price
-    ) THEN
-        RAISE EXCEPTION 'Sale price does not match the latest authorized branch price'
-            USING ERRCODE = '23514';
     END IF;
 
     -- Serialize retries of the same external ticket before checking/inserting.
@@ -225,6 +193,40 @@ BEGIN
             'movements_inserted', 0,
             'total_amount', v_total
         );
+    END IF;
+
+    -- A replay of a previously committed ticket is resolved before checking
+    -- mutable catalog state. A later price change or product deactivation must
+    -- not turn a valid retry into a new/failed sale.
+    IF EXISTS (
+        SELECT 1
+        FROM pg_catalog.jsonb_to_recordset(p_items)
+          AS x(product_id bigint, quantity numeric, unit_price numeric, discount numeric)
+        LEFT JOIN public.products p
+          ON p.id = x.product_id AND p.supermarket_id = p_supermarket_id
+        WHERE p.id IS NULL OR p.is_active IS DISTINCT FROM true
+    ) THEN
+        RAISE EXCEPTION 'One or more products are inactive or outside this branch'
+            USING ERRCODE = '23503';
+    END IF;
+
+    -- For a new ticket, the latest branch price is authoritative.
+    IF EXISTS (
+        SELECT 1
+        FROM pg_catalog.jsonb_to_recordset(p_items)
+          AS x(product_id bigint, quantity numeric, unit_price numeric, discount numeric)
+        LEFT JOIN LATERAL (
+            SELECT ph.price
+            FROM public.price_history ph
+            WHERE ph.supermarket_id = p_supermarket_id
+              AND ph.product_id = x.product_id
+            ORDER BY ph.recorded_at DESC, ph.id DESC
+            LIMIT 1
+        ) latest ON true
+        WHERE latest.price IS NULL OR x.unit_price IS DISTINCT FROM latest.price
+    ) THEN
+        RAISE EXCEPTION 'Sale price does not match the latest authorized branch price'
+            USING ERRCODE = '23514';
     END IF;
 
     -- Ensure all balance rows exist before locking. Lock order is deterministic
