@@ -11,6 +11,7 @@ import { supabase, supabaseConfigured } from "./lib/supabase";
 import { can, resolvePrincipal } from "./lib/workspace";
 import type { Principal } from "./lib/workspace";
 import { ProductsPage } from "./features/ProductsPage";
+import { DemoCenter } from "./features/DemoCenter";
 import { DashboardHeader } from "./components/DashboardHeader";
 import { KpiCard } from "./components/KpiCard";
 import { EmptyState } from "./components/EmptyState";
@@ -193,7 +194,7 @@ function RecoveryPassword() {
   </form></main>;
 }
 
-function App() {
+function AuthenticatedApp() {
   const [session, setSession] = useState<Session | null>(null);
   const [recoveryMode, setRecoveryMode] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -433,6 +434,11 @@ function App() {
       </div>}
     </main>
   </div>;
+}
+
+function App() {
+  const publicDemo = new URLSearchParams(window.location.search).get("demo") === "1";
+  return publicDemo ? <DemoCenter /> : <AuthenticatedApp />;
 }
 
 export default App;
