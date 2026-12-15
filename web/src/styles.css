@@ -1838,3 +1838,67 @@ body{font-size:var(--pri-type-body);line-height:1.65}
 .import-dropzone input[type=file]{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;clip-path:inset(50%)}
 .import-file-button:focus-within{outline:2px solid var(--accent,#6d8cff);outline-offset:3px}
 @media(max-width:720px){.import-mode-switch{grid-template-columns:1fr}.import-template-row{align-items:stretch}.import-template-row .outline-btn{align-self:flex-start}.import-branch-field{max-width:none}.import-dropzone{min-height:175px}}
+
+
+/* PRI · importaciones: unificar Productos, Inventario y Sucursal con el tema oscuro */
+.import-mode-switch>button{
+  background:#132337;
+  border-color:#2a4056;
+  color:#e5eef5;
+}
+.import-mode-switch>button:hover{
+  background:#172d42;
+  border-color:#4c8d88;
+}
+.import-mode-switch>button.active{
+  background:linear-gradient(135deg,rgba(42,112,105,.34),rgba(19,45,59,.96));
+  border-color:#58bfae;
+  color:#f0fbf8;
+  box-shadow:inset 0 0 0 1px rgba(88,191,174,.18),0 8px 22px rgba(0,0,0,.12);
+}
+.import-mode-switch>button small{color:#9bb0c0}
+.import-mode-icon{background:#1b3b46;color:#75d6c8}
+.import-operation-note{
+  background:#14283a;
+  border-left-color:#58bfae;
+  color:#b7c8d5;
+}
+.import-branch-control{
+  background:#0d1b2a;
+  border-color:#2b4358;
+  color:#83a0b3;
+}
+.import-branch-control select{
+  color:#edf5fa;
+  color-scheme:dark;
+}
+.import-branch-control select option{
+  background:#102033;
+  color:#edf5fa;
+}
+.import-branch-control:focus-within{
+  border-color:#58bfae;
+  box-shadow:0 0 0 3px rgba(88,191,174,.14);
+}
+.import-branch-field>small{color:#91a8ba}
+.import-dropzone{
+  background:#0e1d2d;
+  border-color:#38536a;
+  color:#e5eef5;
+}
+.import-dropzone:hover,.import-dropzone.drag-active{
+  background:rgba(48,126,116,.14);
+  border-color:#58bfae;
+}
+.import-upload-icon{
+  background:#193344;
+  color:#72d4c5;
+  box-shadow:0 3px 12px rgba(0,0,0,.2);
+}
+.import-dropzone span{color:#91a8ba}
+.import-file-button{
+  background:#55c5b4;
+  border-color:#55c5b4;
+  color:#08212a;
+}
+.import-file-button:hover{background:#70d5c6;border-color:#70d5c6}
