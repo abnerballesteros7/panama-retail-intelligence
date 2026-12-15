@@ -91,6 +91,7 @@ COPY supabase/migrations/20261214195600_pri_organization_scoped_role_identity.sq
 COPY tests/database/59_organization_scoped_role_identity.sql /tests/59_organization_scoped_role_identity.sql
 COPY supabase/migrations/20261214195700_pri_atomic_member_role_and_branch_access.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-60-pri-atomic-member-access.sql
 COPY tests/database/60_atomic_member_role_and_branch_access.sql /tests/60_atomic_member_role_and_branch_access.sql
+COPY migrations/20261212050000_owner_self_service_organization_creation.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-65-pri-owner-organization-creation.sql
 
 # Include the onboarding and tenant-role hardening migrations exercised by
 # the latest regression tests. Keep their initdb filenames lexically ordered.
