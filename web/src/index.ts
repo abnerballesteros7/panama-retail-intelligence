@@ -1,7 +1,6 @@
 interface Env {
   AI: { run(model: string, input: { messages: Array<{role:string;content:string}>; max_tokens?: number; temperature?: number }): Promise<{response?: string}> };
   SUPABASE_URL: string;
-  SUPABASE_URL: string;
   ASSETS: { fetch(request: Request): Promise<Response> };
 }
 const MODEL = "@cf/qwen/qwen3.8-27b";
