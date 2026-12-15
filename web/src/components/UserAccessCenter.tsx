@@ -37,6 +37,22 @@ export function UserAccessCenter({ principal, selectedOrganizationId }: { princi
   const loadRequestRef = useRef(0);
 
   const selectedOrganization = availableOrganizations.find(o => o.id === organizationId);
+
+  // Keep this panel aligned with the organization selector in the main sidebar.
+  // The component stays mounted when navigation changes, so useState's initial
+  // value alone would otherwise leave the directory scoped to the previous org.
+  useEffect(() => {
+    const nextOrganizationId = selectedOrganizationId !== "all"
+      && availableOrganizations.some(org => org.id === selectedOrganizationId)
+      ? selectedOrganizationId
+      : availableOrganizations[0]?.id ?? 0;
+    if (nextOrganizationId !== organizationId) {
+      setOrganizationId(nextOrganizationId);
+      setEditingUser(null);
+      setShowInvite(false);
+    }
+  }, [selectedOrganizationId, availableOrganizations, organizationId]);
+
   const allowedRoles = useMemo(() => roles.filter(r => principal.is_super_admin
     ? ["owner", "manager", "analyst", "employee"].includes(r.slug)
     : ["manager", "analyst", "employee"].includes(r.slug)), [roles, principal.is_super_admin]);
