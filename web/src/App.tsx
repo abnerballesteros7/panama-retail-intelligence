@@ -36,6 +36,10 @@ function authErrorMessage(error: unknown): string {
     return "El correo o la contraseña no coinciden. Comprueba ambos datos e inténtalo de nuevo.";
   if (message.includes("user not found"))
     return "No encontramos una cuenta con ese correo. Comprueba la dirección o crea una cuenta.";
+  if (message.includes("already registered") || message.includes("user already exists"))
+    return "Ya existe una cuenta con ese correo. Inicia sesión o utiliza la opción para recuperar tu contraseña.";
+  if (message.includes("invalid email") || message.includes("email address"))
+    return "El formato del correo no es válido. Revisa la dirección e inténtalo nuevamente.";
   if (message.includes("too many") || message.includes("rate limit") || value?.status === 429)
     return "Se realizaron demasiados intentos. Espera unos minutos antes de volver a intentarlo.";
   if (message.includes("captcha") || message.includes("security check"))
@@ -124,9 +128,12 @@ function Login({ onLogin, onSignUp }: { onLogin: (email: string, password: strin
       } else if (registering) {
         if (fullName.trim().length < 2) throw new Error("Indica tu nombre completo.");
         await onSignUp(fullName.trim(), email.trim(), password, captchaToken);
-        setNotice("Cuenta creada. Si el correo requiere confirmación, revisa tu bandeja de entrada para activar el acceso a PRI.");
+        setNotice("Cuenta creada. Si el correo requiere confirmación, revisa tu bandeja de entrada para activar el acceso a PRI. Abre el enlace en este mismo navegador.");
         setRegistering(false);
         setPassword("");
+        setCaptchaToken("");
+        const captchaTarget = document.getElementById("pri-turnstile");
+        if (captchaTarget && window.turnstile) window.turnstile.reset(captchaTarget);
       } else await onLogin(email.trim(), password, captchaToken);
     }
     catch (err) {
@@ -302,6 +309,7 @@ function App() {
     let alive = true;
     async function loadProfile(user: User) {
       if (!supabase) return;
+      setProfile(null);
       setProfile(null);
       setProfileError("");
       try {
