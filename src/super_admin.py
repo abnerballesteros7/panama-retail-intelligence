@@ -1807,8 +1807,11 @@ def mostrar_supermercados(supabase):
 # ==========================================================
 
 def obtener_url_pri():
-    url = st.secrets.get("APP_URL", "https://panama-retail-intelligence.streamlit.app/")
-    return str(url).strip().rstrip("/") + "/"
+    """Return the production web app URL for Supabase Auth email redirects."""
+    configured = str(st.secrets.get("APP_URL", "") or "").strip()
+    if not configured or "streamlit.app" in configured.lower():
+        configured = "https://pri-web-app.abnerballesteros7.workers.dev/"
+    return configured.rstrip("/") + "/"
 
 
 def _auth_user_field(user, field, default=None):
