@@ -148,7 +148,7 @@ export function FoodTracePage({ principal, branches }: Props) {
   const canManage = principalRoleCanManage(principal, organizationIds);
   const balanceByLot = new Map<number, number>();
   for (const movement of movements) balanceByLot.set(movement.lot_id, (balanceByLot.get(movement.lot_id) ?? 0) + Number(movement.quantity_delta));
-  const availableLots = lots.filter(lot => lot.branch_id === selectedBranch?.id && lot.quality_status === "released" && (balanceByLot.get(lot.id) ?? 0) > 0 && (!lot.expiry_date || lot.expiry_date >= new Date().toISOString().slice(0,10)));
+  const availableLots = lots.filter(lot => lot.branch_id === selectedBranch?.id && linkedItemIds.has(lot.item_id) && lot.quality_status === "released" && (balanceByLot.get(lot.id) ?? 0) > 0 && (!lot.expiry_date || lot.expiry_date >= new Date().toISOString().slice(0,10)));
   const customerById = new Map(customers.map(item => [item.id, item.name]));
   const expiringSoon = lots.filter(lot => {
     if (!lot.expiry_date) return false;
