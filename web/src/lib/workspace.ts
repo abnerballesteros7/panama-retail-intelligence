@@ -55,7 +55,10 @@ async function allRows<T>(table: string, columns: string, configure?: (query: an
     let query = supabase.from(table).select(columns);
     if (configure) query = configure(query);
     const { data, error } = await query.range(from, from + pageSize - 1);
-    if (error) throw error;
+    if (error) {
+      const code = error.code ? ` (${error.code})` : "";
+      throw new Error(`No se pudo consultar ${table}${code}. Comprueba la conexión y los permisos de tu cuenta.`);
+    }
     const rows = (data ?? []) as T[];
     result.push(...rows);
     if (rows.length < pageSize) break;
@@ -68,8 +71,14 @@ export async function resolvePrincipal(user: User): Promise<Principal> {
   if (!supabase) return fail("La conexión de PRI no está configurada.");
   const { data: profile, error: profileError } = await supabase.from("profiles")
     .select("id,full_name,role,is_active").eq("id", user.id).maybeSingle();
-  if (profileError || !profile || profile.id !== user.id || profile.is_active !== true)
-    return fail("La cuenta no tiene un perfil PRI activo y verificable.");
+  if (profileError) {
+    const code = profileError.code ? ` (${profileError.code})` : "";
+    return fail(`No se pudo consultar tu perfil PRI${code}. Comprueba tu conexión e inténtalo nuevamente.`);
+  }
+  if (!profile || profile.id !== user.id)
+    return fail("Tu cuenta se autenticó, pero todavía no encontramos su perfil PRI. Espera unos segundos y reintenta; si persiste, soporte debe revisar la sincronización del perfil.");
+  if (profile.is_active !== true)
+    return fail("Tu perfil PRI está desactivado. Un administrador debe revisar el estado de la cuenta.");
   const platformRole = String(profile.role ?? "").trim().toLowerCase();
   if (!ROLE_LABELS[platformRole]) return fail("El rol de plataforma no es válido.");
 
@@ -109,7 +118,7 @@ export async function resolvePrincipal(user: User): Promise<Principal> {
     // New self-registered accounts start as Owner and must create their
     // first organization. Keep employee here only for legacy onboarding
     // accounts created before the Owner-first signup migration.
-    if (platformRole === "owner" || platformRole === "employee") {
+    if (platformRole === "owner") {
       principal.role_label = "Owner";
       principal.needs_organization_setup = true;
       return principal;
