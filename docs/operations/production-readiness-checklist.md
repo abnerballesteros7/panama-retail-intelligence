@@ -19,7 +19,10 @@ Updated: 2026-12-15
 - [x] Add a guarded manual Cloudflare production deployment workflow; it only runs from `main` and requires the exact confirmation value `DEPLOY`.
 - [x] Require Cloudflare credentials and public Supabase / Turnstile client configuration in the deployment workflow.
 - [ ] Obtain a successful TypeScript + Vite production build.
-- [ ] Complete the Importaciones page; it is currently a placeholder, not an operational file-import center.
+- [x] Replace the web Importaciones placeholder with a branch-scoped CSV product-catalog importer, preview, confirmation, duplicate protection through the existing RPC, import history, and row-level error summary.
+- [ ] Extend the web importer to atomic catalog rows with price and opening stock, then add the remaining inventory, price, daily-sales and POS-ticket import flows. The atomic catalog RPC migration is still pending and has not been applied to production.
+- [ ] Add and validate XLSX ingestion in the web app; PDF remains inspection-only and external connectors are preparation guides, not active integrations.
+- [ ] Build and browser-test the new Importaciones flow with Owner, Manager, Analyst, Employee and Super Admin boundary cases.
 - [ ] Complete and verify the remaining commercial modules (prices, analysis, reports) before replacing Streamlit.
 - [ ] Configure the Cloudflare Worker custom domain after verifying domain ownership and DNS.
 - [ ] Add production smoke tests for login, password recovery, role access, RLS, barcode lookup, inventory, sales and FoodTrace.
@@ -45,6 +48,7 @@ Updated: 2026-12-15
 
 - Production Supabase project is active on PostgreSQL 17.12.
 - Production migration history remains unchanged at version `20261214081340`.
+- The web Importaciones center has been implemented on the development branch for CSV product catalog rows only; TypeScript/Vite build and browser tests have not yet run.
 - No production migration or deployment was performed during this preparation.
 - The 47/47 SQL validation was transactional against the production schema and fully rolled back.
 - Static packaging check: 93 Docker copy sources exist; 49 database init scripts are ordered; 44 pgTAP files are copied and invoked by the workflow.
