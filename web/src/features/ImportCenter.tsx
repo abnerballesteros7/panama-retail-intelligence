@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, FileUp, ShieldCheck, X } from "lucide-react";
 import type { Branch, Principal } from "../lib/workspace";
 import { can } from "../lib/workspace";
@@ -115,6 +115,7 @@ export function ImportCenter({ principal, branches, selectedBranchId }: {
   const initialBranch = selectedBranchId !== "all" && writableBranches.some(b => b.id === selectedBranchId)
     ? String(selectedBranchId) : String(writableBranches[0]?.id ?? "");
   const [branchId, setBranchId] = useState(initialBranch);
+  useEffect(() => { if (!writableBranches.some(branch => String(branch.id) === branchId)) setBranchId(initialBranch); }, [writableBranches, branchId, initialBranch]);
   const [fileName, setFileName] = useState("");
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [fileErrors, setFileErrors] = useState<string[]>([]);
@@ -161,7 +162,7 @@ export function ImportCenter({ principal, branches, selectedBranchId }: {
         {writableBranches.map(branch=><option key={branch.id} value={branch.id}>{branch.name}</option>)}
       </select>
       <label className="import-dropzone" htmlFor="pri-import-file">
-        <FileUp size={25}/><strong>{busy ? "Leyendo archivo…" : fileName || "Selecciona o arrastra un archivo CSV"}</strong>
+        <FileUp size={25}/><strong>{busy ? "Leyendo archivo…" : fileName || "Selecciona un archivo CSV"}</strong>
         <span>CSV UTF-8 · Hasta 20 MB · Máximo 100.000 filas en esta etapa</span>
         <input id="pri-import-file" type="file" accept=".csv,text/csv" disabled={busy || !branchId} onChange={e=>void handleFile(e.target.files?.[0])}/>
       </label>
