@@ -1,0 +1,51 @@
+# PRI — Production Readiness Checklist
+
+Updated: 2026-12-15
+
+## Release gates
+
+### Database and migrations
+- [x] Restore the exact 55 migration versions recorded in the production Supabase history under `supabase/migrations/`.
+- [x] Remove duplicate historical migration filenames that could replay already-applied changes.
+- [x] Add the Supabase CLI project configuration with PostgreSQL 17.
+- [x] Keep ten new migrations pending after the latest production version; do not apply them automatically.
+- [x] Validate four new migrations against the production schema inside a transaction: 47/47 pgTAP assertions passed; transaction rolled back.
+- [x] Verify the test organization, pgTAP extension, proposed indexes, and catalog RPCs left no persistent objects.
+- [ ] Run the complete Dockerized PostgreSQL 17 / pgTAP suite on a functioning GitHub Actions runner.
+- [ ] Review the full migration diff and reconcile any source SQL that differs from the production migration ledger.
+- [ ] Apply pending migrations to production only after an explicit release approval and a fresh backup.
+
+### Application and deployment
+- [x] Add a guarded manual Cloudflare production deployment workflow; it only runs from `main` and requires the exact confirmation value `DEPLOY`.
+- [x] Require Cloudflare credentials and public Supabase / Turnstile client configuration in the deployment workflow.
+- [ ] Obtain a successful TypeScript + Vite production build.
+- [ ] Complete the Importaciones page; it is currently a placeholder, not an operational file-import center.
+- [ ] Complete and verify the remaining commercial modules (prices, analysis, reports) before replacing Streamlit.
+- [ ] Configure the Cloudflare Worker custom domain after verifying domain ownership and DNS.
+- [ ] Add production smoke tests for login, password recovery, role access, RLS, barcode lookup, inventory, sales and FoodTrace.
+- [ ] Verify backup retention and perform a restore rehearsal with a separate recovery target.
+
+### Security and operations
+- [ ] Resolve the GitHub Actions runner issue; the latest job attempt failed before any step ran, so it provides no build or Docker test result.
+- [ ] Review the Supabase leaked-password protection warning and enable the control if available for the project.
+- [ ] Re-run Supabase security and performance advisors after the pending migrations are applied.
+- [ ] Configure alerting and operational ownership for failed imports, POS posting failures, inventory anomalies and authentication issues.
+
+## Role and permission matrix
+
+| Role | Scope | Expected access |
+|---|---|---|
+| Super Admin | Platform-wide administration | Organizations, platform users, module entitlements, global audit and configuration. Does not receive branch sales/inventory access implicitly. |
+| Owner | Own organization | Full organization permissions, role management, user administration and all authorized branches. Last active Owner protection remains enforced. |
+| Manager | Assigned branches | 18 operational permissions: product, sales, inventory, price, import and report operations, plus operational-evidence read/submit. No organization Owner or platform administration. |
+| Analyst | Assigned branches | Eight read permissions: products, sales, inventory, prices, imports, reports, operational evidence and intelligence evaluations. No write access. |
+| Employee | Assigned branches | Three basic read permissions: products, sales and inventory. No administrative or write grants. |
+
+## Current verified state
+
+- Production Supabase project is active on PostgreSQL 17.12.
+- Production migration history remains unchanged at version `20261214081340`.
+- No production migration or deployment was performed during this preparation.
+- The 47/47 SQL validation was transactional against the production schema and fully rolled back.
+- Static packaging check: 93 Docker copy sources exist; 49 database init scripts are ordered; 44 pgTAP files are copied and invoked by the workflow.
+- GitHub Actions still needs a successful runner assignment before its complete build and isolated database suite can be considered passed.
