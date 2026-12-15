@@ -144,13 +144,13 @@ export function OwnerOrganizationCenter({ principal, selectedOrganizationId }: {
       </div>
 
       <section className="admin-panel owner-org-profile-panel">
-        <div className="admin-panel-head"><div><h2>Datos de la empresa</h2><p>Información de contacto visible para la administración de PRI.</p></div>
+        <div className="admin-panel-head owner-org-profile-heading"><div><h2>Datos de la empresa</h2><p>Información de contacto visible para la administración de PRI.</p></div>
           {!editingOrganization && <button className="admin-secondary-action" onClick={()=>{setEditingOrganization(true);setError("");setNotice("");}}><Pencil size={15}/> Editar datos</button>}
         </div>
         {editingOrganization ? <form className="admin-create-form owner-org-form" onSubmit={saveOrganization}>
           <div className="admin-form-grid"><label>Nombre comercial<input required minLength={2} maxLength={120} value={organizationName} onChange={event=>setOrganizationName(event.target.value)}/></label><label>Correo de contacto<input type="email" maxLength={254} value={organizationEmail} onChange={event=>setOrganizationEmail(event.target.value)} placeholder="contacto@empresa.com"/></label><label>Identificador interno<input value={organization.slug ?? ""} disabled readOnly/><small>Este identificador es interno y no se modifica desde el panel Owner.</small></label></div>
           <div className="admin-heading-actions"><button type="button" className="admin-secondary-action" onClick={()=>{setEditingOrganization(false);setOrganizationName(organization.name);setOrganizationEmail(organization.contact_email ?? "");}}><X size={15}/> Cancelar</button><button className="admin-primary-action" disabled={saving}><Save size={15}/>{saving ? "Guardando…" : "Guardar cambios"}</button></div>
-        </form> : <div className="owner-org-details"><div><span>Nombre comercial</span><strong>{organization.name}</strong></div><div><span>Correo de contacto</span><strong><Mail size={14}/>{organization.contact_email || "No registrado"}</strong></div><div><span>Identificador</span><strong>{organization.slug || "No disponible"}</strong></div></div>}
+        </form> : <div className="owner-org-details owner-org-details-centered"><div><span>Nombre comercial</span><strong>{organization.name}</strong></div><div><span>Correo de contacto</span><strong><Mail size={16}/>{organization.contact_email || "No registrado"}</strong></div><div><span>Identificador</span><strong>{organization.slug || "No disponible"}</strong></div></div>}
       </section>
 
       <section className="admin-panel owner-branches-panel">
