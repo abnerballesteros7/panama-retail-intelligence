@@ -114,7 +114,7 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
       const message = err instanceof Error ? err.message : "";
       setError(message.toLowerCase().includes("function") || message.toLowerCase().includes("schema cache")
         ? "El servicio POS aún no está disponible en esta base de datos. Se requiere aplicar y validar la migración POS antes de operar."
-        : "No se pudo confirmar la venta. No se considera registrada; revisa existencias, precio vigente, permisos e identificador del ticket.");
+        : "No se pudo confirmar la respuesta del servidor. El ticket podría haberse registrado; conserva este identificador y vuelve a intentar para que PRI compruebe si ya existe sin descontar inventario dos veces.");
     } finally { setSaving(false); }
   }
 
