@@ -26,10 +26,18 @@ export function OwnerDashboard({branches, selectedBranchId, organizationName}:{
     setLoading(true);
     const since=new Date(); since.setDate(since.getDate()-29); since.setHours(0,0,0,0);
     const sinceIso=since.toISOString();
-    const [productsResult,inventoryResult]=await Promise.all([
-      supabase.from("products").select("id",{count:"exact",head:true}).in("supermarket_id",branchIds).eq("is_active",true),
-      supabase.from("inventory").select("supermarket_id,stock_quantity,minimum_stock").in("supermarket_id",branchIds),
-    ]);
+    const productsResult=await supabase.from("products").select("id",{count:"exact",head:true}).in("supermarket_id",branchIds).eq("is_active",true);
+    const stockRows:StockRow[]=[];
+    let inventoryError:unknown=null;
+    for(let from=0;from<20000;from+=1000){
+      const page=await supabase.from("inventory").select("supermarket_id,stock_quantity,minimum_stock")
+        .in("supermarket_id",branchIds).range(from,from+999);
+      if(page.error){inventoryError=page.error;break;}
+      const rows=(page.data??[]) as StockRow[];
+      stockRows.push(...rows);
+      if(rows.length<1000)break;
+      if(from===19000)inventoryError=new Error("Se alcanzó el límite de seguridad de consulta; el total puede estar incompleto.");
+    }
     const sales:Sale[]=[];
     let salesError:unknown=null;
     for(let from=0;from<20000;from+=1000){
@@ -42,8 +50,7 @@ export function OwnerDashboard({branches, selectedBranchId, organizationName}:{
       if(rows.length<1000)break;
       if(from===19000)salesError=new Error("Se alcanzó el límite de seguridad de consulta; el total puede estar incompleto.");
     }
-    const errors=[salesError,productsResult.error,inventoryResult.error].filter(Boolean);
-    const stockRows=(inventoryResult.data??[]) as StockRow[];
+    const errors=[salesError,productsResult.error,inventoryError].filter(Boolean);
     const salesTotal=sales.reduce((sum,sale)=>sum+Number(sale.total_amount||0),0);
     const lowStockCount=stockRows.filter(row=>Number(row.stock_quantity)<=Number(row.minimum_stock)).length;
     setData({
