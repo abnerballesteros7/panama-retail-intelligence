@@ -1,3 +1,12 @@
+-- The movement ledger uses signed deltas for sale postings. Permit the
+-- dedicated sale type while preserving the existing movement vocabulary.
+ALTER TABLE public.inventory_movements
+    DROP CONSTRAINT IF EXISTS inventory_movements_movement_type_check;
+
+ALTER TABLE public.inventory_movements
+    ADD CONSTRAINT inventory_movements_movement_type_check
+    CHECK (movement_type IN ('entry', 'exit', 'adjustment', 'opening_balance', 'sale'));
+
 -- The inventory ledger already reserves CSV provenance keys. Extend the
 -- same invariant with a separate, strictly shaped idempotency namespace for
 -- live POS sale movements; CSV provenance remains all-or-nothing.
