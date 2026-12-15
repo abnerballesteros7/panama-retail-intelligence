@@ -89,7 +89,7 @@ export function UserAccessCenter({ principal, selectedOrganizationId }: { princi
       setSaving(false);
       return false;
     }
-    setNotice(success);
+    setNotice(body.action === "bulk_delete_users" ? String(data?.message ?? success) : success);
     await loadGlobal();
     setSaving(false);
     return true;
@@ -203,8 +203,8 @@ export function UserAccessCenter({ principal, selectedOrganizationId }: { princi
       </form>}
       <div className="admin-stat-grid"><article className="admin-stat"><span>Cuentas registradas</span><strong>{globalUsers.length}</strong></article><article className="admin-stat"><span>Cuentas activas</span><strong>{globalUsers.filter(u=>u.is_active).length}</strong></article><article className="admin-stat"><span>Sin organización</span><strong>{globalUsers.filter(u=>!u.organizations.length).length}</strong></article></div>
       <div className="products-controls"><label className="products-search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar por nombre, correo, rol u organización…"/></label><button className="admin-secondary-action" onClick={()=>void loadGlobal()} disabled={loading}><RefreshCw size={15}/> Actualizar</button></div>
-      <div className="admin-bulk-toolbar">
-        <label className="admin-bulk-select"><input type="checkbox" checked={filteredGlobalUsers.length > 0 && filteredGlobalUsers.every(u => selectedGlobalIds.includes(u.user_id))} onChange={e => setSelectedGlobalIds(e.target.checked ? [...new Set([...selectedGlobalIds, ...filteredGlobalUsers.map(u => u.user_id)])] : selectedGlobalIds.filter(id => !filteredGlobalUsers.some(u => u.user_id === id)))}/> Seleccionar todos los resultados</label>
+      <div className="admin-bulk-toolbar" style={{display:"flex",alignItems:"center",gap:"1rem",flexWrap:"wrap",padding:".8rem 0"}}>
+        <label className="admin-bulk-select" style={{display:"flex",alignItems:"center",gap:".5rem"}}><input type="checkbox" checked={filteredGlobalUsers.length > 0 && filteredGlobalUsers.every(u => selectedGlobalIds.includes(u.user_id))} onChange={e => setSelectedGlobalIds(e.target.checked ? [...new Set([...selectedGlobalIds, ...filteredGlobalUsers.map(u => u.user_id)])] : selectedGlobalIds.filter(id => !filteredGlobalUsers.some(u => u.user_id === id)))}/> Seleccionar todos los resultados</label>
         <span>{selectedGlobalIds.length} seleccionados</span>
         <button className="admin-danger-action" disabled={saving || selectedGlobalIds.length === 0} onClick={()=>void deleteSelectedGlobalUsers()}><Trash2 size={14}/> Eliminar seleccionados</button>
       </div>
