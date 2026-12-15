@@ -102,6 +102,7 @@ COPY migrations/20261214205100_pri_inventory_threshold_alerts.sql /docker-entryp
 COPY tests/database/62_atomic_sale_inventory_posting.sql /tests/62_atomic_sale_inventory_posting.sql
 
 # Backfill canonical role permissions for organizations that predate this release.
+COPY tests/database/role_matrix_backfill_fixture.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-099-pri-role-matrix-fixture.sql
 COPY supabase/migrations/20261215014000_pri_backfill_existing_organization_role_matrix.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-100-pri-existing-org-role-matrix.sql
 COPY tests/database/63_existing_organization_role_matrix_backfill.sql /tests/63_existing_organization_role_matrix_backfill.sql
 COPY tests/database/64_invitation_membership_lifecycle.sql /tests/64_invitation_membership_lifecycle.sql
