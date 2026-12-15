@@ -100,3 +100,7 @@ COPY tests/database/61_retail_core_catalog_security.sql /tests/61_retail_core_ca
 COPY supabase/migrations/20261214205000_pri_atomic_sale_inventory_posting.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-80-pri-atomic-sale-inventory-posting.sql
 COPY supabase/migrations/20261214205100_pri_inventory_threshold_alerts.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-90-pri-inventory-threshold-alerts.sql
 COPY tests/database/62_atomic_sale_inventory_posting.sql /tests/62_atomic_sale_inventory_posting.sql
+
+# Validate dedicated cashier capability separately from manual inventory permissions.
+COPY supabase/migrations/20261215070000_pri_employee_pos_sale_permission.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-100-pri-employee-pos-sale-permission.sql
+COPY tests/database/66_employee_pos_sale_permission.sql /tests/66_employee_pos_sale_permission.sql
