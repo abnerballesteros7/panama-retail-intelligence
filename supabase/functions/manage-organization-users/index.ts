@@ -107,7 +107,7 @@ Deno.serve(async (req: Request) => {
         if (!/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(email)) return json({ error: "Correo electrónico no válido." }, 400);
         const { data: invitation, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
           data: { full_name: fullName },
-          redirectTo: Deno.env.get("PRI_APP_URL") ?? undefined,
+          redirectTo: Deno.env.get("PRI_APP_URL") ?? "https://app.panamaretail.us.ci/",
         });
         if (inviteError || !invitation.user) throw inviteError ?? new Error("No se pudo crear la invitación.");
         return json({ success: true, user_id: invitation.user.id });
