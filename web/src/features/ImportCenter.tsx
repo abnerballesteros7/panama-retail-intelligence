@@ -82,7 +82,7 @@ function readCsv(text: string, mode: "products" | "inventory"): { rows: ImportRo
       cost, price, stock, minimum, errors: [],
     };
     if (!row.sku) row.errors.push("SKU vacío");
-    if (!row.name) row.errors.push("Nombre vacío");
+    if (mode === "products" && !row.name) row.errors.push("Nombre vacío");
     for (const [label, value] of [["Costo", cost], ["Precio", price], ["Existencia", stock], ["Stock mínimo", minimum]] as const) {
       if (Number.isNaN(value)) row.errors.push(`${label}: número inválido`);
       else if (value !== null && value < 0) row.errors.push(`${label}: no puede ser negativo`);
