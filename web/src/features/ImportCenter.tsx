@@ -106,12 +106,13 @@ function readCsv(text: string, mode: "products" | "inventory"): { rows: ImportRo
 export function ImportCenter({ principal, branches, selectedBranchId }: {
   principal: Principal; branches: Branch[]; selectedBranchId: number | "all";
 }) {
+  const [mode, setMode] = useState<"products" | "inventory">("products");
   const writableBranches = useMemo(() => branches.filter(branch =>
     can(principal, "imports.read", { branchId: branch.id }) &&
-    can(principal, "products.create", { branchId: branch.id }) &&
-    can(principal, "inventory.update", { branchId: branch.id }) &&
-    can(principal, "prices.create", { branchId: branch.id })
-  ), [principal, branches]);
+    (mode === "products"
+      ? can(principal, "products.create", { branchId: branch.id }) && can(principal, "prices.create", { branchId: branch.id })
+      : can(principal, "inventory.update", { branchId: branch.id }))
+  ), [principal, branches, mode]);
   const initialBranch = selectedBranchId !== "all" && writableBranches.some(b => b.id === selectedBranchId)
     ? String(selectedBranchId) : String(writableBranches[0]?.id ?? "");
   const [branchId, setBranchId] = useState(initialBranch);
