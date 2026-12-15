@@ -107,3 +107,5 @@ COPY tests/database/63_existing_organization_role_matrix_backfill.sql /tests/63_
 COPY tests/database/64_invitation_membership_lifecycle.sql /tests/64_invitation_membership_lifecycle.sql
 COPY supabase/migrations/20261215020000_pri_split_org_module_admin_policies.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-110-pri-split-org-module-policies.sql
 COPY tests/database/65_organization_module_policy_split.sql /tests/65_organization_module_policy_split.sql
+COPY supabase/migrations/20261215030000_pri_foreign_key_performance_indexes.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-120-pri-foreign-key-performance-indexes.sql
+COPY tests/database/66_foreign_key_performance_indexes.sql /tests/66_foreign_key_performance_indexes.sql
