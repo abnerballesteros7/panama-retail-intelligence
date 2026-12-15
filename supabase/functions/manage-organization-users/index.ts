@@ -98,7 +98,7 @@ Deno.serve(async (req: Request) => {
           if (deleteError) failed.push({ user_id: item.id, reason: deleteError.message });
           else deleted.push(item.id);
         }
-        return json({ success: failed.length === 0, deleted_user_ids: deleted, failed, message: deleted.length + " cuenta(s) eliminada(s)." + (failed.length ? " " + failed.length + " no pudieron eliminarse." : "") }, failed.length ? 207 : 200);
+        return json({ success: failed.length === 0, deleted_user_ids: deleted, failed, message: deleted.length + " cuenta(s) eliminada(s)." + (failed.length ? " " + failed.length + " no pudieron eliminarse." : "") }, 200);
       }
 
       if (action === "global_list") {
