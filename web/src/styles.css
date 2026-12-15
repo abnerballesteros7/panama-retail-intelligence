@@ -1633,3 +1633,84 @@ button,input,select,textarea,table,.nav-item,.nav-label,.eyebrow,.footer-note,.h
 .admin-branch-picker>span:not(.admin-branch-picker__hint){flex-basis:100%;color:#9aabba;font-size:.8rem}
 .showcase-copy h1{font-size:var(--pri-type-display)!important;line-height:1.06!important}
 @media(max-width:760px){.showcase-copy h1{font-size:clamp(2.45rem,9vw,3.25rem)!important}}
+
+
+/* Company profile: centered presentation and stronger readable type scale. */
+:root{
+  --pri-type-h1:2.2rem;
+  --pri-type-h2:1.65rem;
+  --pri-type-h3:1.25rem;
+  --pri-type-body:1rem;
+  --pri-type-subtitle:.9375rem;
+  --pri-type-caption:.8125rem;
+}
+body{font-size:var(--pri-type-body);line-height:1.6}
+.nav-item{font-size:.9375rem}
+.nav-label{font-size:.75rem}
+.eyebrow{font-size:.75rem}
+.footer-note{font-size:.8125rem}
+.owner-org-profile-panel{padding:clamp(22px,3vw,34px)}
+.owner-org-profile-heading{
+  justify-content:center;
+  text-align:center;
+  position:relative;
+  margin-bottom:25px;
+}
+.owner-org-profile-heading>div{width:100%}
+.owner-org-profile-heading h2{font-size:1.8rem!important}
+.owner-org-profile-heading p{font-size:1rem!important;color:#a9bdca}
+.owner-org-profile-heading>.admin-secondary-action{
+  position:absolute;right:0;top:50%;transform:translateY(-50%);
+}
+.owner-org-details-centered{
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:clamp(16px,3vw,34px);
+  padding:22px 10px 12px;
+  text-align:center;
+}
+.owner-org-details-centered>div{
+  justify-items:center;
+  align-content:start;
+  gap:10px;
+  min-height:92px;
+}
+.owner-org-details-centered>div>span{
+  color:#a5bac7;
+  font-size:.875rem;
+  font-weight:650;
+  letter-spacing:.015em;
+}
+.owner-org-details-centered>div>strong{
+  justify-content:center;
+  font-size:clamp(1rem,1.25vw,1.2rem);
+  line-height:1.5;
+  color:#f3f8fb;
+  overflow-wrap:anywhere;
+}
+.owner-org-details-centered>div:first-child>strong{
+  font-size:clamp(1.25rem,1.7vw,1.55rem);
+  font-weight:750;
+}
+.owner-org-details-centered>div:nth-child(2)>strong{gap:9px}
+.owner-org-details-centered>div:nth-child(2)>strong svg{flex:none;color:#78d8c9}
+.owner-org-details-centered>div:last-child>strong{
+  display:inline-flex;
+  padding:7px 14px;
+  border:1px solid rgba(111,166,177,.24);
+  border-radius:999px;
+  background:rgba(26,57,72,.58);
+  color:#c6d9e3;
+  font-size:1rem;
+  letter-spacing:.035em;
+}
+@media(max-width:720px){
+  h1,.welcome-row h1,.admin-page-heading h1,.pri-pageheader__title{font-size:1.85rem!important}
+  h2,.section-heading h2,.admin-panel-head h2,.login-heading h2{font-size:1.45rem!important}
+  .owner-org-profile-panel{padding:20px 16px}
+  .owner-org-profile-heading{gap:16px;flex-direction:column}
+  .owner-org-profile-heading>.admin-secondary-action{
+    position:static;transform:none;align-self:center
+  }
+  .owner-org-details-centered{grid-template-columns:minmax(0,1fr);gap:20px;padding:10px 0}
+  .owner-org-details-centered>div{min-height:0}
+}
