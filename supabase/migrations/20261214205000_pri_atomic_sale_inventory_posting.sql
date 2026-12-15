@@ -86,7 +86,7 @@ BEGIN
     IF p_supermarket_id IS NULL OR p_supermarket_id <= 0
        OR NOT private.can_access_supermarket(p_supermarket_id)
        OR NOT private.has_permission(p_supermarket_id, 'sales.create')
-       OR NOT private.has_permission(p_supermarket_id, 'inventory.update') THEN
+       OR NOT private.has_permission(p_supermarket_id, 'inventory.sale_post') THEN
         RAISE EXCEPTION 'Not authorized to post sales and inventory for this branch'
             USING ERRCODE = '42501';
     END IF;
