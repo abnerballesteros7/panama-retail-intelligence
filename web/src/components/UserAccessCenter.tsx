@@ -49,6 +49,7 @@ export function UserAccessCenter({ principal, selectedOrganizationId }: { princi
   const filteredUsers = useMemo(() => users.filter(u => [
     u.profile?.full_name ?? "", u.email, u.role, u.user_id,
   ].some(v => v.toLocaleLowerCase("es").includes(query.trim().toLocaleLowerCase("es")))), [users, query]);
+  const filteredGlobalUsers = useMemo(() => globalUsers.filter(u => [u.full_name, u.email, u.role, u.user_id, ...u.organizations.map(o => o.organization_name)].some(v => (v ?? "").toLocaleLowerCase("es").includes(query.trim().toLocaleLowerCase("es")))), [globalUsers, query]);
 
   async function load() {
     const requestId = ++loadRequestRef.current;
@@ -191,7 +192,6 @@ export function UserAccessCenter({ principal, selectedOrganizationId }: { princi
   }
 
   if (principal.is_super_admin && globalMode) {
-    const filteredGlobalUsers = globalUsers.filter(u => [u.full_name, u.email, u.role, u.user_id, ...u.organizations.map(o => o.organization_name)].some(v => (v ?? "").toLocaleLowerCase("es").includes(query.trim().toLocaleLowerCase("es"))));
     return <div className="content admin-page">
       <div className="admin-page-heading"><div><div className="eyebrow">CENTRO DE CONTROL / SUPER ADMIN</div><h1>Directorio global de usuarios</h1><p>Administra todas las cuentas de PRI, incluidas las que todavía no pertenecen a una organización.</p></div><div className="admin-heading-actions"><button className="admin-secondary-action" onClick={()=>{setGlobalMode(false);setShowInvite(false);setError("");setNotice("");}}><Globe2 size={15}/> Usuarios por organización</button><button className="admin-primary-action" onClick={()=>{setShowInvite(v=>!v);setError("");setNotice("");}}><UserPlus size={16}/>{showInvite ? "Cerrar formulario" : "Crear usuario"}</button></div></div>
       {error && <div className="admin-form-message error" role="alert"><AlertCircle size={15}/>{error}</div>}
