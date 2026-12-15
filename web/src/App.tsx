@@ -26,6 +26,31 @@ import { IntelligencePage } from "./features/IntelligencePage";
 
 type Profile = Principal;
 
+function authErrorMessage(error: unknown): string {
+  const value = error as { message?: string; code?: string; status?: number };
+  const message = String(value?.message ?? "").toLowerCase();
+  const code = String(value?.code ?? "").toLowerCase();
+  if (code.includes("email_not_confirmed") || message.includes("email not confirmed"))
+    return "Tu correo todavía no está confirmado. Abre el enlace de confirmación más reciente que recibiste y vuelve a iniciar sesión.";
+  if (code.includes("invalid_credentials") || message.includes("invalid login credentials"))
+    return "El correo o la contraseña no coinciden. Comprueba ambos datos e inténtalo de nuevo.";
+  if (message.includes("user not found"))
+    return "No encontramos una cuenta con ese correo. Comprueba la dirección o crea una cuenta.";
+  if (message.includes("already registered") || message.includes("user already exists"))
+    return "Ya existe una cuenta con ese correo. Inicia sesión o utiliza la opción para recuperar tu contraseña.";
+  if (message.includes("invalid email") || message.includes("email address"))
+    return "El formato del correo no es válido. Revisa la dirección e inténtalo nuevamente.";
+  if (message.includes("too many") || message.includes("rate limit") || value?.status === 429)
+    return "Se realizaron demasiados intentos. Espera unos minutos antes de volver a intentarlo.";
+  if (message.includes("captcha") || message.includes("security check"))
+    return "La verificación de seguridad venció o no fue aceptada. Completa nuevamente el CAPTCHA.";
+  if (message.includes("network") || message.includes("fetch") || message.includes("timeout"))
+    return "No pudimos conectar con PRI. Comprueba tu conexión y vuelve a intentarlo.";
+  if (message.includes("password should") || message.includes("password is") || message.includes("weak password"))
+    return "La contraseña no cumple los requisitos de seguridad. Usa al menos 8 caracteres y combina mayúsculas, minúsculas, números y símbolos.";
+  return "No se pudo completar el acceso. Inténtalo nuevamente; si el problema continúa, contacta al administrador de PRI.";
+}
+
 const nav = [
   { label: "General", items: [{ name: "Panel principal", icon: LayoutDashboard }] },
   { label: "Administración", items: [{ name: "Usuarios y accesos", icon: Users }] },
@@ -103,13 +128,22 @@ function Login({ onLogin, onSignUp }: { onLogin: (email: string, password: strin
       } else if (registering) {
         if (fullName.trim().length < 2) throw new Error("Indica tu nombre completo.");
         await onSignUp(fullName.trim(), email.trim(), password, captchaToken);
-        setNotice("Cuenta creada. Si el correo requiere confirmación, revisa tu bandeja de entrada para activar el acceso a PRI.");
+        setNotice("Cuenta creada. Si el correo requiere confirmación, revisa tu bandeja de entrada para activar el acceso a PRI. Abre el enlace en este mismo navegador.");
         setRegistering(false);
         setPassword("");
+        setCaptchaToken("");
+        const captchaTarget = document.getElementById("pri-turnstile");
+        if (captchaTarget && window.turnstile) window.turnstile.reset(captchaTarget);
       } else await onLogin(email.trim(), password, captchaToken);
     }
     catch (err) {
-      setError(recovering && recoveryStep === "code" ? "El código no es válido o ha vencido. Comprueba el correo o solicita uno nuevo." : recovering ? "No se pudo procesar la solicitud. Verifica el correo e inténtalo nuevamente." : registering ? (err instanceof Error ? err.message : "No se pudo crear la cuenta. Verifica los datos e inténtalo nuevamente.") : "Correo o contraseña incorrectos.");
+      setError(recovering && recoveryStep === "code"
+        ? "El código no es válido o ha vencido. Comprueba el correo o solicita uno nuevo."
+        : recovering
+          ? authErrorMessage(err)
+          : registering
+            ? authErrorMessage(err)
+            : authErrorMessage(err));
       if (needsCaptcha) {
         setCaptchaToken("");
         const target = document.getElementById("pri-turnstile");
@@ -214,23 +248,46 @@ function App() {
   const [selectedBranchId, setSelectedBranchId] = useState<number | "all">("all");
   const [loading, setLoading] = useState(true);
   const [profileError, setProfileError] = useState("");
+  const [profileRetry, setProfileRetry] = useState(0);
   const [active, setActive] = useState("Panel principal");
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notice, setNotice] = useState("");
+  const [authSuccessNotice, setAuthSuccessNotice] = useState("");
 
   useEffect(() => {
     if (!supabase) { setLoading(false); return; }
     let alive = true;
-    supabase.auth.getSession().then(({ data }) => {
-      if (alive) setSession(data.session);
+    const { data: listener } = supabase.auth.onAuthStateChange((event, next) => {
+      if (!alive) return;
+      setSession(next);
+      if (event === "SIGNED_IN" && next?.user) {
+        const pendingEmail = window.localStorage.getItem("pri_pending_email_confirmation");
+        if (pendingEmail && pendingEmail.toLowerCase() === (next.user.email ?? "").toLowerCase() && next.user.email_confirmed_at) {
+          window.localStorage.removeItem("pri_pending_email_confirmation");
+          setAuthSuccessNotice("¡Registro completado con éxito! Tu correo electrónico ha sido verificado. Ya puedes comenzar a configurar tu espacio de trabajo en PRI.");
+        }
+      }
+      if (event === "PASSWORD_RECOVERY") setRecoveryMode(true);
+      if (event === "SIGNED_OUT") { setRecoveryMode(false); setProfile(null); setProfileError(""); }
+    });
+    void supabase.auth.getSession().then(({ data, error }) => {
+      if (!alive) return;
+      if (error) setProfileError("No pudimos recuperar la sesión guardada. Recarga la página e inténtalo nuevamente.");
+      setSession(data.session);
+      const pendingEmail = window.localStorage.getItem("pri_pending_email_confirmation");
+      if (data.session?.user && pendingEmail && pendingEmail.toLowerCase() === (data.session.user.email ?? "").toLowerCase() && data.session.user.email_confirmed_at) {
+        window.localStorage.removeItem("pri_pending_email_confirmation");
+        setAuthSuccessNotice("¡Registro completado con éxito! Tu correo electrónico ha sido verificado. Ya puedes comenzar a configurar tu espacio de trabajo en PRI.");
+      }
+    }).catch(() => {
+      if (alive) setProfileError("No pudimos comprobar tu sesión por un problema de conexión.");
     }).finally(() => { if (alive) setLoading(false); });
-    const { data: listener } = supabase.auth.onAuthStateChange((event, next) => { setSession(next); if (event === "PASSWORD_RECOVERY") setRecoveryMode(true); if (event === "SIGNED_OUT") setRecoveryMode(false); });
     return () => { alive = false; listener.subscription.unsubscribe(); };
   }, []);
 
   // End authenticated sessions after 30 minutes without user activity.
-  // sessionStorage (configured in lib/supabase.ts) also prevents a normal new
-  // browser tab/session from silently reusing a previous tab's login.
+  // Supabase's persistent browser storage lets email confirmation complete
+  // PKCE even when the mail client opens a separate tab.
   useEffect(() => {
     const authClient = supabase;
     if (!session?.user || !authClient || recoveryMode) return;
@@ -265,6 +322,7 @@ function App() {
     let alive = true;
     async function loadProfile(user: User) {
       if (!supabase) return;
+      setProfile(null);
       setProfileError("");
       try {
         const resolved = await resolvePrincipal(user);
@@ -273,13 +331,14 @@ function App() {
         if (!alive) return;
         setProfile(null);
         setProfileError(err instanceof Error ? err.message : "No fue posible verificar tu autorización PRI.");
-        await supabase.auth.signOut();
+        // Do not destroy a valid Supabase session because a profile/RLS query
+        // failed. Keep the user signed in and offer a safe retry.
       }
     }
     if (session?.user && !recoveryMode) void loadProfile(session.user);
     else if (!session?.user) { setProfile(null); setProfileError(""); setSelectedOrganizationId("all"); setSelectedBranchId("all"); }
     return () => { alive = false; };
-  }, [session, recoveryMode]);
+  }, [session?.user?.id, recoveryMode, profileRetry]);
 
   async function login(email: string, password: string, captchaToken: string) {
     if (!supabase) throw new Error("La conexión de PRI no está configurada.");
@@ -288,8 +347,9 @@ function App() {
   }
   async function signUp(fullName: string, email: string, password: string, captchaToken: string) {
     if (!supabase) throw new Error("La conexión de PRI no está configurada.");
-    const { error } = await supabase.auth.signUp({ email, password, options: { data: { full_name: fullName }, captchaToken, emailRedirectTo: `${window.location.origin}/` } });
+    const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { full_name: fullName }, captchaToken, emailRedirectTo: `${window.location.origin}/` } });
     if (error) throw error;
+    if (!data.session) window.localStorage.setItem("pri_pending_email_confirmation", email.trim().toLowerCase());
   }
   async function refreshPrincipal() {
     if (!session?.user) return;
@@ -303,11 +363,11 @@ function App() {
 
   if (!supabaseConfigured) return <main className="setup-screen"><div className="brand-mark">PRI<span>·</span></div><h1>Configuración pendiente</h1><p>Define VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en el entorno de despliegue. No uses la clave service_role en el navegador.</p></main>;
   if (recoveryMode && session) return <RecoveryPassword/>;
-  if (loading || (session && !profile && !profileError)) return <div className="loading-screen"><div className="loader"/>Verificando sesión segura…</div>;
+  if (loading || (session && !profile && !profileError)) return <div className="loading-screen"><div className="loader"/><span>{authSuccessNotice ? "¡Correo verificado! Estamos preparando tu espacio de trabajo…" : "Verificando sesión segura…"}</span></div>;
   if (!session) return <Login onLogin={login} onSignUp={signUp}/>;
-  if (!profile) return <main className="setup-screen"><ShieldCheck size={34}/><h1>Acceso no validado</h1><p>{profileError || "No encontramos un perfil activo asociado a tu cuenta."}</p><button className="secondary-btn" onClick={logout}>Cerrar sesión</button></main>;
+  if (!profile) return <main className="setup-screen"><ShieldCheck size={34}/><h1>No pudimos validar tu espacio de trabajo</h1><p>{profileError || "No encontramos un perfil activo asociado a tu cuenta."}</p><div className="setup-actions"><button className="primary-btn" onClick={()=>{setProfileError("");setProfileRetry(value=>value+1);}}>Reintentar validación</button><button className="secondary-btn" onClick={logout}>Cerrar sesión</button></div><p className="setup-help">Tu sesión se mantiene protegida. Si el problema continúa, comparte este mensaje con soporte PRI.</p></main>;
 
-  if (profile.needs_organization_setup) return <OrganizationOnboarding fullName={profile.full_name} email={profile.email} onComplete={refreshPrincipal} onLogout={logout}/>;
+  if (profile.needs_organization_setup) return <>{authSuccessNotice && <div className="success-banner" role="status">{authSuccessNotice}</div>}<OrganizationOnboarding fullName={profile.full_name} email={profile.email} onComplete={refreshPrincipal} onLogout={logout}/></>;
 
   const selectedRoleSlugs = profile.organization_roles
     .filter(role => selectedOrganizationId === "all" || role.organization_id === selectedOrganizationId)
@@ -410,6 +470,7 @@ function App() {
       <div className="sidebar-bottom"><div className="help-card"><CircleHelp size={17}/><div><b>¿Necesitas ayuda?</b><small>Centro de soporte PRI</small></div></div><div className="user-mini"><div className="avatar">{initials}</div><div className="user-mini-info"><b>{displayName}</b><small>{roleLabel}</small></div><button className="icon-btn" onClick={logout} title="Cerrar sesión"><LogOut size={17}/></button></div></div>
     </aside>
     <main className="main-area">
+      {authSuccessNotice && <div className="success-banner" role="status">{authSuccessNotice}</div>}
       <header className="topbar"><button className="icon-btn menu-toggle" onClick={()=>setMobileOpen(true)}><Menu size={19}/></button><div className="breadcrumbs">PRI <span>/</span> {active}</div><div className="top-actions"><div className="search-box"><Search size={16}/><span>Buscar en PRI</span><kbd>{getShortcutLabel()}</kbd></div><button className="icon-btn" title="Notificaciones"><Bell size={18}/><i className="notification-dot"/></button><div className="top-avatar">{initials}</div></div></header>
       {active === "Usuarios y accesos" ? <UserAccessCenter principal={profile} selectedOrganizationId={selectedOrganizationId}/> : ["Vista previa del Workspace", "PRI AI"].includes(active) && profile.is_super_admin ? <SuperAdminExtended section={active}/> : isAdminSection ? <SuperAdminCenter section={active} organizations={profile.organizations} branches={profile.branches} onNavigate={setActive} principal={profile}/> : active === "PRI AI" && moduleEnabled("pri_intelligence") ? <PriAIPage principal={profile} organizationName={selectedOrganization?.name ?? (profile.organizations.length === 1 ? profile.organizations[0].name : "Organizaciones autorizadas")} organizationId={selectedOrganization?.id ?? null}/> : active === "Análisis" && moduleEnabled("pri_intelligence") && hasPermission("intelligence.evaluations.read") ? <IntelligencePage branches={visibleBranches}/> : active === "Productos" && moduleEnabled("retail_core") && hasPermission("products.read") ? <ProductsPage principal={profile} branches={visibleBranches}/> : active === "Inventario" && moduleEnabled("retail_core") && hasPermission("inventory.read") ? <ProductsPage principal={profile} branches={visibleBranches}/> : active === "FoodTrace" && moduleEnabled("foodtrace") && hasPermission("inventory.read") ? <FoodTracePage principal={profile} branches={visibleBranches}/> : active === "Importaciones" && canImport ? <div className="content import-page"><div className="welcome-row"><div><div className="eyebrow">OPERACIONES</div><h1>Importaciones</h1><p>Prepara los datos de tu organización para comenzar a trabajar en PRI.</p></div></div><section className="panel import-placeholder"><div className="empty-chart-icon"><ClipboardList size={23}/></div><h2>Centro de importaciones</h2><p>La conexión de carga y validación de archivos todavía está en preparación para esta versión web. No se ha importado ni modificado ningún dato.</p></section></div> : <div className="content">
         <DashboardHeader
