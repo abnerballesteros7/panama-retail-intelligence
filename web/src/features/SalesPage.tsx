@@ -13,6 +13,7 @@ type Product = {
 };
 type CartLine = { product: Product; quantity: number };
 type SaleResult = { sale_id: number; duplicate: boolean; items_inserted: number; movements_inserted: number; total_amount: number };
+type SaleHistoryRow = { id: number; supermarket_id: number; external_id: string; sold_at: string; total_amount: number; source: string };
 
 function money(value: number) {
   return new Intl.NumberFormat("es-PA", { style: "currency", currency: "USD" }).format(value);
@@ -37,7 +38,14 @@ export function SalesPage({ principal, branches }: Props) {
     ),
     [principal, branches],
   );
+  const readableBranches = useMemo(
+    () => principal.is_super_admin ? [] : branches.filter(branch => can(principal, "sales.read", { branchId: branch.id })),
+    [principal, branches],
+  );
   const [branchId, setBranchId] = useState<number>(writableBranches[0]?.id ?? 0);
+  const [salesHistory, setSalesHistory] = useState<SaleHistoryRow[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
   const [products, setProducts] = useState<Product[]>([]);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [search, setSearch] = useState("");
@@ -97,6 +105,30 @@ export function SalesPage({ principal, branches }: Props) {
   }, [writableBranches, branchId]);
 
   useEffect(() => { void load(); }, [branchId, writableBranches]);
+
+  useEffect(() => {
+    if (writableBranches.length > 0 || readableBranches.length === 0 || !supabase) return;
+    let cancelled = false;
+    async function loadSalesHistory() {
+      setHistoryLoading(true);
+      setHistoryError("");
+      const result = await supabase!.from("sales")
+        .select("id,supermarket_id,external_id,sold_at,total_amount,source")
+        .in("supermarket_id", readableBranches.map(branch => branch.id))
+        .order("sold_at", { ascending: false })
+        .limit(500);
+      if (cancelled) return;
+      if (result.error) {
+        setSalesHistory([]);
+        setHistoryError("No se pudo consultar el historial de ventas autorizado.");
+      } else {
+        setSalesHistory((result.data ?? []) as SaleHistoryRow[]);
+      }
+      setHistoryLoading(false);
+    }
+    void loadSalesHistory();
+    return () => { cancelled = true; };
+  }, [writableBranches, readableBranches]);
 
   const filtered = useMemo(() => {
     const needle = search.trim().toLocaleLowerCase();
@@ -190,9 +222,15 @@ export function SalesPage({ principal, branches }: Props) {
       <div className="date-chip"><ShoppingCart size={15}/> {cartUnits} unidades en carrito</div>
     </div>
     <div className="security-strip"><CheckCircle2 size={16}/><span>Sesión autenticada</span><b>·</b><span>Permisos sales.create + inventory.update</span><b>·</b><span>Descuento transaccional</span></div>
-    {writableBranches.length === 0 ? <section className="panel sales-empty">
-      <AlertTriangle size={22}/><h2>POS no disponible</h2>
-      <p>Necesitas acceso a una sucursal y permisos de lectura de productos, creación de ventas y actualización de inventario. Super Admin no recibe acceso comercial implícito.</p>
+    {writableBranches.length === 0 ? readableBranches.length > 0 ? <section className="panel sales-history-panel">
+      <div className="panel-head"><div><h2>Historial de ventas</h2><p>Consulta de solo lectura en las sucursales autorizadas.</p></div><span className="panel-tag">{salesHistory.length} registros</span></div>
+      {historyError && <div className="error-banner" role="alert">{historyError}</div>}
+      {historyLoading ? <div className="empty-products">Consultando ventas autorizadas…</div> : <div className="products-table-wrap"><table className="products-table"><thead><tr><th>Ticket</th><th>Fecha</th><th>Sucursal</th><th>Origen</th><th>Total</th></tr></thead><tbody>
+        {salesHistory.map(sale => <tr key={sale.id}><td><b>{sale.external_id}</b></td><td>{new Date(sale.sold_at).toLocaleString("es-PA")}</td><td>{branches.find(branch => branch.id === sale.supermarket_id)?.name ?? ("Sucursal #" + sale.supermarket_id)}</td><td>{sale.source || "—"}</td><td>{money(Number(sale.total_amount))}</td></tr>)}
+      </tbody></table>{!salesHistory.length && <div className="empty-products">Todavía no hay ventas registradas en tu alcance.</div>}</div>}
+    </section> : <section className="panel sales-empty">
+      <AlertTriangle size={22}/><h2>Ventas no disponibles</h2>
+      <p>Tu cuenta no tiene sales.read en las sucursales asignadas. Super Admin no recibe acceso comercial implícito.</p>
     </section> : <>
       <div className="sales-toolbar">
         <label>Sucursal<select value={branchId} onChange={event => { setBranchId(Number(event.target.value)); setCart([]); setLastSale(null); setTicketId(newTicketId()); setSoldAt(new Date().toISOString()); }}>
