@@ -133,10 +133,10 @@ SELECT throws_ok(
 );
 
 SELECT throws_ok(
-    $SELECT public.pri_post_sale_with_inventory(
+    $$SELECT public.pri_post_sale_with_inventory(
         982001, 'POS-982001-0004', now(), 'pos',
         '[{"product_id":982101,"quantity":1,"unit_price":2.49,"discount":0}]'::jsonb
-    )$,
+    )$$,
     '23514',
     'Sale price does not match the latest authorized branch price',
     'The RPC rejects a client-supplied price that differs from the branch price book'
