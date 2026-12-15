@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 import { ArrowDownToLine, ArrowUpFromLine, ClipboardList, RefreshCw, Settings2, ShieldCheck, AlertTriangle } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { can } from "../lib/workspace";
@@ -99,7 +100,7 @@ export function InventoryOperations({ principal, branches, products, onRefresh }
 
   useEffect(() => { void loadHistory(); }, [loadHistory]);
 
-  async function saveMovement(event: React.FormEvent<HTMLFormElement>) {
+  async function saveMovement(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(""); setNotice("");
     const quantity = Number(amount);
