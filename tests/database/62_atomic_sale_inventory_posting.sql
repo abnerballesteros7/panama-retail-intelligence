@@ -87,7 +87,9 @@ SELECT is(
 SELECT is(
     (SELECT count(*) FROM public.inventory_movements
      WHERE supermarket_id=982001 AND product_id=982101
-       AND movement_type='sale' AND quantity_delta=-8),
+       AND movement_type='sale' AND quantity_delta=-8
+       AND idempotency_key = 'sale:' || (SELECT id::text FROM public.sales WHERE external_id='POS-982001-0001') || ':982101'
+       AND csv_import_id IS NULL AND csv_source_row_number IS NULL),
     1::bigint,
     'The sale creates exactly one negative ledger movement'
 );
@@ -105,6 +107,10 @@ SELECT is(
     'low_stock',
     'Crossing the configured minimum opens a low-stock alert'
 );
+
+-- A later catalog price must not invalidate an idempotent replay.
+INSERT INTO public.price_history (supermarket_id, product_id, price, source)
+VALUES (982001, 982101, 2.75, 'test-price-change');
 
 SELECT is(
     public.pri_post_sale_with_inventory(
@@ -154,7 +160,7 @@ SELECT is(
 SELECT is(
     public.pri_post_sale_with_inventory(
         982001, 'POS-982001-0002', now(), 'pos',
-        '[{"product_id":982101,"quantity":4,"unit_price":2.50,"discount":0}]'::jsonb
+        '[{"product_id":982101,"quantity":4,"unit_price":2.75,"discount":0}]'::jsonb
     )->>'duplicate',
     'false',
     'A second valid ticket can consume the remaining stock'
