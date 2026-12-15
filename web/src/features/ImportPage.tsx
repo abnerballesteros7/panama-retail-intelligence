@@ -119,13 +119,14 @@ export function ImportPage({ principal, branches }: { principal: Principal; bran
       if (created.error || !created.data) throw created.error ?? new Error("No se pudo iniciar la importación.");
       const importId = Number(created.data.id);
       let processed = 0, failed = invalidRows.length;
+      const rowErrors = invalidRows.map(row => ({ row: row.sourceRow, error: row.error ?? "Fila inválida" }));
       for (const row of validRows) {
         const result = await supabase.rpc("pri_import_product_with_provenance", {
           p_import_id: importId, p_supermarket_id: branch.id, p_source_row_number: row.sourceRow,
           p_name: row.name, p_sku: row.sku, p_barcode: row.barcode, p_brand: row.brand,
           p_category: row.category, p_unit: row.unit,
         });
-        if (result.error) failed++;
+        if (result.error) { failed++; rowErrors.push({ row: row.sourceRow, error: result.error.message.slice(0, 240) }); }
         else processed++;
       }
       const status = failed === 0 ? "completed" : processed > 0 ? "partial" : "failed";
