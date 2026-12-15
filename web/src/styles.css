@@ -1111,3 +1111,58 @@ body{overflow:hidden}
 .intelligence-disclaimer{margin-top:17px;color:#8297aa;font-size:10px;line-height:1.6}
 .intelligence-error{margin-bottom:16px}
 @media(max-width:650px){.intelligence-scope{flex-direction:column}.intelligence-bars{gap:6px}.intelligence-grid .panel{padding:14px}}
+
+
+/* PRI onboarding visibility fix: never clip the lower security notes or logout action. */
+.onboarding-shell{
+  box-sizing:border-box;
+  min-height:100vh;
+  min-height:100svh;
+  height:auto!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+  align-items:flex-start!important;
+  padding-top:max(28px,env(safe-area-inset-top));
+  padding-bottom:max(36px,env(safe-area-inset-bottom));
+}
+.onboarding-panel{
+  box-sizing:border-box;
+  height:auto!important;
+  min-height:0!important;
+  max-height:none!important;
+  overflow:visible!important;
+  align-self:flex-start;
+  padding:0!important;
+}
+.onboarding-panel .login-card{
+  box-sizing:border-box;
+  height:auto!important;
+  min-height:0!important;
+  max-height:none!important;
+  overflow:visible!important;
+  flex:0 0 auto!important;
+  margin:0 auto!important;
+  padding-bottom:clamp(30px,4vh,46px);
+}
+.onboarding-panel .login-security{
+  align-items:flex-start;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  line-height:1.6;
+}
+.onboarding-panel .login-security svg{
+  flex:0 0 15px;
+  margin-top:2px;
+}
+.onboarding-panel .back-login-link{
+  display:inline-flex;
+  width:auto;
+  min-height:32px;
+  align-items:center;
+  margin-top:18px!important;
+  padding:4px 0;
+}
+@media(max-width:600px){
+  .onboarding-shell{padding-left:14px;padding-right:14px}
+  .onboarding-panel .login-card{width:100%!important;padding:24px 20px 30px}
+}
