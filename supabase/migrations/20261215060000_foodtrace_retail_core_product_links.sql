@@ -25,6 +25,122 @@ CREATE TABLE public.foodtrace_item_products (
         UNIQUE (branch_id, product_id)
 );
 
+-- One transaction creates/reuses the traceability classification and links
+-- it to an existing Retail Core product; it never creates a second product.
+CREATE OR REPLACE FUNCTION private.foodtrace_link_retail_product(
+    p_branch_id bigint,
+    p_product_id bigint,
+    p_item_type text
+)
+RETURNS bigint
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_user_id uuid := (SELECT auth.uid());
+    v_organization_id bigint;
+    v_product_name text;
+    v_product_sku text;
+    v_product_unit text;
+    v_item_code text;
+    v_item_id bigint;
+    v_existing_type text;
+    v_existing_unit text;
+BEGIN
+    IF v_user_id IS NULL THEN
+        RAISE EXCEPTION 'Se requiere una sesión autenticada.' USING ERRCODE = '42501';
+    END IF;
+    IF NOT private.can_access_supermarket(p_branch_id)
+       OR NOT private.has_permission(p_branch_id, 'inventory.update') THEN
+        RAISE EXCEPTION 'No tienes permiso para vincular productos FoodTrace en esta sucursal.' USING ERRCODE = '42501';
+    END IF;
+    IF p_item_type NOT IN ('raw_material','ingredient','packaging','work_in_process','finished_good') THEN
+        RAISE EXCEPTION 'Clasificación FoodTrace no válida.' USING ERRCODE = '22023';
+    END IF;
+
+    SELECT s.organization_id INTO v_organization_id
+    FROM public."Supermarkets" s
+    WHERE s.id = p_branch_id AND s.is_active IS TRUE;
+    IF v_organization_id IS NULL THEN
+        RAISE EXCEPTION 'La sucursal no existe o está inactiva.' USING ERRCODE = '23503';
+    END IF;
+
+    SELECT p.name, NULLIF(btrim(p.sku), ''), NULLIF(lower(btrim(p.unit)), '')
+      INTO v_product_name, v_product_sku, v_product_unit
+      FROM public.products p
+     WHERE p.supermarket_id = p_branch_id
+       AND p.id = p_product_id
+       AND p.is_active IS TRUE;
+    IF v_product_name IS NULL THEN
+        RAISE EXCEPTION 'Selecciona un producto Retail Core activo de esta sucursal.' USING ERRCODE = '23503';
+    END IF;
+    IF v_product_unit IS NULL THEN
+        RAISE EXCEPTION 'El producto Retail Core necesita una unidad base antes de habilitar FoodTrace.' USING ERRCODE = '23514';
+    END IF;
+
+    v_item_code := COALESCE(v_product_sku, 'PRODUCT-' || p_product_id::text);
+    INSERT INTO public.foodtrace_items
+        (organization_id, item_code, name, item_type, base_unit, is_active, created_by)
+    VALUES
+        (v_organization_id, v_item_code, v_product_name, p_item_type, v_product_unit, TRUE, v_user_id)
+    ON CONFLICT (organization_id, item_code) DO NOTHING;
+
+    SELECT i.id, i.item_type, lower(btrim(i.base_unit))
+      INTO v_item_id, v_existing_type, v_existing_unit
+      FROM public.foodtrace_items i
+     WHERE i.organization_id = v_organization_id
+       AND i.item_code = v_item_code
+       AND i.is_active IS TRUE;
+    IF v_item_id IS NULL THEN
+        RAISE EXCEPTION 'No se pudo resolver la clasificación FoodTrace.' USING ERRCODE = '23503';
+    END IF;
+    IF v_existing_type IS DISTINCT FROM p_item_type
+       OR v_existing_unit IS DISTINCT FROM v_product_unit THEN
+        RAISE EXCEPTION 'El SKU ya tiene una clasificación FoodTrace con tipo o unidad diferente. Requiere revisión antes de reutilizarlo.' USING ERRCODE = '23514';
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM public.foodtrace_item_products m
+        WHERE m.branch_id = p_branch_id
+          AND m.product_id = p_product_id
+          AND m.item_id <> v_item_id
+    ) THEN
+        RAISE EXCEPTION 'El producto Retail Core ya está vinculado a otra clasificación FoodTrace.' USING ERRCODE = '23505';
+    END IF;
+
+    INSERT INTO public.foodtrace_item_products
+        (organization_id, branch_id, item_id, product_id, created_by)
+    VALUES
+        (v_organization_id, p_branch_id, v_item_id, p_product_id, v_user_id)
+    ON CONFLICT (organization_id, branch_id, item_id) DO NOTHING;
+
+    RETURN v_item_id;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION private.foodtrace_link_retail_product(bigint,bigint,text)
+    FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.foodtrace_link_retail_product(bigint,bigint,text)
+    TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.foodtrace_link_retail_product(
+    p_branch_id bigint,
+    p_product_id bigint,
+    p_item_type text
+)
+RETURNS bigint
+LANGUAGE sql
+SECURITY INVOKER
+SET search_path TO ''
+AS $function$
+    SELECT private.foodtrace_link_retail_product(p_branch_id, p_product_id, p_item_type);
+$function$;
+
+REVOKE ALL ON FUNCTION public.foodtrace_link_retail_product(bigint,bigint,text)
+    FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.foodtrace_link_retail_product(bigint,bigint,text)
+    TO authenticated;
+
 CREATE INDEX foodtrace_item_products_branch_item_idx
     ON public.foodtrace_item_products (organization_id, branch_id, item_id);
 
