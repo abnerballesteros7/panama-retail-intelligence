@@ -252,6 +252,7 @@ function App() {
   const [active, setActive] = useState("Panel principal");
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notice, setNotice] = useState("");
+  const [authSuccessNotice, setAuthSuccessNotice] = useState("");
 
   useEffect(() => {
     if (!supabase) { setLoading(false); return; }
@@ -259,6 +260,13 @@ function App() {
     const { data: listener } = supabase.auth.onAuthStateChange((event, next) => {
       if (!alive) return;
       setSession(next);
+      if (event === "SIGNED_IN" && next?.user) {
+        const pendingEmail = window.localStorage.getItem("pri_pending_email_confirmation");
+        if (pendingEmail && pendingEmail.toLowerCase() === (next.user.email ?? "").toLowerCase() && next.user.email_confirmed_at) {
+          window.localStorage.removeItem("pri_pending_email_confirmation");
+          setAuthSuccessNotice("¡Registro completado con éxito! Tu correo electrónico ha sido verificado. Ya puedes comenzar a configurar tu espacio de trabajo en PRI.");
+        }
+      }
       if (event === "PASSWORD_RECOVERY") setRecoveryMode(true);
       if (event === "SIGNED_OUT") { setRecoveryMode(false); setProfile(null); setProfileError(""); }
     });
@@ -266,6 +274,11 @@ function App() {
       if (!alive) return;
       if (error) setProfileError("No pudimos recuperar la sesión guardada. Recarga la página e inténtalo nuevamente.");
       setSession(data.session);
+      const pendingEmail = window.localStorage.getItem("pri_pending_email_confirmation");
+      if (data.session?.user && pendingEmail && pendingEmail.toLowerCase() === (data.session.user.email ?? "").toLowerCase() && data.session.user.email_confirmed_at) {
+        window.localStorage.removeItem("pri_pending_email_confirmation");
+        setAuthSuccessNotice("¡Registro completado con éxito! Tu correo electrónico ha sido verificado. Ya puedes comenzar a configurar tu espacio de trabajo en PRI.");
+      }
     }).catch(() => {
       if (alive) setProfileError("No pudimos comprobar tu sesión por un problema de conexión.");
     }).finally(() => { if (alive) setLoading(false); });
@@ -334,8 +347,9 @@ function App() {
   }
   async function signUp(fullName: string, email: string, password: string, captchaToken: string) {
     if (!supabase) throw new Error("La conexión de PRI no está configurada.");
-    const { error } = await supabase.auth.signUp({ email, password, options: { data: { full_name: fullName }, captchaToken, emailRedirectTo: `${window.location.origin}/` } });
+    const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { full_name: fullName }, captchaToken, emailRedirectTo: `${window.location.origin}/` } });
     if (error) throw error;
+    if (!data.session) window.localStorage.setItem("pri_pending_email_confirmation", email.trim().toLowerCase());
   }
   async function refreshPrincipal() {
     if (!session?.user) return;
@@ -353,7 +367,7 @@ function App() {
   if (!session) return <Login onLogin={login} onSignUp={signUp}/>;
   if (!profile) return <main className="setup-screen"><ShieldCheck size={34}/><h1>No pudimos validar tu espacio de trabajo</h1><p>{profileError || "No encontramos un perfil activo asociado a tu cuenta."}</p><div className="setup-actions"><button className="primary-btn" onClick={()=>{setProfileError("");setProfileRetry(value=>value+1);}}>Reintentar validación</button><button className="secondary-btn" onClick={logout}>Cerrar sesión</button></div><p className="setup-help">Tu sesión se mantiene protegida. Si el problema continúa, comparte este mensaje con soporte PRI.</p></main>;
 
-  if (profile.needs_organization_setup) return <OrganizationOnboarding fullName={profile.full_name} email={profile.email} onComplete={refreshPrincipal} onLogout={logout}/>;
+  if (profile.needs_organization_setup) return <>{authSuccessNotice && <div className="success-banner" role="status">{authSuccessNotice}</div>}<OrganizationOnboarding fullName={profile.full_name} email={profile.email} onComplete={refreshPrincipal} onLogout={logout}/></>;
 
   const selectedRoleSlugs = profile.organization_roles
     .filter(role => selectedOrganizationId === "all" || role.organization_id === selectedOrganizationId)
@@ -456,6 +470,7 @@ function App() {
       <div className="sidebar-bottom"><div className="help-card"><CircleHelp size={17}/><div><b>¿Necesitas ayuda?</b><small>Centro de soporte PRI</small></div></div><div className="user-mini"><div className="avatar">{initials}</div><div className="user-mini-info"><b>{displayName}</b><small>{roleLabel}</small></div><button className="icon-btn" onClick={logout} title="Cerrar sesión"><LogOut size={17}/></button></div></div>
     </aside>
     <main className="main-area">
+      {authSuccessNotice && <div className="success-banner" role="status">{authSuccessNotice}</div>}
       <header className="topbar"><button className="icon-btn menu-toggle" onClick={()=>setMobileOpen(true)}><Menu size={19}/></button><div className="breadcrumbs">PRI <span>/</span> {active}</div><div className="top-actions"><div className="search-box"><Search size={16}/><span>Buscar en PRI</span><kbd>{getShortcutLabel()}</kbd></div><button className="icon-btn" title="Notificaciones"><Bell size={18}/><i className="notification-dot"/></button><div className="top-avatar">{initials}</div></div></header>
       {active === "Usuarios y accesos" ? <UserAccessCenter principal={profile} selectedOrganizationId={selectedOrganizationId}/> : ["Vista previa del Workspace", "PRI AI"].includes(active) && profile.is_super_admin ? <SuperAdminExtended section={active}/> : isAdminSection ? <SuperAdminCenter section={active} organizations={profile.organizations} branches={profile.branches} onNavigate={setActive} principal={profile}/> : active === "PRI AI" && moduleEnabled("pri_intelligence") ? <PriAIPage principal={profile} organizationName={selectedOrganization?.name ?? (profile.organizations.length === 1 ? profile.organizations[0].name : "Organizaciones autorizadas")} organizationId={selectedOrganization?.id ?? null}/> : active === "Análisis" && moduleEnabled("pri_intelligence") && hasPermission("intelligence.evaluations.read") ? <IntelligencePage branches={visibleBranches}/> : active === "Productos" && moduleEnabled("retail_core") && hasPermission("products.read") ? <ProductsPage principal={profile} branches={visibleBranches}/> : active === "Inventario" && moduleEnabled("retail_core") && hasPermission("inventory.read") ? <ProductsPage principal={profile} branches={visibleBranches}/> : active === "FoodTrace" && moduleEnabled("foodtrace") && hasPermission("inventory.read") ? <FoodTracePage principal={profile} branches={visibleBranches}/> : active === "Importaciones" && canImport ? <div className="content import-page"><div className="welcome-row"><div><div className="eyebrow">OPERACIONES</div><h1>Importaciones</h1><p>Prepara los datos de tu organización para comenzar a trabajar en PRI.</p></div></div><section className="panel import-placeholder"><div className="empty-chart-icon"><ClipboardList size={23}/></div><h2>Centro de importaciones</h2><p>La conexión de carga y validación de archivos todavía está en preparación para esta versión web. No se ha importado ni modificado ningún dato.</p></section></div> : <div className="content">
         <DashboardHeader
