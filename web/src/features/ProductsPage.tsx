@@ -26,7 +26,8 @@ export function ProductsPage({ principal, branches }: { principal: Principal; br
   const [search, setSearch] = useState("");
   const [activeOnly, setActiveOnly] = useState(true);
   const [page, setPage] = useState(0);
-  const [showCreate, setShowCreate] = useState(false);\n  const [activeTab, setActiveTab] = useState<"products" | "inventory">("products");
+  const [showCreate, setShowCreate] = useState(false);
+  const [activeTab, setActiveTab] = useState<"products" | "inventory">("products");
   const [branchId, setBranchId] = useState(String(branches[0]?.id ?? ""));
   const [sku, setSku] = useState("");
   const [barcode, setBarcode] = useState("");
@@ -44,7 +45,8 @@ export function ProductsPage({ principal, branches }: { principal: Principal; br
     && can(principal, "inventory.update", { branchId: b.id })
     && can(principal, "prices.create", { branchId: b.id })), [branches, principal]);
   const priceReadable = useMemo(() => branches.filter(b => can(principal, "prices.read", { branchId: b.id })), [branches, principal]);
-  const stockReadable = useMemo(() => branches.filter(b => can(principal, "inventory.read", { branchId: b.id })), [branches, principal]);\n  const tabReadable = activeTab === "products" ? readable.length > 0 : stockReadable.length > 0;
+  const stockReadable = useMemo(() => branches.filter(b => can(principal, "inventory.read", { branchId: b.id })), [branches, principal]);
+  const tabReadable = activeTab === "products" ? readable.length > 0 : stockReadable.length > 0;
   const stockReadableIds = useMemo(() => new Set(stockReadable.map(b => b.id)), [stockReadable]);
   const priceReadableIds = useMemo(() => new Set(priceReadable.map(b => b.id)), [priceReadable]);
   const branchNames = useMemo(() => new Map(branches.map(b => [b.id, b.name])), [branches]);
@@ -108,8 +110,8 @@ export function ProductsPage({ principal, branches }: { principal: Principal; br
 
   const filtered = useMemo(() => {
     const needle = search.trim().toLocaleLowerCase();
-    return products.filter(p => (!activeOnly || p.is_active) && (!needle || [p.name,p.sku,p.barcode,p.brand,p.category].some(v => String(v ?? "").toLocaleLowerCase().includes(needle))));
-  }, [products, search, activeOnly]);
+    return products.filter(p => (!activeOnly || p.is_active) && (activeTab === "products" || stockReadableIds.has(p.supermarket_id)) && (!needle || [p.name,p.sku,p.barcode,p.brand,p.category].some(v => String(v ?? "").toLocaleLowerCase().includes(needle))));
+  }, [products, search, activeOnly, activeTab, stockReadableIds]);
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const visible = filtered.slice(page * pageSize, (page + 1) * pageSize);
 
@@ -145,7 +147,12 @@ export function ProductsPage({ principal, branches }: { principal: Principal; br
 
   return <section className="content products-page">
     <div className="welcome-row"><div><div className="eyebrow">OPERACIONES · RETAIL CORE</div><h1>Catálogo e Inventario</h1><p>Un catálogo maestro conectado a las existencias de cada sucursal.</p></div><div className="date-chip"><Boxes size={16}/> {filtered.length.toLocaleString("es-PA")} registros</div></div>
-    <div className="security-strip"><ShieldCheck size={17}/><span>Consulta autenticada</span><b>·</b><span>Catálogo compartido</span><b>·</b><span>Alcance por sucursal</span><b>·</b><span>RLS de Supabase</span></div>\n    <div className="catalog-tabs" role="tablist" aria-label="Catálogo e inventario">\n      <button type="button" role="tab" aria-selected={activeTab === "products"} className={activeTab === "products" ? "active" : ""} onClick={()=>{setActiveTab("products");setShowCreate(false);setPage(0);}}><Package size={17}/> Productos <small>Catálogo maestro</small></button>\n      <button type="button" role="tab" aria-selected={activeTab === "inventory"} className={activeTab === "inventory" ? "active" : ""} onClick={()=>{setActiveTab("inventory");setShowCreate(false);setPage(0);}}><Warehouse size={17}/> Inventario <small>Existencias por sucursal</small></button>\n    </div>\n    {!tabReadable && <div className="panel empty-products"><b>Sin permiso de consulta</b><p>{activeTab === "products" ? "Tu cuenta no tiene products.read en las sucursales seleccionadas." : "Tu cuenta no tiene inventory.read en las sucursales seleccionadas."}</p></div>}
+    <div className="security-strip"><ShieldCheck size={17}/><span>Consulta autenticada</span><b>·</b><span>Catálogo compartido</span><b>·</b><span>Alcance por sucursal</span><b>·</b><span>RLS de Supabase</span></div>
+    <div className="catalog-tabs" role="tablist" aria-label="Catálogo e inventario">
+      <button type="button" role="tab" aria-selected={activeTab === "products"} className={activeTab === "products" ? "active" : ""} onClick={()=>{setActiveTab("products");setShowCreate(false);setPage(0);}}><Package size={17}/> Productos <small>Catálogo maestro</small></button>
+      <button type="button" role="tab" aria-selected={activeTab === "inventory"} className={activeTab === "inventory" ? "active" : ""} onClick={()=>{setActiveTab("inventory");setShowCreate(false);setPage(0);}}><Warehouse size={17}/> Inventario <small>Existencias por sucursal</small></button>
+    </div>
+    {!tabReadable && <div className="panel empty-products"><b>Sin permiso de consulta</b><p>{activeTab === "products" ? "Tu cuenta no tiene products.read en las sucursales seleccionadas." : "Tu cuenta no tiene inventory.read en las sucursales seleccionadas."}</p></div>}
     {activeTab === "products" && writable.length > 0 && <div className="products-controls"><button className="admin-primary-action" onClick={()=>{setShowCreate(v=>!v);setError("");setNotice("");}}><Plus size={16}/>{showCreate ? "Cerrar formulario" : "Agregar producto"}</button></div>}
     {error && <div className="error-banner"><AlertCircle size={16}/>{error}</div>}
     {notice && <div className="success-banner"><ShieldCheck size={16}/>{notice}</div>}
@@ -167,7 +174,7 @@ export function ProductsPage({ principal, branches }: { principal: Principal; br
       <button className="admin-primary-action" disabled={saving}>{saving ? "Guardando producto…" : "Guardar producto e inventario"}</button>
     </form>}
     
-    {tabReadable && <div className="products-controls"><label className="products-search"><Search size={17}/><input value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}} placeholder={activeTab === "products" ? "Buscar producto, SKU, código de barras o marca" : "Buscar existencia por producto, SKU o código de barras"}/></label><label className="products-active"><input type="checkbox" checked={activeOnly} onChange={e=>{setActiveOnly(e.target.checked);setPage(0);}}/> Solo activos</label><button className="outline-btn" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/> Actualizar</button></div>
+    {tabReadable && <div className="products-controls"><label className="products-search"><Search size={17}/><input value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}} placeholder={activeTab === "products" ? "Buscar producto, SKU, código de barras o marca" : "Buscar existencia por producto, SKU o código de barras"}/></label><label className="products-active"><input type="checkbox" checked={activeOnly} onChange={e=>{setActiveOnly(e.target.checked);setPage(0);}}/> Solo activos</label><button className="outline-btn" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/> Actualizar</button></div>}
     {loading ? <div className="panel empty-products">Consultando catálogo autorizado…</div> : !error && readable.length > 0 && <div className="panel products-table-panel">
       <div className="products-table-wrap"><table className="products-table"><thead><tr><th>Producto</th><th>SKU</th><th>Código de barras</th>{activeTab === "products" && <><th>Marca</th><th>Categoría</th><th>Unidad</th>{priceReadable.length > 0 && <><th>Costo</th><th>Precio venta</th></>}</>}{activeTab === "inventory" && <>{stockReadable.length > 0 && <><th>Existencia</th><th>Stock mínimo</th></>}</>}{activeTab === "products" && stockReadable.length > 0 && <><th>Existencia</th><th>Stock mínimo</th>}<th>Sucursal</th><th>Estado</th></tr></thead><tbody>
       {visible.map(p=><tr key={p.id}><td><b>{p.name}</b></td><td>{p.sku || "—"}</td><td>{p.barcode || "—"}</td>{activeTab === "products" && <><td>{p.brand || "—"}</td><td>{p.category || "—"}</td><td>{p.unit || "—"}</td>{priceReadable.length > 0 && <><td>{priceReadableIds.has(p.supermarket_id) ? money(p.cost_price) : "—"}</td><td>{priceReadableIds.has(p.supermarket_id) ? money(p.sale_price) : "—"}</td></>}</>}{stockReadable.length > 0 && (activeTab === "inventory" || activeTab === "products") && <><td>{stockReadableIds.has(p.supermarket_id) && p.stock_quantity != null ? quantity(p.stock_quantity) : "—"}</td><td>{stockReadableIds.has(p.supermarket_id) && p.minimum_stock != null ? quantity(p.minimum_stock) : "—"}</td></>}<td>{branchNames.get(p.supermarket_id) ?? ("Sucursal #" + p.supermarket_id)}</td><td><span className={p.is_active ? "status-pill active" : "status-pill"}>{p.is_active ? "Activo" : "Inactivo"}</span></td></tr>)}
