@@ -1033,3 +1033,14 @@ body{overflow:hidden}
   .onboarding-panel .login-card>p{font-size:13px}
   .onboarding-panel .login-form input{height:48px}
 }
+
+
+/* PRI Intelligence empty state and centered onboarding on short viewports. */
+.intelligence-empty{max-width:900px;min-height:300px;margin:26px auto;padding:clamp(24px,4vw,42px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.intelligence-empty h2{font:700 22px Manrope,sans-serif;color:#edf5fa;margin:16px 0 8px}
+.intelligence-empty p{max-width:620px;color:#91a5b7;font-size:13px;line-height:1.7;margin:0}
+.intelligence-capabilities{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:20px}
+.intelligence-capabilities span{padding:7px 11px;border:1px solid #2b4558;border-radius:999px;background:#142b3b;color:#a8c5d0;font-size:11px}
+.onboarding-shell{min-height:100vh;min-height:100svh;padding-top:max(24px,env(safe-area-inset-top));padding-bottom:max(24px,env(safe-area-inset-bottom))}
+.onboarding-panel .login-card{flex:0 1 640px}
+@media(max-height:760px) and (min-width:601px){.onboarding-shell{align-items:flex-start}.onboarding-panel .login-card{margin:8px auto!important}}
