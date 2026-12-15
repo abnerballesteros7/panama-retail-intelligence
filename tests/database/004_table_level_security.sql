@@ -776,8 +776,12 @@ SELECT is(
     'La solicitud recuperada puede reservarse de nuevo de forma atómica'
 );
 
+-- The isolated fixture simulates account creation through the database owner;
+-- production Auth users are created through the Auth Admin API, not by service_role SQL.
+RESET ROLE;
 INSERT INTO auth.users (id, email)
 VALUES ('94000000-0000-0000-0000-000000000006', 'nuevo.empleado@example.com');
+SET LOCAL ROLE service_role;
 
 SELECT is(
     public.reopen_user_access_request_if_no_auth_user(
