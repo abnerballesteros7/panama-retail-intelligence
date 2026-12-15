@@ -25,7 +25,7 @@ Updated: 2026-12-15
 - [x] Extend the catalog CSV contract with optional sale price and opening stock/minimum stock; the pending database RPC posts product, price history and inventory movement atomically.
 - [x] Register the atomic unified catalog import migration and the POS sale/inventory posting RPC in the Supabase CLI migration directory; test 68 and test 62 are registered in Docker/GitHub Actions.
 - [ ] Obtain authorized real exports from ICG FrontRetail 2022 / CSP Conectividad and validate all five CSV contracts against their actual headers, date formats, delimiters, currencies and branch identifiers.
-- [ ] Apply pending catalog and POS migrations only after an explicit release approval and a fresh backup.
+- [ ] Apply only the migrations actually missing from each target environment after explicit release approval, environment confirmation and a fresh backup; do not replay equivalent schema already installed under a different version.
 - [ ] Add and validate XLSX ingestion in the web app; PDF remains inspection-only and external connectors are preparation guides, not active integrations.
 - [ ] Build and browser-test the new Importaciones flow with Owner, Manager, Analyst, Employee and Super Admin boundary cases.
 - [ ] Complete and verify the remaining commercial modules (prices, analysis, reports) before replacing Streamlit.
@@ -54,9 +54,9 @@ Updated: 2026-12-15
 ## Current verified state
 
 - Supabase pilot `PRI-Don-Rafa` is ACTIVE_HEALTHY on PostgreSQL 17.12; it contains one organization (`Lácteos Rafa`), one branch, one profile and one active membership, with no products, sales or inventory rows.
-- The pilot migration ledger currently ends at `20261212223411`; the role backfill, POS posting and legacy ticket grant hardening migrations remain pending there.
+- The pilot migration ledger currently ends at `20261212223411`; this includes the unified product catalog import RPC. Do not replay the equivalent `20261215040000` migration on Rafa without reconciliation. The role backfill, POS posting, inventory alerts and legacy ticket grant hardening migrations remain pending there.
 - Production migration history remains unchanged at version `20261214081340`.
-- The web Importaciones center now exposes five CSV flows (products, inventory, prices, daily sales and POS tickets) on the development branch; TypeScript/Vite build and browser tests have not yet run.
+- The web Importaciones center now exposes five CSV flows (products, inventory, prices, daily sales and POS tickets) on the development branch. Rafa already has the catalog, inventory, price, daily-sales and ticket import RPCs; TypeScript/Vite build and browser tests have not yet run.
 - The React POS calls `public.pri_post_sale_with_inventory`; its canonical Supabase CLI migration is staged as `20261215050000_pri_atomic_sale_inventory_posting.sql`, still pending and not applied to the pilot.
 - `InventoryPage` also reads `public.inventory_alerts`; that table/trigger is absent in the Rafa pilot, so its canonical migration `20261215051000_pri_inventory_threshold_alerts.sql` is staged and pending.
 - Legacy ticket RPC grant hardening is staged as `20261215060000_pri_harden_legacy_ticket_import_grants.sql`; pgTAP test 69 checks authenticated-only execution.
