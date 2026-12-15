@@ -63,7 +63,8 @@ function parseImportRows(text: string, kind: ImportKind): ImportRow[] {
     products: ["name"], inventory: [], prices: [], daily_sales: ["saleDate","quantity","amount"],
     individual_sales: ["externalId","soldAt","quantity","unitPrice"],
   };
-  const missing = required[kind].filter(key => columns[key] < 0);\n  if (kind !== "products" && columns.sku < 0 && columns.barcode < 0) missing.push("sku o barcode");
+  const missing = required[kind].filter(key => columns[key] < 0);
+  if (kind !== "products" && columns.sku < 0 && columns.barcode < 0) missing.push("sku o barcode");
   if (missing.length) throw new Error("Faltan columnas obligatorias: " + missing.join(", ") + ". Usa SKU o código de barras para identificar productos existentes.");
   if (kind === "inventory" && columns.barcode >= 0 && columns.sku < 0) required.inventory = ["barcode"];
   if (kind === "prices" && columns.barcode >= 0 && columns.sku < 0) required.prices = ["barcode"];
@@ -89,7 +90,7 @@ function parseImportRows(text: string, kind: ImportKind): ImportRow[] {
     if(kind==="individual_sales"&&(!value("externalId")||!soldAt||!value("quantity")||!value("unitPrice")))rowError="Faltan ticket, fecha/hora, cantidad o precio unitario.";
     rowError=rowError||price.error||stock.error||minimum.error||quantity.error||amount.error||unitPrice.error||discount.error;
     if(minimum.value!=null&&stock.value==null)rowError=rowError||"El stock mínimo requiere existencia.";
-    if(kind==="daily_sales"&&saleDate&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(saleDate))rowError="La fecha debe usar YYYY-MM-DD.";
+    if(kind==="daily_sales"&&saleDate&&!/^\d{4}-\d{2}-\d{2}$/.test(saleDate))rowError="La fecha debe usar YYYY-MM-DD.";
     if(kind==="individual_sales"&&soldAt&&Number.isNaN(Date.parse(soldAt)))rowError="La fecha/hora del ticket no es válida.";
     return {name:value("name"),sku:value("sku")||null,barcode:value("barcode")||null,brand:value("brand")||null,category:value("category")||null,unit:value("unit")||null,price:price.value,stockQuantity:stock.value,minimumStock:minimum.value,saleDate:saleDate||null,quantity:quantity.value,amount:amount.value,externalId:value("externalId")||null,soldAt:soldAt||null,unitPrice:unitPrice.value,discount:discount.value??0,sourceRow:index+2,...(rowError?{error:rowError}:{})};
   }).filter(row=>row.name||row.sku||row.barcode||row.error);
