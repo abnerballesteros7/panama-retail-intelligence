@@ -32,7 +32,7 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
 
   const branch = branches.find(item => item.id === branchId);
   const canCreate = !!branch && can(principal, "sales.create", { branchId: branch.id })
-    && can(principal, "inventory.update", { branchId: branch.id });
+    && can(principal, "inventory.sale_post", { branchId: branch.id });
   const total = useMemo(() => cart.reduce((sum, line) => sum + line.product.price * line.quantity, 0), [cart]);
   const filtered = useMemo(() => {
     const term = search.trim().toLocaleLowerCase();
