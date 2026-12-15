@@ -1,3 +1,32 @@
+-- The inventory ledger already reserves CSV provenance keys. Extend the
+-- same invariant with a separate, strictly shaped idempotency namespace for
+-- live POS sale movements; CSV provenance remains all-or-nothing.
+ALTER TABLE public.inventory_movements
+    DROP CONSTRAINT IF EXISTS inventory_movements_csv_provenance_check;
+
+ALTER TABLE public.inventory_movements
+    ADD CONSTRAINT inventory_movements_csv_provenance_check
+    CHECK (
+        (
+            csv_import_id IS NULL
+            AND csv_source_row_number IS NULL
+            AND idempotency_key IS NULL
+        )
+        OR (
+            csv_import_id IS NOT NULL
+            AND csv_source_row_number BETWEEN 2 AND 10001
+            AND idempotency_key = pg_catalog.format(
+                'csv-inventory:%s:%s', csv_import_id, csv_source_row_number
+            )
+        )
+        OR (
+            csv_import_id IS NULL
+            AND csv_source_row_number IS NULL
+            AND movement_type = 'sale'
+            AND idempotency_key ~ '^sale:[1-9][0-9]*:[1-9][0-9]*$'
+        )
+    );
+
 -- PRI: atomic sale posting to the branch inventory movement ledger.
 -- This is additive. Existing import RPCs remain unchanged until they are
 -- migrated to the same posting contract in a follow-up migration.
