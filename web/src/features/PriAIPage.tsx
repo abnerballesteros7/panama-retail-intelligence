@@ -3,7 +3,7 @@ import { Bot, Send, ShieldCheck, Sparkles, User } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import type { Principal } from "../lib/workspace";
 
-type Props = { principal: Principal; organizationName: string };
+type Props = { principal: Principal; organizationName: string; organizationId: number | null };
 type Message = { role: "user" | "assistant"; content: string };
 
 const suggestions = [
@@ -12,7 +12,7 @@ const suggestions = [
   "¿Cómo preparo mis datos para analizarlos en PRI?",
 ];
 
-export function PriAIPage({ principal, organizationName }: Props) {
+export function PriAIPage({ principal, organizationName, organizationId }: Props) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [prompt, setPrompt] = useState("");
   const [busy, setBusy] = useState(false);
@@ -33,7 +33,7 @@ export function PriAIPage({ principal, organizationName }: Props) {
       const response = await fetch("/api/pri-ai", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
-        body: JSON.stringify({ messages: next.slice(-12), organizationId: principal.organizations.length === 1 ? principal.organizations[0].id : null }),
+        body: JSON.stringify({ messages: next.slice(-12), organizationId }),
       });
       const payload = await response.json() as { reply?: string; error?: string };
       if (!response.ok) throw new Error(payload.error || "PRI AI no pudo procesar la consulta.");
