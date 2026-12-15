@@ -107,18 +107,18 @@ def _load_authorized_profile(supabase, user_id):
                 "La cuenta no tiene una membresía activa en PRI."
             )
 
-        # profiles.role dirige la navegación y organization_members.role
-        # gobierna permisos RLS. Ambos deben coincidir para evitar que una
-        # cuenta tenga una identidad visual y otra autorización efectiva.
-        membership_roles = {
-            str(row.get("role") or "").strip().lower()
+        # profiles.role is the platform-level identity used by legacy
+        # navigation. organization_members.role is tenant-scoped and may
+        # legitimately differ between organizations for the same user.
+        # Never require a global role to equal every tenant membership role.
+        membership_roles_by_org = {
+            row.get("organization_id"): str(row.get("role") or "").strip().lower()
             for row in memberships
             if row.get("organization_id") is not None
         }
-        if membership_roles != {role}:
-            raise PermissionError(
-                "El rol del perfil no coincide con el rol de sus membresías."
-            )
+        if any(member_role not in VALID_PLATFORM_ROLES - {"super_admin"}
+               for member_role in membership_roles_by_org.values()):
+            raise PermissionError("La cuenta tiene una membresía con rol no válido.")
 
         organizations = fetch_all_pages(
             supabase.table("organizations")
@@ -140,9 +140,15 @@ def _load_authorized_profile(supabase, user_id):
                 "La cuenta no pertenece a una organización activa en PRI."
             )
 
-        # Los roles operativos deben conservar al menos una sucursal activa
-        # asignada dentro de una de sus organizaciones activas.
-        if role != "owner":
+        # Branch requirements are evaluated per tenant membership, not
+        # against the global profile role. An Owner membership does not need
+        # individual branch grants; operational memberships do.
+        operational_org_ids = {
+            org_id
+            for org_id, member_role in membership_roles_by_org.items()
+            if member_role != "owner" and org_id in active_organization_ids
+        }
+        if operational_org_ids:
             access_rows = fetch_all_pages(
                 supabase.table("user_supermarket_access")
                 .select("supermarket_id")
@@ -156,10 +162,7 @@ def _load_authorized_profile(supabase, user_id):
                 for row in access_rows
                 if row.get("supermarket_id") is not None
             })
-            # Los usuarios de organizaciones sin sucursales (por ejemplo,
-            # distribuidores que operan con puntos de venta externos) pueden
-            # iniciar sesión con alcance organizacional, sin acceso a datos
-            # operativos de sucursal hasta que se les asigne una.
+            valid_branch_ids = set()
             if supermarket_ids:
                 branches = fetch_all_pages(
                     supabase.table("Supermarkets")
@@ -172,12 +175,15 @@ def _load_authorized_profile(supabase, user_id):
                     row.get("id")
                     for row in branches
                     if row.get("is_active") is True
-                    and row.get("organization_id") in active_organization_ids
+                    and row.get("organization_id") in operational_org_ids
                 }
-                if not valid_branch_ids:
-                    raise PermissionError(
-                        "La cuenta no tiene acceso a una sucursal activa de su organización."
-                    )
+            # A user may belong to an organization with no internal branches
+            # (e.g. a distributor). In that case login remains organization-
+            # scoped; branch-level data stays unavailable until assigned.
+            if supermarket_ids and not valid_branch_ids:
+                raise PermissionError(
+                    "La cuenta no tiene acceso a una sucursal activa de su organización."
+                )
 
     return profile
 
