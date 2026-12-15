@@ -1419,3 +1419,47 @@ body:has(.onboarding-shell){
 @media(max-width:720px){
   .pri-pageheader__title{font-size:clamp(21px,6vw,29px);letter-spacing:-.7px}
 }
+
+
+/* Owner workspace: company profile and branch administration */
+.owner-org-summary-grid{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:18px 0;
+}
+.owner-org-summary-card{
+  display:flex;align-items:center;gap:13px;min-width:0;padding:17px;
+  border:1px solid var(--border-color,#294252);border-radius:13px;
+  background:linear-gradient(145deg,rgba(20,48,61,.76),rgba(13,30,43,.88));
+}
+.owner-org-summary-icon{
+  width:40px;height:40px;flex:0 0 40px;display:grid;place-items:center;
+  border:1px solid rgba(99,196,184,.24);border-radius:11px;
+  background:rgba(73,171,158,.12);color:#78d8c9;
+}
+.owner-org-summary-card>div{display:grid;gap:3px;min-width:0}
+.owner-org-summary-card small{color:#91a9b9;font-size:11px}
+.owner-org-summary-card strong{color:#edf5f8;font-size:17px;line-height:1.35;overflow-wrap:anywhere}
+.owner-org-summary-card span:last-child{color:#9eb3c0;font-size:11px;line-height:1.4}
+.owner-org-profile-panel,.owner-branches-panel{margin-top:16px}
+.owner-org-details{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding:4px 0 2px;
+}
+.owner-org-details>div{display:grid;gap:7px;min-width:0}
+.owner-org-details>div>span{color:#91a9b9;font-size:11px}
+.owner-org-details>div>strong{display:flex;align-items:center;gap:7px;color:#e5eff4;font-size:13px;overflow-wrap:anywhere}
+.owner-org-form,.owner-branch-form{margin-top:16px}
+.owner-org-form .admin-form-grid small{display:block;margin-top:5px;color:#8ea7b7;font-size:10px;line-height:1.45}
+.owner-branch-id{display:block;margin-top:4px;color:#819aaa;font-size:10px}
+.owner-branches-table td{vertical-align:middle}
+.owner-org-picker{display:grid;gap:6px;min-width:min(260px,100%);color:#91a9b9;font-size:11px}
+.owner-org-picker select{min-height:42px;padding:8px 34px 8px 12px;border:1px solid #345164;border-radius:9px;background:#112638;color:#e8f1f5;font:inherit;font-size:12px}
+.owner-organization-page .admin-page-heading{align-items:flex-end}
+@media(max-width:850px){
+  .owner-org-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .owner-org-details{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:560px){
+  .owner-org-summary-grid,.owner-org-details{grid-template-columns:minmax(0,1fr)}
+  .owner-org-summary-card{padding:14px}
+  .owner-org-picker{width:100%}
+  .owner-branches-table{min-width:620px}
+}
