@@ -1,3 +1,15 @@
+-- Sale movements are signed outbound ledger entries.
+ALTER TABLE public.inventory_movements
+    DROP CONSTRAINT IF EXISTS inventory_movements_type_delta_check;
+
+ALTER TABLE public.inventory_movements
+    ADD CONSTRAINT inventory_movements_type_delta_check
+    CHECK (
+        (movement_type IN ('entry', 'opening_balance') AND quantity_delta > 0)
+        OR (movement_type IN ('exit', 'sale') AND quantity_delta < 0)
+        OR (movement_type = 'adjustment' AND quantity_delta <> 0)
+    );
+
 -- The movement ledger uses signed deltas for sale postings. Permit the
 -- dedicated sale type while preserving the existing movement vocabulary.
 ALTER TABLE public.inventory_movements
