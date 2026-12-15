@@ -273,8 +273,8 @@ function App() {
   }, []);
 
   // End authenticated sessions after 30 minutes without user activity.
-  // sessionStorage (configured in lib/supabase.ts) also prevents a normal new
-  // browser tab/session from silently reusing a previous tab's login.
+  // Supabase's persistent browser storage lets email confirmation complete
+  // PKCE even when the mail client opens a separate tab.
   useEffect(() => {
     const authClient = supabase;
     if (!session?.user || !authClient || recoveryMode) return;
