@@ -128,7 +128,7 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
         <label className="pos-field"><span>Sucursal</span><select value={branchId} onChange={event => { const value = Number(event.target.value); setBranchId(value || ""); setProducts([]); setCart([]); setNotice(""); setError(""); if (value) void loadProducts(value); }}><option value="">Selecciona una sucursal</option>{branches.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         <label className="field"><span>Identificador del ticket</span><input value={ticketId} maxLength={160} onChange={event => setTicketId(event.target.value)} /></label>
       </div>
-      {branch && !canCreate && <p className="muted">Tu rol tiene acceso de consulta, pero no cuenta con los permisos simultáneos sales.create e inventory.update para confirmar ventas.</p>}
+      {branch && !canCreate && <p className="muted">Tu rol tiene acceso de consulta, pero no cuenta con los permisos simultáneos sales.create e inventory.sale_post para confirmar ventas.</p>}
     </section>
     {error && <div className="notice pos-error">{error}</div>}
     {notice && <div className="notice pos-success">{notice}</div>}
