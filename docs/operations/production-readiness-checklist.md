@@ -19,10 +19,13 @@ Updated: 2026-12-15
 - [x] Add a guarded manual Cloudflare production deployment workflow; it only runs from `main` and requires the exact confirmation value `DEPLOY`.
 - [x] Require Cloudflare credentials and public Supabase / Turnstile client configuration in the deployment workflow.
 - [ ] Obtain a successful TypeScript + Vite production build.
-- [x] Replace the web Importaciones placeholder with a branch-scoped CSV product-catalog importer, preview, confirmation, duplicate protection through the existing RPC, import history, and row-level error summary.
-- [x] Extend the catalog CSV contract with optional sale price and opening stock/minimum stock; the database RPC posts price history and inventory movement atomically, with separate price/inventory permissions.
-- [x] Add pgTAP contract checks for the atomic price/stock RPC and register test 68 in the Docker and GitHub Actions suites.
-- [ ] Add remaining inventory snapshot, standalone price, daily-sales and POS-ticket import flows. The unified catalog RPC migration is still pending and has not been applied to production.
+- [x] Replace the web Importaciones placeholder with a branch-scoped CSV catalog importer, preview, confirmation, duplicate protection, history and row-level error summary.
+- [x] Add CSV flows for inventory snapshots, standalone price history, daily sales observations and grouped POS tickets, using the existing branch-scoped RPCs and import provenance ledger.
+- [x] Capture immutable inventory baselines before snapshot imports; reject duplicate product snapshots and duplicate product/date daily-sales rows within one file.
+- [x] Extend the catalog CSV contract with optional sale price and opening stock/minimum stock; the pending database RPC posts product, price history and inventory movement atomically.
+- [x] Register the atomic unified catalog import migration and the POS sale/inventory posting RPC in the Supabase CLI migration directory; test 68 and test 62 are registered in Docker/GitHub Actions.
+- [ ] Obtain authorized real exports from ICG FrontRetail 2022 / CSP Conectividad and validate all five CSV contracts against their actual headers, date formats, delimiters, currencies and branch identifiers.
+- [ ] Apply pending catalog and POS migrations only after an explicit release approval and a fresh backup.
 - [ ] Add and validate XLSX ingestion in the web app; PDF remains inspection-only and external connectors are preparation guides, not active integrations.
 - [ ] Build and browser-test the new Importaciones flow with Owner, Manager, Analyst, Employee and Super Admin boundary cases.
 - [ ] Complete and verify the remaining commercial modules (prices, analysis, reports) before replacing Streamlit.
@@ -50,7 +53,8 @@ Updated: 2026-12-15
 
 - Production Supabase project is active on PostgreSQL 17.12.
 - Production migration history remains unchanged at version `20261214081340`.
-- The web Importaciones center supports CSV product rows with optional sale price and opening stock on the development branch; TypeScript/Vite build and browser tests have not yet run.
+- The web Importaciones center now exposes five CSV flows (products, inventory, prices, daily sales and POS tickets) on the development branch; TypeScript/Vite build and browser tests have not yet run.
+- The React POS calls `public.pri_post_sale_with_inventory`; its canonical Supabase CLI migration is now staged as `20261215050000_pri_atomic_sale_inventory_posting.sql`, still pending and not applied to production.
 - No production migration or deployment was performed during this preparation.
 - The 47/47 SQL validation was transactional against the production schema and fully rolled back.
 - Static packaging check: 93 Docker copy sources exist; 49 database init scripts are ordered; 44 pgTAP files are copied and invoked by the workflow.
