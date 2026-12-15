@@ -10,7 +10,8 @@ SELECT r.id, p.id
 FROM public.roles r
 JOIN public.permissions p
   ON p.permission_key IN ('sales.create','inventory.sale_post')
-WHERE r.slug IN ('owner','manager','employee')
+WHERE r.is_system IS TRUE
+  AND r.slug IN ('owner','manager','employee')
 ON CONFLICT DO NOTHING;
 
 CREATE OR REPLACE FUNCTION private.grant_pos_sale_permissions_to_new_role()
@@ -23,7 +24,7 @@ DECLARE
     v_sales_create bigint;
     v_inventory_sale_post bigint;
 BEGIN
-    IF NEW.slug IN ('owner','manager','employee') THEN
+    IF NEW.is_system IS TRUE AND NEW.slug IN ('owner','manager','employee') THEN
         SELECT id INTO v_sales_create FROM public.permissions WHERE permission_key='sales.create';
         SELECT id INTO v_inventory_sale_post FROM public.permissions WHERE permission_key='inventory.sale_post';
         INSERT INTO public.role_permissions (role_id,permission_id)
