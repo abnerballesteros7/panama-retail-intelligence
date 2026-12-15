@@ -2,6 +2,17 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const allowedOrigins = new Set(["https://panama-retail-intelligence.streamlit.app", "https://app.panamaretail.us.ci", "https://panamaretail.us.ci", "https://pri-web-app.abnerballesteros7.workers.dev"]);
 const configuredAppUrl = Deno.env.get("PRI_APP_URL");
+async function findAuthUserByEmail(admin: any, email: string): Promise<any | null> {
+  for (let page = 1; page <= 20; page++) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error) throw error;
+    const users = data?.users ?? [];
+    const match = users.find((user: any) => String(user.email ?? "").toLowerCase() === email);
+    if (match) return match;
+    if (users.length < 1000) return null;
+  }
+  throw new Error("No se pudo verificar si la cuenta ya existe. Inténtalo nuevamente.");
+}
 if (configuredAppUrl) {
   try { allowedOrigins.add(new URL(configuredAppUrl).origin); } catch { /* invalid optional URL ignored */ }
 }
@@ -145,7 +156,44 @@ Deno.serve(async (req: Request) => {
         const email = String(body.email ?? "").trim().toLowerCase();
         if (fullName.length < 2 || fullName.length > 120) return json({ error: "El nombre debe tener entre 2 y 120 caracteres." }, 400);
         if (!/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(email)) return json({ error: "Correo electrónico no válido." }, 400);
-        const { data: invitation, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
+        const existingAuthUser = await findAuthUserByEmail(admin, email);
+      if (existingAuthUser) {
+        const existingUserId = existingAuthUser.id;
+        const { data: existingProfile, error: existingProfileError } = await admin.from("profiles")
+          .select("id,role,is_active").eq("id", existingUserId).maybeSingle();
+        if (existingProfileError) throw existingProfileError;
+        if (existingProfile?.is_active === false) {
+          return json({ error: "La cuenta existente está suspendida. Un Super Admin debe reactivarla antes de vincularla." }, 409);
+        }
+        if (existingProfile?.role === "super_admin") {
+          return json({ error: "Una cuenta Super Admin no se puede vincular como usuario de una organización." }, 409);
+        }
+        if (existingProfile) {
+          const { error: attachError } = await admin.rpc("pri_attach_existing_user_atomic", {
+            p_actor_id: actorId,
+            p_organization_id: orgId,
+            p_existing_user_id: existingUserId,
+            p_role_id: roleId,
+            p_branch_ids: branchIds,
+          });
+          if (attachError) throw attachError;
+          return json({ success: true, user_id: existingUserId, existing_user: true });
+        }
+
+        const { error: registrationError } = await admin.rpc("pri_register_org_invited_user_atomic", {
+          p_actor_id: actorId,
+          p_organization_id: orgId,
+          p_new_user_id: existingUserId,
+          p_full_name: fullName,
+          p_email: email,
+          p_role_id: roleId,
+          p_branch_ids: branchIds,
+        });
+        if (registrationError) throw registrationError;
+        return json({ success: true, user_id: existingUserId, existing_user: true });
+      }
+
+      const { data: invitation, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
           data: { full_name: fullName },
           redirectTo: Deno.env.get("PRI_APP_URL") ?? "https://app.panamaretail.us.ci/",
         });
@@ -297,7 +345,7 @@ Deno.serve(async (req: Request) => {
         if (cleanupError) console.error("Invite compensation failed; orphan Auth user requires review", cleanupError);
         throw registrationError;
       }
-      return json({ success: true, user_id: newUserId });
+      return json({ success: true, user_id: newUserId, existing_user: false });
     }
 
     if (action === "update_user") {
@@ -325,6 +373,29 @@ Deno.serve(async (req: Request) => {
 
     if (action === "update_role") {
       return json({ error: "Para cambiar un rol, usa Editar datos y asigna las sucursales en la misma operación." }, 409);
+    }
+
+    if (action === "remove_member") {
+      const membershipId = Number(body.membership_id);
+      if (!Number.isSafeInteger(membershipId) || membershipId <= 0) return json({ error: "Membresía no válida." }, 400);
+      const { data: membership, error: membershipError } = await admin.from("organization_members")
+        .select("id,user_id,role,role_id,is_active").eq("id", membershipId)
+        .eq("organization_id", orgId).maybeSingle();
+      if (membershipError || !membership) return json({ error: "No se encontró la membresía." }, 404);
+      if (membership.user_id === actorId) return json({ error: "No puedes retirar tu propia membresía." }, 403);
+      const { data: targetRole, error: targetRoleError } = await admin.from("roles").select("slug")
+        .eq("id", membership.role_id).eq("organization_id", orgId).maybeSingle();
+      if (targetRoleError) throw targetRoleError;
+      if (!isSuperAdmin && targetRole?.slug === "owner") {
+        return json({ error: "Solo Super Admin puede retirar una membresía Owner." }, 403);
+      }
+      const { error } = await admin.rpc("pri_remove_org_member_atomic", {
+        p_actor_id: actorId,
+        p_organization_id: orgId,
+        p_membership_id: membershipId,
+      });
+      if (error) throw error;
+      return json({ success: true, profile_preserved: true, auth_user_preserved: true });
     }
 
     if (action === "set_membership_active") {
