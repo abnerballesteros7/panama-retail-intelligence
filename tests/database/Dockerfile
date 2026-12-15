@@ -74,7 +74,7 @@ COPY migrations/20261205195620_safe_inventory_csv_recovery.sql /docker-entrypoin
 COPY tests/database/53_inventory_csv_recovery_baseline.sql /tests/53_inventory_csv_recovery_baseline.sql
 COPY tests/database/54_inventory_recovery_concurrency.sql /tests/54_inventory_recovery_concurrency.sql
 COPY migrations/20261205195624_csv_recovery_request_idempotency.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-csv-recovery-request-idempotency.sql
-COPY migrations/20261206100000_enforce_branch_product_barcode_uniqueness.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-enforce-branch-product-barcode-uniqueness.sql
+COPY migrations/20261206100000_enforce_branch_product_barcode_uniqueness.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-z-enforce-branch-product-barcode-uniqueness.sql
 COPY tests/database/55_csv_recovery_request_idempotency.sql /tests/55_csv_recovery_request_idempotency.sql
 COPY tests/database/56_branch_product_barcode_uniqueness.sql /tests/56_branch_product_barcode_uniqueness.sql
 # Exercise the new clean-tenant modules against the PostgreSQL 17 fixture.
@@ -91,11 +91,16 @@ COPY supabase/migrations/20261214195600_pri_organization_scoped_role_identity.sq
 COPY tests/database/59_organization_scoped_role_identity.sql /tests/59_organization_scoped_role_identity.sql
 COPY supabase/migrations/20261214195700_pri_atomic_member_role_and_branch_access.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-60-pri-atomic-member-access.sql
 COPY tests/database/60_atomic_member_role_and_branch_access.sql /tests/60_atomic_member_role_and_branch_access.sql
-COPY migrations/20261212050000_owner_self_service_organization_creation.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-65-pri-owner-organization-creation.sql
 
-# Include the onboarding and tenant-role hardening migrations exercised by
-# the latest regression tests. Keep their initdb filenames lexically ordered.
-COPY migrations/20261215034000_pri_onboarding_validation_hardening.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-70-pri-onboarding-validation.sql
-COPY supabase/migrations/20261215035000_pri_tenant_permission_and_billing_guard.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-80-pri-tenant-permission-billing-guard.sql
-COPY tests/database/61_onboarding_contact_email_validation.sql /tests/61_onboarding_contact_email_validation.sql
-COPY tests/database/62_tenant_permission_and_billing_guard.sql /tests/62_tenant_permission_and_billing_guard.sql
+# Validate the additive Retail Core catalog schema and tenant-scoped policies.
+COPY supabase/migrations/20261214202500_pri_retail_core_catalog_expand.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-70-pri-retail-core-catalog.sql
+COPY tests/database/61_retail_core_catalog_security.sql /tests/61_retail_core_catalog_security.sql
+
+# Atomic sale posting and branch inventory threshold alerts.
+COPY supabase/migrations/20261214205000_pri_atomic_sale_inventory_posting.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-80-pri-atomic-sale-inventory-posting.sql
+COPY supabase/migrations/20261214205100_pri_inventory_threshold_alerts.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-90-pri-inventory-threshold-alerts.sql
+COPY tests/database/62_atomic_sale_inventory_posting.sql /tests/62_atomic_sale_inventory_posting.sql
+
+# Validate dedicated cashier capability separately from manual inventory permissions.
+COPY supabase/migrations/20261215070000_pri_employee_pos_sale_permission.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-100-pri-employee-pos-sale-permission.sql
+COPY tests/database/66_employee_pos_sale_permission.sql /tests/66_employee_pos_sale_permission.sql

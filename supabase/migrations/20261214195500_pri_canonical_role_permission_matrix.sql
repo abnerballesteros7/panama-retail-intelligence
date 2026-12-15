@@ -7,6 +7,34 @@
 -- after deployment. It deliberately does not rewrite existing role grants:
 -- custom grants must not be silently removed or overwritten.
 
+-- Keep intelligence-evaluation write access away from the read-only Analyst role.
+CREATE OR REPLACE FUNCTION private.grant_intelligence_evaluation_read()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+BEGIN
+    IF NEW.is_system IS TRUE AND NEW.slug IN ('owner', 'manager') THEN
+        INSERT INTO public.role_permissions (role_id, permission_id)
+        SELECT NEW.id, p.id
+        FROM public.permissions p
+        WHERE p.permission_key IN (
+            'intelligence.evaluations.read',
+            'intelligence.evaluations.write'
+        )
+        ON CONFLICT DO NOTHING;
+    ELSIF NEW.is_system IS TRUE AND NEW.slug = 'analyst' THEN
+        INSERT INTO public.role_permissions (role_id, permission_id)
+        SELECT NEW.id, p.id
+        FROM public.permissions p
+        WHERE p.permission_key = 'intelligence.evaluations.read'
+        ON CONFLICT DO NOTHING;
+    END IF;
+    RETURN NEW;
+END;
+$function$;
+
 CREATE OR REPLACE FUNCTION public.create_pri_default_roles()
 RETURNS trigger
 LANGUAGE plpgsql
