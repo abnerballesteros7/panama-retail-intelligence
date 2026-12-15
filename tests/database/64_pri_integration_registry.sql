@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(9);
+SELECT plan(10);
 
 SELECT has_table('public', 'integration_connections', 'integration registry table exists');
 SELECT ok(
@@ -58,6 +58,19 @@ SELECT ok(
     WHERE r.slug='analyst' AND p.permission_key='integrations.manage'
   ),
   'Analyst receives read-only integration access'
+);
+
+
+SELECT ok(
+  EXISTS (
+    SELECT 1 FROM pg_trigger t
+    JOIN pg_class c ON c.oid=t.tgrelid
+    JOIN pg_namespace n ON n.oid=c.relnamespace
+    WHERE n.nspname='public' AND c.relname='roles'
+      AND t.tgname='roles_default_integration_permissions'
+      AND NOT t.tgisinternal
+  ),
+  'new tenant roles receive integration feature grants'
 );
 
 SELECT * FROM finish();
