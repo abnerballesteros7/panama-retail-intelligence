@@ -116,10 +116,11 @@ export function ImportCenter({ principal, branches, selectedBranchId }: {
     ? String(selectedBranchId) : String(writableBranches[0]?.id ?? "");
   const [branchId, setBranchId] = useState(initialBranch);
   useEffect(() => { if (!writableBranches.some(branch => String(branch.id) === branchId)) setBranchId(initialBranch); }, [writableBranches, branchId, initialBranch]);
-  const [mode, setMode] = useState<"products" | "inventory">("products");\n  const [fileName, setFileName] = useState("");
+  const [fileName, setFileName] = useState("");
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [fileErrors, setFileErrors] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);\n  const [dragActive, setDragActive] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
   const invalidCount = rows.filter(row => row.errors.length).length;
   const validCount = rows.length - invalidCount;
 
@@ -161,7 +162,7 @@ export function ImportCenter({ principal, branches, selectedBranchId }: {
         <button type="button" role="tab" aria-selected={mode === "products"} className={mode === "products" ? "active" : ""} onClick={()=>{setMode("products");setRows([]);setFileName("");setFileErrors([]);}}><span className="import-mode-icon"><PackageIcon size={21}/></span><span><strong>Productos</strong><small>Crear o actualizar catálogo maestro</small></span></button>
         <button type="button" role="tab" aria-selected={mode === "inventory"} className={mode === "inventory" ? "active" : ""} onClick={()=>{setMode("inventory");setRows([]);setFileName("");setFileErrors([]);}}><span className="import-mode-icon"><WarehouseIcon size={21}/></span><span><strong>Inventario</strong><small>Cargar existencias por sucursal</small></span></button>
       </div>
-      <div className="import-operation-note">{mode === "products" ? "Catálogo maestro · SKU, código de barras, descripción, marca, categoría, unidad, costo y precio de venta." : "Saldos de inventario · SKU o código de barras existente, cantidad disponible y stock mínimo. No crea productos."}</div>
+      <div className="import-operation-note">{mode === "products" ? "Catálogo maestro · SKU, código de barras, descripción, marca, categoría, unidad, costo y precio de venta." : "Saldos de inventario · SKU existente, cantidad disponible y stock mínimo. No crea productos."}</div>
       <div className="import-workspace-head import-template-row"><div><span className="import-step">ARCHIVO DE DATOS</span><p>{mode === "products" ? "Usa la plantilla de productos para registrar el catálogo." : "Usa la plantilla de inventario para actualizar saldos de productos existentes."}</p></div><button type="button" className="outline-btn" onClick={downloadTemplate}><Download size={16}/> Descargar plantilla</button></div>
       <div className="import-branch-field"><label className="import-field-label" htmlFor="pri-import-branch">Sucursal de destino</label><div className="import-branch-control"><Building2 size={18}/><select id="pri-import-branch" value={branchId} onChange={e=>setBranchId(e.target.value)}>{writableBranches.map(branch=><option key={branch.id} value={branch.id}>{branch.name}</option>)}</select><ChevronDown size={16}/></div><small>Los datos se procesarán dentro del alcance autorizado de esta sucursal.</small></div>
       <div className={`import-dropzone ${dragActive ? "drag-active" : ""}`} onDragOver={e=>{e.preventDefault();setDragActive(true);}} onDragLeave={()=>setDragActive(false)} onDrop={e=>{e.preventDefault();setDragActive(false);void handleFile(e.dataTransfer.files?.[0]);}}><div className="import-upload-icon"><FileUp size={24}/></div><strong>{busy ? "Leyendo archivo…" : fileName || "Arrastra tu archivo CSV aquí"}</strong><span>CSV UTF-8 · Hasta 20 MB · Máximo 100.000 filas</span><label className="import-file-button" htmlFor="pri-import-file">{fileName ? "Cambiar archivo" : "Seleccionar archivo"}</label><input id="pri-import-file" type="file" accept=".csv,text/csv" disabled={busy || !branchId} onChange={e=>void handleFile(e.target.files?.[0])}/></div>
