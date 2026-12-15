@@ -60,10 +60,10 @@ function parseImportRows(text: string, kind: ImportKind): ImportRow[] {
   if (new Set(headers).size !== headers.length) throw new Error("Hay encabezados duplicados.");
   const columns = Object.fromEntries(Object.entries(aliases).map(([key, options]) => [key, headers.findIndex(header => options.includes(header))])) as Record<string, number>;
   const required: Record<ImportKind, string[]> = {
-    products: ["name"], inventory: ["sku"], prices: ["sku"], daily_sales: ["sku","saleDate","quantity","amount"],
-    individual_sales: ["externalId","soldAt","sku","quantity","unitPrice"],
+    products: ["name"], inventory: [], prices: [], daily_sales: ["saleDate","quantity","amount"],
+    individual_sales: ["externalId","soldAt","quantity","unitPrice"],
   };
-  const missing = required[kind].filter(key => columns[key] < 0);
+  const missing = required[kind].filter(key => columns[key] < 0);\n  if (kind !== "products" && columns.sku < 0 && columns.barcode < 0) missing.push("sku o barcode");
   if (missing.length) throw new Error("Faltan columnas obligatorias: " + missing.join(", ") + ". Usa SKU o código de barras para identificar productos existentes.");
   if (kind === "inventory" && columns.barcode >= 0 && columns.sku < 0) required.inventory = ["barcode"];
   if (kind === "prices" && columns.barcode >= 0 && columns.sku < 0) required.prices = ["barcode"];
@@ -155,7 +155,7 @@ export function ImportPage({ principal, branches }: { principal: Principal; bran
       if(existing.error)throw existing.error;
       const bySku=new Map((existing.data??[]).filter(p=>p.sku).map(p=>[String(p.sku).trim().toLocaleLowerCase(),Number(p.id)]));
       const byBarcode=new Map((existing.data??[]).filter(p=>p.barcode).map(p=>[String(p.barcode).replace(/\\s+/g,"").toLocaleLowerCase(),Number(p.id)]));
-      const resolved=(row:ImportRow)=>row.sku?bySku.get(row.sku.trim().toLocaleLowerCase()):row.barcode?byBarcode.get(row.barcode.replace(/\\s+/g,"").toLocaleLowerCase()):undefined;
+      const resolved=(row:ImportRow)=>{const skuId=row.sku?bySku.get(row.sku.trim().toLocaleLowerCase()):undefined;return skuId??(row.barcode?byBarcode.get(row.barcode.replace(/\\s+/g,"").toLocaleLowerCase()):undefined);};
       const dates=validRows.map(r=>r.saleDate).filter(Boolean).sort() as string[];
       const created=await supabase.from("csv_imports").insert({
         supermarket_id:branch.id,uploaded_by:authData.user.id,file_name:file.name,import_type:importKind,status:"processing",
