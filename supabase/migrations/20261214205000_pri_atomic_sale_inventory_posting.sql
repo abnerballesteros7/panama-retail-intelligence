@@ -6,10 +6,12 @@
 -- together. The existing apply_inventory_movement() trigger remains the sole
 -- writer of inventory.stock_quantity.
 
--- Reuse the inventory movement ledger for POS-originated movements while
--- keeping CSV row provenance strict and independently identifiable.
+-- Extend the existing inventory ledger contract for POS sales without
+-- weakening CSV provenance or the sign rules for stock movements.
 ALTER TABLE public.inventory_movements
-    DROP CONSTRAINT IF EXISTS inventory_movements_csv_provenance_check;
+    DROP CONSTRAINT IF EXISTS inventory_movements_csv_provenance_check,
+    DROP CONSTRAINT IF EXISTS inventory_movements_movement_type_check,
+    DROP CONSTRAINT IF EXISTS inventory_movements_type_delta_check;
 
 ALTER TABLE public.inventory_movements
     ADD CONSTRAINT inventory_movements_csv_provenance_check CHECK (
@@ -37,6 +39,20 @@ ALTER TABLE public.inventory_movements
                 csv_source_row_number
             )
         )
+    );
+
+ALTER TABLE public.inventory_movements
+    ADD CONSTRAINT inventory_movements_movement_type_check
+        CHECK (movement_type IN ('entry', 'exit', 'adjustment', 'opening_balance', 'sale'));
+
+ALTER TABLE public.inventory_movements
+    ADD CONSTRAINT inventory_movements_type_delta_check CHECK (
+        (
+            movement_type IN ('entry', 'opening_balance')
+            AND quantity_delta > 0
+        )
+        OR (movement_type IN ('exit', 'sale') AND quantity_delta < 0)
+        OR (movement_type = 'adjustment' AND quantity_delta <> 0)
     );
 
 CREATE OR REPLACE FUNCTION public.pri_post_sale_with_inventory(
