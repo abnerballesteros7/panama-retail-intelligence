@@ -6,6 +6,8 @@ import type { Principal } from "../lib/workspace";
 type Props = { principal: Principal; organizationName: string; organizationId: number | null };
 type Message = { role: "user" | "assistant"; content: string };
 
+const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+
 const suggestions = [
   "¿Qué funciones tiene PRI y cómo puedo aprovecharlas?",
   "Explícame cómo interpretar los indicadores de inventario.",
@@ -32,7 +34,7 @@ export function PriAIPage({ principal, organizationName, organizationId }: Props
       if (!session?.access_token) throw new Error("Tu sesión expiró. Inicia sesión nuevamente.");
       const response = await fetch("/api/pri-ai", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}`, ...(anonKey ? { apikey: anonKey } : {}) },
         body: JSON.stringify({ messages: next.slice(-12), organizationId }),
       });
       const payload = await response.json() as { reply?: string; error?: string };
