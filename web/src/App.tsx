@@ -409,7 +409,7 @@ function App() {
         />
         {notice && <div className="notice"><span>{notice}</span><button onClick={()=>setNotice("")}><X size={15}/></button></div>}
         <div className="role-scope-note"><span>{roleWorkspace.scope}</span></div>
-        <SecurityStatusBar role={profile.platform_role} sessionVerified={!!session.user.id} profileVerified={profile.user_id === session.user.id} />
+        <SecurityStatusBar role={activeRoleSlug} sessionVerified={!!session.user.id} profileVerified={profile.user_id === session.user.id} />
         <section className="section-heading"><div><h2>{roleWorkspace.title}</h2><p>{roleWorkspace.subtitle}</p></div><button className="outline-btn" onClick={()=>setNotice("Los indicadores aparecerán cuando se conecten las consultas autorizadas de cada módulo.")}><Settings2 size={15}/> Configurar vista</button></section>
         <div className="kpi-grid">
           <KpiCard label="Ventas netas" icon={<TrendingUp size={17}/>} status="empty"
