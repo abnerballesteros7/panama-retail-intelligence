@@ -35,8 +35,8 @@ Updated: 2026-12-15
 
 ### Security and operations
 - [ ] Resolve the GitHub Actions runner issue; the latest job attempt failed before any step ran, so it provides no build or Docker test result.
-- [ ] Apply and validate the pending canonical role backfill: the Lácteos Rafa pilot currently reports Owner 24, Manager 20, Analyst 9 and Employee 3 grants; Manager/Analyst currently include `intelligence.evaluations.write`, contrary to the intended 18/8 read/write boundary.
-- [ ] Apply the pending legacy ticket RPC grant hardening: the Lácteos Rafa database currently grants `anon` EXECUTE on `public.pri_import_sale_with_items`; the RPC checks `auth.uid()` and branch permission, but anonymous EXECUTE is unnecessary and is being revoked.
+- [ ] Apply and validate the pending canonical role backfill: the Lácteos Rafa pilot currently reports Owner 24, Manager 20, Analyst 9 and Employee 3 grants; after the backfill the target is Owner 25, Manager 18, Analyst 8 and Employee 3; Manager/Analyst currently include `intelligence.evaluations.write`, contrary to the intended 18/8 read/write boundary.
+- [ ] Apply the pending legacy ticket RPC grant hardening: the Lácteos Rafa database currently grants `anon` EXECUTE on `public.pri_import_sale_with_items`; the RPC checks `auth.uid()` and branch permission, but anonymous EXECUTE is unnecessary and is being revoked. A rollback-only validation confirms the migration denies anonymous EXECUTE.
 - [ ] Review the Supabase leaked-password protection warning and enable the control if available for the project.
 - [ ] Re-run Supabase security and performance advisors after the pending migrations are applied.
 - [ ] Configure alerting and operational ownership for failed imports, POS posting failures, inventory anomalies and authentication issues.
@@ -54,7 +54,7 @@ Updated: 2026-12-15
 ## Current verified state
 
 - Supabase pilot `PRI-Don-Rafa` is ACTIVE_HEALTHY on PostgreSQL 17.12; it contains one organization (`Lácteos Rafa`), one branch, one profile and one active membership, with no products, sales or inventory rows.
-- The pilot migration ledger currently ends at `20261212223411`; this includes the unified product catalog import RPC. Do not replay the equivalent `20261215040000` migration on Rafa without reconciliation. The role backfill, POS posting, inventory alerts and legacy ticket grant hardening migrations remain pending there.
+- The pilot migration ledger currently ends at `20261212223411`; this includes the unified product catalog import RPC. Do not replay the equivalent `20261215040000` migration on Rafa without reconciliation. The role backfill, POS posting, inventory alerts and legacy ticket grant hardening migrations remain pending there. A transaction-only validation produced the intended role counts (Owner 25 / Manager 18 / Analyst 8 / Employee 3) and exercised the POS sale/stock/alert path; the transaction was rolled back.
 - Production migration history remains unchanged at version `20261214081340`.
 - The web Importaciones center now exposes five CSV flows (products, inventory, prices, daily sales and POS tickets) on the development branch. Rafa already has the catalog, inventory, price, daily-sales and ticket import RPCs; TypeScript/Vite build and browser tests have not yet run.
 - The React POS calls `public.pri_post_sale_with_inventory`; its canonical Supabase CLI migration is staged as `20261215050000_pri_atomic_sale_inventory_posting.sql`, still pending and not applied to the pilot.
