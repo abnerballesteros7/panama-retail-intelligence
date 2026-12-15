@@ -5,7 +5,6 @@ const configuredAppUrl = Deno.env.get("PRI_APP_URL");
 if (configuredAppUrl) {
   try { allowedOrigins.add(new URL(configuredAppUrl).origin); } catch { /* invalid optional URL ignored */ }
 }
-const allowedRoles = new Set(["owner", "manager", "analyst", "employee"]);
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("Origin");
   if (origin && !allowedOrigins.has(origin)) {
