@@ -229,6 +229,90 @@ def _render_minimum_stock_form(
                 st.error("No se pudo actualizar el mínimo de reposición.")
 
 
+
+def _load_inventory_lots(supabase, branch_id: int) -> list[dict]:
+    response = (supabase.table("inventory_lots")
+        .select("id, product_id, lot_code, lot_type, production_date, expiry_date, initial_quantity, remaining_quantity, supplier_name")
+        .eq("supermarket_id", branch_id).order("expiry_date").limit(2000).execute())
+    rows = response.data or []
+    if not isinstance(rows, list):
+        raise ValueError("Supabase devolvió lotes no válidos.")
+    return rows
+
+
+def _render_lot_tracking(supabase, branch_id: int, products: list[dict], lots: list[dict], can_update: bool) -> None:
+    st.subheader("Lotes, producción y vencimientos")
+    product_by_id = {int(item["id"]): item for item in products}
+    today = pd.Timestamp.now(tz="UTC").date()
+    rows = []
+    for lot in lots:
+        expiry = pd.to_datetime(lot.get("expiry_date"), errors="coerce")
+        days_left = (expiry.date() - today).days if not pd.isna(expiry) else None
+        product = product_by_id.get(int(lot["product_id"]), {})
+        rows.append({
+            "Producto": product.get("name") or f"Producto #{lot['product_id']}",
+            "Lote": lot.get("lot_code"),
+            "Tipo": {"raw_material": "Materia prima", "in_process": "En proceso", "finished_product": "Producto terminado"}.get(lot.get("lot_type"), lot.get("lot_type")),
+            "Producción": lot.get("production_date") or "—",
+            "Vencimiento": lot.get("expiry_date"),
+            "Días restantes": days_left if days_left is not None else "—",
+            "Cantidad inicial": format_decimal(lot.get("initial_quantity") or 0),
+            "Saldo del lote": format_decimal(lot.get("remaining_quantity") or 0),
+            "Proveedor": lot.get("supplier_name") or "—",
+        })
+    if rows:
+        expired = sum(isinstance(row["Días restantes"], int) and row["Días restantes"] < 0 for row in rows)
+        soon = sum(isinstance(row["Días restantes"], int) and 0 <= row["Días restantes"] <= 7 for row in rows)
+        a, b, c = st.columns(3)
+        a.metric("Lotes registrados", f"{len(rows):,}")
+        b.metric("Vencidos", f"{expired:,}")
+        c.metric("Vencen en 7 días", f"{soon:,}")
+        st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+    else:
+        st.info("Todavía no hay lotes registrados para esta sucursal.")
+    if not can_update:
+        st.caption("Tu rol puede consultar los lotes, pero no registrar nuevos.")
+        return
+    options = _product_options(products)
+    if not options:
+        st.info("Primero registra los productos en el catálogo.")
+        return
+    with st.expander("＋ Registrar lote de inventario", expanded=False):
+        label = st.selectbox("Producto del lote", list(options), key=f"pri_lot_product_{branch_id}")
+        with st.form(f"pri_inventory_lot_form_{branch_id}"):
+            lot_code = st.text_input("Código de lote", max_chars=80)
+            lot_type = st.selectbox("Tipo de lote", ["raw_material", "in_process", "finished_product"],
+                format_func=lambda value: {"raw_material": "Materia prima", "in_process": "En proceso", "finished_product": "Producto terminado"}[value])
+            col1, col2 = st.columns(2)
+            production_date = col1.date_input("Fecha de producción / elaboración")
+            expiry_date = col2.date_input("Fecha de vencimiento")
+            quantity = st.text_input("Cantidad recibida / producida", value="1")
+            supplier = st.text_input("Proveedor (si aplica)", max_chars=160)
+            submitted = st.form_submit_button("Guardar lote", use_container_width=True)
+        if submitted:
+            try:
+                code = str(lot_code or "").strip()
+                if not 1 <= len(code) <= 80:
+                    raise ValueError("El código de lote es obligatorio (máximo 80 caracteres).")
+                if expiry_date < production_date:
+                    raise ValueError("El vencimiento no puede ser anterior a la fecha de producción.")
+                amount = _quantity(quantity, "La cantidad")
+                if amount <= 0:
+                    raise ValueError("La cantidad debe ser mayor que cero.")
+                supabase.table("inventory_lots").insert({
+                    "supermarket_id": branch_id, "product_id": int(options[label]["id"]),
+                    "lot_code": code, "lot_type": lot_type,
+                    "production_date": production_date.isoformat(), "expiry_date": expiry_date.isoformat(),
+                    "initial_quantity": str(amount), "remaining_quantity": str(amount),
+                    "supplier_name": str(supplier or "").strip() or None,
+                }).execute()
+                st.success("Lote registrado.")
+                st.rerun()
+            except ValueError as error:
+                st.error(str(error))
+            except Exception:
+                st.error("No se pudo registrar el lote. Verifica permisos, producto y que el código no esté duplicado.")
+
 def render_inventory_page(
     supabase,
     principal: dict,
@@ -267,6 +351,11 @@ def render_inventory_page(
     if can_update:
         _render_movement_form(supabase, branch_id, products)
         _render_minimum_stock_form(supabase, branch_id, products, inventory)
+    try:
+        lots = _load_inventory_lots(supabase, branch_id)
+        _render_lot_tracking(supabase, branch_id, products, lots, can_update)
+    except Exception:
+        st.error("No se pudo cargar el control de lotes y vencimientos. Verifica que la migración de PRI FoodTrace esté aplicada.")
 
     product_by_id = {int(item["id"]): item for item in products}
     rows = []
