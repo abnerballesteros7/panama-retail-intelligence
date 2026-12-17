@@ -71,7 +71,7 @@ class QwenToolCycleTests(unittest.TestCase):
             reply = orchestrator._run_qwen(
                 self.supabase,
                 self.request,
-                "test-key",
+                "mock-credential",
                 "@cf/qwen/qwen3.8-27b",
                 "https://api.cloudflare.com/client/v4/accounts/test-account/ai/v1",
             )
@@ -102,7 +102,7 @@ class QwenToolCycleTests(unittest.TestCase):
             side_effect=PermissionError("No tienes acceso."),
         ) as execute:
             reply = orchestrator._run_qwen(
-                self.supabase, self.request, "test-key", "@cf/qwen/qwen3.8-27b",
+                self.supabase, self.request, "mock-credential", "@cf/qwen/qwen3.8-27b",
                 "https://api.cloudflare.com/client/v4/accounts/test-account/ai/v1",
             )
         self.assertEqual(reply, "No tienes acceso a esa sucursal.")
@@ -130,7 +130,7 @@ class QwenToolCycleTests(unittest.TestCase):
             return_value={"ok": True},
         ) as execute:
             reply = orchestrator._run_qwen(
-                self.supabase, self.request, "test-key", "@cf/qwen/qwen3.8-27b",
+                self.supabase, self.request, "mock-credential", "@cf/qwen/qwen3.8-27b",
                 "https://api.cloudflare.com/client/v4/accounts/test-account/ai/v1",
             )
         self.assertEqual(reply, "Consulta limitada.")
@@ -152,7 +152,7 @@ class QwenToolCycleTests(unittest.TestCase):
         ):
             with self.assertRaises(orchestrator.ProviderServiceError) as raised:
                 orchestrator._run_qwen(
-                    self.supabase, self.request, "test-key", "@cf/qwen/qwen3.8-27b",
+                    self.supabase, self.request, "mock-credential", "@cf/qwen/qwen3.8-27b",
                     "https://api.cloudflare.com/client/v4/accounts/test-account/ai/v1",
                 )
         self.assertEqual(raised.exception.status_code, 429)
