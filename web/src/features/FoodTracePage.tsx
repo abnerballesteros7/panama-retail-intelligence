@@ -33,6 +33,13 @@ function suggestedCode(prefix: string) {
   return `${prefix}-${date}-${suffix}`;
 }
 
+function maskDatePanama(value: string) {
+  const digits = value.replace(/\\D/g, "").slice(0, 8);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+}
+
 function principalRoleCanManage(principal: Principal, organizationIds: number[]) {
   return principal.organization_roles.some(role => organizationIds.includes(role.organization_id) && ["owner", "manager"].includes(role.role_slug));
 }
@@ -258,7 +265,7 @@ export function FoodTracePage({ principal, branches }: Props) {
         <label>Proveedor<select value={receiptSupplierId} onChange={event => setReceiptSupplierId(event.target.value)}><option value="">Sin proveedor</option>{suppliers.map(item => <option key={item.id} value={item.id}>{item.name} · {item.supplier_code}</option>)}</select></label>
         <label>Código de lote<input required maxLength={100} value={receiptLotCode} onChange={event => setReceiptLotCode(event.target.value)} /></label>
         <label>Cantidad recibida<input required type="number" min="0.000001" step="any" value={receiptQuantity} onChange={event => setReceiptQuantity(event.target.value)} /></label>
-        <label>Vencimiento (opcional)<input type="text" inputMode="numeric" maxLength={10} placeholder="DD/MM/AAAA" value={receiptExpiry} onChange={event => setReceiptExpiry(event.target.value)} /></label>
+        <label>Vencimiento (opcional)<input type="text" inputMode="numeric" maxLength={10} placeholder="DD/MM/AAAA" value={receiptExpiry} onChange={event => setReceiptExpiry(maskDatePanama(event.target.value))} /></label>
         <button className="primary-btn" disabled={saving || loading || !items.length}>{saving ? "Guardando…" : "Registrar recepción"}</button>
       </form>
       <form className="panel foodtrace-form" onSubmit={postProduction}>
@@ -268,8 +275,8 @@ export function FoodTracePage({ principal, branches }: Props) {
         <label>Lote de salida<input required maxLength={100} value={productionLotCode} onChange={event => setProductionLotCode(event.target.value)} /></label>
         <label>Cantidad producida<input required type="number" min="0.000001" step="any" value={productionQuantity} onChange={event => setProductionQuantity(event.target.value)} /></label>
         <label>Merma<input type="number" min="0" step="any" value={productionWaste} onChange={event => setProductionWaste(event.target.value)} /></label>
-        <label>Fecha de producción<input required type="text" inputMode="numeric" maxLength={10} placeholder="DD/MM/AAAA" value={productionDate} onChange={event => setProductionDate(event.target.value)} /></label>
-        <label>Vencimiento (opcional)<input type="text" inputMode="numeric" maxLength={10} placeholder="DD/MM/AAAA" value={productionExpiry} onChange={event => setProductionExpiry(event.target.value)} /></label>
+        <label>Fecha de producción<input required type="text" inputMode="numeric" maxLength={10} placeholder="DD/MM/AAAA" value={productionDate} onChange={event => setProductionDate(maskDatePanama(event.target.value))} /></label>
+        <label>Vencimiento (opcional)<input type="text" inputMode="numeric" maxLength={10} placeholder="DD/MM/AAAA" value={productionExpiry} onChange={event => setProductionExpiry(maskDatePanama(event.target.value))} /></label>
         <div className="foodtrace-inputs-field">
           <span className="foodtrace-inputs-title">Lotes consumidos</span>
           {productionInputs.map((line, index) => <div className="foodtrace-input-row" key={index}>
