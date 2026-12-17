@@ -177,10 +177,10 @@ def _load_authorized_profile(supabase, user_id):
                     if row.get("is_active") is True
                     and row.get("organization_id") in operational_org_ids
                 }
-            # A user may belong to an organization with no internal branches
-            # (e.g. a distributor). In that case login remains organization-
-            # scoped; branch-level data stays unavailable until assigned.
-            if supermarket_ids and not valid_branch_ids:
+            # Operational roles require at least one active branch in an
+            # organization where they hold a non-Owner membership. Owners may
+            # administer a distributor organization without branch grants.
+            if not valid_branch_ids:
                 raise PermissionError(
                     "La cuenta no tiene acceso a una sucursal activa de su organización."
                 )
