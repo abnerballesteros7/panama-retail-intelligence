@@ -1,6 +1,6 @@
 """Commercial preview dashboard for PRI using clearly labeled synthetic data.
 
-This module is intentionally isolated from Supabase. It must never be used
+This module never accesses the Supabase backend. It must never be used
 as a source of customer or production business data.
 """
 from __future__ import annotations
