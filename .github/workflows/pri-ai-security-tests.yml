@@ -9,6 +9,7 @@ on:
       - 'stage6/**'
       - 'fix/**'
       - 'feat/**'
+      - 'work/**'
     paths:
       - "src/pri_ai_core/**"
       - "src/**"
