@@ -44,8 +44,8 @@ def test_commercial_demo_renders_dashboard_from_synthetic_data(monkeypatch):
     assert not app.exception
     markdown = "\\n".join(element.value for element in app.markdown)
     assert "PRI Demo Center" in markdown
-    assert "modo demostración" in markdown
-    assert "no representan a ningún cliente" in markdown
+    assert "MODO DEMOSTRACIÓN" in markdown
+    assert "No representan a ningún cliente" in markdown
     assert len(app.date_input) == 1
     assert len(app.download_button) == 1
     assert line_chart.call_count == 1
