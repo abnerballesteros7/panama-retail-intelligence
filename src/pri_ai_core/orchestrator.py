@@ -323,7 +323,7 @@ def _prepare_foodtrace_direct_call(supabase, request: dict) -> dict | None:
     branch_id = branch["id"]
     expiry_intent = any(
         term in message
-        for term in ("caduc", "vencim", "por vencer", "próximos a vencer", "proximos a vencer")
+        for term in ("caduc", "vencim", "vence", "vencen", "por vencer", "próximos a vencer", "proximos a vencer")
     )
     tool_name = (
         "get_foodtrace_expiring_lots"
@@ -503,6 +503,21 @@ def run_cognitive_turn(
     """Prepare a secure turn and run it through the configured provider."""
     user_message = _clean_text(user_message, max_length=MAX_USER_MESSAGE_LENGTH)
     turn_started = time.perf_counter()
+    message_intent = str(user_message or "").casefold()
+    foodtrace_intent = any(
+        term in message_intent
+        for term in ("foodtrace", "lote", "lotes", "trazabilidad", "caduc", "vencim", "vence", "vencen")
+    )
+    if external_data_processing_approved is not True and not foodtrace_intent:
+        return {
+            "status": "external_processing_not_approved",
+            "reply": (
+                "PRI Intelligence está pausado para proteger los datos comerciales. "
+                "El administrador debe autorizar explícitamente el procesamiento "
+                "externo antes de enviar información a Qwen mediante Cloudflare."
+            ),
+        }
+
     preparation_started = time.perf_counter()
     request = prepare_assistant_request(
         supabase,
