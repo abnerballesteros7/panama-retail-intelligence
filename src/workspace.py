@@ -298,9 +298,9 @@ def _render_header(role: str, organization_names: list[str]) -> None:
         unsafe_allow_html=True,
     )
     st.markdown(
-        f'<div class="pri-eyebrow">PANAMA RETAIL INTELLIGENCE · {role.upper()}</div>'
-        f'<div class="pri-workspace-title">{ROLE_TITLES[role]}</div>'
-        f'<div class="pri-workspace-subtitle">{ROLE_DESCRIPTIONS[role]}</div>',
+        f'<div class="pri-eyebrow">PANAMA RETAIL INTELLIGENCE · {html.escape(str(role).upper())}</div>'
+        f'<div class="pri-workspace-title">{html.escape(str(ROLE_TITLES[role]))}</div>'
+        f'<div class="pri-workspace-subtitle">{html.escape(str(ROLE_DESCRIPTIONS[role]))}</div>',
         unsafe_allow_html=True,
     )
     if organization_names:
@@ -369,8 +369,8 @@ def _render_kpis(
         @media(max-width:640px){{ .pri-dashboard-grid{{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;}} .pri-dashboard-card{{padding:13px;min-height:132px;}} .pri-dashboard-card-top{{font-size:.62rem;}} }}
         </style>
         <div class="pri-dashboard-section">
-          <h3>{section_title}</h3>
-          <p>{section_description}</p>
+          <h3>{html.escape(str(section_title))}</h3>
+          <p>{html.escape(str(section_description))}</p>
         </div>
         """,
         unsafe_allow_html=True,
@@ -378,10 +378,10 @@ def _render_kpis(
     cards = []
     for label, value, detail, icon, color in metrics:
         cards.append(
-            f'<div class="pri-dashboard-card" style="--glow:{color}">'
-            f'<div class="pri-dashboard-card-top"><span class="pri-dashboard-icon">{icon}</span>{label}</div>'
-            f'<div class="pri-dashboard-value">{value}</div>'
-            f'<div class="pri-dashboard-detail">{detail}</div></div>'
+            f'<div class="pri-dashboard-card" style="--glow:{html.escape(str(color))}">'
+            f'<div class="pri-dashboard-card-top"><span class="pri-dashboard-icon">{html.escape(str(icon))}</span>{html.escape(str(label))}</div>'
+            f'<div class="pri-dashboard-value">{html.escape(str(value))}</div>'
+            f'<div class="pri-dashboard-detail">{html.escape(str(detail))}</div></div>'
         )
     st.markdown(
         '<div class="pri-dashboard-grid">' + "".join(cards) + '</div>',
