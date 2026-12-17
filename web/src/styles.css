@@ -1183,3 +1183,61 @@ body{overflow:hidden}
 .pos-page .pos-success{border-color:rgba(91,197,166,.4);color:#a7ead6}
 .pos-page .primary-btn{width:100%;margin:12px 0}
 @media(max-width:760px){.pos-page .pos-form-grid{grid-template-columns:1fr}.pos-page .dashboard-grid{grid-template-columns:1fr}}
+
+
+/* PRI UX remediation: balanced cards, content width and FoodTrace lot selector */
+.content{max-width:1280px}
+.topbar{padding-left:max(20px,calc((100% - 1280px)/2 + 38px));padding-right:max(20px,calc((100% - 1280px)/2 + 38px))}
+.content .dashboard-grid{align-items:start}
+.content .foodtrace-actions{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-auto-rows:max-content;
+  align-items:start;
+  gap:16px;
+}
+.content .foodtrace-actions>.foodtrace-form{
+  align-self:start;
+  min-height:0;
+  height:fit-content;
+  padding:18px;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+.content .foodtrace-form p{min-height:0;margin:0;line-height:1.5}
+.content .foodtrace-form label{display:grid;gap:6px;font-size:12px}
+.content .foodtrace-form input,
+.content .foodtrace-form select{
+  width:100%;
+  min-width:0;
+  min-height:40px;
+  padding:9px 11px;
+}
+.content .foodtrace-form .primary-btn{min-height:40px;margin-top:2px}
+.foodtrace-inputs-field{display:grid;gap:9px;min-width:0}
+.foodtrace-inputs-title{font-size:12px;font-weight:700;color:#b7c9d7}
+.foodtrace-input-row{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(100px,.42fr) 34px;
+  gap:8px;
+  align-items:center;
+  min-width:0;
+}
+.foodtrace-input-row select,.foodtrace-input-row input{min-width:0;width:100%}
+.foodtrace-inputs-field>small{font-size:11px;line-height:1.5;color:#91a7b8}
+.content .intelligence-grid{align-items:start}
+.content .intelligence-grid>.panel{min-height:0;height:fit-content;align-self:start}
+.content .intelligence-no-data{min-height:175px;padding:18px 12px}
+.content .intelligence-no-data p{font-size:12px;line-height:1.5}
+.content .intelligence-loading{min-height:175px}
+@media(max-width:900px){
+  .content .foodtrace-actions{grid-template-columns:1fr}
+}
+@media(max-width:650px){
+  .content{max-width:100%}
+  .topbar{padding-left:16px;padding-right:16px}
+  .content .foodtrace-actions>.foodtrace-form{padding:15px}
+  .foodtrace-input-row{grid-template-columns:minmax(0,1fr) minmax(84px,.48fr) 32px;gap:6px}
+  .content .intelligence-grid>.panel{padding:15px}
+}
