@@ -74,6 +74,21 @@ jobs:
             zricethezav/gitleaks:v8.24.2 \
             detect --source=/repo --redact --exit-code=1
 
+      - name: Compile all Python source files
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import py_compile
+
+          files = sorted(Path(".").rglob("*.py"))
+          excluded = {".git", ".venv", "venv", "__pycache__"}
+          for path in files:
+              if any(part in excluded for part in path.parts):
+                  continue
+              py_compile.compile(str(path), doraise=True)
+          print(f"Compiled {len(files)} Python files successfully.")
+          PY
+
       - name: Run Python test suite
         run: python -m pytest -q
 
