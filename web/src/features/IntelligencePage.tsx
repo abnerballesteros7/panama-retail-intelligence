@@ -6,7 +6,6 @@ import { supabase } from "../lib/supabase";
 type Props = { branches: Branch[] };
 type SaleRow = { sale_date: string; total_amount: number | string; quantity_sold: number | string; supermarket_id: number };
 type InventoryRow = { stock_quantity: number | string; minimum_stock: number | string; supermarket_id: number };
-type ProductRow = { id: number; is_active: boolean; supermarket_id: number };
 
 const money = (value:number) => new Intl.NumberFormat("es-PA",{style:"currency",currency:"USD",maximumFractionDigits:2}).format(value);
 const number = (value:number) => new Intl.NumberFormat("es-PA",{maximumFractionDigits:0}).format(value);
