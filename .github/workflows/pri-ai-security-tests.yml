@@ -70,11 +70,39 @@ jobs:
         run: pip-audit --strict --requirement requirements.txt
 
       - name: Scan tracked workspace for exposed secrets
+        id: gitleaks
+        continue-on-error: true
         run: |
+          mkdir -p "$RUNNER_TEMP/gitleaks"
           docker run --rm \
             -v "$PWD:/repo" \
+            -v "$RUNNER_TEMP/gitleaks:/reports" \
             zricethezav/gitleaks:v8.24.2 \
-            detect --source=/repo --redact --exit-code=1
+            detect --source=/repo --redact --report-format=json --report-path=/reports/findings.json --exit-code=1
+
+      - name: Summarize secret finding locations without values
+        if: always()
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          report = Path("$RUNNER_TEMP/gitleaks/findings.json")
+          if not report.exists():
+              print("Gitleaks did not produce a report.")
+          else:
+              findings = json.loads(report.read_text(encoding="utf-8"))
+              print(f"Potential secret findings: {len(findings)}")
+              for finding in findings:
+                  print(
+                      f"{finding.get('File', 'unknown')}:{finding.get('StartLine', '?')} "
+                      f"rule={finding.get('RuleID', 'unknown')} "
+                      f"commit={finding.get('Commit', 'unknown')}"
+                  )
+          PY
+          if [ "${{ steps.gitleaks.outcome }}" != "success" ]; then
+            exit 1
+          fi
 
       - name: Compile every tracked Python source file
         if: always() && steps.install.outcome == 'success'
