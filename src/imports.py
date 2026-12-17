@@ -1747,11 +1747,13 @@ def recover_csv_import(
     and lets PostgreSQL derive the terminal state from the complete child ledger.
     """
     original_import_id = int(original_import_id)
-    branch_id = int(branch_id)    metadata_response = (
+    branch_id = int(branch_id)
+    metadata_response = (
         supabase.table("csv_imports")
         .select("id,import_type,coverage_start,coverage_end")
         .eq("id", original_import_id)
-        .eq("supermarket_id", branch_id)        .single()
+        .eq("supermarket_id", branch_id)
+        .single()
         .execute()
     )
     original = getattr(metadata_response, "data", None)
