@@ -100,6 +100,14 @@ def test_workspace_role_renders_authorized_navigation(
         workspace, "get_current_principal", Mock(return_value=principal)
     )
     monkeypatch.setattr(
+        workspace, "load_organization_modules",
+        Mock(return_value={"6": {"retail_core", "pri_intelligence"}}),
+    )
+    monkeypatch.setattr(
+        workspace, "modules_enabled_for_scope",
+        Mock(return_value={"retail_core", "pri_intelligence"}),
+    )
+    monkeypatch.setattr(
         workspace,
         "_load_home_data",
         Mock(return_value={
@@ -168,6 +176,12 @@ def test_owner_without_branches_sees_organization_and_personal_tools(monkeypatch
         "▣   Organización",
         "♙   Personal",
         "✧   PRI AI",
+        "↗   Ventas",
+        "▦   Inventario",
+        "▤   Productos",
+        "⇧   Importaciones",
+        "◇   Precios",
+        "▥   Reportes",
     ]
     assert any(
         "no las necesita" in element.value
