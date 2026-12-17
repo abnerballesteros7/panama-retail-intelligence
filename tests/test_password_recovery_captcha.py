@@ -32,15 +32,21 @@ class PasswordRecoveryCaptchaTests(unittest.TestCase):
         self.assertEqual(session_state["pri_turnstile_reset"], 3)
 
     def test_password_recovery_forwards_captcha_token_to_supabase(self):
-        _request_password_recovery(
-            self.supabase,
-            "user@example.com",
-            "turnstile-token",
-        )
+        with patch.object(
+            login_view, "_obtener_url_pri", return_value="https://example.com/reset"
+        ):
+            _request_password_recovery(
+                self.supabase,
+                "user@example.com",
+                "turnstile-token",
+            )
 
         self.supabase.auth.reset_password_for_email.assert_called_once_with(
             "user@example.com",
-            options={"captcha_token": "turnstile-token"},
+            options={
+                "captcha_token": "turnstile-token",
+                "redirect_to": "https://example.com/reset",
+            },
         )
 
 
