@@ -64,7 +64,7 @@ class FoodTraceMigrationSecurityTests(unittest.TestCase):
                 start = self.sql.index(
                     f"CREATE OR REPLACE FUNCTION private.{name}_impl("
                 )
-                end = self.sql.find("\\nCREATE OR REPLACE FUNCTION", start + 1)
+                end = self.sql.find("\nCREATE OR REPLACE FUNCTION", start + 1)
                 body = self.sql[start:] if end < 0 else self.sql[start:end]
                 self.assertIn(
                     "IF auth.uid() IS NULL OR NOT private.foodtrace_can_access(",
