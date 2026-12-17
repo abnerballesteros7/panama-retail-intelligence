@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { AlertTriangle, CalendarClock, ClipboardCheck, Factory, Package, RefreshCw, Truck } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import { can } from "../lib/workspace";
 import type { Branch, Principal } from "../lib/workspace";
 
 type Props = { principal: Principal; branches: Branch[] };
@@ -24,10 +25,8 @@ type Production = {
 };
 type Named = { id: number; name: string; supplier_code?: string; customer_code?: string };
 type LotMovement = { lot_id: number; quantity_delta: number };
-
-function principalRoleCanManage(principal: Principal, organizationIds: number[]) {
-  return principal.organization_roles.some(role => organizationIds.includes(role.organization_id) && ["owner", "manager"].includes(role.role_slug));
-}
+type ItemProductLink = { item_id:number; branch_id:number; product_id:number };
+type RetailProduct = { id:number; supermarket_id:number; name:string; sku:string|null; unit:string|null };
 
 function dateLabel(value: string | null | undefined) {
   if (!value) return "—";
@@ -43,6 +42,10 @@ function quantity(value: number | string | null | undefined) {
 export function FoodTracePage({ principal, branches }: Props) {
   const [lots, setLots] = useState<Lot[]>([]);
   const [items, setItems] = useState<Item[]>([]);
+  const [itemProductLinks, setItemProductLinks] = useState<ItemProductLink[]>([]);
+  const [retailProducts, setRetailProducts] = useState<RetailProduct[]>([]);
+  const [mapProductId, setMapProductId] = useState("");
+  const [mapItemType, setMapItemType] = useState("raw_material");
   const [dispatches, setDispatches] = useState<Dispatch[]>([]);
   const [productions, setProductions] = useState<Production[]>([]);
   const [customers, setCustomers] = useState<Named[]>([]);
@@ -84,24 +87,28 @@ export function FoodTracePage({ principal, branches }: Props) {
   async function load(showRefresh = false) {
     if (!supabase) { setError("La conexión de PRI no está configurada."); setLoading(false); return; }
     if (!organizationIds.length || !branchIds.length) {
-      setLots([]); setItems([]); setDispatches([]); setProductions([]); setCustomers([]); setSuppliers([]); setMovements([]);
+      setLots([]); setItems([]); setItemProductLinks([]); setRetailProducts([]); setDispatches([]); setProductions([]); setCustomers([]); setSuppliers([]); setMovements([]);
       setLoading(false); return;
     }
     if (showRefresh) setRefreshing(true); else setLoading(true);
     setError("");
     try {
-      const [lotResult, itemResult, dispatchResult, productionResult, customerResult, supplierResult] = await Promise.all([
+      const [lotResult, itemResult, dispatchResult, productionResult, customerResult, supplierResult, linkResult, productResult] = await Promise.all([
         supabase.from("foodtrace_lots").select("id,lot_code,supplier_lot_code,lot_origin,received_at,production_date,expiry_date,quality_status,item_id,branch_id").in("organization_id", organizationIds).in("branch_id", branchIds).order("received_at", { ascending: false }).limit(500),
         supabase.from("foodtrace_items").select("id,item_code,name,item_type,base_unit").in("organization_id", organizationIds).eq("is_active", true).order("name").limit(1000),
         supabase.from("foodtrace_dispatches").select("id,dispatch_code,quantity,dispatched_at,document_reference,lot_id,customer_id").in("organization_id", organizationIds).in("branch_id", branchIds).order("dispatched_at", { ascending: false }).limit(500),
         supabase.from("foodtrace_production_orders").select("id,order_code,status,planned_quantity,actual_output_quantity,waste_quantity,production_date,output_lot_id").in("organization_id", organizationIds).in("branch_id", branchIds).order("production_date", { ascending: false }).limit(500),
         supabase.from("foodtrace_customers").select("id,name,customer_code").in("organization_id", organizationIds).eq("is_active", true).order("name").limit(1000),
         supabase.from("foodtrace_suppliers").select("id,name,supplier_code").in("organization_id", organizationIds).eq("is_active", true).order("name").limit(1000),
+        supabase.from("foodtrace_item_products").select("item_id,branch_id,product_id").in("organization_id", organizationIds).in("branch_id", branchIds),
+        supabase.from("products").select("id,supermarket_id,name,sku,unit").in("supermarket_id", branchIds).eq("is_active", true).order("name").limit(5000),
       ]);
-      const failure = lotResult.error || itemResult.error || dispatchResult.error || productionResult.error || customerResult.error || supplierResult.error;
+      const failure = lotResult.error || itemResult.error || dispatchResult.error || productionResult.error || customerResult.error || supplierResult.error || linkResult.error || productResult.error;
       if (failure) throw failure;
       setLots((lotResult.data ?? []) as Lot[]);
       setItems((itemResult.data ?? []) as Item[]);
+      setItemProductLinks((linkResult.data ?? []) as ItemProductLink[]);
+      setRetailProducts((productResult.data ?? []) as RetailProduct[]);
       setDispatches((dispatchResult.data ?? []) as Dispatch[]);
       setProductions((productionResult.data ?? []) as Production[]);
       setCustomers((customerResult.data ?? []) as Named[]);
@@ -129,10 +136,16 @@ export function FoodTracePage({ principal, branches }: Props) {
 
   const itemById = new Map(items.map(item => [item.id, item]));
   const selectedBranch = branches.find(branch => branch.id === selectedBranchId) ?? branches[0];
-  const canManage = principalRoleCanManage(principal, organizationIds);
+  const branchLinks = itemProductLinks.filter(link => link.branch_id === selectedBranch?.id);
+  const linkedItemIds = new Set(branchLinks.map(link => link.item_id));
+  const mappedItems = items.filter(item => linkedItemIds.has(item.id));
+  const branchProducts = retailProducts.filter(product => product.supermarket_id === selectedBranch?.id);
+  const mappedProductIds = new Set(branchLinks.map(link => link.product_id));
+  const unlinkedProducts = branchProducts.filter(product => !mappedProductIds.has(product.id));
+  const canManage = !!selectedBranch && can(principal, "inventory.update", { branchId: selectedBranch.id });
   const balanceByLot = new Map<number, number>();
   for (const movement of movements) balanceByLot.set(movement.lot_id, (balanceByLot.get(movement.lot_id) ?? 0) + Number(movement.quantity_delta));
-  const availableLots = lots.filter(lot => lot.branch_id === selectedBranch?.id && lot.quality_status === "released" && (balanceByLot.get(lot.id) ?? 0) > 0 && (!lot.expiry_date || lot.expiry_date >= new Date().toISOString().slice(0,10)));
+  const availableLots = lots.filter(lot => lot.branch_id === selectedBranch?.id && linkedItemIds.has(lot.item_id) && lot.quality_status === "released" && (balanceByLot.get(lot.id) ?? 0) > 0 && (!lot.expiry_date || lot.expiry_date >= new Date().toISOString().slice(0,10)));
   const customerById = new Map(customers.map(item => [item.id, item.name]));
   const expiringSoon = lots.filter(lot => {
     if (!lot.expiry_date) return false;
@@ -141,12 +154,28 @@ export function FoodTracePage({ principal, branches }: Props) {
   }).length;
   const blockedLots = lots.filter(lot => ["blocked", "rejected", "quarantined"].includes(lot.quality_status.toLowerCase())).length;
 
+  async function postMapping(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setSaving(true); setOperationError(""); setOperationMessage("");
+    try {
+      if (!supabase || !selectedBranch) throw new Error("Selecciona una sucursal válida.");
+      const product = unlinkedProducts.find(row => row.id === Number(mapProductId));
+      if (!product) throw new Error("Selecciona un producto Retail Core activo y disponible.");
+      const { data, error } = await supabase.rpc("foodtrace_link_retail_product", {
+        p_branch_id: selectedBranch.id, p_product_id: product.id, p_item_type: mapItemType,
+      });
+      if (error) throw error;
+      setOperationMessage("Clasificación FoodTrace vinculada al producto Retail Core (artículo de trazabilidad #" + String(data) + "). No se creó un producto comercial duplicado.");
+      setMapProductId(""); await load(true);
+    } catch (cause) { setOperationError(cause instanceof Error ? cause.message : "No se pudo vincular el artículo."); }
+    finally { setSaving(false); }
+  }
+
   async function postReceipt(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setSaving(true); setOperationError(""); setOperationMessage("");
     try {
       if (!supabase || !selectedBranch) throw new Error("Selecciona una sucursal válida.");
       const amount = Number(receiptQuantity);
-      if (!receiptItemId || !receiptLotCode.trim() || !Number.isFinite(amount) || amount <= 0) throw new Error("Completa el artículo, lote y cantidad válida.");
+      if (!mappedItems.some(item => item.id === Number(receiptItemId)) || !receiptLotCode.trim() || !Number.isFinite(amount) || amount <= 0) throw new Error("Completa el artículo, lote y cantidad válida.");
       const { data, error } = await supabase.rpc("foodtrace_post_receipt", {
         p_organization_id: selectedBranch.organization_id, p_branch_id: selectedBranch.id,
         p_item_id: Number(receiptItemId), p_lot_code: receiptLotCode.trim(), p_quantity: amount,
@@ -185,7 +214,7 @@ export function FoodTracePage({ principal, branches }: Props) {
     event.preventDefault(); setSaving(true); setOperationError(""); setOperationMessage("");
     try {
       if (!supabase || !selectedBranch) throw new Error("Selecciona una sucursal válida.");
-      const outputItem = items.find(item => item.id === Number(productionOutputItemId) && ["work_in_process", "finished_good"].includes(item.item_type));
+      const outputItem = mappedItems.find(item => item.id === Number(productionOutputItemId) && ["work_in_process", "finished_good"].includes(item.item_type));
       const outputAmount = Number(productionQuantity); const wasteAmount = Number(productionWaste);
       if (!outputItem || !productionOrderCode.trim() || !productionLotCode.trim() || !Number.isFinite(outputAmount) || outputAmount <= 0 || !Number.isFinite(wasteAmount) || wasteAmount < 0 || !productionDate) throw new Error("Completa la orden, producto, lote y cantidades válidas.");
       const seen = new Set<number>();
@@ -246,19 +275,28 @@ export function FoodTracePage({ principal, branches }: Props) {
       <div className="panel"><div className="panel-head"><Truck size={17}/><span>Despachos</span></div><strong className="foodtrace-kpi">{loading ? "—" : dispatches.length}</strong><small>Salidas registradas</small></div>
       <div className="panel"><div className="panel-head"><CalendarClock size={17}/><span>Vencen en 30 días</span></div><strong className="foodtrace-kpi">{loading ? "—" : expiringSoon}</strong><small>Según fecha de vencimiento registrada</small></div>
     </div>
+    {selectedBranch && <section className="panel foodtrace-mapping">
+      <div className="panel-head"><div><h3>Catálogo Retail Core vinculado</h3><p>FoodTrace clasifica y rastrea; Retail Core conserva el producto comercial único por sucursal.</p></div><Package size={18}/></div>
+      {canManage && <form className="foodtrace-form" onSubmit={postMapping}>
+        <label>Producto existente de Retail Core<select required value={mapProductId} onChange={event => setMapProductId(event.target.value)}><option value="">Seleccionar producto</option>{unlinkedProducts.map(product => <option key={product.id} value={product.id}>{product.name} · {product.sku || "Sin SKU"} · {product.unit || "Sin unidad"}</option>)}</select></label>
+        <label>Clasificación de trazabilidad<select value={mapItemType} onChange={event => setMapItemType(event.target.value)}><option value="raw_material">Materia prima</option><option value="ingredient">Ingrediente</option><option value="packaging">Empaque</option><option value="work_in_process">Producto en proceso</option><option value="finished_good">Producto terminado</option></select></label>
+        <button className="primary-btn" disabled={saving || !mapProductId || !unlinkedProducts.length}>{saving ? "Vinculando…" : "Crear clasificación y vincular producto"}</button>
+      </form>}
+      {branchLinks.length ? <div className="table-scroll"><table className="data-table"><thead><tr><th>Clasificación FoodTrace</th><th>Producto Retail Core</th><th>SKU</th><th>Unidad</th></tr></thead><tbody>{branchLinks.map(link=>{const item=itemById.get(link.item_id);const product=retailProducts.find(row=>row.id===link.product_id);return <tr key={link.item_id}><td>{item?.name ?? "Artículo"} · {item?.item_code ?? ""}</td><td>{product?.name ?? "Producto"}</td><td>{product?.sku ?? "—"}</td><td>{product?.unit ?? item?.base_unit ?? "—"}</td></tr>;})}</tbody></table></div> : <p className="muted">Aún no hay clasificaciones FoodTrace vinculadas a productos de esta sucursal. {canManage ? "Selecciona un producto existente para crear su clasificación de trazabilidad." : "Solicita a un Owner o Manager que configure las vinculaciones."}</p>}
+    </section>}
     {canManage && selectedBranch && <section className="dashboard-grid foodtrace-actions">
       <form className="panel foodtrace-form" onSubmit={postReceipt}>
         <h3>Registrar recepción</h3><p>Registra un lote recibido. Ingresa pendiente de liberación de calidad.</p>
-        <label>Artículo<select required value={receiptItemId} onChange={event => setReceiptItemId(event.target.value)}><option value="">Seleccionar artículo</option>{items.map(item => <option key={item.id} value={item.id}>{item.name} · {item.item_code}</option>)}</select></label>
+        <label>Artículo<select required value={receiptItemId} onChange={event => setReceiptItemId(event.target.value)}><option value="">Seleccionar artículo</option>{mappedItems.map(item => <option key={item.id} value={item.id}>{item.name} · {item.item_code}</option>)}</select></label>
         <label>Proveedor<select value={receiptSupplierId} onChange={event => setReceiptSupplierId(event.target.value)}><option value="">Sin proveedor</option>{suppliers.map(item => <option key={item.id} value={item.id}>{item.name} · {item.supplier_code}</option>)}</select></label>
         <label>Código de lote<input required maxLength={100} value={receiptLotCode} onChange={event => setReceiptLotCode(event.target.value)} /></label>
         <label>Cantidad recibida<input required type="number" min="0.000001" step="any" value={receiptQuantity} onChange={event => setReceiptQuantity(event.target.value)} /></label>
         <label>Vencimiento (opcional)<input type="date" value={receiptExpiry} onChange={event => setReceiptExpiry(event.target.value)} /></label>
-        <button className="primary-btn" disabled={saving || loading || !items.length}>{saving ? "Guardando…" : "Registrar recepción"}</button>
+        <button className="primary-btn" disabled={saving || loading || !mappedItems.length}>{saving ? "Guardando…" : "Registrar recepción"}</button>
       </form>
       <form className="panel foodtrace-form" onSubmit={postProduction}>
         <h3>Registrar producción</h3><p>Consume lotes liberados y crea el lote de salida en una sola operación.</p>
-        <label>Producto resultante<select required value={productionOutputItemId} onChange={event => setProductionOutputItemId(event.target.value)}><option value="">Seleccionar producto</option>{items.filter(item => ["work_in_process", "finished_good"].includes(item.item_type)).map(item => <option key={item.id} value={item.id}>{item.name} · {item.item_code}</option>)}</select></label>
+        <label>Producto resultante<select required value={productionOutputItemId} onChange={event => setProductionOutputItemId(event.target.value)}><option value="">Seleccionar producto</option>{mappedItems.filter(item => ["work_in_process", "finished_good"].includes(item.item_type)).map(item => <option key={item.id} value={item.id}>{item.name} · {item.item_code}</option>)}</select></label>
         <label>Código de orden<input required maxLength={100} value={productionOrderCode} onChange={event => setProductionOrderCode(event.target.value)} /></label>
         <label>Lote de salida<input required maxLength={100} value={productionLotCode} onChange={event => setProductionLotCode(event.target.value)} /></label>
         <label>Cantidad producida<input required type="number" min="0.000001" step="any" value={productionQuantity} onChange={event => setProductionQuantity(event.target.value)} /></label>
@@ -267,7 +305,7 @@ export function FoodTracePage({ principal, branches }: Props) {
         <label>Vencimiento (opcional)<input type="date" value={productionExpiry} onChange={event => setProductionExpiry(event.target.value)} /></label>
         <label>Lotes consumidos (ID_LOTE=CANTIDAD)<textarea required rows={3} value={productionInputs} onChange={event => setProductionInputs(event.target.value)} placeholder={"123=25.5\n124=3"} /></label>
         <small>Usa los ID de los lotes liberados. PostgreSQL valida nuevamente sus saldos y estados.</small>
-        <button className="primary-btn" disabled={saving || loading || !availableLots.length || !items.some(item => ["work_in_process", "finished_good"].includes(item.item_type))}>{saving ? "Guardando…" : "Registrar producción"}</button>
+        <button className="primary-btn" disabled={saving || loading || !availableLots.length || !mappedItems.some(item => ["work_in_process", "finished_good"].includes(item.item_type))}>{saving ? "Guardando…" : "Registrar producción"}</button>
       </form>
       <form className="panel foodtrace-form" onSubmit={postDispatch}>
         <h3>Registrar despacho</h3><p>Solo permite despachar lotes liberados, vigentes y con saldo.</p>
