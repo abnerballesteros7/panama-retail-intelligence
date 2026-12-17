@@ -17,6 +17,12 @@ const money = (value: number | null) => value == null
   ? "—" : new Intl.NumberFormat("es-PA", { style: "currency", currency: "USD" }).format(value);
 const quantity = (value: number) => new Intl.NumberFormat("es-PA", { maximumFractionDigits: 3 }).format(value);
 
+// Normalización exclusivamente visual: no modifica la categoría almacenada.
+const categoryLabel = (value: string | null) => {
+  const normalized = (value ?? "").trim().replace(/\\s+/g, " ").toLocaleLowerCase("es-PA");
+  return normalized ? normalized.charAt(0).toLocaleUpperCase("es-PA") + normalized.slice(1) : "—";
+};
+
 export function ProductsPage({ principal, branches }: { principal: Principal; branches: Branch[] }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
@@ -170,7 +176,7 @@ export function ProductsPage({ principal, branches }: { principal: Principal; br
     <div className="products-controls"><label className="products-search"><Search size={17}/><input value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}} placeholder="Buscar nombre, SKU, código de barras o marca"/></label><label className="products-active"><input type="checkbox" checked={activeOnly} onChange={e=>{setActiveOnly(e.target.checked);setPage(0);}}/> Solo activos</label><button className="outline-btn" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/> Actualizar</button></div>
     {loading ? <div className="panel empty-products">Consultando catálogo autorizado…</div> : !error && readable.length > 0 && <div className="panel products-table-panel">
       <div className="products-table-wrap"><table className="products-table"><thead><tr><th>Producto</th><th>SKU</th><th>Código de barras</th><th>Marca</th><th>Categoría</th><th>Unidad</th>{priceReadable.length > 0 && <><th>Costo</th><th>Precio venta</th></>}{stockReadable.length > 0 && <><th>Existencia</th><th>Stock mínimo</th></>}<th>Sucursal</th><th>Estado</th></tr></thead><tbody>
-      {visible.map(p=><tr key={p.id}><td><b>{p.name}</b></td><td>{p.sku || "—"}</td><td>{p.barcode || "—"}</td><td>{p.brand || "—"}</td><td>{p.category || "—"}</td><td>{p.unit || "—"}</td>{priceReadable.length > 0 && <><td>{priceReadableIds.has(p.supermarket_id) ? money(p.cost_price) : "—"}</td><td>{priceReadableIds.has(p.supermarket_id) ? money(p.sale_price) : "—"}</td></>}{stockReadable.length > 0 && <><td>{stockReadableIds.has(p.supermarket_id) && p.stock_quantity != null ? quantity(p.stock_quantity) : "—"}</td><td>{stockReadableIds.has(p.supermarket_id) && p.minimum_stock != null ? quantity(p.minimum_stock) : "—"}</td></>}<td>{branchNames.get(p.supermarket_id) ?? ("Sucursal #" + p.supermarket_id)}</td><td><span className={p.is_active ? "status-pill active" : "status-pill"}>{p.is_active ? "Activo" : "Inactivo"}</span></td></tr>)}
+      {visible.map(p=><tr key={p.id}><td><b>{p.name}</b></td><td>{p.sku || "—"}</td><td>{p.barcode || "—"}</td><td>{p.brand || "—"}</td><td>{categoryLabel(p.category)}</td><td>{p.unit || "—"}</td>{priceReadable.length > 0 && <><td>{priceReadableIds.has(p.supermarket_id) ? money(p.cost_price) : "—"}</td><td>{priceReadableIds.has(p.supermarket_id) ? money(p.sale_price) : "—"}</td></>}{stockReadable.length > 0 && <><td>{stockReadableIds.has(p.supermarket_id) && p.stock_quantity != null ? quantity(p.stock_quantity) : "—"}</td><td>{stockReadableIds.has(p.supermarket_id) && p.minimum_stock != null ? quantity(p.minimum_stock) : "—"}</td></>}<td>{branchNames.get(p.supermarket_id) ?? ("Sucursal #" + p.supermarket_id)}</td><td><span className={p.is_active ? "status-pill active" : "status-pill"}>{p.is_active ? "Activo" : "Inactivo"}</span></td></tr>)}
       </tbody></table></div>
       {!visible.length && <div className="empty-products">No hay productos que coincidan con tu búsqueda.</div>}
       <div className="products-pagination"><span>Mostrando {filtered.length ? page*pageSize+1 : 0}–{Math.min((page+1)*pageSize,filtered.length)} de {filtered.length.toLocaleString("es-PA")}</span><div><button className="outline-btn" disabled={page===0} onClick={()=>setPage(p=>p-1)}>Anterior</button><span>Página {page+1} de {pageCount}</span><button className="outline-btn" disabled={page+1>=pageCount} onClick={()=>setPage(p=>p+1)}>Siguiente</button></div></div>
