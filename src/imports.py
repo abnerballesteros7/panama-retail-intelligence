@@ -355,7 +355,8 @@ def _deduplicate_valid_rows(
     """Reject repeated business keys inside one file, preserving the first row."""
     if import_type == "products":
         seen_skus: set[str] = set()
-        seen_barcodes: set[str] = set()        unique: list[dict] = []
+        seen_barcodes: set[str] = set()
+        unique: list[dict] = []
         errors: list[dict] = []
         for record in valid:
             values = record["values"]
