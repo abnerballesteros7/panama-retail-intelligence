@@ -30,8 +30,23 @@ export function formatDatePanama(value: string | Date | null | undefined): strin
     ? value
     : new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00` : value);
   if (Number.isNaN(parsed.getTime())) return String(value);
-  return new Intl.DateTimeFormat("es-PA", {
+  const parts = new Intl.DateTimeFormat("es-PA", {
     day: "2-digit", month: "2-digit", year: "numeric",
     timeZone: PANAMA_TZ,
-  }).format(parsed);
+  }).formatToParts(parsed);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find(item => item.type === type)?.value ?? "";
+  return `${part("day")}/${part("month")}/${part("year")}`;
+}
+
+/** Convierte DD/MM/AAAA a ISO sin depender del locale del navegador. */
+export function parseDatePanama(value: string | null | undefined): string | null {
+  if (!value?.trim()) return null;
+  const match = /^(\\d{2})\\/(\\d{2})\\/(\\d{4})$/.exec(value.trim());
+  if (!match) return null;
+  const [, day, month, year] = match;
+  const candidate = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+  if (candidate.getUTCFullYear() !== Number(year)
+    || candidate.getUTCMonth() !== Number(month) - 1
+    || candidate.getUTCDate() !== Number(day)) return null;
+  return `${year}-${month}-${day}`;
 }
