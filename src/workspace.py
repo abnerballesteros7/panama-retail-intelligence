@@ -298,9 +298,9 @@ def _render_header(role: str, organization_names: list[str]) -> None:
         unsafe_allow_html=True,
     )
     st.markdown(
-        f'<div class="pri-eyebrow">PANAMA RETAIL INTELLIGENCE · {role.upper()}</div>'
-        f'<div class="pri-workspace-title">{ROLE_TITLES[role]}</div>'
-        f'<div class="pri-workspace-subtitle">{ROLE_DESCRIPTIONS[role]}</div>',
+        f'<div class="pri-eyebrow">PANAMA RETAIL INTELLIGENCE · {html.escape(str(role).upper())}</div>'
+        f'<div class="pri-workspace-title">{html.escape(str(ROLE_TITLES[role]))}</div>'
+        f'<div class="pri-workspace-subtitle">{html.escape(str(ROLE_DESCRIPTIONS[role]))}</div>',
         unsafe_allow_html=True,
     )
     if organization_names:
@@ -537,8 +537,8 @@ def _render_workspace_sidebar_session(role: str) -> None:
     st.sidebar.markdown(f"""
     <div class="pri-sidebar-session">
         <div class="pri-sidebar-session-label">SESIÓN ACTIVA</div>
-        <div class="pri-sidebar-session-name">{full_name}</div>
-        <div class="pri-sidebar-session-role">{role_label.upper()}</div>
+        <div class="pri-sidebar-session-name">{html.escape(str(full_name or ''))}</div>
+        <div class="pri-sidebar-session-role">{html.escape(str(role_label).upper())}</div>
     </div>
     """, unsafe_allow_html=True)
 
