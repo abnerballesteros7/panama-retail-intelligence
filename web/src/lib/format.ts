@@ -41,7 +41,7 @@ export function formatDatePanama(value: string | Date | null | undefined): strin
 /** Convierte DD/MM/AAAA a ISO sin depender del locale del navegador. */
 export function parseDatePanama(value: string | null | undefined): string | null {
   if (!value?.trim()) return null;
-  const match = /^(\\d{2})\\/(\\d{2})\\/(\\d{4})$/.exec(value.trim());
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value.trim());
   if (!match) return null;
   const [, day, month, year] = match;
   const candidate = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
