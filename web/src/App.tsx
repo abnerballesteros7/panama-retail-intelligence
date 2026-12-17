@@ -378,10 +378,10 @@ function App() {
     ? "super_admin"
     : uniqueSelectedRoles.length === 1 ? uniqueSelectedRoles[0] : uniqueSelectedRoles.length > 1 ? "multi" : "employee";
   const roleLabels: Record<string, string> = {
-    super_admin: "Super Admin", owner: "Owner", manager: "Manager",
-    analyst: "Analyst", employee: "Employee", multi: "Acceso multi-organización",
+    super_admin: "Superadministrador", owner: "Propietario", manager: "Gerente",
+    analyst: "Analista", employee: "Empleado", multi: "Acceso multi-organización",
   };
-  const roleLabel = roleLabels[activeRoleSlug] ?? "Employee";
+  const roleLabel = roleLabels[activeRoleSlug] ?? "Empleado";
   const roleWorkspace = (() => {
     if (activeRoleSlug === "super_admin") return {
       title: "Centro de control",
