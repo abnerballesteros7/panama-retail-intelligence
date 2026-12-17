@@ -14,7 +14,7 @@ const number = (value:number) => new Intl.NumberFormat("es-PA",{maximumFractionD
 export function IntelligencePage({ branches }: Props) {
   const [sales,setSales]=useState<SaleRow[]>([]);
   const [inventory,setInventory]=useState<InventoryRow[]>([]);
-  const [products,setProducts]=useState<ProductRow[]>([]);
+  const [productCount,setProductCount]=useState(0);
   const [loading,setLoading]=useState(true);
   const [refreshing,setRefreshing]=useState(false);
   const [error,setError]=useState("");
@@ -22,7 +22,7 @@ export function IntelligencePage({ branches }: Props) {
   const branchNames=new Map(branches.map(b=>[b.id,b.name]));
   async function load(refresh=false){
     if(!supabase){setError("La conexión de PRI no está configurada.");setLoading(false);return;}
-    if(!ids.length){setSales([]);setInventory([]);setProducts([]);setLoading(false);return;}
+    if(!ids.length){setSales([]);setInventory([]);setProductCount(0);setLoading(false);return;}
     if(refresh)setRefreshing(true);else setLoading(true);
     setError("");
     const today=new Date();
@@ -32,13 +32,13 @@ export function IntelligencePage({ branches }: Props) {
       const [salesResult,inventoryResult,productResult]=await Promise.all([
         supabase.from("daily_sales").select("sale_date,total_amount,quantity_sold,supermarket_id").in("supermarket_id",ids).gte("sale_date",date(since)).lte("sale_date",date(today)).order("sale_date").limit(10000),
         supabase.from("inventory").select("stock_quantity,minimum_stock,supermarket_id").in("supermarket_id",ids).limit(10000),
-        supabase.from("products").select("id,is_active,supermarket_id").in("supermarket_id",ids).eq("is_active",true).limit(10000),
+        supabase.from("products").select("id",{ count: "exact", head: true }).in("supermarket_id",ids).eq("is_active",true),
       ]);
       const failure=salesResult.error||inventoryResult.error||productResult.error;
       if(failure)throw failure;
       setSales((salesResult.data??[]) as SaleRow[]);
       setInventory((inventoryResult.data??[]) as InventoryRow[]);
-      setProducts((productResult.data??[]) as ProductRow[]);
+      setProductCount(productResult.count ?? 0);
     }catch(cause){setError(cause instanceof Error?cause.message:"No se pudieron consultar los datos autorizados.");}
     finally{setLoading(false);setRefreshing(false);}
   }
@@ -62,9 +62,9 @@ export function IntelligencePage({ branches }: Props) {
     <div className="intelligence-scope"><span><Activity size={15}/> Alcance: {branches.length} sucursal(es)</span><span>Últimos 30 días · Solo lectura</span></div>
     {error&&<div className="error-banner intelligence-error">{error}</div>}
     <div className="kpi-grid intelligence-kpis">
-      <section className="kpi-card"><div className="kpi-top">Ventas registradas <span className="kpi-icon"><TrendingUp size={17}/></span></div><div className="kpi-value">{loading?"—":money(totalSales)}</div><div className="kpi-foot">{number(sales.length)} registros diarios</div></section>
-      <section className="kpi-card"><div className="kpi-top">Unidades vendidas <span className="kpi-icon"><Boxes size={17}/></span></div><div className="kpi-value">{loading?"—":number(units)}</div><div className="kpi-foot">Suma de quantity_sold</div></section>
-      <section className="kpi-card"><div className="kpi-top">Productos activos <span className="kpi-icon"><Boxes size={17}/></span></div><div className="kpi-value">{loading?"—":number(products.length)}</div><div className="kpi-foot">Catálogo visible en tu alcance</div></section>
+      <section className="kpi-card"><div className="kpi-top">Ventas importadas <span className="kpi-icon"><TrendingUp size={17}/></span></div><div className="kpi-value">{loading?"—":money(totalSales)}</div><div className="kpi-foot">{number(sales.length)} registros diarios</div></section>
+      <section className="kpi-card"><div className="kpi-top">Unidades vendidas <span className="kpi-icon"><Boxes size={17}/></span></div><div className="kpi-value">{loading?"—":number(units)}</div><div className="kpi-foot">Unidades de ventas importadas</div></section>
+      <section className="kpi-card"><div className="kpi-top">Productos activos <span className="kpi-icon"><Boxes size={17}/></span></div><div className="kpi-value">{loading?"—":number(productCount)}</div><div className="kpi-foot">Catálogo visible en tu alcance</div></section>
       <section className="kpi-card"><div className="kpi-top">Alertas de stock mínimo <span className="kpi-icon warning"><AlertTriangle size={17}/></span></div><div className="kpi-value">{loading?"—":number(lowStock)}</div><div className="kpi-foot">Existencias ≤ mínimo configurado</div></section>
     </div>
     <div className="dashboard-grid intelligence-grid">
