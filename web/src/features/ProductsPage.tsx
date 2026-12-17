@@ -19,7 +19,7 @@ const quantity = (value: number) => new Intl.NumberFormat("es-PA", { maximumFrac
 
 // Normalización exclusivamente visual: no modifica la categoría almacenada.
 const categoryLabel = (value: string | null) => {
-  const normalized = (value ?? "").trim().replace(/\\s+/g, " ").toLocaleLowerCase("es-PA");
+  const normalized = (value ?? "").trim().replace(/\s+/g, " ").toLocaleLowerCase("es-PA");
   return normalized ? normalized.charAt(0).toLocaleUpperCase("es-PA") + normalized.slice(1) : "—";
 };
 
