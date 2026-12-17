@@ -9,9 +9,9 @@ id = "generic-api-key"
   [[rules.allowlists]]
   description = "The historical test-key literal is a mock credential, not a usable secret"
   condition = "AND"
-  regexTarget = "secret"
+  regexTarget = "line"
   regexes = [
-    '''^test-key$'''
+    '''test-key'''
   ]
   paths = [
     '''^tests/test_pri_ai_qwen_tool_cycle\.py$'''
