@@ -63,13 +63,17 @@ def render_owner_access_requests(supabase, principal: dict[str, Any]) -> None:
         st.info("No tienes permisos para administrar personal de una organización.")
         return
 
-    st.subheader("Administrar usuarios de tu organización")
-    st.caption("Puedes invitar Managers, Analysts y Employees sin aprobación del Super Admin. No puedes crear Owners ni Super Admins.")
     organization_labels = {f"{org.get('name') or 'Organización'} · #{org['id']}": org for org in organizations}
     organization_label = st.selectbox("Organización", list(organization_labels), key="pri_owner_users_org")
     organization = organization_labels[organization_label]
     organization_id = int(organization["id"])
     branches = _active_organization_branches(principal, organization_id)
+    if not branches:
+        st.warning("No hay sucursales activas que puedas administrar. No se consultó el catálogo de roles ni se habilitó el formulario de invitación.")
+        return
+
+    st.subheader("Administrar usuarios de tu organización")
+    st.caption("Puedes invitar Managers, Analysts y Employees sin aprobación del Super Admin. No puedes crear Owners ni Super Admins.")
     roles = (supabase.table("roles").select("id,name,slug").eq("organization_id", organization_id).in_("slug", list(ALLOWED_REQUEST_ROLES)).order("id").execute().data or [])
     roles = [role for role in roles if role.get("slug") in ALLOWED_REQUEST_ROLES]
     if not roles:
