@@ -70,7 +70,7 @@ jobs:
       - name: Audit pinned Python dependencies
         run: pip-audit --strict --requirement requirements.txt
 
-      - name: Scan tracked workspace for exposed secrets
+      - name: Scan tracked workspace and Git history for exposed secrets
         id: gitleaks
         continue-on-error: true
         run: |
