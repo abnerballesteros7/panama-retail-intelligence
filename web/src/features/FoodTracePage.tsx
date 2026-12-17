@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { AlertTriangle, CalendarClock, ClipboardCheck, Factory, Package, RefreshCw, Truck } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import { formatDatePanama } from "../lib/format";
 import type { Branch, Principal } from "../lib/workspace";
 
 type Props = { principal: Principal; branches: Branch[] };
@@ -29,11 +30,7 @@ function principalRoleCanManage(principal: Principal, organizationIds: number[])
   return principal.organization_roles.some(role => organizationIds.includes(role.organization_id) && ["owner", "manager"].includes(role.role_slug));
 }
 
-function dateLabel(value: string | null | undefined) {
-  if (!value) return "—";
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? value : new Intl.DateTimeFormat("es-PA", { dateStyle: "medium" }).format(parsed);
-}
+const dateLabel = formatDatePanama;
 
 function quantity(value: number | string | null | undefined) {
   const parsed = Number(value ?? 0);
@@ -253,7 +250,7 @@ export function FoodTracePage({ principal, branches }: Props) {
         <label>Proveedor<select value={receiptSupplierId} onChange={event => setReceiptSupplierId(event.target.value)}><option value="">Sin proveedor</option>{suppliers.map(item => <option key={item.id} value={item.id}>{item.name} · {item.supplier_code}</option>)}</select></label>
         <label>Código de lote<input required maxLength={100} value={receiptLotCode} onChange={event => setReceiptLotCode(event.target.value)} /></label>
         <label>Cantidad recibida<input required type="number" min="0.000001" step="any" value={receiptQuantity} onChange={event => setReceiptQuantity(event.target.value)} /></label>
-        <label>Vencimiento (opcional)<input type="date" value={receiptExpiry} onChange={event => setReceiptExpiry(event.target.value)} /></label>
+        <label>Vencimiento (opcional)<input lang="es-PA" type="date" value={receiptExpiry} onChange={event => setReceiptExpiry(event.target.value)} /></label>
         <button className="primary-btn" disabled={saving || loading || !items.length}>{saving ? "Guardando…" : "Registrar recepción"}</button>
       </form>
       <form className="panel foodtrace-form" onSubmit={postProduction}>
@@ -263,8 +260,8 @@ export function FoodTracePage({ principal, branches }: Props) {
         <label>Lote de salida<input required maxLength={100} value={productionLotCode} onChange={event => setProductionLotCode(event.target.value)} /></label>
         <label>Cantidad producida<input required type="number" min="0.000001" step="any" value={productionQuantity} onChange={event => setProductionQuantity(event.target.value)} /></label>
         <label>Merma<input type="number" min="0" step="any" value={productionWaste} onChange={event => setProductionWaste(event.target.value)} /></label>
-        <label>Fecha de producción<input required type="date" value={productionDate} onChange={event => setProductionDate(event.target.value)} /></label>
-        <label>Vencimiento (opcional)<input type="date" value={productionExpiry} onChange={event => setProductionExpiry(event.target.value)} /></label>
+        <label>Fecha de producción<input required lang="es-PA" type="date" value={productionDate} onChange={event => setProductionDate(event.target.value)} /></label>
+        <label>Vencimiento (opcional)<input lang="es-PA" type="date" value={productionExpiry} onChange={event => setProductionExpiry(event.target.value)} /></label>
         <label>Lotes consumidos (ID_LOTE=CANTIDAD)<textarea required rows={3} value={productionInputs} onChange={event => setProductionInputs(event.target.value)} placeholder={"123=25.5\n124=3"} /></label>
         <small>Usa los ID de los lotes liberados. PostgreSQL valida nuevamente sus saldos y estados.</small>
         <button className="primary-btn" disabled={saving || loading || !availableLots.length || !items.some(item => ["work_in_process", "finished_good"].includes(item.item_type))}>{saving ? "Guardando…" : "Registrar producción"}</button>
