@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { AlertTriangle, CalendarClock, ClipboardCheck, Factory, Package, Plus, RefreshCw, Trash2, Truck } from "lucide-react";
 import { supabase } from "../lib/supabase";
-import { formatDatePanama } from "../lib/format";
+import { formatDatePanama, parseDatePanama } from "../lib/format";
 import type { Branch, Principal } from "../lib/workspace";
 
 type Props = { principal: Principal; branches: Branch[] };
@@ -73,7 +73,7 @@ export function FoodTracePage({ principal, branches }: Props) {
   const [productionLotCode, setProductionLotCode] = useState(() => suggestedCode("LOT"));
   const [productionQuantity, setProductionQuantity] = useState("1");
   const [productionWaste, setProductionWaste] = useState("0");
-  const [productionDate, setProductionDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [productionDate, setProductionDate] = useState(() => formatDatePanama(new Date()));
   const [productionExpiry, setProductionExpiry] = useState("");
   const [productionInputs, setProductionInputs] = useState<ProductionInputLine[]>([{ lotId: "", quantity: "" }]);
   const [loading, setLoading] = useState(true);
@@ -150,12 +150,13 @@ export function FoodTracePage({ principal, branches }: Props) {
     try {
       if (!supabase || !selectedBranch) throw new Error("Selecciona una sucursal válida.");
       const amount = Number(receiptQuantity);
-      if (!receiptItemId || !receiptLotCode.trim() || !Number.isFinite(amount) || amount <= 0) throw new Error("Completa el artículo, lote y cantidad válida.");
+      const expiryDate = receiptExpiry.trim() ? parseDatePanama(receiptExpiry) : null;
+      if (!receiptItemId || !receiptLotCode.trim() || !Number.isFinite(amount) || amount <= 0 || (receiptExpiry.trim() && !expiryDate)) throw new Error("Completa el artículo, lote y cantidad válida. El vencimiento debe usar DD/MM/AAAA.");
       const { data, error } = await supabase.rpc("foodtrace_post_receipt", {
         p_organization_id: selectedBranch.organization_id, p_branch_id: selectedBranch.id,
         p_item_id: Number(receiptItemId), p_lot_code: receiptLotCode.trim(), p_quantity: amount,
         p_supplier_id: receiptSupplierId ? Number(receiptSupplierId) : null,
-        p_supplier_lot_code: null, p_expiry_date: receiptExpiry || null,
+        p_supplier_lot_code: null, p_expiry_date: expiryDate,
         p_quality_status: "pending", p_reason: "Recepción registrada desde PRI Web",
       });
       if (error) throw error;
@@ -191,7 +192,9 @@ export function FoodTracePage({ principal, branches }: Props) {
       if (!supabase || !selectedBranch) throw new Error("Selecciona una sucursal válida.");
       const outputItem = items.find(item => item.id === Number(productionOutputItemId) && ["work_in_process", "finished_good"].includes(item.item_type));
       const outputAmount = Number(productionQuantity); const wasteAmount = Number(productionWaste);
-      if (!outputItem || !productionOrderCode.trim() || !productionLotCode.trim() || !Number.isFinite(outputAmount) || outputAmount <= 0 || !Number.isFinite(wasteAmount) || wasteAmount < 0 || !productionDate) throw new Error("Completa la orden, producto, lote y cantidades válidas.");
+      const productionDateIso = parseDatePanama(productionDate);
+      const productionExpiryIso = productionExpiry.trim() ? parseDatePanama(productionExpiry) : null;
+      if (!outputItem || !productionOrderCode.trim() || !productionLotCode.trim() || !Number.isFinite(outputAmount) || outputAmount <= 0 || !Number.isFinite(wasteAmount) || wasteAmount < 0 || !productionDateIso || (productionExpiry.trim() && !productionExpiryIso)) throw new Error("Completa la orden, producto, lote y cantidades válidas. Usa DD/MM/AAAA en las fechas.");
       const seen = new Set<number>();
       const inputs = productionInputs.map((line, index) => {
         if (!line.lotId && !line.quantity.trim()) return null;
@@ -208,7 +211,7 @@ export function FoodTracePage({ principal, branches }: Props) {
         p_organization_id: selectedBranch.organization_id, p_branch_id: selectedBranch.id,
         p_order_code: productionOrderCode.trim(), p_output_item_id: outputItem.id,
         p_output_lot_code: productionLotCode.trim(), p_actual_output: outputAmount,
-        p_waste: wasteAmount, p_production_date: productionDate, p_expiry_date: productionExpiry || null,
+        p_waste: wasteAmount, p_production_date: productionDateIso, p_expiry_date: productionExpiryIso,
         p_inputs: inputs, p_recipe_id: null, p_notes: null,
       });
       if (error) throw error;
@@ -255,7 +258,7 @@ export function FoodTracePage({ principal, branches }: Props) {
         <label>Proveedor<select value={receiptSupplierId} onChange={event => setReceiptSupplierId(event.target.value)}><option value="">Sin proveedor</option>{suppliers.map(item => <option key={item.id} value={item.id}>{item.name} · {item.supplier_code}</option>)}</select></label>
         <label>Código de lote<input required maxLength={100} value={receiptLotCode} onChange={event => setReceiptLotCode(event.target.value)} /></label>
         <label>Cantidad recibida<input required type="number" min="0.000001" step="any" value={receiptQuantity} onChange={event => setReceiptQuantity(event.target.value)} /></label>
-        <label>Vencimiento (opcional)<input lang="es-PA" type="date" value={receiptExpiry} onChange={event => setReceiptExpiry(event.target.value)} /></label>
+        <label>Vencimiento (opcional)<input type="text" inputMode="numeric" maxLength={10} placeholder="DD/MM/AAAA" value={receiptExpiry} onChange={event => setReceiptExpiry(event.target.value)} /></label>
         <button className="primary-btn" disabled={saving || loading || !items.length}>{saving ? "Guardando…" : "Registrar recepción"}</button>
       </form>
       <form className="panel foodtrace-form" onSubmit={postProduction}>
@@ -265,8 +268,8 @@ export function FoodTracePage({ principal, branches }: Props) {
         <label>Lote de salida<input required maxLength={100} value={productionLotCode} onChange={event => setProductionLotCode(event.target.value)} /></label>
         <label>Cantidad producida<input required type="number" min="0.000001" step="any" value={productionQuantity} onChange={event => setProductionQuantity(event.target.value)} /></label>
         <label>Merma<input type="number" min="0" step="any" value={productionWaste} onChange={event => setProductionWaste(event.target.value)} /></label>
-        <label>Fecha de producción<input required lang="es-PA" type="date" value={productionDate} onChange={event => setProductionDate(event.target.value)} /></label>
-        <label>Vencimiento (opcional)<input lang="es-PA" type="date" value={productionExpiry} onChange={event => setProductionExpiry(event.target.value)} /></label>
+        <label>Fecha de producción<input required type="text" inputMode="numeric" maxLength={10} placeholder="DD/MM/AAAA" value={productionDate} onChange={event => setProductionDate(event.target.value)} /></label>
+        <label>Vencimiento (opcional)<input type="text" inputMode="numeric" maxLength={10} placeholder="DD/MM/AAAA" value={productionExpiry} onChange={event => setProductionExpiry(event.target.value)} /></label>
         <div className="foodtrace-inputs-field">
           <span className="foodtrace-inputs-title">Lotes consumidos</span>
           {productionInputs.map((line, index) => <div className="foodtrace-input-row" key={index}>
