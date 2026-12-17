@@ -28,7 +28,7 @@ export function formatDatePanama(value: string | Date | null | undefined): strin
   if (!value) return "—";
   const parsed = value instanceof Date
     ? value
-    : new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00` : value);
+    : new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00-05:00` : value);
   if (Number.isNaN(parsed.getTime())) return String(value);
   const parts = new Intl.DateTimeFormat("es-PA", {
     day: "2-digit", month: "2-digit", year: "numeric",
