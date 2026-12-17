@@ -76,15 +76,14 @@ class FoodTraceMigrationSecurityTests(unittest.TestCase):
         header = self.header("CREATE OR REPLACE FUNCTION private.foodtrace_can_access(")
         self.assertIn("SECURITY DEFINER", header)
         self.assertIn("auth.uid() IS NOT NULL", self.sql)
-        self.assertRegex(
-            self.sql,
-            "REVOKE ALL ON FUNCTION private.foodtrace_can_access(bigint,bigint,boolean) "
-            "FROM PUBLIC, anon, authenticated;",
+        normalized_sql = " ".join(self.sql.split())
+        self.assertIn(
+            "REVOKE ALL ON FUNCTION private.foodtrace_can_access(bigint,bigint,boolean) FROM PUBLIC, anon, authenticated;",
+            normalized_sql,
         )
-        self.assertRegex(
-            self.sql,
-            "GRANT EXECUTE ON FUNCTION private.foodtrace_can_access(bigint,bigint,boolean) "
-            "TO authenticated;",
+        self.assertIn(
+            "GRANT EXECUTE ON FUNCTION private.foodtrace_can_access(bigint,bigint,boolean) TO authenticated;",
+            normalized_sql,
         )
 
     def test_rpc_privileges_are_explicitly_restricted(self):
