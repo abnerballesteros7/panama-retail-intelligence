@@ -6,6 +6,7 @@ as a source of customer or production business data.
 from __future__ import annotations
 
 from pathlib import Path
+import html
 
 import pandas as pd
 import streamlit as st
@@ -94,9 +95,9 @@ def _metric_card(label: str, value: str, detail: str) -> str:
     """Return a compact, presentation-ready KPI card."""
     return f"""
     <div class="pri-kpi-card">
-        <div class="pri-kpi-label">{label}</div>
-        <div class="pri-kpi-value">{value}</div>
-        <div class="pri-kpi-detail">{detail}</div>
+        <div class="pri-kpi-label">{html.escape(str(label))}</div>
+        <div class="pri-kpi-value">{html.escape(str(value))}</div>
+        <div class="pri-kpi-detail">{html.escape(str(detail))}</div>
     </div>
     """
 
