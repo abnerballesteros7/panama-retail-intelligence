@@ -9,7 +9,7 @@ id = "generic-api-key"
   [[rules.allowlists]]
   description = "Cloudflare account identifiers in mocked test endpoint URLs are not credentials"
   condition = "AND"
-  regexTarget = "line"
+  regexTarget = "secret"
   regexes = [
     '''https://api\.cloudflare\.com/client/v4/accounts/[A-Fa-f0-9]{32}/ai/v1'''
   ]
