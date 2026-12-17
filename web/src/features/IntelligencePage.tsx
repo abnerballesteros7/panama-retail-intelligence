@@ -24,7 +24,7 @@ export function IntelligencePage({ branches }: Props) {
   const branchNames=new Map(branches.map(b=>[b.id,b.name]));
   async function load(refresh=false){
     if(!supabase){setError("La conexión de PRI no está configurada.");setLoading(false);return;}
-    if(!ids.length){setSales([]);setInventory([]);setProductCount(0);setLoading(false);return;}
+    if(!ids.length){setSales([]);setPosSales([]);setPosUnits(0);setInventory([]);setProductCount(0);setLoading(false);return;}
     if(refresh)setRefreshing(true);else setLoading(true);
     setError("");
     const today = new Date();
