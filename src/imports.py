@@ -697,7 +697,8 @@ def _write_daily_sales_with_provenance(
             }).execute()
             data = getattr(response, "data", None)
             if isinstance(data, list) and data:
-                data = data[0]            if not isinstance(data, dict) or data.get("accepted") is not True:
+                data = data[0]
+            if not isinstance(data, dict) or data.get("accepted") is not True:
                 raise RuntimeError("La función de importación devolvió una respuesta no válida.")
             processed += 1
         except Exception:
