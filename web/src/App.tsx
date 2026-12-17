@@ -389,27 +389,27 @@ function App() {
       scope: "Plataforma"
     };
     if (activeRoleSlug === "owner") return {
-      title: "Workspace del Owner",
+      title: "Espacio del propietario",
       subtitle: "Supervisa tu organización, sus sucursales, usuarios y operación desde un único espacio.",
       scope: "Organización autorizada"
     };
     if (activeRoleSlug === "manager") return {
-      title: "Workspace del Manager",
+      title: "Espacio del gerente",
       subtitle: "Gestiona la operación diaria y los indicadores de las sucursales que tienes asignadas.",
       scope: "Sucursales asignadas"
     };
     if (activeRoleSlug === "analyst") return {
-      title: "Workspace del Analyst",
+      title: "Espacio del analista",
       subtitle: "Consulta ventas, productos, inventario e inteligencia dentro del alcance autorizado.",
       scope: "Análisis de solo lectura"
     };
     if (activeRoleSlug === "multi") return {
-      title: "Workspace multi-organización",
+      title: "Espacio multi-organización",
       subtitle: "Selecciona una organización para ver la experiencia y el alcance de tu rol en ella.",
       scope: "Varias organizaciones"
     };
     return {
-      title: "Workspace del Employee",
+      title: "Espacio del empleado",
       subtitle: "Accede a las herramientas operativas habilitadas para tus tareas y sucursales asignadas.",
       scope: "Operación asignada"
     };
