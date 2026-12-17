@@ -3,7 +3,7 @@ import { Activity, AlertTriangle, Boxes, RefreshCw, TrendingUp } from "lucide-re
 import type { Branch } from "../lib/workspace";
 import { supabase } from "../lib/supabase";
 
-type Props = { branches: Branch[] };
+type Props = { branches: Branch[]; canReadSales: boolean };
 type SaleRow = { sale_date: string; total_amount: number | string; quantity_sold: number | string; supermarket_id: number };
 type InventoryRow = { stock_quantity: number | string; minimum_stock: number | string; supermarket_id: number };
 type PosSaleRow = { id: number; sold_at: string; total_amount: number | string; supermarket_id: number };
@@ -11,7 +11,7 @@ type PosSaleRow = { id: number; sold_at: string; total_amount: number | string; 
 const money = (value:number) => new Intl.NumberFormat("es-PA",{style:"currency",currency:"USD",maximumFractionDigits:2}).format(value);
 const number = (value:number) => new Intl.NumberFormat("es-PA",{maximumFractionDigits:0}).format(value);
 
-export function IntelligencePage({ branches }: Props) {
+export function IntelligencePage({ branches, canReadSales }: Props) {
   const [sales,setSales]=useState<SaleRow[]>([]);
   const [posSales,setPosSales]=useState<PosSaleRow[]>([]);
   const [posUnits,setPosUnits]=useState(0);
@@ -68,6 +68,8 @@ export function IntelligencePage({ branches }: Props) {
       }
 
       const posRows: PosSaleRow[] = [];
+      let unitsFromPos = 0;
+      if (canReadSales) {
       for (let offset = 0; ; offset += 1000) {
         const { data, error: pageError } = await supabase.from("sales")
           .select("id,sold_at,total_amount,supermarket_id")
@@ -81,7 +83,6 @@ export function IntelligencePage({ branches }: Props) {
         if (posRows.length >= 100000) throw new Error("El historial POS supera el límite seguro de consulta.");
       }
 
-      let unitsFromPos = 0;
       for (let index = 0; index < posRows.length; index += 500) {
         const saleIds = posRows.slice(index, index + 500).map(row => row.id);
         for (let offset = 0; ; offset += 1000) {
@@ -95,6 +96,7 @@ export function IntelligencePage({ branches }: Props) {
         }
       }
 
+      }
       setSales(importedRows);
       setPosSales(posRows);
       setPosUnits(unitsFromPos);
