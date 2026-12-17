@@ -78,7 +78,7 @@ jobs:
             -v "$PWD:/repo" \
             -v "$RUNNER_TEMP/gitleaks:/reports" \
             zricethezav/gitleaks:v8.24.2 \
-            dir /repo --redact --report-format=json --report-path=/reports/findings.json --exit-code=1
+            git /repo --redact --report-format=json --report-path=/reports/findings.json --exit-code=1
 
       - name: Summarize secret finding locations without values
         if: always()
