@@ -812,3 +812,21 @@ class ImportIdempotencyTests(unittest.TestCase):
             with self.subTest(previous_status=previous_status):
                 result = _duplicate_import_result({
                     "id": 92, "status": previous_status,
+                    "rows_processed": 7,
+                    "rows_failed": 5,
+                    "created_at": "2026-12-01T06:00:00Z",
+                })
+                self.assertEqual(result["status"], "recovery_required")
+                self.assertEqual(result["previous_status"], previous_status)
+                self.assertEqual(result["processed"], 7)
+                self.assertEqual(result["failed"], 5)
+                self.assertTrue(result["writes_skipped"])
+
+    def test_processing_status_requires_manual_intervention(self):
+        result = _duplicate_import_result({
+            "id": 93, "status": "processing", "rows_processed": 3,
+            "rows_failed": 0, "created_at": "2026-12-01T06:00:00Z",
+        })
+        self.assertEqual(result["status"], "manual_intervention")
+        self.assertEqual(result["previous_status"], "processing")
+        self.assertTrue(result["writes_skipped"])
