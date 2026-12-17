@@ -1241,3 +1241,32 @@ body{overflow:hidden}
   .foodtrace-input-row{grid-template-columns:minmax(0,1fr) minmax(84px,.48fr) 32px;gap:6px}
   .content .intelligence-grid>.panel{padding:15px}
 }
+
+
+/* PRI design tokens and accessible content sizing */
+:root{
+  --pri-space-1:4px;
+  --pri-space-2:8px;
+  --pri-space-3:16px;
+  --pri-space-4:24px;
+  --pri-color-bg:#0b1523;
+  --pri-color-surface:#101e2e;
+  --pri-color-border:#30485d;
+  --pri-color-text:#eaf2f7;
+  --pri-color-muted:#9aafc1;
+  --pri-color-accent:#55c5b4;
+  --pri-font-body:14px;
+  --pri-font-table:13px;
+  --pri-font-secondary:12px;
+}
+.content{font-size:var(--pri-font-body)}
+.content table{font-size:var(--pri-font-table)}
+.content :is(.kpi-foot,.panel-head p,.muted,.footer-note,.intelligence-disclaimer,.foodtrace-form small){font-size:var(--pri-font-secondary);color:var(--pri-color-muted)}
+.content :is(.foodtrace-form label,.pos-page .pos-field){font-size:var(--pri-font-secondary)}
+.pos-page td small{font-size:var(--pri-font-secondary);color:#9aafc1}
+.pri-ai-shell{display:flex;flex-direction:column;min-height:0}
+.pri-ai-messages{min-height:220px;max-height:calc(100vh - 360px);overflow-y:auto}
+.pri-ai-compose{position:sticky;bottom:0;z-index:2}
+.pri-ai-suggestions{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:900px){.pri-ai-suggestions{grid-template-columns:repeat(2,minmax(0,1fr))}.pri-ai-suggestions button:last-child{grid-column:1/-1}}
+@media(max-width:520px){.pri-ai-suggestions{grid-template-columns:1fr}.pri-ai-suggestions button:last-child{grid-column:auto}.pri-ai-messages{max-height:none}}
