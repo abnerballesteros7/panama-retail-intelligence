@@ -73,7 +73,7 @@ class QwenToolCycleTests(unittest.TestCase):
                 self.request,
                 "test-key",
                 "@cf/qwen/qwen3.8-27b",
-                "https://api.cloudflare.com/client/v4/accounts/00000000000000000000000000000000/ai/v1",
+                "https://api.cloudflare.com/client/v4/accounts/test-account/ai/v1",
             )
 
         self.assertEqual(reply, "Las ventas suman 125.50 USD.")
@@ -103,7 +103,7 @@ class QwenToolCycleTests(unittest.TestCase):
         ) as execute:
             reply = orchestrator._run_qwen(
                 self.supabase, self.request, "test-key", "@cf/qwen/qwen3.8-27b",
-                "https://api.cloudflare.com/client/v4/accounts/00000000000000000000000000000000/ai/v1",
+                "https://api.cloudflare.com/client/v4/accounts/test-account/ai/v1",
             )
         self.assertEqual(reply, "No tienes acceso a esa sucursal.")
         execute.assert_called_once()
@@ -131,7 +131,7 @@ class QwenToolCycleTests(unittest.TestCase):
         ) as execute:
             reply = orchestrator._run_qwen(
                 self.supabase, self.request, "test-key", "@cf/qwen/qwen3.8-27b",
-                "https://api.cloudflare.com/client/v4/accounts/00000000000000000000000000000000/ai/v1",
+                "https://api.cloudflare.com/client/v4/accounts/test-account/ai/v1",
             )
         self.assertEqual(reply, "Consulta limitada.")
         self.assertEqual(execute.call_count, orchestrator.MAX_TOOL_CALLS)
@@ -153,7 +153,7 @@ class QwenToolCycleTests(unittest.TestCase):
             with self.assertRaises(orchestrator.ProviderServiceError) as raised:
                 orchestrator._run_qwen(
                     self.supabase, self.request, "test-key", "@cf/qwen/qwen3.8-27b",
-                    "https://api.cloudflare.com/client/v4/accounts/00000000000000000000000000000000/ai/v1",
+                    "https://api.cloudflare.com/client/v4/accounts/test-account/ai/v1",
                 )
         self.assertEqual(raised.exception.status_code, 429)
         self.assertTrue(provider.closed)
