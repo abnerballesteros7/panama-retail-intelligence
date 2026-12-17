@@ -29,7 +29,7 @@ ROLE_CASES = [
         ],
         [
             "⌂   Inicio", "↗   Ventas", "▦   Inventario", "▤   Productos", "⇧   Importaciones",
-            "◇   Precios", "▥   Reportes", "▣   Organización", "♙   Personal", "✧   PRI AI",
+            "◇   Precios", "▥   Reportes", "▣   Organización", "♙   Personal", "✦   Inteligencia", "✧   PRI AI",
         ],
         "Panel de propietario",
         {"6": ["organization.manage", "branches.manage"]},
@@ -42,7 +42,7 @@ ROLE_CASES = [
         ],
         [
             "⌂   Inicio", "↗   Ventas", "▦   Inventario", "▤   Productos", "⇧   Importaciones",
-            "◇   Precios", "▥   Reportes", "✧   PRI AI",
+            "◇   Precios", "▥   Reportes", "✦   Inteligencia", "✧   PRI AI",
         ],
         "Panel de administración operativa",
         {},
@@ -55,7 +55,7 @@ ROLE_CASES = [
         ],
         [
             "⌂   Inicio", "↗   Ventas", "▦   Inventario", "▤   Productos", "⇧   Importaciones",
-            "◇   Precios", "▥   Reportes", "✧   PRI AI",
+            "◇   Precios", "▥   Reportes", "✦   Inteligencia", "✧   PRI AI",
         ],
         "Panel de análisis empresarial",
         {},
@@ -63,7 +63,7 @@ ROLE_CASES = [
     (
         "employee",
         ["sales.read", "inventory.read", "products.read"],
-        ["⌂   Inicio", "↗   Ventas", "▦   Inventario", "▤   Productos", "✧   PRI AI"],
+        ["⌂   Inicio", "↗   Ventas", "▦   Inventario", "▤   Productos", "✦   Inteligencia", "✧   PRI AI"],
         "Panel de operaciones",
         {},
     ),
