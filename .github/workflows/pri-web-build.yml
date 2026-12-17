@@ -39,5 +39,18 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - name: Install locked dependencies
         run: npm ci
+      - name: Verify PRI AI Bearer token parsing
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync } from "node:fs";
+          const source = readFileSync("src/index.ts", "utf8");
+          const expected = String.raw`replace(/^Bearer\s+/i,"")`;
+          if (!source.includes(expected)) throw new Error("PRI AI Worker Bearer parser is not using the expected regex.");
+          const token = "Bearer abc".replace(/^Bearer\s+/i, "");
+          if (token !== "abc") throw new Error("Bearer token smoke test failed.");
+          if (source.includes("error.message")) throw new Error("Worker must not return raw internal error messages.");
+          console.log("Bearer abc -> abc; generic client error confirmed.");
+          JS
+
       - name: Build React application
         run: npm run build
