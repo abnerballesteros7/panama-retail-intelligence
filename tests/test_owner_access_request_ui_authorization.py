@@ -64,7 +64,7 @@ class OwnerAccessRequestUiAuthorizationTests(unittest.TestCase):
 
         self.assertEqual(supabase.table_calls, [])
         warning.assert_called_once()
-        subheader.assert_called_once_with("Solicitar acceso para un colaborador")
+        subheader.assert_not_called()
 
 
 if __name__ == "__main__":
