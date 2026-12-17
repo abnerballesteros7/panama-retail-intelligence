@@ -61,6 +61,7 @@ jobs:
           cache-dependency-path: requirements.txt
 
       - name: Install project and security audit dependencies
+        id: install
         run: |
           python -m pip install --upgrade pip pip-audit
           pip install -r requirements.txt pytest
@@ -76,6 +77,7 @@ jobs:
             detect --source=/repo --redact --exit-code=1
 
       - name: Compile every tracked Python source file
+        if: always() && steps.install.outcome == 'success'
         run: |
           python - <<'PY'
           from pathlib import Path
@@ -100,6 +102,7 @@ jobs:
           print("All Python files compiled successfully.")
 
       - name: Run Python test suite
+        if: always() && steps.install.outcome == 'success'
         run: python -m pytest -q
 
       - name: Build production container image
