@@ -9,6 +9,7 @@ on:
       - 'stage6/**'
       - 'fix/**'
       - 'feat/**'
+      - 'work/**'
     paths:
       - "src/pri_ai_core/**"
       - "src/**"
@@ -73,6 +74,30 @@ jobs:
             -v "$PWD:/repo" \
             zricethezav/gitleaks:v8.24.2 \
             detect --source=/repo --redact --exit-code=1
+
+      - name: Compile every tracked Python source file
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import py_compile
+
+          excluded = {".git", ".venv", "venv", "node_modules", "__pycache__"}
+          files = [
+              path for path in Path(".").rglob("*.py")
+              if not any(part in excluded for part in path.parts)
+          ]
+          failures = []
+          for path in files:
+              try:
+                  py_compile.compile(str(path), doraise=True)
+              except py_compile.PyCompileError as exc:
+                  failures.append((path, exc))
+          print(f"Python files checked: {len(files)}")
+          if failures:
+              for path, error in failures:
+                  print(f"COMPILE ERROR: {path}: {error}")
+              raise SystemExit(1)
+          print("All Python files compiled successfully.")
 
       - name: Run Python test suite
         run: python -m pytest -q
