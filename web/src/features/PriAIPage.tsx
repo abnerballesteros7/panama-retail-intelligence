@@ -9,9 +9,9 @@ type Message = { role: "user" | "assistant"; content: string };
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 
 const suggestions = [
-  "¿Qué funciones tiene PRI y cómo puedo aprovecharlas?",
-  "Explícame cómo interpretar los indicadores de inventario.",
-  "¿Cómo preparo mis datos para analizarlos en PRI?",
+  "¿Qué debo revisar antes de abrir una nueva sucursal?",
+  "¿Cómo evitar errores al importar ventas e inventario?",
+  "¿Cómo organizar la trazabilidad de lotes y vencimientos?"
 ];
 
 export function PriAIPage({ principal, organizationName, organizationId }: Props) {
