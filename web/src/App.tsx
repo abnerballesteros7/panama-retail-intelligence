@@ -166,7 +166,7 @@ function Login({ onLogin, onSignUp }: { onLogin: (email: string, password: strin
         <div className="preview-modules">
           <div className="preview-module"><span className="preview-icon"><Boxes size={17}/></span><span><b>Inventario</b><small>Existencias y movimientos</small></span></div>
           <div className="preview-module"><span className="preview-icon"><Package size={17}/></span><span><b>Productos</b><small>Catálogo centralizado</small></span></div>
-          <div className="preview-module"><span className="preview-icon"><TrendingUp size={17}/></span><span><b>Ventas</b><small>Rendimiento comercial</small></span></div>
+          <div className="preview-module"><span className="preview-icon"><TrendingUp size={17}/></span><span><b>Punto de venta</b><small>Rendimiento comercial</small></span></div>
           <div className="preview-module"><span className="preview-icon"><Activity size={17}/></span><span><b>PRI Intelligence</b><small>Análisis para decidir mejor</small></span></div>
         </div>
         <div className="preview-foot"><ShieldCheck size={15}/> Acceso por organización, sucursal y permisos</div>
@@ -437,7 +437,7 @@ function App() {
     if (group.label === "Centro de control") return profile.is_super_admin;
     if (group.label === "Administración") return !profile.is_super_admin && profile.organization_roles.some(role => role.role_slug === "owner" && (selectedOrganizationId === "all" || role.organization_id === selectedOrganizationId));
     const required: Record<string, string> = { Inventario: "inventory.read", Productos: "products.read", "Punto de venta": "sales.read", Precios: "prices.read", Importaciones: "imports.read", FoodTrace: "inventory.read", Análisis: "intelligence.evaluations.read", Reportes: "reports.read" };
-    const module = ["Análisis","PRI AI"].includes(item.name) ? "pri_intelligence" : item.name === "FoodTrace" ? "foodtrace" : ["Inventario","Productos","Ventas","Precios","Importaciones","Reportes"].includes(item.name) ? "retail_core" : null;
+    const module = ["Análisis","PRI AI"].includes(item.name) ? "pri_intelligence" : item.name === "FoodTrace" ? "foodtrace" : ["Inventario","Productos","Punto de venta","Precios","Importaciones","Reportes"].includes(item.name) ? "retail_core" : null;
     if (item.name === "PRI AI") return moduleEnabled("pri_intelligence");
     return item.name === "Panel principal" || (required[item.name] ? hasPermission(required[item.name]) && (!module || moduleEnabled(module)) : false);
   }) })).filter(group => group.items.length > 0);
