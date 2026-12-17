@@ -801,12 +801,12 @@ def aplicar_diseno_pri():
 def mostrar_encabezado(titulo, descripcion):
 
     st.markdown(
-        f'<div class="pri-heading">{titulo}</div>',
+        f'<div class="pri-heading">{html.escape(str(titulo))}</div>',
         unsafe_allow_html=True
     )
 
     st.markdown(
-        f'<div class="pri-description">{descripcion}</div>',
+        f'<div class="pri-description">{html.escape(str(descripcion))}</div>',
         unsafe_allow_html=True
     )
 
@@ -816,8 +816,8 @@ def mostrar_tarjeta(titulo, valor):
     st.markdown(
         f"""
         <div class="pri-card">
-            <div class="pri-card-title">{titulo}</div>
-            <div class="pri-card-value">{valor}</div>
+            <div class="pri-card-title">{html.escape(str(titulo))}</div>
+            <div class="pri-card-value">{html.escape(str(valor))}</div>
         </div>
         """,
         unsafe_allow_html=True
@@ -939,9 +939,9 @@ def mostrar_inicio(supabase):
                 with columna:
                     st.markdown(f"""
                     <div class="pri-home-card">
-                        <div class="pri-home-card-label">{etiqueta}</div>
+                        <div class="pri-home-card-label">{html.escape(str(etiqueta))}</div>
                         <div class="pri-home-card-value">{valor:,}</div>
-                        <div class="pri-home-card-note">{detalle}</div>
+                        <div class="pri-home-card-note">{html.escape(str(detalle))}</div>
                     </div>
                     """, unsafe_allow_html=True)
 
@@ -999,7 +999,7 @@ def mostrar_inicio(supabase):
                 with columnas_roles[indice % len(columnas_roles)]:
                     st.markdown(f"""
                     <div class="pri-home-card">
-                        <div class="pri-home-card-label">{rol.replace('_', ' ')}</div>
+                        <div class="pri-home-card-label">{html.escape(str(rol).replace('_', ' '))}</div>
                         <div class="pri-home-card-value">{cantidad:,}</div>
                         <div class="pri-home-card-note">Cuentas registradas</div>
                     </div>
