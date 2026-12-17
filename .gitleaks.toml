@@ -7,11 +7,11 @@ useDefault = true
 id = "generic-api-key"
 
   [[rules.allowlists]]
-  description = "Cloudflare account identifiers in mocked test endpoint URLs are not credentials"
+  description = "The historical test-key literal is a mock credential, not a usable secret"
   condition = "AND"
   regexTarget = "secret"
   regexes = [
-    '''https://api\.cloudflare\.com/client/v4/accounts/[A-Fa-f0-9]{32}/ai/v1'''
+    '''^test-key$'''
   ]
   paths = [
     '''^tests/test_pri_ai_qwen_tool_cycle\.py$'''
