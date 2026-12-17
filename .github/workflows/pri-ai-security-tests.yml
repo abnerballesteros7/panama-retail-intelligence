@@ -85,9 +85,10 @@ jobs:
         run: |
           python - <<'PY'
           import json
+          import os
           from pathlib import Path
 
-          report = Path("$RUNNER_TEMP/gitleaks/findings.json")
+          report = Path(os.environ["RUNNER_TEMP"]) / "gitleaks" / "findings.json"
           if not report.exists():
               print("Gitleaks did not produce a report.")
           else:
