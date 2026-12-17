@@ -18,7 +18,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname !== "/api/pri-ai") return env.ASSETS ? env.ASSETS.fetch(request) : new Response("Not found", {status:404});
     if (request.method !== "POST") return json({error:"Método no permitido."},405);
-    const token = request.headers.get("Authorization")?.replace(/^Bearer\\s+/i,"") || "";
+    const token = request.headers.get("Authorization")?.replace(/^Bearer\s+/i,"") || "";
     if (!token || token.length > 8192) return json({error:"Autenticación requerida."},401);
     const anonKey = request.headers.get("apikey") || "";
     if (!env.SUPABASE_URL || !anonKey) return json({error:"No se pudo inicializar la validación segura de la sesión."},503);
@@ -72,7 +72,8 @@ export default {
       if (!reply) return json({error:"Workers AI respondió sin contenido. Inténtalo nuevamente; si persiste, revisaremos la ejecución del modelo.",model:MODEL},502);
       return json({reply,model:MODEL});
     } catch (error) {
-      return json({error:error instanceof Error ? error.message : "Error al procesar PRI AI."},500);
+      console.error("[PRI AI] Error interno al procesar la solicitud:", error);
+      return json({error:"No se pudo procesar tu solicitud. Inténtalo nuevamente."},500);
     }
   }
 };
