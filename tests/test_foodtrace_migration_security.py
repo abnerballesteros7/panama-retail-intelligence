@@ -54,12 +54,22 @@ class FoodTraceMigrationSecurityTests(unittest.TestCase):
                 self.assertNotIn("SECURITY DEFINER", header)
 
     def test_private_implementations_require_authenticated_user_and_branch_access(self):
-        self.assertEqual(
-            self.sql.count(
-                "IF auth.uid() IS NULL OR NOT private.foodtrace_can_access("
-            ),
-            4,
-        )
+        for name in (
+            "foodtrace_set_lot_quality_status",
+            "foodtrace_post_receipt",
+            "foodtrace_post_production",
+            "foodtrace_post_dispatch",
+        ):
+            with self.subTest(function=name):
+                start = self.sql.index(
+                    f"CREATE OR REPLACE FUNCTION private.{name}_impl("
+                )
+                end = self.sql.find("\\nCREATE OR REPLACE FUNCTION", start + 1)
+                body = self.sql[start:] if end < 0 else self.sql[start:end]
+                self.assertIn(
+                    "IF auth.uid() IS NULL OR NOT private.foodtrace_can_access(",
+                    body,
+                )
         self.assertIn("auth.uid() IS NOT NULL", self.sql)
 
     def test_private_authorization_helper_is_not_exposed_and_rejects_anonymous_context(self):
