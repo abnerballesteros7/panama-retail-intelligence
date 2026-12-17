@@ -1,0 +1,18 @@
+title = "PRI repository secret scanning"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "generic-api-key"
+
+  [[rules.allowlists]]
+  description = "Cloudflare account identifiers in mocked test endpoint URLs are not credentials"
+  condition = "AND"
+  regexTarget = "line"
+  regexes = [
+    '''https://api\.cloudflare\.com/client/v4/accounts/[A-Fa-f0-9]{32}/ai/v1'''
+  ]
+  paths = [
+    '''^tests/test_pri_ai_qwen_tool_cycle\.py$'''
+  ]
