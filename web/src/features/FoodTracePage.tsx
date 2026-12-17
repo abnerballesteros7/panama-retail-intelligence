@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import { AlertTriangle, CalendarClock, ClipboardCheck, Factory, Package, RefreshCw, Truck } from "lucide-react";
+import { AlertTriangle, CalendarClock, ClipboardCheck, Factory, Package, Plus, RefreshCw, Trash2, Truck } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { formatDatePanama } from "../lib/format";
 import type { Branch, Principal } from "../lib/workspace";
@@ -25,6 +25,13 @@ type Production = {
 };
 type Named = { id: number; name: string; supplier_code?: string; customer_code?: string };
 type LotMovement = { lot_id: number; quantity_delta: number };
+type ProductionInputLine = { lotId: string; quantity: string };
+
+function suggestedCode(prefix: string) {
+  const date = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+  const suffix = Math.random().toString(36).slice(2, 6).toUpperCase();
+  return `${prefix}-${date}-${suffix}`;
+}
 
 function principalRoleCanManage(principal: Principal, organizationIds: number[]) {
   return principal.organization_roles.some(role => organizationIds.includes(role.organization_id) && ["owner", "manager"].includes(role.role_slug));
@@ -51,7 +58,7 @@ export function FoodTracePage({ principal, branches }: Props) {
   const [saving, setSaving] = useState(false);
   const [receiptItemId, setReceiptItemId] = useState("");
   const [receiptSupplierId, setReceiptSupplierId] = useState("");
-  const [receiptLotCode, setReceiptLotCode] = useState("");
+  const [receiptLotCode, setReceiptLotCode] = useState(() => suggestedCode("REC"));
   const [receiptQuantity, setReceiptQuantity] = useState("1");
   const [receiptExpiry, setReceiptExpiry] = useState("");
   const [dispatchLotId, setDispatchLotId] = useState("");
@@ -62,13 +69,13 @@ export function FoodTracePage({ principal, branches }: Props) {
   const [qualityStatus, setQualityStatus] = useState("released");
   const [qualityReason, setQualityReason] = useState("");
   const [productionOutputItemId, setProductionOutputItemId] = useState("");
-  const [productionOrderCode, setProductionOrderCode] = useState("");
-  const [productionLotCode, setProductionLotCode] = useState("");
+  const [productionOrderCode, setProductionOrderCode] = useState(() => suggestedCode("ORD"));
+  const [productionLotCode, setProductionLotCode] = useState(() => suggestedCode("LOT"));
   const [productionQuantity, setProductionQuantity] = useState("1");
   const [productionWaste, setProductionWaste] = useState("0");
   const [productionDate, setProductionDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [productionExpiry, setProductionExpiry] = useState("");
-  const [productionInputs, setProductionInputs] = useState("");
+  const [productionInputs, setProductionInputs] = useState<ProductionInputLine[]>([{ lotId: "", quantity: "" }]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
@@ -153,7 +160,7 @@ export function FoodTracePage({ principal, branches }: Props) {
       });
       if (error) throw error;
       setOperationMessage("Recepción registrada. Lote interno #" + String(data) + ".");
-      setReceiptLotCode(""); setReceiptQuantity("1"); setReceiptExpiry("");
+      setReceiptLotCode(suggestedCode("REC")); setReceiptQuantity("1"); setReceiptExpiry("");
       await load(true);
     } catch (cause) { setOperationError(cause instanceof Error ? cause.message : "No se pudo registrar la recepción."); }
     finally { setSaving(false); }
@@ -186,13 +193,11 @@ export function FoodTracePage({ principal, branches }: Props) {
       const outputAmount = Number(productionQuantity); const wasteAmount = Number(productionWaste);
       if (!outputItem || !productionOrderCode.trim() || !productionLotCode.trim() || !Number.isFinite(outputAmount) || outputAmount <= 0 || !Number.isFinite(wasteAmount) || wasteAmount < 0 || !productionDate) throw new Error("Completa la orden, producto, lote y cantidades válidas.");
       const seen = new Set<number>();
-      const inputs = productionInputs.split(/\r?\n/).map((line, index) => {
-        const value = line.trim();
-        if (!value) return null;
-        const parts = value.split("=");
-        const lotId = Number(parts[0]?.trim());
-        const amount = Number(parts[1]?.trim().replace(",", "."));
-        if (parts.length !== 2 || !Number.isInteger(lotId) || lotId <= 0 || !Number.isFinite(amount) || amount <= 0 || seen.has(lotId)) throw new Error("Línea " + (index + 1) + ": usa ID_LOTE=CANTIDAD, sin repetir lotes.");
+      const inputs = productionInputs.map((line, index) => {
+        if (!line.lotId && !line.quantity.trim()) return null;
+        const lotId = Number(line.lotId);
+        const amount = Number(line.quantity.trim().replace(",", "."));
+        if (!Number.isInteger(lotId) || lotId <= 0 || !Number.isFinite(amount) || amount <= 0 || seen.has(lotId)) throw new Error("Línea " + (index + 1) + ": selecciona un lote y una cantidad válida, sin repetir lotes.");
         const lot = availableLots.find(row => row.id === lotId);
         if (!lot || amount > (balanceByLot.get(lotId) ?? 0)) throw new Error("Línea " + (index + 1) + ": el lote no está liberado, vigente o no tiene saldo suficiente.");
         seen.add(lotId);
@@ -208,7 +213,7 @@ export function FoodTracePage({ principal, branches }: Props) {
       });
       if (error) throw error;
       setOperationMessage("Orden de producción #" + String(data) + " registrada con consumo de lotes y lote de salida.");
-      setProductionOrderCode(""); setProductionLotCode(""); setProductionInputs(""); setProductionQuantity("1"); setProductionWaste("0");
+      setProductionOrderCode(suggestedCode("ORD")); setProductionLotCode(suggestedCode("LOT")); setProductionInputs([{ lotId: "", quantity: "" }]); setProductionQuantity("1"); setProductionWaste("0");
       await load(true);
     } catch (cause) { setOperationError(cause instanceof Error ? cause.message : "No se pudo registrar la producción."); }
     finally { setSaving(false); }
@@ -262,7 +267,19 @@ export function FoodTracePage({ principal, branches }: Props) {
         <label>Merma<input type="number" min="0" step="any" value={productionWaste} onChange={event => setProductionWaste(event.target.value)} /></label>
         <label>Fecha de producción<input required lang="es-PA" type="date" value={productionDate} onChange={event => setProductionDate(event.target.value)} /></label>
         <label>Vencimiento (opcional)<input lang="es-PA" type="date" value={productionExpiry} onChange={event => setProductionExpiry(event.target.value)} /></label>
-        <label>Lotes consumidos (ID_LOTE=CANTIDAD)<textarea required rows={3} value={productionInputs} onChange={event => setProductionInputs(event.target.value)} placeholder={"123=25.5\n124=3"} /></label>
+        <div className="foodtrace-inputs-field">
+          <span className="foodtrace-inputs-title">Lotes consumidos</span>
+          {productionInputs.map((line, index) => <div className="foodtrace-input-row" key={index}>
+            <select aria-label={`Lote de insumo ${index + 1}`} value={line.lotId} onChange={event => setProductionInputs(rows => rows.map((row, rowIndex) => rowIndex === index ? { ...row, lotId: event.target.value } : row))}>
+              <option value="">Seleccionar lote disponible</option>
+              {availableLots.map(lot => <option key={lot.id} value={lot.id} disabled={productionInputs.some((row, rowIndex) => rowIndex !== index && row.lotId === String(lot.id))}>{lot.lot_code} · {itemById.get(lot.item_id)?.name ?? "Artículo"} · saldo {quantity(balanceByLot.get(lot.id))}</option>)}
+            </select>
+            <input aria-label={`Cantidad consumida de la línea ${index + 1}`} type="number" min="0.000001" step="any" placeholder="Cantidad" value={line.quantity} onChange={event => setProductionInputs(rows => rows.map((row, rowIndex) => rowIndex === index ? { ...row, quantity: event.target.value } : row))}/>
+            <button className="icon-btn" type="button" aria-label="Quitar lote" title="Quitar lote" disabled={productionInputs.length === 1} onClick={() => setProductionInputs(rows => rows.length === 1 ? [{ lotId: "", quantity: "" }] : rows.filter((_, rowIndex) => rowIndex !== index))}><Trash2 size={15}/></button>
+          </div>)}
+          <button className="outline-btn" type="button" onClick={() => setProductionInputs(rows => [...rows, { lotId: "", quantity: "" }])}><Plus size={14}/> Agregar lote</button>
+          <small>Solo aparecen lotes liberados, vigentes y con saldo. El servidor vuelve a validar cantidades y estados.</small>
+        </div>
         <small>Usa los ID de los lotes liberados. PostgreSQL valida nuevamente sus saldos y estados.</small>
         <button className="primary-btn" disabled={saving || loading || !availableLots.length || !items.some(item => ["work_in_process", "finished_good"].includes(item.item_type))}>{saving ? "Guardando…" : "Registrar producción"}</button>
       </form>
