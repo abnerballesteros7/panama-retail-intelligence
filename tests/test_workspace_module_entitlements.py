@@ -20,10 +20,10 @@ class WorkspaceModuleNavigationTests(unittest.TestCase):
     def test_foodtrace_entitlement_does_not_grant_role_permissions(self):
         pages = build_workspace_navigation(
             "manager",
-            {"11": ["inventory.read"]},
+            {"11": []},
             enabled_modules={"retail_core", "foodtrace"},
         )
-        self.assertIn("Inventario", pages)
+        self.assertNotIn("Inventario", pages)
         self.assertNotIn("FoodTrace", pages)
 
     def test_disabling_retail_core_hides_retail_pages(self):
