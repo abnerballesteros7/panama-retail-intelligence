@@ -22,3 +22,16 @@ export function getShortcutLabel(): string {
   if (typeof navigator === "undefined") return "Ctrl K";
   return /Mac|iPhone|iPad|iPod/i.test(navigator.userAgent) ? "⌘ K" : "Ctrl K";
 }
+
+/** Fecha corta uniforme para Panamá: DD/MM/AAAA. */
+export function formatDatePanama(value: string | Date | null | undefined): string {
+  if (!value) return "—";
+  const parsed = value instanceof Date
+    ? value
+    : new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00` : value);
+  if (Number.isNaN(parsed.getTime())) return String(value);
+  return new Intl.DateTimeFormat("es-PA", {
+    day: "2-digit", month: "2-digit", year: "numeric",
+    timeZone: PANAMA_TZ,
+  }).format(parsed);
+}
