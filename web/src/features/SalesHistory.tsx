@@ -18,6 +18,8 @@ type Payment = { id: number; payment_method: string; amount: number; payment_ref
 type Refund = { id: number; external_id: string; reason: string; status: string; refunded_total: number; created_at: string };
 type RefundLine = { sale_item_id: number; quantity: number };
 type RefundPayment = { refund_id: number; payment_method: string; amount: number; payment_reference: string | null };
+type CashShiftRow = { id: number; terminal_id: number; opened_at: string; closed_at: string | null; opening_float: number; expected_cash: number | null; counted_cash: number | null; cash_difference: number | null; status: string };
+type TerminalInfo = { id: number; terminal_name: string; terminal_code: string };
 type SaleDetail = { sale: SaleRow; items: SaleLine[]; products: ProductInfo[]; payments: Payment[]; refunds: Refund[]; refundLines: RefundLine[]; refundPayments: RefundPayment[] };
 
 const money = (value: number) => new Intl.NumberFormat("es-PA", { style: "currency", currency: "USD" }).format(value);
@@ -53,6 +55,9 @@ export function SalesHistory({ principal, branchId, branchName }: {
   const [refundNotice, setRefundNotice] = useState("");
   const [pendingRefundId, setPendingRefundId] = useState("");
   const [pendingVoidId, setPendingVoidId] = useState("");
+  const [cashShifts, setCashShifts] = useState<CashShiftRow[]>([]);
+  const [terminalInfo, setTerminalInfo] = useState<TerminalInfo[]>([]);
+  const [cashShiftsLoading, setCashShiftsLoading] = useState(false);
   const pageSize = 50;
   const allowed = !!branchId && can(principal, "sales.read", { branchId });
 
@@ -84,7 +89,35 @@ export function SalesHistory({ principal, branchId, branchName }: {
     } finally { setLoading(false); }
   }, [branchId, allowed, status, from, to, search, page]);
 
+  useEffect(() => { setPage(0); setDetail(null); }, [branchId]);
+
+  const loadCashShifts = useCallback(async () => {
+    if (!supabase || !branchId || !allowed) { setCashShifts([]); setTerminalInfo([]); return; }
+    setCashShiftsLoading(true);
+    try {
+      const [shiftResult, terminalResult] = await Promise.all([
+        supabase.from("pos_cash_shifts")
+          .select("id,terminal_id,opened_at,closed_at,opening_float,expected_cash,counted_cash,cash_difference,status")
+          .eq("supermarket_id", branchId).order("opened_at", { ascending: false }).limit(50),
+        supabase.from("pos_terminals").select("id,terminal_name,terminal_code")
+          .eq("supermarket_id", branchId),
+      ]);
+      if (shiftResult.error) throw shiftResult.error;
+      if (terminalResult.error) throw terminalResult.error;
+      setCashShifts((shiftResult.data ?? []).map(row => ({
+        ...row, opening_float: Number(row.opening_float ?? 0),
+        expected_cash: row.expected_cash == null ? null : Number(row.expected_cash),
+        counted_cash: row.counted_cash == null ? null : Number(row.counted_cash),
+        cash_difference: row.cash_difference == null ? null : Number(row.cash_difference),
+      })) as CashShiftRow[]);
+      setTerminalInfo((terminalResult.data ?? []) as TerminalInfo[]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo cargar el historial de caja.");
+    } finally { setCashShiftsLoading(false); }
+  }, [branchId, allowed]);
+
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void loadCashShifts(); }, [loadCashShifts]);
 
   async function openDetail(sale: SaleRow) {
     if (!supabase || !branchId || !allowed) return;
@@ -237,6 +270,16 @@ export function SalesHistory({ principal, branchId, branchName }: {
         {!loading && !rows.length && <tr><td colSpan={6}>No se encontraron ventas con estos filtros.</td></tr>}
       </tbody></table></div>
       <div className="sales-history__pagination"><span>Página {page + 1} de {pageCount}</span><div><button type="button" className="outline-btn" onClick={() => setPage(value => Math.max(0, value - 1))} disabled={page === 0 || loading}><ChevronLeft size={15}/> Anterior</button><button type="button" className="outline-btn" onClick={() => setPage(value => Math.min(pageCount - 1, value + 1))} disabled={page + 1 >= pageCount || loading}>Siguiente <ChevronRight size={15}/></button></div></div>
+      <section className="sales-history__cash-history">
+        <div className="sales-history__cash-heading"><div><h3>Historial de turnos de caja</h3><p>Últimos 50 turnos, con arqueo y diferencia de efectivo.</p></div><button type="button" className="outline-btn" onClick={() => void loadCashShifts()} disabled={cashShiftsLoading}><RefreshCw size={15}/> Actualizar</button></div>
+        <div className="sales-history__table-wrap"><table><thead><tr><th>Turno / terminal</th><th>Apertura</th><th>Cierre</th><th>Fondo inicial</th><th>Efectivo esperado</th><th>Contado</th><th>Diferencia</th><th>Estado</th></tr></thead><tbody>
+          {cashShiftsLoading ? <tr><td colSpan={8}>Cargando turnos…</td></tr> : cashShifts.map(shift => {
+            const terminal = terminalInfo.find(item => item.id === shift.terminal_id);
+            return <tr key={shift.id}><td><strong>Turno #{shift.id}</strong><small>{terminal ? `${terminal.terminal_name} · ${terminal.terminal_code}` : `Terminal #${shift.terminal_id}`}</small></td><td>{dateTime(shift.opened_at)}</td><td>{shift.closed_at ? dateTime(shift.closed_at) : "Abierto"}</td><td>{money(shift.opening_float)}</td><td>{shift.expected_cash == null ? "—" : money(shift.expected_cash)}</td><td>{shift.counted_cash == null ? "—" : money(shift.counted_cash)}</td><td>{shift.cash_difference == null ? "—" : <strong>{money(shift.cash_difference)}</strong>}</td><td><span className={`sales-history__status ${shift.status === "open" ? "status-completed" : "status-voided"}`}>{shift.status === "open" ? "Abierto" : "Cerrado"}</span></td></tr>;
+          })}
+          {!cashShiftsLoading && !cashShifts.length && <tr><td colSpan={8}>Todavía no hay turnos de caja registrados en esta sucursal.</td></tr>}
+        </tbody></table></div>
+      </section>
     </>}
     {detailLoading && <div className="sales-history__overlay"><div className="panel">Cargando detalle del ticket…</div></div>}
     {detail && <div className="sales-history__overlay" role="dialog" aria-modal="true" aria-label={`Detalle de venta ${detail.sale.id}`}>
