@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Minus, Plus, RefreshCw, ShoppingCart, Trash2, CreditCard } from "lucide-react";
+import { Minus, Plus, RefreshCw, ShoppingCart, Trash2, CreditCard, Banknote, Lock, Unlock } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { can } from "../lib/workspace";
 import type { Branch, Principal } from "../lib/workspace";
@@ -41,6 +41,11 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
   const [shifts, setShifts] = useState<CashShift[]>([]);
   const [terminalId, setTerminalId] = useState<number | "">("");
   const [shiftId, setShiftId] = useState<number | "">("");
+  const [openingFloat, setOpeningFloat] = useState("0.00");
+  const [openingNote, setOpeningNote] = useState("");
+  const [countedCash, setCountedCash] = useState("");
+  const [closingNote, setClosingNote] = useState("");
+  const [shiftBusy, setShiftBusy] = useState(false);
   const [pendingPayload, setPendingPayload] = useState<SalePayload | null>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -60,6 +65,10 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
   const branch = branches.find(item => item.id === branchId);
   const canCreate = !!branch && can(principal, "sales.create", { branchId: branch.id })
     && can(principal, "inventory.sale_post", { branchId: branch.id });
+  const canOpenShift = !!branch && can(principal, "sales.create", { branchId: branch.id });
+  const canCloseShift = !!branch && can(principal, "sales.update", { branchId: branch.id });
+  const selectedShift = shifts.find(item => item.id === shiftId) ?? null;
+  const terminalHasOpenShift = terminals.some(item => shifts.some(shift => shift.terminal_id === item.id));
   const total = useMemo(() => cart.reduce((sum, line) => sum + line.product.price * line.quantity, 0), [cart]);
   const paymentTotal = useMemo(() => payments.reduce((sum, line) => {
     const amount = Number(line.amount);
@@ -178,6 +187,62 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
     setPayments(current => current.filter(line => line.id !== id));
   }
 
+  async function openShift() {
+    if (!supabase || !branch || !terminalId || !canOpenShift || shiftBusy || pendingPayload) return;
+    const float = Number(openingFloat);
+    if (!Number.isFinite(float) || float < 0) { setError("El fondo inicial debe ser un importe igual o mayor que cero."); return; }
+    setShiftBusy(true); setError(""); setNotice("");
+    try {
+      const { data, error: rpcError } = await supabase.rpc("pri_open_pos_shift", {
+        p_supermarket_id: branch.id,
+        p_terminal_id: terminalId,
+        p_opening_float: float,
+        p_opening_note: openingNote.trim() || null,
+      });
+      if (rpcError) throw rpcError;
+      const result = (Array.isArray(data) ? data[0] : data) as { shift_id?: number; status?: string } | null;
+      await loadProducts(branch.id);
+      if (result?.shift_id) {
+        setShiftId(result.shift_id);
+        setTerminalId(terminalId);
+        setCountedCash(openingFloat || "0.00");
+      }
+      setOpeningNote("");
+      setNotice(result?.shift_id ? `Turno #${result.shift_id} abierto correctamente. La caja ya puede recibir pagos en efectivo.` : "Turno de caja abierto correctamente.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo abrir el turno de caja.");
+    } finally { setShiftBusy(false); }
+  }
+
+  async function closeShift() {
+    if (!supabase || !branch || !selectedShift || !canCloseShift || shiftBusy || pendingPayload) return;
+    const counted = Number(countedCash);
+    if (countedCash.trim() === "" || !Number.isFinite(counted) || counted < 0) {
+      setError("Introduce el efectivo contado; puede ser cero, pero no puede quedar vacío.");
+      return;
+    }
+    setShiftBusy(true); setError(""); setNotice("");
+    try {
+      const { data, error: rpcError } = await supabase.rpc("pri_close_pos_shift", {
+        p_supermarket_id: branch.id,
+        p_shift_id: selectedShift.id,
+        p_counted_cash: counted,
+        p_closing_note: closingNote.trim() || null,
+      });
+      if (rpcError) throw rpcError;
+      const result = (Array.isArray(data) ? data[0] : data) as { shift_id?: number; expected_cash?: number; counted_cash?: number; cash_difference?: number; status?: string } | null;
+      await loadProducts(branch.id);
+      setShiftId("");
+      setClosingNote("");
+      setCountedCash("");
+      setNotice(result
+        ? `Turno #${selectedShift.id} cerrado. Efectivo esperado: ${money(Number(result.expected_cash ?? 0))}; contado: ${money(Number(result.counted_cash ?? counted))}; diferencia: ${money(Number(result.cash_difference ?? 0))}.`
+        : `Turno #${selectedShift.id} cerrado correctamente.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo cerrar el turno de caja.");
+    } finally { setShiftBusy(false); }
+  }
+
   function createPayload(): SalePayload | null {
     if (!branch || !cart.length || !ticketId.trim() || !paymentIsValid) return null;
     if (hasCash && !shiftId) {
@@ -268,7 +333,32 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
         <label className="pos-field"><span>Turno de caja abierto</span><select value={shiftId} disabled={!!pendingPayload} onChange={event => { const value = event.target.value ? Number(event.target.value) : ""; setShiftId(value); const shift = shifts.find(item => item.id === value); if (shift) setTerminalId(shift.terminal_id); }}><option value="">No seleccionar turno</option>{shifts.map(item => <option key={item.id} value={item.id}>Turno #{item.id} · {new Date(item.opened_at).toLocaleString("es-PA")} · Fondo {money(item.opening_float)}</option>)}</select></label>
       </div>
       {branch && !canCreate && <p className="muted">Tu rol tiene acceso de consulta, pero no cuenta con los permisos simultáneos sales.create e inventory.sale_post para confirmar ventas.</p>}
-      {branch && !shifts.length && <p className="muted">No hay turnos abiertos en esta sucursal. Puedes cobrar con tarjeta o transferencia; para recibir efectivo primero debe abrirse un turno de caja.</p>}
+      {branch && <div className="pos-shift-manager">
+        <div className="pos-shift-manager__heading"><div><h4><Banknote size={18}/> Gestión de caja</h4><p>Abre el turno antes de recibir efectivo y realiza el arqueo al terminar.</p></div><span className={shifts.length ? "is-open" : "is-closed"}>{shifts.length ? `${shifts.length} turno(s) abierto(s)` : "Sin turnos abiertos"}</span></div>
+        {shifts.length > 0 && <div className="pos-shift-active-list">{shifts.map(item => {
+          const terminal = terminals.find(option => option.id === item.terminal_id);
+          return <button key={item.id} type="button" className={shiftId === item.id ? "pos-shift-active is-selected" : "pos-shift-active"} disabled={!!pendingPayload} onClick={() => { setShiftId(item.id); setTerminalId(item.terminal_id); setCountedCash(String(item.opening_float)); }}>
+            <span><strong>Turno #{item.id}</strong><small>{terminal?.terminal_name ?? "Terminal"} · {new Date(item.opened_at).toLocaleString("es-PA")}</small></span><b>Fondo {money(item.opening_float)}</b>
+          </button>;
+        })}</div>}
+        <div className="pos-shift-manager__forms">
+          {canOpenShift && <form className="pos-shift-form" onSubmit={event => { event.preventDefault(); void openShift(); }}>
+            <div className="pos-shift-form__title"><Unlock size={17}/><div><strong>Abrir turno</strong><small>Registra el fondo inicial disponible en la caja.</small></div></div>
+            <label className="pos-field"><span>Terminal / caja</span><select value={terminalId} disabled={!!pendingPayload || shiftBusy} onChange={event => setTerminalId(event.target.value ? Number(event.target.value) : "")}><option value="">Selecciona una terminal</option>{terminals.map(item => <option key={item.id} value={item.id} disabled={shifts.some(shift => shift.terminal_id === item.id)}>{item.terminal_name} · {item.terminal_code}{shifts.some(shift => shift.terminal_id === item.id) ? " · Turno abierto" : ""}</option>)}</select></label>
+            <label className="pos-field"><span>Fondo inicial (USD)</span><input type="number" min="0" step="0.01" value={openingFloat} disabled={!!pendingPayload || shiftBusy} onChange={event => setOpeningFloat(event.target.value)}/></label>
+            <label className="pos-field pos-shift-form__wide"><span>Nota de apertura (opcional)</span><input value={openingNote} maxLength={500} disabled={!!pendingPayload || shiftBusy} placeholder="Observaciones del fondo inicial" onChange={event => setOpeningNote(event.target.value)}/></label>
+            <button className="outline-btn" type="submit" disabled={!terminalId || terminalHasOpenShift && shifts.some(item => item.terminal_id === terminalId) || !canOpenShift || shiftBusy || !!pendingPayload}>{shiftBusy ? "Procesando…" : "Abrir turno de caja"}</button>
+          </form>}
+          {canCloseShift && <form className="pos-shift-form" onSubmit={event => { event.preventDefault(); void closeShift(); }}>
+            <div className="pos-shift-form__title"><Lock size={17}/><div><strong>Cerrar turno y arqueo</strong><small>Selecciona un turno abierto y registra el efectivo contado.</small></div></div>
+            <label className="pos-field"><span>Turno que se cerrará</span><select value={shiftId} disabled={!shifts.length || !!pendingPayload || shiftBusy} onChange={event => { const value = event.target.value ? Number(event.target.value) : ""; setShiftId(value); const shift = shifts.find(item => item.id === value); if (shift) { setTerminalId(shift.terminal_id); setCountedCash(String(shift.opening_float)); } }}><option value="">Selecciona un turno</option>{shifts.map(item => <option key={item.id} value={item.id}>Turno #{item.id} · {new Date(item.opened_at).toLocaleString("es-PA")}</option>)}</select></label>
+            <label className="pos-field"><span>Efectivo contado (USD)</span><input type="number" min="0" step="0.01" value={countedCash} disabled={!selectedShift || !!pendingPayload || shiftBusy} placeholder="0.00" onChange={event => setCountedCash(event.target.value)}/></label>
+            <label className="pos-field pos-shift-form__wide"><span>Nota de cierre (opcional)</span><input value={closingNote} maxLength={500} disabled={!selectedShift || !!pendingPayload || shiftBusy} placeholder="Observaciones del arqueo" onChange={event => setClosingNote(event.target.value)}/></label>
+            <button className="outline-btn pos-shift-close" type="submit" disabled={!selectedShift || countedCash.trim() === "" || shiftBusy || !!pendingPayload}>{shiftBusy ? "Procesando…" : "Cerrar turno y registrar arqueo"}</button>
+          </form>}
+        </div>
+        {!canOpenShift && !canCloseShift && <p className="muted">Tu rol puede consultar la caja, pero no tiene permisos para abrir o cerrar turnos.</p>}
+      </div>}
     </section>
     {error && <div className="notice pos-error">{error}</div>}
     {notice && <div className="notice pos-success">{notice}</div>}
