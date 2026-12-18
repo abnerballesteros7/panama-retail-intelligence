@@ -1,14 +1,31 @@
 import { useEffect, useMemo, useState } from "react";
-import { Minus, Plus, RefreshCw, ShoppingCart, Trash2 } from "lucide-react";
+import { Minus, Plus, RefreshCw, ShoppingCart, Trash2, CreditCard } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { can } from "../lib/workspace";
 import type { Branch, Principal } from "../lib/workspace";
 
 type Product = { id: number; sku: string | null; name: string; unit: string | null; price: number; stock: number };
 type CartLine = { product: Product; quantity: number };
+type PaymentMethod = "cash" | "card" | "bank_transfer" | "mobile_wallet" | "other";
+type PaymentLine = { id: string; method: PaymentMethod; amount: string; reference: string };
+type Terminal = { id: number; terminal_code: string; terminal_name: string };
+type CashShift = { id: number; terminal_id: number; opened_at: string; opening_float: number };
+type SalePayload = {
+  ticketId: string;
+  soldAt: string;
+  items: { product_id: number; quantity: number; unit_price: number; discount: number }[];
+  payments: { payment_method: PaymentMethod; amount: number; payment_reference: string | null; idempotency_key: string }[];
+  terminalId: number | null;
+  shiftId: number | null;
+};
 
 const money = (value: number) => new Intl.NumberFormat("es-PA", { style: "currency", currency: "USD" }).format(value);
 const qty = (value: number) => new Intl.NumberFormat("es-PA", { maximumFractionDigits: 3 }).format(value);
+const methodLabels: Record<PaymentMethod, string> = {
+  cash: "Efectivo", card: "Tarjeta", bank_transfer: "Transferencia bancaria",
+  mobile_wallet: "Billetera móvil", other: "Otro medio",
+};
+const newPayment = (): PaymentLine => ({ id: `pay-${Date.now()}-${Math.random().toString(36).slice(2)}`, method: "cash", amount: "", reference: "" });
 
 export function SalesPage({ principal, branches, selectedBranchId }: {
   principal: Principal; branches: Branch[]; selectedBranchId: number | "all";
@@ -18,6 +35,13 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [search, setSearch] = useState("");
   const [ticketId, setTicketId] = useState(() => `PRI-${Date.now()}`);
+  const [soldAt, setSoldAt] = useState(() => new Date().toISOString());
+  const [payments, setPayments] = useState<PaymentLine[]>([newPayment()]);
+  const [terminals, setTerminals] = useState<Terminal[]>([]);
+  const [shifts, setShifts] = useState<CashShift[]>([]);
+  const [terminalId, setTerminalId] = useState<number | "">("");
+  const [shiftId, setShiftId] = useState<number | "">("");
+  const [pendingPayload, setPendingPayload] = useState<SalePayload | null>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -27,6 +51,8 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
     if (selectedBranchId !== "all") {
       setBranchId(selectedBranchId);
       setCart([]);
+      setPayments([newPayment()]);
+      setPendingPayload(null);
     }
   }, [selectedBranchId]);
 
@@ -34,6 +60,14 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
   const canCreate = !!branch && can(principal, "sales.create", { branchId: branch.id })
     && can(principal, "inventory.sale_post", { branchId: branch.id });
   const total = useMemo(() => cart.reduce((sum, line) => sum + line.product.price * line.quantity, 0), [cart]);
+  const paymentTotal = useMemo(() => payments.reduce((sum, line) => {
+    const amount = Number(line.amount);
+    return sum + (Number.isFinite(amount) ? amount : 0);
+  }, 0), [payments]);
+  const paymentIsValid = payments.length > 0 && payments.length <= 10
+    && payments.every(line => Number.isFinite(Number(line.amount)) && Number(line.amount) > 0)
+    && Math.round(paymentTotal * 100) === Math.round(total * 100);
+  const hasCash = payments.some(line => line.method === "cash");
   const filtered = useMemo(() => {
     const term = search.trim().toLocaleLowerCase();
     return products.filter(product => !term || [product.name, product.sku ?? ""].some(value => value.toLocaleLowerCase().includes(term)));
@@ -43,14 +77,18 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
     if (!supabase) { setError("La conexión de PRI no está configurada."); return; }
     setLoading(true); setError(""); setNotice("");
     try {
-      const [productResult, stockResult, priceResult] = await Promise.all([
+      const [productResult, stockResult, priceResult, terminalResult, shiftResult] = await Promise.all([
         supabase.from("products").select("id,sku,name,unit,is_active").eq("supermarket_id", targetBranchId).eq("is_active", true).order("name").limit(2000),
         supabase.from("inventory").select("product_id,stock_quantity").eq("supermarket_id", targetBranchId).limit(5000),
         supabase.from("price_history").select("product_id,price,recorded_at,id").eq("supermarket_id", targetBranchId).order("recorded_at", { ascending: false }).order("id", { ascending: false }).limit(10000),
+        supabase.from("pos_terminals").select("id,terminal_code,terminal_name").eq("supermarket_id", targetBranchId).eq("is_active", true).order("terminal_name"),
+        supabase.from("pos_cash_shifts").select("id,terminal_id,opened_at,opening_float").eq("supermarket_id", targetBranchId).eq("status", "open").order("opened_at", { ascending: false }),
       ]);
       if (productResult.error) throw productResult.error;
       if (stockResult.error) throw stockResult.error;
       if (priceResult.error) throw priceResult.error;
+      if (terminalResult.error) throw terminalResult.error;
+      if (shiftResult.error) throw shiftResult.error;
       const stock = new Map<number, number>();
       for (const row of stockResult.data ?? []) if (!stock.has(row.product_id)) stock.set(row.product_id, Number(row.stock_quantity ?? 0));
       const prices = new Map<number, number>();
@@ -60,15 +98,26 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
         if (price == null || !Number.isFinite(price) || price <= 0) return [];
         return [{ id: row.id, sku: row.sku, name: row.name, unit: row.unit, price, stock: stock.get(row.id) ?? 0 }];
       }));
+      const terminalRows = (terminalResult.data ?? []) as Terminal[];
+      const shiftRows = (shiftResult.data ?? []).map(row => ({ ...row, opening_float: Number(row.opening_float ?? 0) })) as CashShift[];
+      setTerminals(terminalRows);
+      setShifts(shiftRows);
+      const onlyShift = shiftRows.length === 1 ? shiftRows[0] : null;
+      setShiftId(onlyShift?.id ?? "");
+      setTerminalId(onlyShift?.terminal_id ?? (terminalRows.length === 1 ? terminalRows[0].id : ""));
       setCart([]);
+      setPayments([newPayment()]);
+      setPendingPayload(null);
     } catch {
-      setError("No se pudo cargar el catálogo, existencias y precios autorizados de esta sucursal.");
+      setError("No se pudo cargar el catálogo, existencias, precios y configuración de caja de esta sucursal.");
       setProducts([]);
+      setTerminals([]);
+      setShifts([]);
     } finally { setLoading(false); }
   }
 
   function add(product: Product) {
-    if (!canCreate || product.stock <= 0) return;
+    if (!canCreate || product.stock <= 0 || pendingPayload) return;
     setCart(current => {
       const found = current.find(line => line.product.id === product.id);
       if (found) return current.map(line => line.product.id === product.id
@@ -77,58 +126,113 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
     });
   }
   function changeQuantity(productId: number, next: number) {
+    if (pendingPayload) return;
     setCart(current => current.flatMap(line => {
       if (line.product.id !== productId) return [line];
       if (next <= 0) return [];
       return [{ ...line, quantity: Math.min(Number(next.toFixed(3)), line.product.stock) }];
     }));
   }
+  function updatePayment(id: string, patch: Partial<PaymentLine>) {
+    if (pendingPayload) return;
+    setPayments(current => current.map(line => line.id === id ? { ...line, ...patch } : line));
+  }
+  function addPayment() {
+    if (pendingPayload || payments.length >= 10) return;
+    setPayments(current => [...current.map((line, index) => index === 0 && !line.amount ? { ...line, amount: total.toFixed(2) } : line), newPayment()]);
+  }
+  function removePayment(id: string) {
+    if (pendingPayload || payments.length <= 1) return;
+    setPayments(current => current.filter(line => line.id !== id));
+  }
+
+  function createPayload(): SalePayload | null {
+    if (!branch || !cart.length || !ticketId.trim() || !paymentIsValid) return null;
+    if (hasCash && !shiftId) {
+      setError("Los pagos en efectivo requieren un turno de caja abierto. Abre o selecciona un turno antes de confirmar.");
+      return null;
+    }
+    const selectedShift = shifts.find(item => item.id === shiftId);
+    const effectiveTerminal = terminalId || selectedShift?.terminal_id || null;
+    if (selectedShift && effectiveTerminal !== selectedShift.terminal_id) {
+      setError("La terminal seleccionada no corresponde al turno de caja elegido.");
+      return null;
+    }
+    return {
+      ticketId: ticketId.trim(),
+      soldAt,
+      items: cart.map(line => ({ product_id: line.product.id, quantity: line.quantity, unit_price: line.product.price, discount: 0 })),
+      payments: payments.map((line, index) => ({
+        payment_method: line.method,
+        amount: Number(line.amount || (payments.length === 1 ? total.toFixed(2) : "0")),
+        payment_reference: line.reference.trim() || null,
+        idempotency_key: `${ticketId.trim()}:PAY:${index + 1}`,
+      })),
+      terminalId: effectiveTerminal,
+      shiftId: shiftId || null,
+    };
+  }
 
   async function postSale() {
     if (!supabase || !branch || !canCreate || !cart.length || saving) return;
-    if (!ticketId.trim()) { setError("Indica un identificador único para el ticket."); return; }
+    let payload = pendingPayload;
+    if (!payload) {
+      if (!paymentIsValid) { setError("Los importes de pago deben ser positivos y sumar exactamente el total del ticket."); return; }
+      payload = createPayload();
+      if (!payload) return;
+      setPendingPayload(payload);
+    }
     setSaving(true); setError(""); setNotice("");
     try {
-      const { data, error: rpcError } = await supabase.rpc("pri_post_sale_with_inventory", {
+      const { data, error: rpcError } = await supabase.rpc("pri_create_pos_sale_with_payments", {
         p_supermarket_id: branch.id,
-        p_external_id: ticketId.trim(),
-        p_sold_at: new Date().toISOString(),
-        p_source: "pri_web_pos",
-        p_items: cart.map(line => ({
-          product_id: line.product.id,
-          quantity: line.quantity,
-          unit_price: line.product.price,
-          discount: 0,
-        })),
+        p_external_id: payload.ticketId,
+        p_sold_at: payload.soldAt,
+        p_items: payload.items,
+        p_payments: payload.payments,
+        p_terminal_id: payload.terminalId,
+        p_shift_id: payload.shiftId,
+        p_receipt_number: payload.ticketId,
       });
-      if (rpcError) throw rpcError;
-      const result = (Array.isArray(data) ? data[0] : data) as { sale_id?: number; duplicate?: boolean; total_amount?: number } | null;
+      if (rpcError) {
+        setPendingPayload(null);
+        throw new Error(rpcError.message || "La base de datos rechazó la venta.");
+      }
+      const result = (Array.isArray(data) ? data[0] : data) as { sale_id?: number; duplicate?: boolean; total_amount?: number; payment_entries?: number } | null;
       if (!result || typeof result.sale_id !== "number") throw new Error("Respuesta de confirmación no válida.");
       setNotice(result.duplicate
-        ? `El ticket #${result.sale_id} ya estaba registrado. No se descontó inventario nuevamente.`
-        : `Venta #${result.sale_id} confirmada por ${money(Number(result.total_amount ?? total))}. Inventario actualizado en la misma transacción.`);
+        ? `El ticket #${result.sale_id} ya estaba registrado con los mismos pagos. No se volvió a descontar inventario ni se duplicaron pagos.`
+        : `Venta #${result.sale_id} confirmada por ${money(Number(result.total_amount ?? total))}. ${result.payment_entries ?? payload.payments.length} pago(s) registrados e inventario actualizado en la misma transacción.`);
       setCart([]);
+      setPayments([newPayment()]);
+      setPendingPayload(null);
       setTicketId(`PRI-${Date.now()}`);
+      setSoldAt(new Date().toISOString());
       await loadProducts(branch.id);
     } catch (err) {
       const message = err instanceof Error ? err.message : "";
       setError(message.toLowerCase().includes("function") || message.toLowerCase().includes("schema cache")
-        ? "El servicio POS aún no está disponible en esta base de datos. Se requiere aplicar y validar la migración POS antes de operar."
-        : "No se pudo confirmar la respuesta del servidor. El ticket podría haberse registrado; conserva este identificador y vuelve a intentar para que PRI compruebe si ya existe sin descontar inventario dos veces.");
+        ? "El servicio POS con pagos aún no está disponible en esta base de datos. No generes otro ticket; conserva el identificador y solicita revisión."
+        : message && message !== "Respuesta de confirmación no válida."
+          ? message
+          : "No se pudo confirmar la respuesta del servidor. El ticket podría haberse registrado; conserva este identificador y reintenta con el mismo contenido. PRI comprobará la venta y sus pagos sin descontar inventario dos veces.");
     } finally { setSaving(false); }
   }
 
   return <div className="content pos-page">
-    <div className="welcome-row"><div><div className="eyebrow">OPERACIONES</div><h1>Punto de venta</h1><p>Registra tickets y descuenta existencias de forma atómica por sucursal.</p></div></div>
+    <div className="welcome-row"><div><div className="eyebrow">OPERACIONES</div><h1>Punto de venta</h1><p>Registra tickets, cobra y descuenta existencias de forma atómica por sucursal.</p></div></div>
     <section className="panel pos-terminal">
-      <div className="panel-head pos-terminal__header"><div><h3>Terminal de venta</h3><p>Selecciona una sucursal para cargar su catálogo y precios vigentes.</p></div>
-        <button className="outline-btn" type="button" onClick={() => branchId && void loadProducts(branchId)} disabled={!branchId || loading}><RefreshCw size={15}/> Actualizar catálogo</button>
+      <div className="panel-head pos-terminal__header"><div><h3>Terminal de venta</h3><p>Selecciona una sucursal para cargar su catálogo, precios y caja.</p></div>
+        <button className="outline-btn" type="button" onClick={() => branchId && void loadProducts(branchId)} disabled={!branchId || loading || !!pendingPayload}><RefreshCw size={15}/> Actualizar catálogo</button>
       </div>
       <div className="pos-form-grid pos-terminal__fields">
-        <label className="pos-field"><span>Sucursal</span><select value={branchId} onChange={event => { const value = Number(event.target.value); setBranchId(value || ""); setProducts([]); setCart([]); setNotice(""); setError(""); if (value) void loadProducts(value); }}><option value="">Selecciona una sucursal</option>{branches.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-        <label className="field"><span>Identificador del ticket</span><input value={ticketId} maxLength={160} onChange={event => setTicketId(event.target.value)} /></label>
+        <label className="pos-field"><span>Sucursal</span><select value={branchId} disabled={!!pendingPayload} onChange={event => { const value = Number(event.target.value); setBranchId(value || ""); setProducts([]); setCart([]); setPayments([newPayment()]); setPendingPayload(null); setNotice(""); setError(""); if (value) void loadProducts(value); }}><option value="">Selecciona una sucursal</option>{branches.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        <label className="field"><span>Identificador del ticket</span><input value={pendingPayload?.ticketId ?? ticketId} maxLength={160} disabled={!!pendingPayload} onChange={event => { setTicketId(event.target.value); setSoldAt(new Date().toISOString()); }} /></label>
+        <label className="pos-field"><span>Terminal / caja</span><select value={terminalId} disabled={!!pendingPayload} onChange={event => setTerminalId(event.target.value ? Number(event.target.value) : "")}><option value="">Sin terminal asignada</option>{terminals.map(item => <option key={item.id} value={item.id}>{item.terminal_name} · {item.terminal_code}</option>)}</select></label>
+        <label className="pos-field"><span>Turno de caja abierto</span><select value={shiftId} disabled={!!pendingPayload} onChange={event => { const value = event.target.value ? Number(event.target.value) : ""; setShiftId(value); const shift = shifts.find(item => item.id === value); if (shift) setTerminalId(shift.terminal_id); }}><option value="">No seleccionar turno</option>{shifts.map(item => <option key={item.id} value={item.id}>Turno #{item.id} · {new Date(item.opened_at).toLocaleString("es-PA")} · Fondo {money(item.opening_float)}</option>)}</select></label>
       </div>
       {branch && !canCreate && <p className="muted">Tu rol tiene acceso de consulta, pero no cuenta con los permisos simultáneos sales.create e inventory.sale_post para confirmar ventas.</p>}
+      {branch && !shifts.length && <p className="muted">No hay turnos abiertos en esta sucursal. Puedes cobrar con tarjeta o transferencia; para recibir efectivo primero debe abrirse un turno de caja.</p>}
     </section>
     {error && <div className="notice pos-error">{error}</div>}
     {notice && <div className="notice pos-success">{notice}</div>}
@@ -137,18 +241,29 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
         <div className="panel-head"><div><h3>Catálogo disponible</h3><p>Solo productos con precio vigente.</p></div><span>{products.length} productos</span></div>
         <input aria-label="Buscar producto" placeholder="Buscar por nombre o SKU…" value={search} onChange={event => setSearch(event.target.value)} />
         {!branchId ? <p className="muted">Selecciona una sucursal para comenzar.</p> : loading ? <p className="muted">Cargando catálogo…</p> : <div className="pos-table-wrap"><table><thead><tr><th>Producto</th><th>Precio</th><th>Stock</th><th></th></tr></thead><tbody>
-          {filtered.map(product => <tr key={product.id}><td><b>{product.name}</b><small>{product.sku || "Sin SKU"}</small></td><td>{money(product.price)}</td><td>{qty(product.stock)} {product.unit || ""}</td><td><button className="icon-btn" aria-label={`Agregar ${product.name}`} disabled={!canCreate || product.stock <= 0} onClick={() => add(product)}><Plus size={17}/></button></td></tr>)}
+          {filtered.map(product => <tr key={product.id}><td><b>{product.name}</b><small>{product.sku || "Sin SKU"}</small></td><td>{money(product.price)}</td><td>{qty(product.stock)} {product.unit || ""}</td><td><button className="icon-btn" aria-label={`Agregar ${product.name}`} disabled={!canCreate || product.stock <= 0 || !!pendingPayload} onClick={() => add(product)}><Plus size={17}/></button></td></tr>)}
           {!filtered.length && <tr><td colSpan={4}>No hay productos con precio vigente que coincidan con la búsqueda.</td></tr>}
         </tbody></table></div>}
       </section>
       <section className="panel pos-ticket">
         <div className="panel-head pos-ticket__header"><div><h3><ShoppingCart size={17}/> Ticket actual</h3><p>{cart.length} líneas · {branch?.name ?? "Sin sucursal"}</p></div></div>
         {!cart.length ? <p className="muted">Agrega productos desde el catálogo para preparar la venta.</p> : <div className="table-wrap"><table><thead><tr><th>Producto</th><th>Cantidad</th><th>Importe</th><th></th></tr></thead><tbody>
-          {cart.map(line => <tr key={line.product.id}><td>{line.product.name}<small>{money(line.product.price)} c/u</small></td><td><div className="pos-row-actions"><button className="icon-btn" onClick={() => changeQuantity(line.product.id, line.quantity - 1)}><Minus size={14}/></button><b>{qty(line.quantity)}</b><button className="icon-btn" disabled={line.quantity >= line.product.stock} onClick={() => changeQuantity(line.product.id, line.quantity + 1)}><Plus size={14}/></button></div></td><td>{money(line.quantity * line.product.price)}</td><td><button className="icon-btn" aria-label="Quitar producto" onClick={() => changeQuantity(line.product.id, 0)}><Trash2 size={15}/></button></td></tr>)}
+          {cart.map(line => <tr key={line.product.id}><td>{line.product.name}<small>{money(line.product.price)} c/u</small></td><td><div className="pos-row-actions"><button className="icon-btn" disabled={!!pendingPayload} onClick={() => changeQuantity(line.product.id, line.quantity - 1)}><Minus size={14}/></button><b>{qty(line.quantity)}</b><button className="icon-btn" disabled={!!pendingPayload || line.quantity >= line.product.stock} onClick={() => changeQuantity(line.product.id, line.quantity + 1)}><Plus size={14}/></button></div></td><td>{money(line.quantity * line.product.price)}</td><td><button className="icon-btn" aria-label="Quitar producto" disabled={!!pendingPayload} onClick={() => changeQuantity(line.product.id, 0)}><Trash2 size={15}/></button></td></tr>)}
         </tbody></table></div>}
-        <div className="pos-ticket__total"><span>Total</span><strong>{money(total)}</strong></div>
-        <button className="primary-btn pos-ticket__confirm" type="button" disabled={!canCreate || !cart.length || saving} onClick={() => void postSale()}>{saving ? "Confirmando…" : "Confirmar venta y descontar inventario"}</button>
-        <p className="muted pos-ticket__note">La confirmación usa una operación transaccional: ticket, líneas y movimientos de inventario se guardan juntos o no se guarda ninguno. Los descuentos no están habilitados en esta versión.</p>
+        <div className="pos-ticket__total"><span>Total del ticket</span><strong>{money(total)}</strong></div>
+        <div className="pos-payment-section">
+          <div className="pos-payment-heading"><div><h4><CreditCard size={17}/> Métodos de pago</h4><p>Un pago o combinación de varios medios. La suma debe coincidir con el total.</p></div><button className="outline-btn" type="button" onClick={addPayment} disabled={!!pendingPayload || payments.length >= 10 || !cart.length}><Plus size={15}/> Añadir pago</button></div>
+          {payments.map((line, index) => <div className="pos-payment-row" key={line.id}>
+            <label className="pos-field"><span>Forma de pago {index + 1}</span><select value={line.method} disabled={!!pendingPayload} onChange={event => updatePayment(line.id, { method: event.target.value as PaymentMethod })}>{Object.entries(methodLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+            <label className="pos-field"><span>Importe (USD)</span><input type="number" min="0.01" step="0.01" value={line.amount || (payments.length === 1 ? total.toFixed(2) : "")} disabled={!!pendingPayload} placeholder="0.00" onChange={event => updatePayment(line.id, { amount: event.target.value })}/></label>
+            <label className="pos-field"><span>Referencia (opcional)</span><input value={line.reference} disabled={!!pendingPayload} placeholder="N.º de autorización / referencia" onChange={event => updatePayment(line.id, { reference: event.target.value })}/></label>
+            <button className="icon-btn pos-payment-remove" type="button" aria-label="Quitar forma de pago" disabled={!!pendingPayload || payments.length <= 1} onClick={() => removePayment(line.id)}><Trash2 size={16}/></button>
+          </div>)}
+          <div className={`pos-payment-summary ${paymentIsValid ? "is-valid" : "is-invalid"}`}><span>Pagado: {money(paymentTotal)} / {money(total)}</span><strong>{paymentIsValid ? "Importe cuadrado" : money(total - paymentTotal) + " por completar"}</strong></div>
+          {hasCash && !shiftId && <p className="pos-payment-warning">El efectivo requiere un turno de caja abierto. Selecciónalo arriba antes de confirmar.</p>}
+        </div>
+        <button className="primary-btn pos-ticket__confirm" type="button" disabled={!canCreate || !cart.length || saving || !paymentIsValid || (hasCash && !shiftId)} onClick={() => void postSale()}>{saving ? "Confirmando venta y pagos…" : pendingPayload ? "Reintentar con el mismo ticket" : "Confirmar venta y descontar inventario"}</button>
+        <p className="muted pos-ticket__note">La venta, sus líneas, los pagos y los movimientos de inventario se registran en una sola transacción. Si la respuesta se pierde, PRI conserva el mismo identificador y el mismo contenido para reintentar sin duplicar la operación.</p>
       </section>
     </div>
   </div>;
