@@ -2049,3 +2049,67 @@ body{font-size:var(--pri-type-body);line-height:1.65}
 @media(max-width:900px){.pos-page .pos-workspace{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.pos-page{gap:14px}.pos-page .pos-terminal,.pos-page .pos-workspace>.panel{padding:16px}.pos-page .pos-terminal__header{align-items:stretch;flex-direction:column}.pos-page .pos-terminal__header .outline-btn{width:100%}.pos-page .pos-terminal__fields{grid-template-columns:minmax(0,1fr);gap:13px}.pos-page .pos-catalog .panel-head{align-items:flex-start}.pos-page .pos-ticket__total strong{font-size:22px}}
 
+/* PRI · subtítulos globales legibles en todos los módulos v2 */
+:root{
+  --pri-type-subtitle:1.1875rem;
+}
+:is(
+  .welcome-row>p,
+  .section-heading p,
+  .panel-head p,
+  .admin-page-heading p,
+  .admin-panel-head p,
+  .admin-form-heading p,
+  .login-heading p,
+  .showcase-copy p,
+  .owner-org-profile-heading p,
+  .owner-branches-panel .admin-panel-head p,
+  .page-subtitle,
+  .section-subtitle,
+  .panel-subtitle,
+  .module-subtitle,
+  .help-intro,
+  .guidance-copy,
+  .empty-state p,
+  .inventory-ops-heading p,
+  .inventory-history-heading p,
+  .import-workspace-head p,
+  .import-next-stage p,
+  .pos-page .pos-terminal__header p,
+  .pos-page .pos-catalog .panel-head p,
+  .pos-page .pos-ticket__header p
+){
+  font-size:1.1875rem!important;
+  line-height:1.65!important;
+}
+@media(max-width:720px){
+  :root{--pri-type-subtitle:1.0625rem}
+  :is(
+    .welcome-row>p,
+    .section-heading p,
+    .panel-head p,
+    .admin-page-heading p,
+    .admin-panel-head p,
+    .admin-form-heading p,
+    .login-heading p,
+    .showcase-copy p,
+    .owner-org-profile-heading p,
+    .owner-branches-panel .admin-panel-head p,
+    .page-subtitle,
+    .section-subtitle,
+    .panel-subtitle,
+    .module-subtitle,
+    .help-intro,
+    .guidance-copy,
+    .empty-state p,
+    .inventory-ops-heading p,
+    .inventory-history-heading p,
+    .import-workspace-head p,
+    .import-next-stage p,
+    .pos-page .pos-terminal__header p,
+    .pos-page .pos-catalog .panel-head p,
+    .pos-page .pos-ticket__header p
+  ){
+    font-size:1.0625rem!important;
+  }
+}
