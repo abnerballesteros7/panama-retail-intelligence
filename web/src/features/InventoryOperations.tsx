@@ -4,7 +4,7 @@ import { ArrowUpFromLine, ClipboardList, RefreshCw, Settings2, ShieldCheck, Aler
 import { supabase } from "../lib/supabase";
 import { can } from "../lib/workspace";
 import type { Branch, Principal } from "../lib/workspace";
-import { normalizeNumericInput } from "../lib/numericInput";
+import { formatNumericInput, normalizeNumericInput } from "../lib/numericInput";
 
 type Product = {
   id: number;
@@ -36,7 +36,7 @@ const movementLabels: Record<Movement["movement_type"], string> = {
   adjustment: "Ajuste",
   opening_balance: "Saldo inicial",
 };
-const fmtQty = (value: number) => new Intl.NumberFormat("es-PA", { maximumFractionDigits: 3 }).format(value);
+const fmtQty = (value: number) => new Intl.NumberFormat("en-US", { maximumFractionDigits: 3 }).format(value);
 const fmtDate = (value: string) => new Intl.DateTimeFormat("es-PA", { dateStyle: "short", timeStyle: "short" }).format(new Date(value));
 
 export function InventoryOperations({ principal, branches, products, onRefresh }: {
@@ -209,7 +209,7 @@ export function InventoryOperations({ principal, branches, products, onRefresh }
       <div className="inventory-form-grid">
         <label>Producto<select required value={productId} onChange={event => setProductId(event.target.value)}>{branchProducts.map(item => <option key={item.id} value={item.id}>{item.name}{item.sku ? " · " + item.sku : ""}</option>)}</select></label>
         <label>Tipo<select value={movementType} onChange={event => setMovementType(event.target.value as typeof movementType)}><option value="entry">Entrada</option><option value="exit">Salida</option><option value="adjustment">Ajuste</option></select></label>
-        <label>{movementType === "adjustment" ? "Variación (+/-)" : "Cantidad"}<input required type="text" inputMode="decimal" value={amount} onChange={event => setAmount(normalizeNumericInput(event.target.value))} placeholder={movementType === "adjustment" ? "-2 o 5" : "Cantidad"}/></label>
+        <label>{movementType === "adjustment" ? "Variación (+/-)" : "Cantidad"}<input required type="text" inputMode="decimal" value={formatNumericInput(amount)} onChange={event => setAmount(normalizeNumericInput(event.target.value))} placeholder={movementType === "adjustment" ? "-2 o 5" : "Cantidad"}/></label>
         <label>Referencia (opcional)<input maxLength={160} value={reference} onChange={event => setReference(event.target.value)} placeholder="Factura, recepción, documento…"/></label>
         <label className="inventory-form-wide">Motivo<input required minLength={3} maxLength={500} value={reason} onChange={event => setReason(event.target.value)} placeholder="Describe por qué se mueve el inventario"/></label>
       </div>
@@ -219,7 +219,7 @@ export function InventoryOperations({ principal, branches, products, onRefresh }
       <div className="inventory-form-title"><div><b>Mínimo de reposición</b><small>Configura el umbral de alerta sin cambiar la existencia actual.</small></div></div>
       <div className="inventory-form-grid">
         <label>Producto<select required value={minimumProductId} onChange={event => { const id = event.target.value; setMinimumProductId(id); const item = branchProducts.find(p => String(p.id) === id); setMinimumValue(String(item?.minimum_stock ?? 0)); }}>{branchProducts.map(item => <option key={item.id} value={item.id}>{item.name}{item.sku ? " · " + item.sku : ""}</option>)}</select></label>
-        <label>Nuevo stock mínimo<input required type="text" inputMode="decimal" value={minimumValue} onChange={event => setMinimumValue(normalizeNumericInput(event.target.value))}/></label>
+        <label>Nuevo stock mínimo<input required type="text" inputMode="decimal" value={formatNumericInput(minimumValue)} onChange={event => setMinimumValue(normalizeNumericInput(event.target.value))}/></label>
       </div>
       <div className="inventory-form-footer"><span/><button className="admin-primary-action" disabled={minimumSaving}>{minimumSaving ? "Guardando…" : "Guardar mínimo"}</button></div>
     </form>}
