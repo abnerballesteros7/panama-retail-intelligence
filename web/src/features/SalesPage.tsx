@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Minus, Plus, RefreshCw, ShoppingCart, Trash2 } from "lucide-react";
+import { Barcode, Minus, PackageSearch, Plus, RefreshCw, ShoppingCart, Store, Trash2 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { can } from "../lib/workspace";
 import type { Branch, Principal } from "../lib/workspace";
@@ -120,30 +120,30 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
 
   return <div className="content pos-page">
     <div className="welcome-row"><div><div className="eyebrow">OPERACIONES</div><h1>Punto de venta</h1><p>Registra tickets y descuenta existencias de forma atómica por sucursal.</p></div></div>
-    <section className="panel pos-terminal">
+    <section className="pos-terminal">
       <div className="panel-head pos-terminal__header"><div><h3>Terminal de venta</h3><p>Selecciona una sucursal para cargar su catálogo y precios vigentes.</p></div>
         <button className="outline-btn" type="button" onClick={() => branchId && void loadProducts(branchId)} disabled={!branchId || loading}><RefreshCw size={15}/> Actualizar catálogo</button>
       </div>
       <div className="pos-form-grid pos-terminal__fields">
         <label className="pos-field"><span>Sucursal</span><select value={branchId} onChange={event => { const value = Number(event.target.value); setBranchId(value || ""); setProducts([]); setCart([]); setNotice(""); setError(""); if (value) void loadProducts(value); }}><option value="">Selecciona una sucursal</option>{branches.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-        <label className="field"><span>Identificador del ticket</span><input value={ticketId} maxLength={160} onChange={event => setTicketId(event.target.value)} /></label>
+        <label className="pos-field pos-ticket-id-field"><span><Barcode size={15}/> Identificador del ticket</span><input className="pos-ticket-id-input" value={ticketId} maxLength={160} onChange={event => setTicketId(event.target.value)} spellCheck={false} /></label>
       </div>
       {branch && !canCreate && <p className="muted">Tu rol tiene acceso de consulta, pero no cuenta con los permisos simultáneos sales.create e inventory.sale_post para confirmar ventas.</p>}
     </section>
     {error && <div className="notice pos-error">{error}</div>}
     {notice && <div className="notice pos-success">{notice}</div>}
     <div className="pos-workspace">
-      <section className="panel pos-catalog">
+      <section className="pos-catalog">
         <div className="panel-head"><div><h3>Catálogo disponible</h3><p>Solo productos con precio vigente.</p></div><span>{products.length} productos</span></div>
         <input aria-label="Buscar producto" placeholder="Buscar por nombre o SKU…" value={search} onChange={event => setSearch(event.target.value)} />
-        {!branchId ? <p className="muted">Selecciona una sucursal para comenzar.</p> : loading ? <p className="muted">Cargando catálogo…</p> : <div className="pos-table-wrap"><table><thead><tr><th>Producto</th><th>Precio</th><th>Stock</th><th></th></tr></thead><tbody>
+        {!branchId ? <div className="pos-empty-state"><span className="pos-empty-state__icon"><Store size={24}/></span><div><strong>Elige dónde vas a vender</strong><p>Selecciona una sucursal en la terminal para consultar sus productos, precios y existencias.</p></div></div> : loading ? <div className="pos-empty-state"><span className="pos-empty-state__icon"><PackageSearch size={24}/></span><div><strong>Preparando catálogo</strong><p>PRI está consultando los precios y existencias de la sucursal.</p></div></div> : <div className="pos-table-wrap"><table><thead><tr><th>Producto</th><th>Precio</th><th>Stock</th><th></th></tr></thead><tbody>
           {filtered.map(product => <tr key={product.id}><td><b>{product.name}</b><small>{product.sku || "Sin SKU"}</small></td><td>{money(product.price)}</td><td>{qty(product.stock)} {product.unit || ""}</td><td><button className="icon-btn" aria-label={`Agregar ${product.name}`} disabled={!canCreate || product.stock <= 0} onClick={() => add(product)}><Plus size={17}/></button></td></tr>)}
-          {!filtered.length && <tr><td colSpan={4}>No hay productos con precio vigente que coincidan con la búsqueda.</td></tr>}
+          {!filtered.length && <tr><td colSpan={4}><div className="pos-empty-inline"><PackageSearch size={19}/><span>{products.length ? "No hay coincidencias. Prueba con otro nombre o SKU." : "Esta sucursal todavía no tiene productos con precio vigente."}</span></div></td></tr>}
         </tbody></table></div>}
       </section>
-      <section className="panel pos-ticket">
+      <section className="pos-ticket">
         <div className="panel-head pos-ticket__header"><div><h3><ShoppingCart size={17}/> Ticket actual</h3><p>{cart.length} líneas · {branch?.name ?? "Sin sucursal"}</p></div></div>
-        {!cart.length ? <p className="muted">Agrega productos desde el catálogo para preparar la venta.</p> : <div className="table-wrap"><table><thead><tr><th>Producto</th><th>Cantidad</th><th>Importe</th><th></th></tr></thead><tbody>
+        {!cart.length ? <div className="pos-ticket-empty"><span><ShoppingCart size={23}/></span><strong>Tu ticket está listo</strong><p>Los productos que agregues al catálogo aparecerán aquí.</p></div> : <div className="table-wrap"><table><thead><tr><th>Producto</th><th>Cantidad</th><th>Importe</th><th></th></tr></thead><tbody>
           {cart.map(line => <tr key={line.product.id}><td>{line.product.name}<small>{money(line.product.price)} c/u</small></td><td><div className="pos-row-actions"><button className="icon-btn" onClick={() => changeQuantity(line.product.id, line.quantity - 1)}><Minus size={14}/></button><b>{qty(line.quantity)}</b><button className="icon-btn" disabled={line.quantity >= line.product.stock} onClick={() => changeQuantity(line.product.id, line.quantity + 1)}><Plus size={14}/></button></div></td><td>{money(line.quantity * line.product.price)}</td><td><button className="icon-btn" aria-label="Quitar producto" onClick={() => changeQuantity(line.product.id, 0)}><Trash2 size={15}/></button></td></tr>)}
         </tbody></table></div>}
         <div className="pos-ticket__total"><span>Total</span><strong>{money(total)}</strong></div>
