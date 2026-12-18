@@ -2079,3 +2079,14 @@ body :where(button, .outline-btn, .secondary-btn, .primary-btn) {
 .pos-page .pos-success{border-color:rgba(91,197,166,.4);color:#a7ead6}
 .pos-page .primary-btn{width:100%;margin:12px 0}
 @media(max-width:760px){.pos-page .pos-form-grid{grid-template-columns:1fr}.pos-page .dashboard-grid{grid-template-columns:1fr}}
+
+
+/* PRI POS · readable controls and tables; keep the global type scale consistent. */
+.pos-page .pos-field,.pos-page .pos-field span,.pos-page .field span{font-size:15px!important;line-height:1.5}
+.pos-page .pos-field input,.pos-page .pos-field select,.pos-page input{font-size:15px!important;min-height:46px}
+.pos-page table{font-size:15px!important}
+.pos-page th{font-size:13px!important}
+.pos-page td{font-size:14px!important}
+.pos-page td small{font-size:13px!important}
+.pos-page .panel-head p,.pos-page .muted{font-size:14px!important;line-height:1.6}
+.pos-page .primary-btn,.pos-page .outline-btn{font-size:15px!important;min-height:46px}
