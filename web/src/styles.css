@@ -2360,3 +2360,9 @@ body{font-size:var(--pri-type-body);line-height:1.65}
 .sales-history__refund-actions .sales-history__void-btn{border-color:#875e50;background:#3c2924;color:#f0c3b5}
 .sales-history__refund-actions .outline-btn:disabled{opacity:.4;cursor:not-allowed}
 @media(max-width:760px){.sales-history__refund-fields{grid-template-columns:1fr}.sales-history__refund-lines>label{align-items:flex-start}.sales-history__refund-lines input{width:100px;flex:none}}
+
+@media print{
+  body:has(.sales-history__overlay) .pos-page .pos-receipt,
+  body:has(.sales-history__overlay) .pos-page .pos-receipt *{visibility:hidden!important}
+  .sales-history__detail-actions .icon-btn:disabled{display:none!important}
+}
