@@ -120,11 +120,11 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
 
   return <div className="content pos-page">
     <div className="welcome-row"><div><div className="eyebrow">OPERACIONES</div><h1>Punto de venta</h1><p>Registra tickets y descuenta existencias de forma atómica por sucursal.</p></div></div>
-    <section className="panel" style={{ marginBottom: 18 }}>
-      <div className="panel-head"><div><h3>Terminal de venta</h3><p>Selecciona una sucursal para cargar su catálogo y precios vigentes.</p></div>
+    <section className="panel pos-terminal">
+      <div className="panel-head pos-terminal__header"><div><h3>Terminal de venta</h3><p>Selecciona una sucursal para cargar su catálogo y precios vigentes.</p></div>
         <button className="outline-btn" type="button" onClick={() => branchId && void loadProducts(branchId)} disabled={!branchId || loading}><RefreshCw size={15}/> Actualizar catálogo</button>
       </div>
-      <div className="pos-form-grid">
+      <div className="pos-form-grid pos-terminal__fields">
         <label className="pos-field"><span>Sucursal</span><select value={branchId} onChange={event => { const value = Number(event.target.value); setBranchId(value || ""); setProducts([]); setCart([]); setNotice(""); setError(""); if (value) void loadProducts(value); }}><option value="">Selecciona una sucursal</option>{branches.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         <label className="field"><span>Identificador del ticket</span><input value={ticketId} maxLength={160} onChange={event => setTicketId(event.target.value)} /></label>
       </div>
@@ -132,8 +132,8 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
     </section>
     {error && <div className="notice pos-error">{error}</div>}
     {notice && <div className="notice pos-success">{notice}</div>}
-    <div className="dashboard-grid">
-      <section className="panel">
+    <div className="pos-workspace">
+      <section className="panel pos-catalog">
         <div className="panel-head"><div><h3>Catálogo disponible</h3><p>Solo productos con precio vigente.</p></div><span>{products.length} productos</span></div>
         <input aria-label="Buscar producto" placeholder="Buscar por nombre o SKU…" value={search} onChange={event => setSearch(event.target.value)} />
         {!branchId ? <p className="muted">Selecciona una sucursal para comenzar.</p> : loading ? <p className="muted">Cargando catálogo…</p> : <div className="pos-table-wrap"><table><thead><tr><th>Producto</th><th>Precio</th><th>Stock</th><th></th></tr></thead><tbody>
@@ -142,13 +142,13 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
         </tbody></table></div>}
       </section>
       <section className="panel">
-        <div className="panel-head"><div><h3><ShoppingCart size={17}/> Ticket actual</h3><p>{cart.length} líneas · {branch?.name ?? "Sin sucursal"}</p></div></div>
+        <div className="panel-head pos-ticket__header"><div><h3><ShoppingCart size={17}/> Ticket actual</h3><p>{cart.length} líneas · {branch?.name ?? "Sin sucursal"}</p></div></div>
         {!cart.length ? <p className="muted">Agrega productos desde el catálogo para preparar la venta.</p> : <div className="table-wrap"><table><thead><tr><th>Producto</th><th>Cantidad</th><th>Importe</th><th></th></tr></thead><tbody>
           {cart.map(line => <tr key={line.product.id}><td>{line.product.name}<small>{money(line.product.price)} c/u</small></td><td><div className="pos-row-actions"><button className="icon-btn" onClick={() => changeQuantity(line.product.id, line.quantity - 1)}><Minus size={14}/></button><b>{qty(line.quantity)}</b><button className="icon-btn" disabled={line.quantity >= line.product.stock} onClick={() => changeQuantity(line.product.id, line.quantity + 1)}><Plus size={14}/></button></div></td><td>{money(line.quantity * line.product.price)}</td><td><button className="icon-btn" aria-label="Quitar producto" onClick={() => changeQuantity(line.product.id, 0)}><Trash2 size={15}/></button></td></tr>)}
         </tbody></table></div>}
-        <div className="panel-head"><b>Total</b><h2>{money(total)}</h2></div>
-        <button className="primary-btn" type="button" disabled={!canCreate || !cart.length || saving} onClick={() => void postSale()}>{saving ? "Confirmando…" : "Confirmar venta y descontar inventario"}</button>
-        <p className="muted">La confirmación usa una operación transaccional: ticket, líneas y movimientos de inventario se guardan juntos o no se guarda ninguno. Los descuentos no están habilitados en esta versión.</p>
+        <div className="pos-ticket__total"><span>Total</span><strong>{money(total)}</strong></div>
+        <button className="primary-btn pos-ticket__confirm" type="button" disabled={!canCreate || !cart.length || saving} onClick={() => void postSale()}>{saving ? "Confirmando…" : "Confirmar venta y descontar inventario"}</button>
+        <p className="muted pos-ticket__note">La confirmación usa una operación transaccional: ticket, líneas y movimientos de inventario se guardan juntos o no se guarda ninguno. Los descuentos no están habilitados en esta versión.</p>
       </section>
     </div>
   </div>;
