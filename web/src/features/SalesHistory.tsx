@@ -17,7 +17,7 @@ type ProductInfo = { id: number; name: string; sku: string | null; unit: string 
 type Payment = { id: number; payment_method: string; amount: number; payment_reference: string | null; paid_at: string | null };
 type Refund = { id: number; external_id: string; reason: string; status: string; refunded_total: number; created_at: string };
 type RefundLine = { sale_item_id: number; quantity: number };
-type RefundPayment = { payment_method: string; amount: number; payment_reference: string | null };
+type RefundPayment = { refund_id: number; payment_method: string; amount: number; payment_reference: string | null };
 type SaleDetail = { sale: SaleRow; items: SaleLine[]; products: ProductInfo[]; payments: Payment[]; refunds: Refund[]; refundLines: RefundLine[]; refundPayments: RefundPayment[] };
 
 const money = (value: number) => new Intl.NumberFormat("es-PA", { style: "currency", currency: "USD" }).format(value);
@@ -110,7 +110,7 @@ export function SalesHistory({ principal, branchId, branchName }: {
       const [productResult, refundItemResult, refundPaymentResult] = await Promise.all([
         productIds.length ? supabase.from("products").select("id,name,sku,unit").in("id", productIds) : Promise.resolve({ data: [], error: null }),
         refundIds.length ? supabase.from("pos_sale_refund_items").select("sale_item_id,quantity").eq("supermarket_id", branchId).in("refund_id", refundIds) : Promise.resolve({ data: [], error: null }),
-        refundIds.length ? supabase.from("pos_sale_refund_payments").select("payment_method,amount,payment_reference").eq("supermarket_id", branchId).in("refund_id", refundIds) : Promise.resolve({ data: [], error: null }),
+        refundIds.length ? supabase.from("pos_sale_refund_payments").select("refund_id,payment_method,amount,payment_reference").eq("supermarket_id", branchId).in("refund_id", refundIds) : Promise.resolve({ data: [], error: null }),
       ]);
       if (productResult.error) throw productResult.error;
       if (refundItemResult.error) throw refundItemResult.error;
@@ -241,7 +241,7 @@ export function SalesHistory({ principal, branchId, branchName }: {
     {detailLoading && <div className="sales-history__overlay"><div className="panel">Cargando detalle del ticket…</div></div>}
     {detail && <div className="sales-history__overlay" role="dialog" aria-modal="true" aria-label={`Detalle de venta ${detail.sale.id}`}>
       <section className="panel sales-history__detail">
-        <div className="sales-history__detail-head"><div><span>DETALLE DE VENTA</span><h3>Ticket #{detail.sale.id}</h3><p>{branchName} · {dateTime(detail.sale.sold_at)}</p></div><div className="sales-history__detail-actions"><button type="button" className="outline-btn" onClick={() => window.print()}><Printer size={15}/> Imprimir</button><button type="button" className="icon-btn" aria-label="Cerrar detalle" onClick={() => setDetail(null)}><X size={17}/></button></div></div>
+        <div className="sales-history__detail-head"><div><span>DETALLE DE VENTA</span><h3>Ticket #{detail.sale.id}</h3><p>{branchName} · {dateTime(detail.sale.sold_at)}</p></div><div className="sales-history__detail-actions"><button type="button" className="outline-btn" onClick={() => window.print()}><Printer size={15}/> Imprimir</button><button type="button" className="icon-btn" aria-label="Cerrar detalle" disabled={refundBusy || !!pendingRefundId || !!pendingVoidId} onClick={() => setDetail(null)}><X size={17}/></button></div></div>
         <div className="sales-history__ticket-code"><b>Identificador:</b> {detail.sale.external_id || "—"} <span>Recibo: {detail.sale.receipt_number || "—"}</span></div>
         <div className="sales-history__detail-grid"><div><span>Estado</span><strong>{statusNames[detail.sale.status] ?? detail.sale.status}</strong></div><div><span>Origen</span><strong>{detail.sale.source || "POS"}</strong></div><div><span>Terminal</span><strong>{detail.sale.terminal_id ?? "—"}</strong></div><div><span>Turno de caja</span><strong>{detail.sale.shift_id ? `#${detail.sale.shift_id}` : "—"}</strong></div></div>
         <h4>Productos vendidos</h4>
@@ -253,7 +253,7 @@ export function SalesHistory({ principal, branchId, branchName }: {
           {detail.payments.map(payment => <tr key={payment.id}><td>{paymentNames[payment.payment_method] ?? payment.payment_method}</td><td>{payment.payment_reference || "—"}</td><td>{payment.paid_at ? dateTime(payment.paid_at) : "—"}</td><td>{money(payment.amount)}</td></tr>)}
           {!detail.payments.length && <tr><td colSpan={4}>Esta venta no tiene pagos registrados.</td></tr>}
         </tbody></table></div>
-        {detail.refunds.length > 0 && <><h4>Devoluciones y anulaciones</h4><div className="sales-history__refunds">{detail.refunds.map(refund => <article key={refund.id}><div><strong>{refund.external_id}</strong><small>{dateTime(refund.created_at)} · {refund.reason}</small></div><b>{money(refund.refunded_total)}</b></article>)}</div></>}
+        {detail.refunds.length > 0 && <><h4>Devoluciones y anulaciones</h4><div className="sales-history__refunds">{detail.refunds.map(refund => <article key={refund.id}><div><strong>{refund.external_id}</strong><small>{dateTime(refund.created_at)} · {refund.reason}</small><small>{detail.refundPayments.filter(payment => payment.refund_id === refund.id).map(payment => `${paymentNames[payment.payment_method] ?? payment.payment_method}: ${money(payment.amount)}${payment.payment_reference ? ` · ${payment.payment_reference}` : ""}`).join(" · ")}</small></div><b>{money(refund.refunded_total)}</b></article>)}</div></>}
         {canManage && (detail.sale.status === "completed" || detail.sale.status === "partially_refunded") && <section className="sales-history__refund-form">
           <div><h4>Devoluciones</h4><p>Selecciona las cantidades que regresarán al inventario. El reembolso debe quedar cuadrado con el medio de pago.</p></div>
           <div className="sales-history__refund-lines">{detail.items.map(item => {
