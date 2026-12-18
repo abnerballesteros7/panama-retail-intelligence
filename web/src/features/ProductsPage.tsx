@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import { Search, RefreshCw, Package, AlertCircle, Plus, X, ShieldCheck, Boxes, Warehouse } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { can } from "../lib/workspace";
-import { normalizeNumericInput } from "../lib/numericInput";
+import { formatNumericInput, normalizeNumericInput } from "../lib/numericInput";
 import type { Branch, Principal } from "../lib/workspace";
 import { InventoryOperations } from "./InventoryOperations";
 
@@ -16,8 +16,8 @@ type Product = {
 };
 
 const money = (value: number | null) => value == null
-  ? "—" : new Intl.NumberFormat("es-PA", { style: "currency", currency: "USD" }).format(value);
-const quantity = (value: number) => new Intl.NumberFormat("es-PA", { maximumFractionDigits: 3 }).format(value);
+  ? "—" : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(value);
+const quantity = (value: number) => new Intl.NumberFormat("en-US", { maximumFractionDigits: 3 }).format(value);
 
 export function ProductsPage({ principal, branches }: { principal: Principal; branches: Branch[] }) {
   const [products, setProducts] = useState<Product[]>([]);
@@ -168,10 +168,10 @@ export function ProductsPage({ principal, branches }: { principal: Principal; br
         <label>Marca<input maxLength={120} value={brand} onChange={e=>setBrand(e.target.value)} placeholder="Marca"/></label>
         <label>Categoría<input maxLength={120} value={category} onChange={e=>setCategory(e.target.value)} placeholder="Ej. Lácteos"/></label>
         <label>Unidad de medida<input required maxLength={30} value={unit} onChange={e=>setUnit(e.target.value)} placeholder="unidad, kg, L, caja…"/></label>
-        <label>Costo unitario (USD)<input type="text" inputMode="decimal" value={costPrice} onChange={e=>setCostPrice(normalizeNumericInput(e.target.value))} placeholder="0.00"/></label>
-        <label>Precio de venta (USD)<input required type="text" inputMode="decimal" value={salePrice} onChange={e=>setSalePrice(normalizeNumericInput(e.target.value))} placeholder="0.00"/></label>
-        <label>Existencia inicial<input required type="text" inputMode="decimal" value={initialStock} onChange={e=>setInitialStock(normalizeNumericInput(e.target.value))}/></label>
-        <label>Stock mínimo<input required type="text" inputMode="decimal" value={minimumStock} onChange={e=>setMinimumStock(normalizeNumericInput(e.target.value))}/></label>
+        <label>Costo unitario (USD)<input type="text" inputMode="decimal" value={formatNumericInput(costPrice)} onChange={e=>setCostPrice(normalizeNumericInput(e.target.value))} placeholder="0.00"/></label>
+        <label>Precio de venta (USD)<input required type="text" inputMode="decimal" value={formatNumericInput(salePrice)} onChange={e=>setSalePrice(normalizeNumericInput(e.target.value))} placeholder="0.00"/></label>
+        <label>Existencia inicial<input required type="text" inputMode="decimal" value={formatNumericInput(initialStock)} onChange={e=>setInitialStock(normalizeNumericInput(e.target.value))}/></label>
+        <label>Stock mínimo<input required type="text" inputMode="decimal" value={formatNumericInput(minimumStock)} onChange={e=>setMinimumStock(normalizeNumericInput(e.target.value))}/></label>
       </div>
       <button className="admin-primary-action" disabled={saving}>{saving ? "Guardando producto…" : "Guardar producto e inventario"}</button>
     </form>}
