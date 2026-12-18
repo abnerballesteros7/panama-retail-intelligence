@@ -40,6 +40,7 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
   const [terminals, setTerminals] = useState<Terminal[]>([]);
   const [shifts, setShifts] = useState<CashShift[]>([]);
   const [terminalId, setTerminalId] = useState<number | "">("");
+  const [openingTerminalId, setOpeningTerminalId] = useState<number | "">("");
   const [shiftId, setShiftId] = useState<number | "">("");
   const [openingFloat, setOpeningFloat] = useState("0.00");
   const [openingNote, setOpeningNote] = useState("");
@@ -116,8 +117,10 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
       setTerminals(terminalRows);
       setShifts(shiftRows);
       const onlyShift = shiftRows.length === 1 ? shiftRows[0] : null;
+      const availableTerminal = terminalRows.find(item => !shiftRows.some(shift => shift.terminal_id === item.id));
       setShiftId(onlyShift?.id ?? "");
       setTerminalId(onlyShift?.terminal_id ?? (terminalRows.length === 1 ? terminalRows[0].id : ""));
+      setOpeningTerminalId(availableTerminal?.id ?? "");
       let saved: string | null = null;
       try { saved = sessionStorage.getItem(`pri:pos:pending:${targetBranchId}`); } catch { /* El POS sigue disponible sin persistencia de sesión. */ }
       let restored: SalePayload | null = null;
@@ -188,14 +191,14 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
   }
 
   async function openShift() {
-    if (!supabase || !branch || !terminalId || !canOpenShift || shiftBusy || pendingPayload) return;
+    if (!supabase || !branch || !openingTerminalId || !canOpenShift || shiftBusy || pendingPayload) return;
     const float = Number(openingFloat);
     if (!Number.isFinite(float) || float < 0) { setError("El fondo inicial debe ser un importe igual o mayor que cero."); return; }
     setShiftBusy(true); setError(""); setNotice("");
     try {
       const { data, error: rpcError } = await supabase.rpc("pri_open_pos_shift", {
         p_supermarket_id: branch.id,
-        p_terminal_id: terminalId,
+        p_terminal_id: openingTerminalId,
         p_opening_float: float,
         p_opening_note: openingNote.trim() || null,
       });
@@ -204,7 +207,7 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
       await loadProducts(branch.id);
       if (result?.shift_id) {
         setShiftId(result.shift_id);
-        setTerminalId(terminalId);
+        setTerminalId(openingTerminalId);
         setCountedCash(openingFloat || "0.00");
       }
       setOpeningNote("");
@@ -344,10 +347,10 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
         <div className="pos-shift-manager__forms">
           {canOpenShift && <form className="pos-shift-form" onSubmit={event => { event.preventDefault(); void openShift(); }}>
             <div className="pos-shift-form__title"><Unlock size={17}/><div><strong>Abrir turno</strong><small>Registra el fondo inicial disponible en la caja.</small></div></div>
-            <label className="pos-field"><span>Terminal / caja</span><select value={terminalId} disabled={!!pendingPayload || shiftBusy} onChange={event => setTerminalId(event.target.value ? Number(event.target.value) : "")}><option value="">Selecciona una terminal</option>{terminals.map(item => <option key={item.id} value={item.id} disabled={shifts.some(shift => shift.terminal_id === item.id)}>{item.terminal_name} · {item.terminal_code}{shifts.some(shift => shift.terminal_id === item.id) ? " · Turno abierto" : ""}</option>)}</select></label>
+            <label className="pos-field"><span>Terminal / caja</span><select value={openingTerminalId} disabled={!!pendingPayload || shiftBusy || !terminals.some(item => !shifts.some(shift => shift.terminal_id === item.id))} onChange={event => setOpeningTerminalId(event.target.value ? Number(event.target.value) : "")}><option value="">{terminals.some(item => !shifts.some(shift => shift.terminal_id === item.id)) ? "Selecciona una terminal disponible" : "No hay terminales disponibles"}</option>{terminals.filter(item => !shifts.some(shift => shift.terminal_id === item.id)).map(item => <option key={item.id} value={item.id}>{item.terminal_name} · {item.terminal_code}</option>)}</select></label>
             <label className="pos-field"><span>Fondo inicial (USD)</span><input type="number" min="0" step="0.01" value={openingFloat} disabled={!!pendingPayload || shiftBusy} onChange={event => setOpeningFloat(event.target.value)}/></label>
             <label className="pos-field pos-shift-form__wide"><span>Nota de apertura (opcional)</span><input value={openingNote} maxLength={500} disabled={!!pendingPayload || shiftBusy} placeholder="Observaciones del fondo inicial" onChange={event => setOpeningNote(event.target.value)}/></label>
-            <button className="outline-btn" type="submit" disabled={!terminalId || terminalHasOpenShift && shifts.some(item => item.terminal_id === terminalId) || !canOpenShift || shiftBusy || !!pendingPayload}>{shiftBusy ? "Procesando…" : "Abrir turno de caja"}</button>
+            <button className="outline-btn" type="submit" disabled={!openingTerminalId || shifts.some(item => item.terminal_id === openingTerminalId) || !canOpenShift || shiftBusy || !!pendingPayload}>{shiftBusy ? "Procesando…" : "Abrir turno de caja"}</button>
           </form>}
           {canCloseShift && <form className="pos-shift-form" onSubmit={event => { event.preventDefault(); void closeShift(); }}>
             <div className="pos-shift-form__title"><Lock size={17}/><div><strong>Cerrar turno y arqueo</strong><small>Selecciona un turno abierto y registra el efectivo contado.</small></div></div>
