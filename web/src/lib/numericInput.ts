@@ -51,3 +51,18 @@ export function normalizeNumericInput(value: string): string {
   const fraction = fractionRaw.replace(/[^0-9]/g, "");
   return (negative ? "-" : "") + integer + (hasDecimal ? "." + fraction : "");
 }
+
+
+/**
+ * Presenta el valor canónico con comas de miles y punto decimal, sin alterar
+ * el valor que se utiliza para los cálculos.
+ */
+export function formatNumericInput(value: string): string {
+  if (!value) return "";
+  const negative = value.startsWith("-");
+  const unsigned = negative ? value.slice(1) : value;
+  const [integerRaw = "", ...fractionParts] = unsigned.split(".");
+  const integer = integerRaw.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const fraction = fractionParts.join(".");
+  return (negative ? "-" : "") + integer + (unsigned.includes(".") ? "." + fraction : "");
+}
