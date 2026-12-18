@@ -413,6 +413,6 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
         <p className="muted pos-ticket__note">La venta, sus líneas, los pagos y los movimientos de inventario se registran en una sola transacción. Si la respuesta se pierde, PRI conserva el mismo identificador y el mismo contenido para reintentar sin duplicar la operación.</p>
       </section>
     </div>
-    <SalesHistory principal={principal} branchId={branchId} branchName={branch?.name ?? "Sucursal"} />
+    <SalesHistory principal={principal} branchId={branchId} branchName={branch?.name ?? "Sucursal"} shiftId={shiftId} />
   </div>;
 }
