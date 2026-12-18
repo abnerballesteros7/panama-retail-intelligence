@@ -278,7 +278,7 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
         <input aria-label="Buscar producto" placeholder="Buscar por nombre o SKU…" value={search} onChange={event => setSearch(event.target.value)} />
         {!branchId ? <p className="muted">Selecciona una sucursal para comenzar.</p> : loading ? <p className="muted">Cargando catálogo…</p> : <div className="pos-table-wrap"><table><thead><tr><th>Producto</th><th>Precio</th><th>Stock</th><th></th></tr></thead><tbody>
           {filtered.map(product => <tr key={product.id}><td><b>{product.name}</b><small>{product.sku || "Sin SKU"}</small></td><td>{money(product.price)}</td><td>{qty(product.stock)} {product.unit || ""}</td><td><button className="icon-btn" aria-label={`Agregar ${product.name}`} disabled={!canCreate || product.stock <= 0 || !!pendingPayload} onClick={() => add(product)}><Plus size={17}/></button></td></tr>)}
-          {!filtered.length && <tr><td colSpan={4}>No hay productos con precio vigente que coincidan con la búsqueda.</td></tr>}
+          {!filtered.length && <tr><td colSpan={4}>{products.length === 0 ? "Esta sucursal no tiene productos activos con precio vigente. Selecciona otra sucursal o carga su catálogo, inventario y precios." : "No hay productos que coincidan con la búsqueda."}</td></tr>}
         </tbody></table></div>}
       </section>
       <section className="panel pos-ticket">
