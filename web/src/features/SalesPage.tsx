@@ -166,7 +166,7 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
         payment_method: line.method,
         amount: Number(line.amount || (payments.length === 1 ? total.toFixed(2) : "0")),
         payment_reference: line.reference.trim() || null,
-        idempotency_key: `${ticketId.trim()}:PAY:${index + 1}`,
+        idempotency_key: `PAY:${index + 1}:${ticketId.trim().slice(-140)}`,
       })),
       terminalId: effectiveTerminal,
       shiftId: shiftId || null,
@@ -192,7 +192,7 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
         p_payments: payload.payments,
         p_terminal_id: payload.terminalId,
         p_shift_id: payload.shiftId,
-        p_receipt_number: payload.ticketId,
+        p_receipt_number: null,
       });
       if (rpcError) {
         setPendingPayload(null);
