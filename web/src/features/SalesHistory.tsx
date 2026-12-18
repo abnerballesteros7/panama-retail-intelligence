@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Eye, Printer, RefreshCw, Search, X } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { can } from "../lib/workspace";
-import { normalizeNumericInput } from "../lib/numericInput";
+import { formatNumericInput, normalizeNumericInput } from "../lib/numericInput";
 import type { Principal } from "../lib/workspace";
 
 type SaleStatus = "completed" | "partially_refunded" | "refunded" | "voided";
