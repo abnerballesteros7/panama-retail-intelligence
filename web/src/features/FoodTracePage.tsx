@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import { AlertTriangle, CalendarClock, ClipboardCheck, Factory, Package, RefreshCw, Truck } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import type { Branch, Principal } from "../lib/workspace";
-import { normalizeNumericInput } from "../lib/numericInput";
+import { formatNumericInput, normalizeNumericInput } from "../lib/numericInput";
 
 type Props = { principal: Principal; branches: Branch[] };
 
@@ -38,7 +38,7 @@ function dateLabel(value: string | null | undefined) {
 
 function quantity(value: number | string | null | undefined) {
   const parsed = Number(value ?? 0);
-  return Number.isFinite(parsed) ? new Intl.NumberFormat("es-PA", { maximumFractionDigits: 3 }).format(parsed) : "—";
+  return Number.isFinite(parsed) ? new Intl.NumberFormat("en-US", { maximumFractionDigits: 3 }).format(parsed) : "—";
 }
 
 export function FoodTracePage({ principal, branches }: Props) {
@@ -253,7 +253,7 @@ export function FoodTracePage({ principal, branches }: Props) {
         <label>Artículo<select required value={receiptItemId} onChange={event => setReceiptItemId(event.target.value)}><option value="">Seleccionar artículo</option>{items.map(item => <option key={item.id} value={item.id}>{item.name} · {item.item_code}</option>)}</select></label>
         <label>Proveedor<select value={receiptSupplierId} onChange={event => setReceiptSupplierId(event.target.value)}><option value="">Sin proveedor</option>{suppliers.map(item => <option key={item.id} value={item.id}>{item.name} · {item.supplier_code}</option>)}</select></label>
         <label>Código de lote<input required maxLength={100} value={receiptLotCode} onChange={event => setReceiptLotCode(event.target.value)} /></label>
-        <label>Cantidad recibida<input required type="text" inputMode="decimal" value={receiptQuantity} onChange={event => setReceiptQuantity(normalizeNumericInput(event.target.value))} /></label>
+        <label>Cantidad recibida<input required type="text" inputMode="decimal" value={formatNumericInput(receiptQuantity)} onChange={event => setReceiptQuantity(normalizeNumericInput(event.target.value))} /></label>
         <label>Vencimiento (opcional)<input type="date" value={receiptExpiry} onChange={event => setReceiptExpiry(event.target.value)} /></label>
         <button className="primary-btn" disabled={saving || loading || !items.length}>{saving ? "Guardando…" : "Registrar recepción"}</button>
       </form>
@@ -262,8 +262,8 @@ export function FoodTracePage({ principal, branches }: Props) {
         <label>Producto resultante<select required value={productionOutputItemId} onChange={event => setProductionOutputItemId(event.target.value)}><option value="">Seleccionar producto</option>{items.filter(item => ["work_in_process", "finished_good"].includes(item.item_type)).map(item => <option key={item.id} value={item.id}>{item.name} · {item.item_code}</option>)}</select></label>
         <label>Código de orden<input required maxLength={100} value={productionOrderCode} onChange={event => setProductionOrderCode(event.target.value)} /></label>
         <label>Lote de salida<input required maxLength={100} value={productionLotCode} onChange={event => setProductionLotCode(event.target.value)} /></label>
-        <label>Cantidad producida<input required type="text" inputMode="decimal" value={productionQuantity} onChange={event => setProductionQuantity(normalizeNumericInput(event.target.value))} /></label>
-        <label>Merma<input type="text" inputMode="decimal" value={productionWaste} onChange={event => setProductionWaste(normalizeNumericInput(event.target.value))} /></label>
+        <label>Cantidad producida<input required type="text" inputMode="decimal" value={formatNumericInput(productionQuantity)} onChange={event => setProductionQuantity(normalizeNumericInput(event.target.value))} /></label>
+        <label>Merma<input type="text" inputMode="decimal" value={formatNumericInput(productionWaste)} onChange={event => setProductionWaste(normalizeNumericInput(event.target.value))} /></label>
         <label>Fecha de producción<input required type="date" value={productionDate} onChange={event => setProductionDate(event.target.value)} /></label>
         <label>Vencimiento (opcional)<input type="date" value={productionExpiry} onChange={event => setProductionExpiry(event.target.value)} /></label>
         <label>Lotes consumidos (ID_LOTE=CANTIDAD)<textarea required rows={3} value={productionInputs} onChange={event => setProductionInputs(event.target.value)} placeholder={"123=25.5\n124=3"} /></label>
@@ -275,7 +275,7 @@ export function FoodTracePage({ principal, branches }: Props) {
         <label>Lote disponible<select required value={dispatchLotId} onChange={event => setDispatchLotId(event.target.value)}><option value="">Seleccionar lote</option>{availableLots.map(lot => <option key={lot.id} value={lot.id}>{lot.lot_code} · {itemById.get(lot.item_id)?.name ?? "Artículo"} · saldo {quantity(balanceByLot.get(lot.id))}</option>)}</select></label>
         <label>Cliente / destino<select required value={dispatchCustomerId} onChange={event => setDispatchCustomerId(event.target.value)}><option value="">Seleccionar cliente</option>{customers.map(item => <option key={item.id} value={item.id}>{item.name} · {item.customer_code}</option>)}</select></label>
         <label>Número de despacho<input required maxLength={100} value={dispatchCode} onChange={event => setDispatchCode(event.target.value)} /></label>
-        <label>Cantidad<input required type="text" inputMode="decimal" value={dispatchQuantity} onChange={event => setDispatchQuantity(normalizeNumericInput(event.target.value))} /></label>
+        <label>Cantidad<input required type="text" inputMode="decimal" value={formatNumericInput(dispatchQuantity)} onChange={event => setDispatchQuantity(normalizeNumericInput(event.target.value))} /></label>
         <button className="primary-btn" disabled={saving || loading || !availableLots.length || !customers.length}>{saving ? "Guardando…" : "Registrar despacho"}</button>
       </form>
       <form className="panel foodtrace-form" onSubmit={updateQuality}>
