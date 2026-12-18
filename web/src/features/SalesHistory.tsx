@@ -51,6 +51,8 @@ export function SalesHistory({ principal, branchId, branchName }: {
   const [refundReference, setRefundReference] = useState("");
   const [refundBusy, setRefundBusy] = useState(false);
   const [refundNotice, setRefundNotice] = useState("");
+  const [pendingRefundId, setPendingRefundId] = useState("");
+  const [pendingVoidId, setPendingVoidId] = useState("");
   const pageSize = 50;
   const allowed = !!branchId && can(principal, "sales.read", { branchId });
 
@@ -158,7 +160,8 @@ export function SalesHistory({ principal, branchId, branchName }: {
     });
     if (!items.length) return;
     setRefundBusy(true); setRefundNotice(""); setError("");
-    const externalId = `REFUND-${detail.sale.id}-${Date.now()}`;
+    const externalId = pendingRefundId || `REFUND-${detail.sale.id}-${Date.now()}`;
+    setPendingRefundId(externalId);
     try {
       const { data, error: rpcError } = await supabase.rpc("pri_refund_pos_sale", {
         p_supermarket_id: branchId, p_sale_id: detail.sale.id, p_external_id: externalId,
@@ -171,8 +174,9 @@ export function SalesHistory({ principal, branchId, branchName }: {
       if (rpcError) throw rpcError;
       const result = (Array.isArray(data) ? data[0] : data) as { refund_id?: number; refunded_total?: number; duplicate?: boolean } | null;
       if (!result?.refund_id) throw new Error("La base de datos no devolvió la confirmación de la devolución.");
-      setRefundNotice(`Devolución #${result.refund_id} registrada por ${money(Number(result.refunded_total ?? refundTotal))}. El inventario fue actualizado.`);
+      setPendingRefundId("");
       await openDetail(detail.sale);
+      setRefundNotice(`Devolución #${result.refund_id} registrada por ${money(Number(result.refunded_total ?? refundTotal))}. El inventario fue actualizado.`);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo registrar la devolución.");
@@ -183,7 +187,8 @@ export function SalesHistory({ principal, branchId, branchName }: {
     if (!supabase || !branchId || !detail || !canManage || refundBusy || detail.sale.status !== "completed" || detail.refunds.length > 0 || refundReason.trim().length < 3 || voidTotal <= 0) return;
     if (!window.confirm(`¿Anular completamente la venta #${detail.sale.id} por ${money(voidTotal)}? Se registrará el reingreso de todos los productos al inventario.`)) return;
     setRefundBusy(true); setRefundNotice(""); setError("");
-    const externalId = `VOID-${detail.sale.id}-${Date.now()}`;
+    const externalId = pendingVoidId || `VOID-${detail.sale.id}-${Date.now()}`;
+    setPendingVoidId(externalId);
     const items = detail.items.map(item => ({ sale_item_id: item.id, quantity: item.quantity }));
     try {
       const { data, error: rpcError } = await supabase.rpc("pri_void_pos_sale", {
@@ -196,8 +201,9 @@ export function SalesHistory({ principal, branchId, branchName }: {
       if (rpcError) throw rpcError;
       const result = (Array.isArray(data) ? data[0] : data) as { refund_id?: number; sale_status?: string } | null;
       if (!result?.refund_id || result.sale_status !== "voided") throw new Error("La base de datos no confirmó la anulación.");
-      setRefundNotice(`Venta #${detail.sale.id} anulada. Se reingresaron los productos al inventario.`);
+      setPendingVoidId("");
       await openDetail(detail.sale);
+      setRefundNotice(`Venta #${detail.sale.id} anulada. Se reingresaron los productos al inventario.`);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo anular la venta.");
@@ -253,15 +259,15 @@ export function SalesHistory({ principal, branchId, branchName }: {
           <div className="sales-history__refund-lines">{detail.items.map(item => {
             const product = productById.get(item.product_id);
             const remaining = Math.max(0, item.quantity - (refundedByItem.get(item.id) ?? 0));
-            return <label key={item.id}><span><strong>{product?.name ?? `Producto #${item.product_id}`}</strong><small>Vendidos: {item.quantity} · Devueltos: {refundedByItem.get(item.id) ?? 0} · Disponibles: {remaining}</small></span><input aria-label={`Cantidad a devolver de ${product?.name ?? item.product_id}`} type="number" min="0" max={remaining} step="0.001" value={refundQuantities[item.id] ?? "0"} disabled={refundBusy || remaining <= 0} onChange={event => setRefundQuantities(current => ({ ...current, [item.id]: event.target.value }))}/></label>;
+            return <label key={item.id}><span><strong>{product?.name ?? `Producto #${item.product_id}`}</strong><small>Vendidos: {item.quantity} · Devueltos: {refundedByItem.get(item.id) ?? 0} · Disponibles: {remaining}</small></span><input aria-label={`Cantidad a devolver de ${product?.name ?? item.product_id}`} type="number" min="0" max={remaining} step="0.001" value={refundQuantities[item.id] ?? "0"} disabled={refundBusy || !!pendingRefundId || remaining <= 0} onChange={event => setRefundQuantities(current => ({ ...current, [item.id]: event.target.value }))}/></label>;
           })}</div>
           <div className="sales-history__refund-fields">
-            <label><span>Motivo de devolución / anulación</span><input value={refundReason} maxLength={500} disabled={refundBusy} onChange={event => setRefundReason(event.target.value)} placeholder="Describe el motivo (mínimo 3 caracteres)"/></label>
-            <label><span>Medio de reembolso</span><select value={refundMethod} disabled={refundBusy} onChange={event => setRefundMethod(event.target.value)}>{Object.entries(paymentNames).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-            <label><span>Referencia (opcional)</span><input value={refundReference} maxLength={160} disabled={refundBusy} onChange={event => setRefundReference(event.target.value)} placeholder="Referencia del reembolso"/></label>
+            <label><span>Motivo de devolución / anulación</span><input value={refundReason} maxLength={500} disabled={refundBusy || !!pendingRefundId || !!pendingVoidId} onChange={event => setRefundReason(event.target.value)} placeholder="Describe el motivo (mínimo 3 caracteres)"/></label>
+            <label><span>Medio de reembolso</span><select value={refundMethod} disabled={refundBusy || !!pendingRefundId || !!pendingVoidId} onChange={event => setRefundMethod(event.target.value)}>{Object.entries(paymentNames).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+            <label><span>Referencia (opcional)</span><input value={refundReference} maxLength={160} disabled={refundBusy || !!pendingRefundId || !!pendingVoidId} onChange={event => setRefundReference(event.target.value)} placeholder="Referencia del reembolso"/></label>
           </div>
           <div className="sales-history__refund-total"><span>Importe a devolver</span><strong>{money(refundTotal)}</strong></div>
-          <div className="sales-history__refund-actions"><button type="button" className="outline-btn" onClick={() => void processRefund()} disabled={refundBusy || refundTotal <= 0 || refundReason.trim().length < 3}>{refundBusy ? "Procesando…" : "Registrar devolución parcial"}</button>
+          <div className="sales-history__refund-actions"><button type="button" className="outline-btn" onClick={() => void processRefund()} disabled={refundBusy || refundTotal <= 0 || refundReason.trim().length < 3}>{refundBusy ? "Procesando…" : pendingRefundId ? "Reintentar la misma devolución" : "Registrar devolución parcial"}</button>
             {detail.sale.status === "completed" && detail.refunds.length === 0 && <button type="button" className="outline-btn sales-history__void-btn" onClick={() => void processVoid()} disabled={refundBusy || refundReason.trim().length < 3 || Math.abs(voidTotal - detail.sale.total_amount) > 0.01}>Anular venta completa</button>}
           </div>
           {refundNotice && <div className="notice pos-success">{refundNotice}</div>}
