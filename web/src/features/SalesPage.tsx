@@ -141,7 +141,7 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
           {!filtered.length && <tr><td colSpan={4}>No hay productos con precio vigente que coincidan con la búsqueda.</td></tr>}
         </tbody></table></div>}
       </section>
-      <section className="panel">
+      <section className="panel pos-ticket">
         <div className="panel-head pos-ticket__header"><div><h3><ShoppingCart size={17}/> Ticket actual</h3><p>{cart.length} líneas · {branch?.name ?? "Sin sucursal"}</p></div></div>
         {!cart.length ? <p className="muted">Agrega productos desde el catálogo para preparar la venta.</p> : <div className="table-wrap"><table><thead><tr><th>Producto</th><th>Cantidad</th><th>Importe</th><th></th></tr></thead><tbody>
           {cart.map(line => <tr key={line.product.id}><td>{line.product.name}<small>{money(line.product.price)} c/u</small></td><td><div className="pos-row-actions"><button className="icon-btn" onClick={() => changeQuantity(line.product.id, line.quantity - 1)}><Minus size={14}/></button><b>{qty(line.quantity)}</b><button className="icon-btn" disabled={line.quantity >= line.product.stock} onClick={() => changeQuantity(line.product.id, line.quantity + 1)}><Plus size={14}/></button></div></td><td>{money(line.quantity * line.product.price)}</td><td><button className="icon-btn" aria-label="Quitar producto" onClick={() => changeQuantity(line.product.id, 0)}><Trash2 size={15}/></button></td></tr>)}
