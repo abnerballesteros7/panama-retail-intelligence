@@ -1999,25 +1999,3 @@ body{font-size:var(--pri-type-body);line-height:1.65}
 .pos-page .pos-success{border-color:rgba(91,197,166,.4);color:#a7ead6}
 .pos-page .primary-btn{width:100%;margin:12px 0}
 @media(max-width:760px){.pos-page .pos-form-grid{grid-template-columns:1fr}.pos-page .dashboard-grid{grid-template-columns:1fr}}
-
-
-/* PRI global typography scale · legacy modules included */
-html{font-size:17px!important;-webkit-text-size-adjust:100%}
-body{font-size:17px!important;line-height:1.55}
-body :where(p,span,small,strong,b,label,button,input,select,textarea,th,td,li,a,summary,legend,dt,dd,figcaption,caption,time,code){font-size:max(1em,14px)!important;line-height:1.5}
-body :where(button,input,select,textarea){font-size:max(1em,15px)!important;min-height:44px}
-body :where(h1){font-size:clamp(2rem,2.5vw,2.6rem)!important;line-height:1.2}
-body :where(h2){font-size:clamp(1.5rem,2vw,1.9rem)!important;line-height:1.25}
-body :where(h3){font-size:clamp(1.2rem,1.5vw,1.45rem)!important;line-height:1.3}
-body :where(.nav-item){font-size:16px!important;min-height:46px}
-body :where(.nav-label,.eyebrow,.footer-note,.field-hint,.helper-text,.form-hint,.table-caption){font-size:14px!important}
-body :where(.kpi-value){font-size:clamp(1.8rem,2vw,2.2rem)!important}
-.pos-page .pos-field,.pos-page .pos-field span{font-size:15px!important;line-height:1.5}
-.pos-page .pos-field input,.pos-page .pos-field select,.pos-page input{font-size:15px!important;min-height:46px}
-.pos-page table{font-size:15px!important}
-.pos-page th{font-size:13px!important}
-.pos-page td{font-size:14px!important}
-.pos-page td small{font-size:13px!important}
-.pos-page .panel-head p,.pos-page .muted{font-size:14px!important;line-height:1.6}
-.pos-page .primary-btn,.pos-page .outline-btn{font-size:15px!important;min-height:46px}
-@media(max-width:760px){html,body{font-size:16px!important}body :where(p,span,small,strong,b,label,button,input,select,textarea,th,td,li,a,summary,legend,dt,dd,figcaption,caption,time,code){font-size:max(1em,14px)!important}body :where(.nav-item){font-size:16px!important}}
