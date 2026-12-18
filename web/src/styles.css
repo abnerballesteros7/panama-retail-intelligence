@@ -1982,3 +1982,83 @@ body{font-size:var(--pri-type-body);line-height:1.65}
 .inventory-history-note,.inventory-readonly-note,.inventory-ledger-note{display:flex;align-items:center;gap:7px;margin:0;color:#91a5b7;font-size:11px;line-height:1.6}
 .inventory-negative{color:#f0a0a0!important;font-weight:700}.inventory-positive{color:#70d5b8!important;font-weight:700}
 @media(max-width:720px){.inventory-operations{padding:14px}.inventory-ops-heading{align-items:stretch;flex-direction:column}.inventory-branch-select{min-width:0}.inventory-ops-metrics{grid-template-columns:1fr}.inventory-form-grid{grid-template-columns:1fr}.inventory-form-wide{grid-column:auto}.inventory-form-footer{align-items:stretch;flex-direction:column}.inventory-history-heading{align-items:flex-start;flex-direction:column}}
+
+
+/* PRI GLOBAL TYPOGRAPHY SCALE — 2026-12-17
+   One consistent readability pass across every module and responsive layout. */
+:root {
+  font-size: 17px;
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  font-size: 17px;
+  line-height: 1.55;
+}
+body :where(p, span, small, strong, b, label, button, input, select, textarea,
+  th, td, li, a, summary, legend, dt, dd, figcaption, caption, time, code) {
+  font-size: max(1em, 14px);
+  line-height: 1.5;
+}
+body :where(button, input, select, textarea) {
+  font-size: max(1em, 15px);
+}
+body :where(h1, h2, h3, h4, h5, h6) {
+  line-height: 1.25;
+  letter-spacing: normal;
+}
+body :where(.nav-item, .nav-label, .workspace-switch b, .workspace-switch small,
+  .sidebar-brand b, .sidebar-brand small, .help-card b, .help-card small,
+  .user-mini-info b, .user-mini-info small, .breadcrumbs, .search-box,
+  .eyebrow, .kpi-top, .kpi-foot, .panel-tag, .empty-chart p, .footer-note,
+  .login-form label, .login-security, .login-footer, .date-chip, .security-strip,
+  .notice, .error-banner, .success-banner, .muted, .helper-text, .field-hint,
+  .form-hint, .table-caption, .status-label, .badge, .pill) {
+  font-size: max(1em, 13px);
+}
+body :where(.nav-item) {
+  font-size: max(1em, 16px);
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+body :where(.nav-label, .eyebrow) {
+  font-size: max(1em, 13px);
+}
+body :where(.workspace-switch b, .user-mini-info b, .help-card b) {
+  font-size: max(1em, 15px);
+}
+body :where(.workspace-switch small, .sidebar-brand small, .sidebar-brand b,
+  .help-card small, .user-mini-info small, .kpi-foot, .panel-tag, .footer-note) {
+  font-size: max(1em, 13px);
+}
+body :where(.welcome-row h1, .login-card h1) {
+  font-size: clamp(2rem, 2.5vw, 2.5rem);
+}
+body :where(.section-heading h2, .panel-head h3, .inventory-history-heading h3,
+  .inventory-form-title b, .import-validation-title h3) {
+  font-size: clamp(1.2rem, 1.5vw, 1.45rem);
+}
+body :where(.kpi-value) {
+  font-size: clamp(1.8rem, 2vw, 2.15rem);
+}
+body :where(.kpi-value.org-value) {
+  font-size: clamp(1.35rem, 1.6vw, 1.65rem);
+}
+body :where(th, td) {
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+body :where(input, select, textarea) {
+  min-height: 42px;
+}
+body :where(button, .outline-btn, .secondary-btn, .primary-btn) {
+  min-height: 42px;
+}
+@media (max-width: 760px) {
+  :root, body { font-size: 16px; }
+  body :where(p, span, small, strong, b, label, button, input, select, textarea,
+    th, td, li, a, summary, legend, dt, dd, figcaption, caption, time, code) {
+    font-size: max(1em, 14px);
+  }
+  body :where(.nav-item) { font-size: 16px; }
+  body :where(th, td) { padding: 10px 9px; }
+}
