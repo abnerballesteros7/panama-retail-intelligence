@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Minus, Plus, RefreshCw, ShoppingCart, Trash2, CreditCard, Banknote, Lock, Unlock } from "lucide-react";
+import { Minus, Plus, RefreshCw, ShoppingCart, Trash2, CreditCard, Banknote, Lock, Unlock, Printer, X } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { can } from "../lib/workspace";
 import type { Branch, Principal } from "../lib/workspace";
@@ -10,6 +10,7 @@ type PaymentMethod = "cash" | "card" | "bank_transfer" | "mobile_wallet" | "othe
 type PaymentLine = { id: string; method: PaymentMethod; amount: string; reference: string };
 type Terminal = { id: number; terminal_code: string; terminal_name: string };
 type CashShift = { id: number; terminal_id: number; opened_at: string; opening_float: number };
+type SaleReceipt = { saleId: number; ticketId: string; soldAt: string; branchName: string; items: { name: string; sku: string | null; quantity: number; unitPrice: number; amount: number }[]; payments: { method: PaymentMethod; amount: number; reference: string | null }[]; total: number };
 type SalePayload = {
   ticketId: string;
   soldAt: string;
@@ -52,6 +53,7 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [lastReceipt, setLastReceipt] = useState<SaleReceipt | null>(null);
 
   useEffect(() => {
     if (selectedBranchId !== "all") {
@@ -304,6 +306,15 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
       const successMessage = result.duplicate
         ? `El ticket #${result.sale_id} ya estaba registrado con los mismos pagos. No se volvió a descontar inventario ni se duplicaron pagos.`
         : `Venta #${result.sale_id} confirmada por ${money(Number(result.total_amount ?? total))}. ${result.payment_entries ?? payload.payments.length} pago(s) registrados e inventario actualizado en la misma transacción.`;
+      setLastReceipt({
+        saleId: result.sale_id,
+        ticketId: payload.ticketId,
+        soldAt: payload.soldAt,
+        branchName: branch.name,
+        items: cart.map(line => ({ name: line.product.name, sku: line.product.sku, quantity: line.quantity, unitPrice: line.product.price, amount: line.quantity * line.product.price })),
+        payments: payload.payments.map(line => ({ method: line.payment_method, amount: line.amount, reference: line.payment_reference })),
+        total: Number(result.total_amount ?? total),
+      });
       try { sessionStorage.removeItem(`pri:pos:pending:${branch.id}`); } catch { /* No impedir el cierre de un cobro confirmado. */ }
       setCart([]);
       setPayments([newPayment()]);
@@ -364,6 +375,13 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
     </section>
     {error && <div className="notice pos-error">{error}</div>}
     {notice && <div className="notice pos-success">{notice}</div>}
+    {lastReceipt && <section className="panel pos-receipt" aria-label="Comprobante de venta">
+      <div className="pos-receipt__head"><div><span>COMPROBANTE DE VENTA</span><h3>Venta #{lastReceipt.saleId}</h3><p>{lastReceipt.branchName} · {new Date(lastReceipt.soldAt).toLocaleString("es-PA")}</p></div><div className="pos-receipt__actions"><button type="button" className="outline-btn" onClick={() => window.print()}><Printer size={16}/> Imprimir ticket</button><button type="button" className="icon-btn" aria-label="Cerrar comprobante" onClick={() => setLastReceipt(null)}><X size={17}/></button></div></div>
+      <p className="pos-receipt__code">Identificador: <strong>{lastReceipt.ticketId}</strong></p>
+      <div className="pos-receipt__items">{lastReceipt.items.map((item,index) => <div className="pos-receipt__item" key={`${item.sku ?? item.name}-${index}`}><span><strong>{item.name}</strong><small>{qty(item.quantity)} × {money(item.unitPrice)}</small></span><b>{money(item.amount)}</b></div>)}</div>
+      <div className="pos-receipt__payments"><strong>Pagos</strong>{lastReceipt.payments.map((payment,index) => <div key={index}><span>{methodLabels[payment.method]}{payment.reference ? ` · ${payment.reference}` : ""}</span><b>{money(payment.amount)}</b></div>)}</div>
+      <div className="pos-receipt__total"><span>TOTAL PAGADO</span><strong>{money(lastReceipt.total)}</strong></div>
+    </section>}
     <div className="pos-workspace">
       <section className="panel pos-catalog">
         <div className="panel-head"><div><h3>Catálogo disponible</h3><p>Solo productos con precio vigente.</p></div><span>{products.length} productos</span></div>
