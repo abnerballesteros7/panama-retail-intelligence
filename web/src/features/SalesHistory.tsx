@@ -229,7 +229,7 @@ export function SalesHistory({ principal, branchId, branchName, shiftId }: {
         p_supermarket_id: branchId, p_sale_id: detail.sale.id, p_external_id: externalId,
         p_reason: refundReason.trim(), p_refund_payments: [{
           payment_method: refundMethod, amount: Number(voidTotal.toFixed(2)),
-          payment_reference: refundReference.trim() || null, idempotency_key: `PAY:${externalId}`,
+          payment_reference: refundReference.trim() || null, shift_id: refundMethod === "cash" ? shiftId || null : null, idempotency_key: `PAY:${externalId}`,
         }],
       });
       if (rpcError) throw rpcError;
