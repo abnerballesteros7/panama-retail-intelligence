@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Eye, Printer, RefreshCw, Search, X } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { can } from "../lib/workspace";
+import { normalizeNumericInput } from "../lib/numericInput";
 import type { Principal } from "../lib/workspace";
 
 type SaleStatus = "completed" | "partially_refunded" | "refunded" | "voided";
@@ -302,7 +303,7 @@ export function SalesHistory({ principal, branchId, branchName, shiftId }: {
           <div className="sales-history__refund-lines">{detail.items.map(item => {
             const product = productById.get(item.product_id);
             const remaining = Math.max(0, item.quantity - (refundedByItem.get(item.id) ?? 0));
-            return <label key={item.id}><span><strong>{product?.name ?? `Producto #${item.product_id}`}</strong><small>Vendidos: {item.quantity} · Devueltos: {refundedByItem.get(item.id) ?? 0} · Disponibles: {remaining}</small></span><input aria-label={`Cantidad a devolver de ${product?.name ?? item.product_id}`} type="number" min="0" max={remaining} step="0.001" value={refundQuantities[item.id] ?? "0"} disabled={refundBusy || !!pendingRefundId || remaining <= 0} onChange={event => setRefundQuantities(current => ({ ...current, [item.id]: event.target.value }))}/></label>;
+            return <label key={item.id}><span><strong>{product?.name ?? `Producto #${item.product_id}`}</strong><small>Vendidos: {item.quantity} · Devueltos: {refundedByItem.get(item.id) ?? 0} · Disponibles: {remaining}</small></span><input aria-label={`Cantidad a devolver de ${product?.name ?? item.product_id}`} type="text" inputMode="decimal" value={refundQuantities[item.id] ?? "0"} disabled={refundBusy || !!pendingRefundId || remaining <= 0} onChange={event => setRefundQuantities(current => ({ ...current, [item.id]: normalizeNumericInput(event.target.value) }))}/></label>;
           })}</div>
           <div className="sales-history__refund-fields">
             <label><span>Motivo de devolución / anulación</span><input value={refundReason} maxLength={500} disabled={refundBusy || !!pendingRefundId || !!pendingVoidId} onChange={event => setRefundReason(event.target.value)} placeholder="Describe el motivo (mínimo 3 caracteres)"/></label>
