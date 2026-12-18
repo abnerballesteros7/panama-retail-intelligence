@@ -109,16 +109,16 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
       const onlyShift = shiftRows.length === 1 ? shiftRows[0] : null;
       setShiftId(onlyShift?.id ?? "");
       setTerminalId(onlyShift?.terminal_id ?? (terminalRows.length === 1 ? terminalRows[0].id : ""));
-      const saved = sessionStorage.getItem(`pri:pos:pending:${targetBranchId}`);
+      let saved: string | null = null;
+      try { saved = sessionStorage.getItem(`pri:pos:pending:${targetBranchId}`); } catch { /* El POS sigue disponible sin persistencia de sesión. */ }
       let restored: SalePayload | null = null;
       if (saved) {
         try {
           const candidate = JSON.parse(saved) as SalePayload;
           if (candidate && typeof candidate.ticketId === "string" && Array.isArray(candidate.items) && Array.isArray(candidate.payments)) restored = candidate;
-        } catch { sessionStorage.removeItem(`pri:pos:pending:${targetBranchId}`); }
+        } catch { try { sessionStorage.removeItem(`pri:pos:pending:${targetBranchId}`); } catch { /* Ignorar almacenamiento no disponible. */ } }
       }
       if (restored) {
-        const byId = new Map((productResult.data ?? []).map(row => [row.id, row]));
         const productById = new Map((productResult.data ?? []).flatMap(row => {
           const price = prices.get(row.id);
           if (price == null || !Number.isFinite(price) || price <= 0) return [];
