@@ -45,6 +45,12 @@ export function SalesHistory({ principal, branchId, branchName }: {
   const [error, setError] = useState("");
   const [detail, setDetail] = useState<SaleDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [refundQuantities, setRefundQuantities] = useState<Record<number, string>>({});
+  const [refundReason, setRefundReason] = useState("");
+  const [refundMethod, setRefundMethod] = useState("cash");
+  const [refundReference, setRefundReference] = useState("");
+  const [refundBusy, setRefundBusy] = useState(false);
+  const [refundNotice, setRefundNotice] = useState("");
   const pageSize = 50;
   const allowed = !!branchId && can(principal, "sales.read", { branchId });
 
@@ -107,6 +113,7 @@ export function SalesHistory({ principal, branchId, branchName }: {
       if (productResult.error) throw productResult.error;
       if (refundItemResult.error) throw refundItemResult.error;
       if (refundPaymentResult.error) throw refundPaymentResult.error;
+      setRefundQuantities({}); setRefundReason(""); setRefundReference(""); setRefundNotice("");
       setDetail({
         sale, items, products: (productResult.data ?? []) as ProductInfo[],
         payments: (paymentResult.data ?? []).map(row => ({ ...row, amount: Number(row.amount) })) as Payment[],
@@ -125,6 +132,78 @@ export function SalesHistory({ principal, branchId, branchName }: {
     for (const line of detail?.refundLines ?? []) map.set(line.sale_item_id, (map.get(line.sale_item_id) ?? 0) + line.quantity);
     return map;
   }, [detail]);
+  const canManage = !!branchId && can(principal, "sales.update", { branchId });
+  const refundTotal = useMemo(() => {
+    if (!detail) return 0;
+    return detail.items.reduce((sum, item) => {
+      const requested = Number(refundQuantities[item.id] ?? 0);
+      const already = refundedByItem.get(item.id) ?? 0;
+      const quantity = Math.min(Math.max(0, Number.isFinite(requested) ? requested : 0), Math.max(0, item.quantity - already));
+      const unitRefund = Math.round((item.unit_price - item.discount / item.quantity) * 100) / 100;
+      return sum + Math.round(unitRefund * quantity * 100) / 100;
+    }, 0);
+  }, [detail, refundQuantities, refundedByItem]);
+  const voidTotal = useMemo(() => detail?.items.reduce((sum, item) => {
+    const unitRefund = Math.round((item.unit_price - item.discount / item.quantity) * 100) / 100;
+    return sum + Math.round(unitRefund * item.quantity * 100) / 100;
+  }, 0) ?? 0, [detail]);
+
+  async function processRefund() {
+    if (!supabase || !branchId || !detail || !canManage || refundBusy || refundTotal <= 0 || refundReason.trim().length < 3) return;
+    const items = detail.items.flatMap(item => {
+      const requested = Number(refundQuantities[item.id] ?? 0);
+      const already = refundedByItem.get(item.id) ?? 0;
+      const quantity = Math.min(Math.max(0, Number.isFinite(requested) ? requested : 0), Math.max(0, item.quantity - already));
+      return quantity > 0 ? [{ sale_item_id: item.id, quantity }] : [];
+    });
+    if (!items.length) return;
+    setRefundBusy(true); setRefundNotice(""); setError("");
+    const externalId = `REFUND-${detail.sale.id}-${Date.now()}`;
+    try {
+      const { data, error: rpcError } = await supabase.rpc("pri_refund_pos_sale", {
+        p_supermarket_id: branchId, p_sale_id: detail.sale.id, p_external_id: externalId,
+        p_reason: refundReason.trim(), p_items: items,
+        p_refund_payments: [{
+          payment_method: refundMethod, amount: Number(refundTotal.toFixed(2)),
+          payment_reference: refundReference.trim() || null, idempotency_key: `PAY:${externalId}`,
+        }],
+      });
+      if (rpcError) throw rpcError;
+      const result = (Array.isArray(data) ? data[0] : data) as { refund_id?: number; refunded_total?: number; duplicate?: boolean } | null;
+      if (!result?.refund_id) throw new Error("La base de datos no devolvió la confirmación de la devolución.");
+      setRefundNotice(`Devolución #${result.refund_id} registrada por ${money(Number(result.refunded_total ?? refundTotal))}. El inventario fue actualizado.`);
+      await openDetail(detail.sale);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo registrar la devolución.");
+    } finally { setRefundBusy(false); }
+  }
+
+  async function processVoid() {
+    if (!supabase || !branchId || !detail || !canManage || refundBusy || detail.sale.status !== "completed" || detail.refunds.length > 0 || refundReason.trim().length < 3 || voidTotal <= 0) return;
+    if (!window.confirm(`¿Anular completamente la venta #${detail.sale.id} por ${money(voidTotal)}? Se registrará el reingreso de todos los productos al inventario.`)) return;
+    setRefundBusy(true); setRefundNotice(""); setError("");
+    const externalId = `VOID-${detail.sale.id}-${Date.now()}`;
+    const items = detail.items.map(item => ({ sale_item_id: item.id, quantity: item.quantity }));
+    try {
+      const { data, error: rpcError } = await supabase.rpc("pri_void_pos_sale", {
+        p_supermarket_id: branchId, p_sale_id: detail.sale.id, p_external_id: externalId,
+        p_reason: refundReason.trim(), p_refund_payments: [{
+          payment_method: refundMethod, amount: Number(voidTotal.toFixed(2)),
+          payment_reference: refundReference.trim() || null, idempotency_key: `PAY:${externalId}`,
+        }],
+      });
+      if (rpcError) throw rpcError;
+      const result = (Array.isArray(data) ? data[0] : data) as { refund_id?: number; sale_status?: string } | null;
+      if (!result?.refund_id || result.sale_status !== "voided") throw new Error("La base de datos no confirmó la anulación.");
+      setRefundNotice(`Venta #${detail.sale.id} anulada. Se reingresaron los productos al inventario.`);
+      await openDetail(detail.sale);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo anular la venta.");
+    } finally { setRefundBusy(false); }
+  }
+
   const pageCount = Math.max(1, Math.ceil(totalRows / pageSize));
 
   return <section className="panel sales-history">
@@ -169,6 +248,25 @@ export function SalesHistory({ principal, branchId, branchName }: {
           {!detail.payments.length && <tr><td colSpan={4}>Esta venta no tiene pagos registrados.</td></tr>}
         </tbody></table></div>
         {detail.refunds.length > 0 && <><h4>Devoluciones y anulaciones</h4><div className="sales-history__refunds">{detail.refunds.map(refund => <article key={refund.id}><div><strong>{refund.external_id}</strong><small>{dateTime(refund.created_at)} · {refund.reason}</small></div><b>{money(refund.refunded_total)}</b></article>)}</div></>}
+        {canManage && (detail.sale.status === "completed" || detail.sale.status === "partially_refunded") && <section className="sales-history__refund-form">
+          <div><h4>Devoluciones</h4><p>Selecciona las cantidades que regresarán al inventario. El reembolso debe quedar cuadrado con el medio de pago.</p></div>
+          <div className="sales-history__refund-lines">{detail.items.map(item => {
+            const product = productById.get(item.product_id);
+            const remaining = Math.max(0, item.quantity - (refundedByItem.get(item.id) ?? 0));
+            return <label key={item.id}><span><strong>{product?.name ?? `Producto #${item.product_id}`}</strong><small>Vendidos: {item.quantity} · Devueltos: {refundedByItem.get(item.id) ?? 0} · Disponibles: {remaining}</small></span><input aria-label={`Cantidad a devolver de ${product?.name ?? item.product_id}`} type="number" min="0" max={remaining} step="0.001" value={refundQuantities[item.id] ?? "0"} disabled={refundBusy || remaining <= 0} onChange={event => setRefundQuantities(current => ({ ...current, [item.id]: event.target.value }))}/></label>;
+          })}</div>
+          <div className="sales-history__refund-fields">
+            <label><span>Motivo de devolución / anulación</span><input value={refundReason} maxLength={500} disabled={refundBusy} onChange={event => setRefundReason(event.target.value)} placeholder="Describe el motivo (mínimo 3 caracteres)"/></label>
+            <label><span>Medio de reembolso</span><select value={refundMethod} disabled={refundBusy} onChange={event => setRefundMethod(event.target.value)}>{Object.entries(paymentNames).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+            <label><span>Referencia (opcional)</span><input value={refundReference} maxLength={160} disabled={refundBusy} onChange={event => setRefundReference(event.target.value)} placeholder="Referencia del reembolso"/></label>
+          </div>
+          <div className="sales-history__refund-total"><span>Importe a devolver</span><strong>{money(refundTotal)}</strong></div>
+          <div className="sales-history__refund-actions"><button type="button" className="outline-btn" onClick={() => void processRefund()} disabled={refundBusy || refundTotal <= 0 || refundReason.trim().length < 3}>{refundBusy ? "Procesando…" : "Registrar devolución parcial"}</button>
+            {detail.sale.status === "completed" && detail.refunds.length === 0 && <button type="button" className="outline-btn sales-history__void-btn" onClick={() => void processVoid()} disabled={refundBusy || refundReason.trim().length < 3 || Math.abs(voidTotal - detail.sale.total_amount) > 0.01}>Anular venta completa</button>}
+          </div>
+          {refundNotice && <div className="notice pos-success">{refundNotice}</div>}
+          {detail.sale.status === "completed" && detail.refunds.length === 0 && Math.abs(voidTotal - detail.sale.total_amount) > 0.01 && <p className="muted">No se habilita la anulación: el total calculado de las líneas ({money(voidTotal)}) no coincide con el total guardado ({money(detail.sale.total_amount)}). Requiere revisión.</p>}
+        </section>}
         <div className="sales-history__grand-total"><span>Total original de la venta</span><strong>{money(detail.sale.total_amount)}</strong></div>
         <p className="sales-history__print-foot">PRI · PANAMA RETAIL INTELLIGENCE · {branchName}</p>
       </section>
