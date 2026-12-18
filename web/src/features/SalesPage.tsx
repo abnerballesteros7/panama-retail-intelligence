@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Minus, Plus, RefreshCw, ShoppingCart, Trash2, CreditCard, Banknote, Lock, Unlock, Printer, X } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { can } from "../lib/workspace";
+import { SalesHistory } from "./SalesHistory";
 import type { Branch, Principal } from "../lib/workspace";
 
 type Product = { id: number; sku: string | null; name: string; unit: string | null; price: number; stock: number };
@@ -412,5 +413,6 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
         <p className="muted pos-ticket__note">La venta, sus líneas, los pagos y los movimientos de inventario se registran en una sola transacción. Si la respuesta se pierde, PRI conserva el mismo identificador y el mismo contenido para reintentar sin duplicar la operación.</p>
       </section>
     </div>
+    <SalesHistory principal={principal} branchId={branchId} branchName={branch?.name ?? "Sucursal"} />
   </div>;
 }
