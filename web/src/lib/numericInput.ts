@@ -25,7 +25,6 @@ export function normalizeNumericInput(value: string): string {
   let hasDecimal = false;
 
   if (hasDot && hasComma) {
-    const decimalSeparator = lastDot > lastComma ? "." : ",";
     const decimalIndex = Math.max(lastDot, lastComma);
     integerRaw = unsigned.slice(0, decimalIndex);
     fractionRaw = unsigned.slice(decimalIndex + 1);
