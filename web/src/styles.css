@@ -2113,3 +2113,23 @@ body{font-size:var(--pri-type-body);line-height:1.65}
     font-size:1.0625rem!important;
   }
 }
+
+
+/* PRI POS payment methods and split tender */
+.pos-page .pos-payment-section{margin-top:18px;padding-top:17px;border-top:1px solid rgba(143,170,190,.18);display:grid;gap:13px}
+.pos-page .pos-payment-heading{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.pos-page .pos-payment-heading h4{display:flex;align-items:center;gap:8px;margin:0;color:#edf6fa;font-size:17px;font-weight:750}
+.pos-page .pos-payment-heading h4 svg{color:#72cbbb}
+.pos-page .pos-payment-heading p{margin:5px 0 0;color:#9eb3c2;font-size:14px;line-height:1.5}
+.pos-page .pos-payment-heading .outline-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:39px;padding:0 12px;white-space:nowrap}
+.pos-page .pos-payment-row{display:grid;grid-template-columns:minmax(130px,.9fr) minmax(110px,.7fr) minmax(150px,1.1fr) 36px;align-items:end;gap:10px;padding:12px;border:1px solid #2b4659;border-radius:10px;background:rgba(7,23,36,.48)}
+.pos-page .pos-payment-row .pos-field{display:grid;gap:7px;min-width:0;color:#b5c7d2;font-size:14px;font-weight:650}
+.pos-page .pos-payment-row input,.pos-page .pos-payment-row select{box-sizing:border-box;width:100%;height:42px;min-width:0;padding:0 10px;border:1px solid #345267;border-radius:8px;background:#0b1a29;color:#edf5fa;font:inherit;font-size:14px}
+.pos-page .pos-payment-row select{color-scheme:dark}
+.pos-page .pos-payment-row select option{background:#102033;color:#edf5fa}
+.pos-page .pos-payment-remove{width:36px;height:36px;min-height:36px;display:inline-grid;place-items:center;border:1px solid #345267;border-radius:8px;background:#142c3e;color:#f0b7ad}
+.pos-page .pos-payment-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 13px;border-radius:9px;font-size:14px;font-weight:700}
+.pos-page .pos-payment-summary.is-valid{border:1px solid rgba(91,190,154,.35);background:rgba(53,150,116,.1);color:#a9e5cd}
+.pos-page .pos-payment-summary.is-invalid{border:1px solid rgba(220,164,91,.35);background:rgba(190,130,51,.1);color:#f0ce9c}
+.pos-page .pos-payment-warning{margin:0;padding:10px 12px;border-radius:8px;background:rgba(190,130,51,.1);color:#f0ce9c;font-size:14px;line-height:1.5}
+@media(max-width:680px){.pos-page .pos-payment-heading{align-items:stretch;flex-direction:column}.pos-page .pos-payment-heading .outline-btn{width:100%}.pos-page .pos-payment-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.pos-page .pos-payment-row .pos-field:nth-child(3){grid-column:1/-1}.pos-page .pos-payment-remove{justify-self:end;grid-column:2}.pos-page .pos-payment-summary{align-items:flex-start;flex-direction:column}}
