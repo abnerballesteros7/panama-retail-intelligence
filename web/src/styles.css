@@ -2338,3 +2338,25 @@ body{font-size:var(--pri-type-body);line-height:1.65}
   .sales-history__detail-actions{display:none!important}
   .sales-history__print-foot{display:block!important;margin-top:20px;color:#555!important;font-size:10px}
 }
+
+
+/* PRI Ventas · controles de devolución y anulación */
+.sales-history__refund-form{display:grid;gap:13px;margin-top:20px;padding:17px;border:1px solid rgba(222,173,97,.3);border-radius:12px;background:rgba(57,43,25,.22)}
+.sales-history__refund-form>div:first-child h4{margin:0 0 5px;color:#f0d4a8;font-size:17px}
+.sales-history__refund-form>div:first-child p{margin:0;color:#b7aa91;font-size:14px;line-height:1.55}
+.sales-history__refund-lines{display:grid;gap:8px}
+.sales-history__refund-lines>label{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 12px;border:1px solid #4d4637;border-radius:9px;background:rgba(10,22,31,.65)}
+.sales-history__refund-lines>label>span{display:grid;gap:4px;color:#e6edf0;font-size:14px}
+.sales-history__refund-lines small{color:#a9b7bd;font-size:12px}
+.sales-history__refund-lines input{box-sizing:border-box;width:115px;height:40px;padding:0 9px;border:1px solid #695b43;border-radius:8px;background:#111e28;color:#f4f6f7;font:inherit}
+.sales-history__refund-fields{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(150px,.8fr) minmax(0,1fr);gap:10px}
+.sales-history__refund-fields label{display:grid;gap:7px;min-width:0;color:#c5d0d4;font-size:13px;font-weight:700}
+.sales-history__refund-fields input,.sales-history__refund-fields select{box-sizing:border-box;width:100%;height:42px;min-width:0;padding:0 10px;border:1px solid #4b5d66;border-radius:8px;background:#0b1a29;color:#edf5fa;font:inherit;font-size:14px}
+.sales-history__refund-fields select{color-scheme:dark}
+.sales-history__refund-total{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:9px;background:rgba(190,130,51,.1);color:#e7d3b0;font-size:14px;font-weight:750}
+.sales-history__refund-total strong{color:#f4d9a8;font-size:21px}
+.sales-history__refund-actions{display:flex;flex-wrap:wrap;gap:9px}
+.sales-history__refund-actions .outline-btn{min-height:42px;padding:0 14px;border:1px solid #5d9d8c;border-radius:8px;background:#123b3a;color:#d2f3e8;font-size:14px;font-weight:750}
+.sales-history__refund-actions .sales-history__void-btn{border-color:#875e50;background:#3c2924;color:#f0c3b5}
+.sales-history__refund-actions .outline-btn:disabled{opacity:.4;cursor:not-allowed}
+@media(max-width:760px){.sales-history__refund-fields{grid-template-columns:1fr}.sales-history__refund-lines>label{align-items:flex-start}.sales-history__refund-lines input{width:100px;flex:none}}
