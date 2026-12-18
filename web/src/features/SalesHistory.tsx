@@ -184,7 +184,7 @@ export function SalesHistory({ principal, branchId, branchName }: {
   }, 0) ?? 0, [detail]);
 
   async function processRefund() {
-    if (!supabase || !branchId || !detail || !canManage || refundBusy || refundTotal <= 0 || refundReason.trim().length < 3) return;
+    if (!supabase || !branchId || !detail || !canManage || refundBusy || !!pendingVoidId || refundTotal <= 0 || refundReason.trim().length < 3) return;
     const items = detail.items.flatMap(item => {
       const requested = Number(refundQuantities[item.id] ?? 0);
       const already = refundedByItem.get(item.id) ?? 0;
@@ -217,7 +217,7 @@ export function SalesHistory({ principal, branchId, branchName }: {
   }
 
   async function processVoid() {
-    if (!supabase || !branchId || !detail || !canManage || refundBusy || detail.sale.status !== "completed" || detail.refunds.length > 0 || refundReason.trim().length < 3 || voidTotal <= 0) return;
+    if (!supabase || !branchId || !detail || !canManage || refundBusy || !!pendingRefundId || detail.sale.status !== "completed" || detail.refunds.length > 0 || refundReason.trim().length < 3 || voidTotal <= 0) return;
     if (!window.confirm(`¿Anular completamente la venta #${detail.sale.id} por ${money(voidTotal)}? Se registrará el reingreso de todos los productos al inventario.`)) return;
     setRefundBusy(true); setRefundNotice(""); setError("");
     const externalId = pendingVoidId || `VOID-${detail.sale.id}-${Date.now()}`;
@@ -310,8 +310,8 @@ export function SalesHistory({ principal, branchId, branchName }: {
             <label><span>Referencia (opcional)</span><input value={refundReference} maxLength={160} disabled={refundBusy || !!pendingRefundId || !!pendingVoidId} onChange={event => setRefundReference(event.target.value)} placeholder="Referencia del reembolso"/></label>
           </div>
           <div className="sales-history__refund-total"><span>Importe a devolver</span><strong>{money(refundTotal)}</strong></div>
-          <div className="sales-history__refund-actions"><button type="button" className="outline-btn" onClick={() => void processRefund()} disabled={refundBusy || refundTotal <= 0 || refundReason.trim().length < 3}>{refundBusy ? "Procesando…" : pendingRefundId ? "Reintentar la misma devolución" : "Registrar devolución parcial"}</button>
-            {detail.sale.status === "completed" && detail.refunds.length === 0 && <button type="button" className="outline-btn sales-history__void-btn" onClick={() => void processVoid()} disabled={refundBusy || refundReason.trim().length < 3 || Math.abs(voidTotal - detail.sale.total_amount) > 0.01}>Anular venta completa</button>}
+          <div className="sales-history__refund-actions"><button type="button" className="outline-btn" onClick={() => void processRefund()} disabled={refundBusy || !!pendingVoidId || refundTotal <= 0 || refundReason.trim().length < 3}>{refundBusy ? "Procesando…" : pendingRefundId ? "Reintentar la misma devolución" : "Registrar devolución parcial"}</button>
+            {detail.sale.status === "completed" && detail.refunds.length === 0 && <button type="button" className="outline-btn sales-history__void-btn" onClick={() => void processVoid()} disabled={refundBusy || !!pendingRefundId || refundReason.trim().length < 3 || Math.abs(voidTotal - detail.sale.total_amount) > 0.01}>{pendingVoidId ? "Reintentar la misma anulación" : "Anular venta completa"}</button>}
           </div>
           {refundNotice && <div className="notice pos-success">{refundNotice}</div>}
           {detail.sale.status === "completed" && detail.refunds.length === 0 && Math.abs(voidTotal - detail.sale.total_amount) > 0.01 && <p className="muted">No se habilita la anulación: el total calculado de las líneas ({money(voidTotal)}) no coincide con el total guardado ({money(detail.sale.total_amount)}). Requiere revisión.</p>}
