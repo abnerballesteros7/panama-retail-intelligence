@@ -53,6 +53,7 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
       setCart([]);
       setPayments([newPayment()]);
       setPendingPayload(null);
+      void loadProducts(selectedBranchId);
     }
   }, [selectedBranchId]);
 
@@ -65,7 +66,10 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
     return sum + (line.amount === "" && payments.length === 1 ? total : Number.isFinite(amount) ? amount : 0);
   }, 0), [payments]);
   const paymentIsValid = payments.length > 0 && payments.length <= 10
-    && payments.every(line => Number.isFinite(Number(line.amount)) && Number(line.amount) > 0)
+    && payments.every(line => {
+      const amount = line.amount.trim() === "" && payments.length === 1 ? total : Number(line.amount);
+      return Number.isFinite(amount) && amount > 0;
+    })
     && Math.round(paymentTotal * 100) === Math.round(total * 100);
   const hasCash = payments.some(line => line.method === "cash");
   const filtered = useMemo(() => {
@@ -108,8 +112,9 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
       setCart([]);
       setPayments([newPayment()]);
       setPendingPayload(null);
-    } catch {
-      setError("No se pudo cargar el catálogo, existencias, precios y configuración de caja de esta sucursal.");
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : "Error desconocido";
+      setError(`No se pudo cargar el POS de esta sucursal: ${detail}`);
       setProducts([]);
       setTerminals([]);
       setShifts([]);
@@ -195,8 +200,9 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
         p_receipt_number: null,
       });
       if (rpcError) {
-        setPendingPayload(null);
-        throw new Error(rpcError.message || "La base de datos rechazó la venta.");
+        // Mantener el payload y el mismo ticket: un error de red/RPC no demuestra
+        // que la transacción no se haya confirmado en el servidor.
+        throw new Error(rpcError.message || "La base de datos no confirmó la venta.");
       }
       const result = (Array.isArray(data) ? data[0] : data) as { sale_id?: number; duplicate?: boolean; total_amount?: number; payment_entries?: number } | null;
       if (!result || typeof result.sale_id !== "number") throw new Error("Respuesta de confirmación no válida.");
