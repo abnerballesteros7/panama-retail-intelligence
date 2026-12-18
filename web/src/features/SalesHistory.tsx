@@ -223,7 +223,6 @@ export function SalesHistory({ principal, branchId, branchName, shiftId }: {
     setRefundBusy(true); setRefundNotice(""); setError("");
     const externalId = pendingVoidId || `VOID-${detail.sale.id}-${Date.now()}`;
     setPendingVoidId(externalId);
-    const items = detail.items.map(item => ({ sale_item_id: item.id, quantity: item.quantity }));
     try {
       const { data, error: rpcError } = await supabase.rpc("pri_void_pos_sale", {
         p_supermarket_id: branchId, p_sale_id: detail.sale.id, p_external_id: externalId,
