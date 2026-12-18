@@ -2133,3 +2133,29 @@ body{font-size:var(--pri-type-body);line-height:1.65}
 .pos-page .pos-payment-summary.is-invalid{border:1px solid rgba(220,164,91,.35);background:rgba(190,130,51,.1);color:#f0ce9c}
 .pos-page .pos-payment-warning{margin:0;padding:10px 12px;border-radius:8px;background:rgba(190,130,51,.1);color:#f0ce9c;font-size:14px;line-height:1.5}
 @media(max-width:680px){.pos-page .pos-payment-heading{align-items:stretch;flex-direction:column}.pos-page .pos-payment-heading .outline-btn{width:100%}.pos-page .pos-payment-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.pos-page .pos-payment-row .pos-field:nth-child(3){grid-column:1/-1}.pos-page .pos-payment-remove{justify-self:end;grid-column:2}.pos-page .pos-payment-summary{align-items:flex-start;flex-direction:column}}
+
+
+/* POS · evitar desbordamiento del formulario de pagos en paneles estrechos */
+.pos-page .pos-ticket{min-width:0;overflow:hidden}
+.pos-page .pos-payment-section,.pos-page .pos-payment-row{min-width:0;max-width:100%;box-sizing:border-box}
+.pos-page .pos-payment-row{
+  grid-template-columns:minmax(0,1fr) minmax(0,.78fr) minmax(0,1.08fr) 34px;
+  gap:8px;
+  padding:10px;
+}
+.pos-page .pos-payment-row .pos-field{min-width:0}
+.pos-page .pos-payment-row input,.pos-page .pos-payment-row select{min-width:0;max-width:100%;padding-left:8px;padding-right:8px}
+.pos-page .pos-payment-row input{overflow:hidden;text-overflow:ellipsis}
+.pos-page .pos-ticket__confirm:disabled{
+  background:#34495a!important;
+  border-color:#40566a!important;
+  color:#a9bac7!important;
+  opacity:.72;
+  cursor:not-allowed;
+  box-shadow:none!important;
+}
+@media(max-width:1120px){
+  .pos-page .pos-payment-row{grid-template-columns:minmax(0,1fr) minmax(0,.85fr);gap:9px}
+  .pos-page .pos-payment-row .pos-field:nth-child(3){grid-column:1/-1}
+  .pos-page .pos-payment-row .pos-payment-remove{grid-column:2;justify-self:end}
+}
