@@ -62,7 +62,7 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
   const total = useMemo(() => cart.reduce((sum, line) => sum + line.product.price * line.quantity, 0), [cart]);
   const paymentTotal = useMemo(() => payments.reduce((sum, line) => {
     const amount = Number(line.amount);
-    return sum + (Number.isFinite(amount) ? amount : 0);
+    return sum + (line.amount === "" && payments.length === 1 ? total : Number.isFinite(amount) ? amount : 0);
   }, 0), [payments]);
   const paymentIsValid = payments.length > 0 && payments.length <= 10
     && payments.every(line => Number.isFinite(Number(line.amount)) && Number(line.amount) > 0)
@@ -200,15 +200,16 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
       }
       const result = (Array.isArray(data) ? data[0] : data) as { sale_id?: number; duplicate?: boolean; total_amount?: number; payment_entries?: number } | null;
       if (!result || typeof result.sale_id !== "number") throw new Error("Respuesta de confirmación no válida.");
-      setNotice(result.duplicate
+      const successMessage = result.duplicate
         ? `El ticket #${result.sale_id} ya estaba registrado con los mismos pagos. No se volvió a descontar inventario ni se duplicaron pagos.`
-        : `Venta #${result.sale_id} confirmada por ${money(Number(result.total_amount ?? total))}. ${result.payment_entries ?? payload.payments.length} pago(s) registrados e inventario actualizado en la misma transacción.`);
+        : `Venta #${result.sale_id} confirmada por ${money(Number(result.total_amount ?? total))}. ${result.payment_entries ?? payload.payments.length} pago(s) registrados e inventario actualizado en la misma transacción.`;
       setCart([]);
       setPayments([newPayment()]);
       setPendingPayload(null);
       setTicketId(`PRI-${Date.now()}`);
       setSoldAt(new Date().toISOString());
       await loadProducts(branch.id);
+      setNotice(successMessage);
     } catch (err) {
       const message = err instanceof Error ? err.message : "";
       setError(message.toLowerCase().includes("function") || message.toLowerCase().includes("schema cache")
