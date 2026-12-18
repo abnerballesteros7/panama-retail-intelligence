@@ -69,7 +69,6 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
   const canOpenShift = !!branch && can(principal, "sales.create", { branchId: branch.id });
   const canCloseShift = !!branch && can(principal, "sales.update", { branchId: branch.id });
   const selectedShift = shifts.find(item => item.id === shiftId) ?? null;
-  const terminalHasOpenShift = terminals.some(item => shifts.some(shift => shift.terminal_id === item.id));
   const total = useMemo(() => cart.reduce((sum, line) => sum + line.product.price * line.quantity, 0), [cart]);
   const paymentTotal = useMemo(() => payments.reduce((sum, line) => {
     const amount = Number(line.amount);
