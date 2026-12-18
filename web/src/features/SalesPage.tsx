@@ -109,9 +109,36 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
       const onlyShift = shiftRows.length === 1 ? shiftRows[0] : null;
       setShiftId(onlyShift?.id ?? "");
       setTerminalId(onlyShift?.terminal_id ?? (terminalRows.length === 1 ? terminalRows[0].id : ""));
-      setCart([]);
-      setPayments([newPayment()]);
-      setPendingPayload(null);
+      const saved = sessionStorage.getItem(`pri:pos:pending:${targetBranchId}`);
+      let restored: SalePayload | null = null;
+      if (saved) {
+        try {
+          const candidate = JSON.parse(saved) as SalePayload;
+          if (candidate && typeof candidate.ticketId === "string" && Array.isArray(candidate.items) && Array.isArray(candidate.payments)) restored = candidate;
+        } catch { sessionStorage.removeItem(`pri:pos:pending:${targetBranchId}`); }
+      }
+      if (restored) {
+        const byId = new Map((productResult.data ?? []).map(row => [row.id, row]));
+        const productById = new Map((productResult.data ?? []).flatMap(row => {
+          const price = prices.get(row.id);
+          if (price == null || !Number.isFinite(price) || price <= 0) return [];
+          return [[row.id, { id: row.id, sku: row.sku, name: row.name, unit: row.unit, price, stock: stock.get(row.id) ?? 0 }] as const];
+        }));
+        setCart(restored.items.flatMap(item => {
+          const product = productById.get(item.product_id);
+          return product ? [{ product, quantity: item.quantity }] : [];
+        }));
+        setPayments(restored.payments.map(payment => ({ id: newPayment().id, method: payment.payment_method, amount: String(payment.amount), reference: payment.payment_reference ?? "" })));
+        setPendingPayload(restored);
+        setTicketId(restored.ticketId);
+        setSoldAt(restored.soldAt);
+        setTerminalId(restored.terminalId ?? "");
+        setShiftId(restored.shiftId ?? "");
+      } else {
+        setCart([]);
+        setPayments([newPayment()]);
+        setPendingPayload(null);
+      }
     } catch (err) {
       const detail = err instanceof Error ? err.message : "Error desconocido";
       setError(`No se pudo cargar el POS de esta sucursal: ${detail}`);
@@ -179,13 +206,14 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
   }
 
   async function postSale() {
-    if (!supabase || !branch || !canCreate || !cart.length || saving) return;
+    if (!supabase || !branch || !canCreate || (!cart.length && !pendingPayload) || saving) return;
     let payload = pendingPayload;
     if (!payload) {
       if (!paymentIsValid) { setError("Los importes de pago deben ser positivos y sumar exactamente el total del ticket."); return; }
       payload = createPayload();
       if (!payload) return;
       setPendingPayload(payload);
+      try { sessionStorage.setItem(`pri:pos:pending:${branch.id}`, JSON.stringify(payload)); } catch { /* La protección en memoria sigue activa si el almacenamiento está bloqueado. */ }
     }
     setSaving(true); setError(""); setNotice("");
     try {
@@ -209,6 +237,7 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
       const successMessage = result.duplicate
         ? `El ticket #${result.sale_id} ya estaba registrado con los mismos pagos. No se volvió a descontar inventario ni se duplicaron pagos.`
         : `Venta #${result.sale_id} confirmada por ${money(Number(result.total_amount ?? total))}. ${result.payment_entries ?? payload.payments.length} pago(s) registrados e inventario actualizado en la misma transacción.`;
+      try { sessionStorage.removeItem(`pri:pos:pending:${branch.id}`); } catch { /* No impedir el cierre de un cobro confirmado. */ }
       setCart([]);
       setPayments([newPayment()]);
       setPendingPayload(null);
@@ -269,7 +298,7 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
           <div className={`pos-payment-summary ${paymentIsValid ? "is-valid" : "is-invalid"}`}><span>Pagado: {money(paymentTotal)} / {money(total)}</span><strong>{paymentIsValid ? "Importe cuadrado" : money(total - paymentTotal) + " por completar"}</strong></div>
           {hasCash && !shiftId && <p className="pos-payment-warning">El efectivo requiere un turno de caja abierto. Selecciónalo arriba antes de confirmar.</p>}
         </div>
-        <button className="primary-btn pos-ticket__confirm" type="button" disabled={!canCreate || !cart.length || saving || !paymentIsValid || (hasCash && !shiftId)} onClick={() => void postSale()}>{saving ? "Confirmando venta y pagos…" : pendingPayload ? "Reintentar con el mismo ticket" : "Confirmar venta y descontar inventario"}</button>
+        <button className="primary-btn pos-ticket__confirm" type="button" disabled={!canCreate || (!cart.length && !pendingPayload) || saving || (!pendingPayload && (!paymentIsValid || (hasCash && !shiftId)))} onClick={() => void postSale()}>{saving ? "Confirmando venta y pagos…" : pendingPayload ? "Reintentar con el mismo ticket" : "Confirmar venta y descontar inventario"}</button>
         <p className="muted pos-ticket__note">La venta, sus líneas, los pagos y los movimientos de inventario se registran en una sola transacción. Si la respuesta se pierde, PRI conserva el mismo identificador y el mismo contenido para reintentar sin duplicar la operación.</p>
       </section>
     </div>
