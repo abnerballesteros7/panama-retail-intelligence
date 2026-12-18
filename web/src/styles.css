@@ -2604,3 +2604,43 @@ body{font-size:var(--pri-type-body);line-height:1.65}
     padding: 15px;
   }
 }
+
+
+/* PRI sales history filters: native control theme fix v1 */
+.content section:has(select option[value="all"]) label {
+  display: block;
+  min-width: 0;
+  color: var(--pri-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.content section:has(select option[value="all"]) input,
+.content section:has(select option[value="all"]) select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  box-sizing: border-box;
+  margin-top: 5px;
+  padding: 10px 12px;
+  border: 1px solid var(--pri-border) !important;
+  border-radius: 9px;
+  background: var(--pri-surface-raised) !important;
+  color: var(--pri-text) !important;
+  color-scheme: dark;
+  font: inherit;
+  font-size: 13px;
+}
+
+.content section:has(select option[value="all"]) input::placeholder {
+  color: var(--pri-muted);
+  opacity: 1;
+}
+
+.content section:has(select option[value="all"]) input:focus,
+.content section:has(select option[value="all"]) select:focus {
+  outline: none;
+  border-color: var(--pri-accent) !important;
+  box-shadow: 0 0 0 3px rgba(85, 197, 180, .16);
+}
