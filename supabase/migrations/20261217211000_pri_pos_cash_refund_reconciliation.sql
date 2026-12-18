@@ -205,8 +205,7 @@ BEGIN
  RETURN jsonb_build_object('refund_id',v_refund_id,'duplicate',false,
    'refunded_total',round(v_total,2),'sale_status',v_new_status);
 END;
-$function$
-
+$function$;
 CREATE OR REPLACE FUNCTION private.pri_void_pos_sale_impl(p_supermarket_id bigint, p_sale_id bigint, p_external_id text, p_reason text, p_refund_payments jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -296,8 +295,7 @@ BEGIN
  RETURN jsonb_build_object('sale_id',p_sale_id,'refund_id',v_refund_id,
    'duplicate',false,'sale_status','voided','refunded_total',v_result->'refunded_total');
 END;
-$function$
-
+$function$;
 CREATE OR REPLACE FUNCTION private.pri_close_pos_shift_impl(p_supermarket_id bigint, p_shift_id bigint, p_counted_cash numeric, p_closing_note text DEFAULT NULL::text)
  RETURNS jsonb
  LANGUAGE plpgsql
