@@ -2366,3 +2366,12 @@ body{font-size:var(--pri-type-body);line-height:1.65}
   body:has(.sales-history__overlay) .pos-page .pos-receipt *{visibility:hidden!important}
   .sales-history__detail-actions .icon-btn:disabled{display:none!important}
 }
+
+
+/* PRI Ventas · conciliación e historial de turnos */
+.sales-history__cash-history{display:grid;gap:13px;margin-top:10px;padding-top:20px;border-top:1px solid rgba(143,170,190,.18)}
+.sales-history__cash-heading{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.sales-history__cash-heading h3{margin:0;color:#e8f2f7;font-size:19px}
+.sales-history__cash-heading p{margin:5px 0 0;color:#9eb6c6;font-size:14px;line-height:1.55}
+.sales-history__cash-heading .outline-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 13px;white-space:nowrap}
+@media(max-width:600px){.sales-history__cash-heading{align-items:stretch;flex-direction:column}.sales-history__cash-heading .outline-btn{width:100%}}
