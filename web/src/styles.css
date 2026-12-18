@@ -2213,3 +2213,36 @@ body{font-size:var(--pri-type-body);line-height:1.65}
 .pos-page .pos-payment-row .pos-field{width:100%}
 .pos-page .pos-payment-row input[aria-label="Referencia de pago (opcional)"]::placeholder{color:#8fa6b6;opacity:1}
 @media(max-width:680px){.pos-page .pos-payment-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+
+
+/* PRI POS · gestión de turnos de caja */
+.pos-page .pos-shift-manager{display:grid;gap:15px;margin-top:18px;padding:18px;border:1px solid #2b485b;border-radius:13px;background:linear-gradient(145deg,rgba(14,34,49,.92),rgba(8,24,37,.9))}
+.pos-page .pos-shift-manager__heading{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.pos-page .pos-shift-manager__heading h4{display:flex;align-items:center;gap:9px;margin:0;color:#edf6fa;font-size:18px;font-weight:800}
+.pos-page .pos-shift-manager__heading h4 svg{color:#72cbbb}
+.pos-page .pos-shift-manager__heading p{margin:5px 0 0;color:#9eb3c2;font-size:14px;line-height:1.5}
+.pos-page .pos-shift-manager__heading>span{flex:none;padding:7px 11px;border:1px solid #36566a;border-radius:20px;font-size:12px;font-weight:750}
+.pos-page .pos-shift-manager__heading>span.is-open{border-color:rgba(91,190,154,.4);background:rgba(53,150,116,.12);color:#a9e5cd}
+.pos-page .pos-shift-manager__heading>span.is-closed{background:rgba(190,130,51,.1);color:#f0ce9c}
+.pos-page .pos-shift-active-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:9px}
+.pos-page .pos-shift-active{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;padding:12px;border:1px solid #304b5f;border-radius:10px;background:#0c1d2c;color:#dce8ef;text-align:left;cursor:pointer}
+.pos-page .pos-shift-active.is-selected{border-color:#5bbba9;background:#123043;box-shadow:0 0 0 2px rgba(91,187,169,.1)}
+.pos-page .pos-shift-active span{display:grid;gap:4px;min-width:0}
+.pos-page .pos-shift-active strong{font-size:14px}
+.pos-page .pos-shift-active small{overflow:hidden;color:#91a8ba;font-size:12px;text-overflow:ellipsis;white-space:nowrap}
+.pos-page .pos-shift-active>b{flex:none;color:#a9e5cd;font-size:13px}
+.pos-page .pos-shift-manager__forms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.pos-page .pos-shift-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:12px;padding:15px;border:1px solid #2b4659;border-radius:11px;background:rgba(5,19,31,.58)}
+.pos-page .pos-shift-form__title{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding-bottom:10px;border-bottom:1px solid rgba(143,170,190,.14);color:#72cbbb}
+.pos-page .pos-shift-form__title>div{display:grid;gap:3px}
+.pos-page .pos-shift-form__title strong{color:#edf5fa;font-size:15px}
+.pos-page .pos-shift-form__title small{color:#91a8ba;font-size:12px;line-height:1.45}
+.pos-page .pos-shift-form .pos-field{min-width:0}
+.pos-page .pos-shift-form .pos-field input,.pos-page .pos-shift-form .pos-field select{box-sizing:border-box;width:100%;height:43px;min-width:0;padding:0 10px;border:1px solid #345267;border-radius:8px;background:#091b2a;color:#edf5fa;font:inherit;font-size:14px}
+.pos-page .pos-shift-form .pos-field select{color-scheme:dark}
+.pos-page .pos-shift-form .pos-shift-form__wide{grid-column:1/-1}
+.pos-page .pos-shift-form>.outline-btn{grid-column:1/-1;min-height:43px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 13px;border:1px solid #477c78;border-radius:9px;background:#123b3a;color:#c6f1e8;font-size:14px;font-weight:750}
+.pos-page .pos-shift-form>.outline-btn.pos-shift-close{border-color:#705b43;background:#382b20;color:#f2d4ac}
+.pos-page .pos-shift-form>.outline-btn:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:760px){.pos-page .pos-shift-manager{padding:14px}.pos-page .pos-shift-manager__heading{align-items:flex-start;flex-direction:column}.pos-page .pos-shift-manager__forms{grid-template-columns:1fr}}
+@media(max-width:480px){.pos-page .pos-shift-form{grid-template-columns:1fr}.pos-page .pos-shift-form__wide,.pos-page .pos-shift-form__title,.pos-page .pos-shift-form>.outline-btn{grid-column:1}}
