@@ -352,5 +352,4 @@ BEGIN
     'cash_difference',v_difference
   );
 END;
-$function$
-
+$function$;
