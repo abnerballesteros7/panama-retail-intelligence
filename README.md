@@ -1,3 +1,40 @@
+<!-- PRI-CURRENT-STATUS-START -->
+
+## Estado actual de PRI — 18 de diciembre de 2026
+
+**Panama Retail Intelligence (PRI)** está evolucionando hacia una plataforma SaaS de inteligencia comercial para el retail panameño.
+
+### Plataforma actual
+- **Frontend:** React 19, TypeScript y Vite.
+- **Aplicación:** Cloudflare Workers (`pri-web-app`).
+- **Backend y datos:** Supabase, PostgreSQL, Auth y Row Level Security (RLS).
+- **Protección de acceso:** Cloudflare Turnstile.
+- **Aplicación publicada:** https://pri-web-app.abnerballesteros7.workers.dev
+
+### PRI Intelligence y PRI AI
+- PRI Intelligence presenta indicadores basados en los registros disponibles y autorizados.
+- PRI AI utiliza actualmente Qwen 3.8 27B mediante Cloudflare Workers AI.
+- Las respuestas deben utilizar datos reales y respetar los permisos de acceso.
+- Neural Core es la dirección arquitectónica para evolucionar hacia una inteligencia propia y agnóstica del proveedor; no representa un modelo propio ya entrenado.
+
+### Integraciones y datos
+- Integration Hub dispone de componentes de interfaz y backend para conexiones e integración.
+- Las conexiones externas y sincronizaciones reales todavía requieren validación operativa.
+- La sincronización permanece deshabilitada mientras no se complete la configuración de seguridad, incluida la lista de hosts permitidos.
+- Retail Core y FoodTrace forman parte de la arquitectura funcional de PRI y deben mantener un catálogo de productos coherente.
+
+### Operación y administración
+- POS: validado y cerrado como módulo implementado.
+- Autenticación, perfiles, organizaciones, sucursales y permisos deben conservar el aislamiento mediante Supabase RLS.
+- La importación de datos debe alimentar las fuentes utilizadas por los módulos de inteligencia.
+
+### Desarrollo y despliegue
+El proyecto utiliza Vite para compilar la aplicación y Wrangler para desplegar el Worker en Cloudflare. Un resultado de compilación satisfactorio no implica por sí solo que la última versión haya sido publicada.
+
+**Nota:** Las secciones históricas de este README se conservan como registro de decisiones, etapas anteriores y evolución técnica. En caso de diferencias, esta sección describe el estado más reciente documentado.
+
+<!-- PRI-CURRENT-STATUS-END -->
+
 <div align="center">
 
 # 🇵🇦 Panama Retail Intelligence
