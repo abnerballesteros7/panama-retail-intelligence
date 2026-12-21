@@ -293,6 +293,86 @@ class PriAIToolsSecurityTests(unittest.TestCase):
             ["roles", "role_permissions", "permissions"],
         )
 
+    def test_product_sales_anomalies_requires_exact_branch_permission(self):
+        with self.assertRaises(tools.AuthorizationError):
+            self.run_tool(
+                FakeFilteredSalesSupabase([]),
+                "get_product_sales_anomalies",
+                {
+                    "branch_id": 11,
+                    "product_id": 501,
+                    "start_date": "2026-11-09",
+                    "end_date": "2026-11-09",
+                },
+                principal(sales_read=False),
+            )
+
+    def test_product_sales_anomalies_are_scoped_and_use_observed_history(self):
+        rows = [
+            {
+                "supermarket_id": 11,
+                "product_id": 501,
+                "sale_date": f"2026-11-{day:02d}",
+                "quantity_sold": 20,
+            }
+            for day in range(1, 9)
+        ]
+        rows.append({
+            "supermarket_id": 11,
+            "product_id": 501,
+            "sale_date": "2026-11-09",
+            "quantity_sold": 5,
+        })
+        # A different product must never enter this product's baseline.
+        rows.extend([
+            {
+                "supermarket_id": 11,
+                "product_id": 999,
+                "sale_date": f"2026-11-{day:02d}",
+                "quantity_sold": 500,
+            }
+            for day in range(1, 10)
+        ])
+        supabase = FakeFilteredSalesSupabase(rows)
+        result = self.run_tool(
+            supabase,
+            "get_product_sales_anomalies",
+            {
+                "branch_id": 11,
+                "product_id": 501,
+                "start_date": "2026-11-09",
+                "end_date": "2026-11-09",
+            },
+            principal(sales_read=True),
+        )
+
+        analysis = result["result"]
+        self.assertEqual(analysis["product_id"], 501)
+        self.assertEqual(analysis["source_records_count"], 1)
+        self.assertEqual(analysis["baseline_observed_days_count"], 8)
+        self.assertEqual(len(analysis["anomalies"]), 1)
+        self.assertEqual(analysis["anomalies"][0]["type"], "drop")
+        self.assertTrue(analysis["read_only"])
+        self.assertFalse(analysis["forecast_generated"])
+        self.assertTrue(all(
+            ("eq", "product_id", 501) in query.filters
+            for query in supabase.queries
+        ))
+
+    def test_product_sales_anomalies_rejects_out_of_scope_branch(self):
+        with self.assertRaises(tools.AuthorizationError):
+            self.run_tool(
+                FakeFilteredSalesSupabase([]),
+                "get_product_sales_anomalies",
+                {
+                    "branch_id": 999,
+                    "product_id": 501,
+                    "start_date": "2026-11-01",
+                    "end_date": "2026-11-09",
+                },
+                principal(sales_read=True),
+            )
+
     def test_sales_query_requires_exact_branch_permission(self):
         with self.assertRaises(tools.AuthorizationError):
             self.run_tool(

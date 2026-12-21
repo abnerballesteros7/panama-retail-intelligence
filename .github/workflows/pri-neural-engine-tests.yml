@@ -5,9 +5,12 @@ on:
     branches: [main]
     paths:
       - "src/pri_neural_engine/**"
+      - "src/pri_intelligence/analysis_bundle.py"
       - "tests/test_pri_neural_engine_*.py"
+      - "tests/test_pri_intelligence_analysis_bundle.py"
       - "tools/pri_neural_engine/**"
       - "requirements-neural.txt"
+      - "docs/pri-neural-engine-demand-training-v0.2.md"
       - ".github/workflows/pri-neural-engine-tests.yml"
   workflow_dispatch:
 
@@ -50,7 +53,7 @@ jobs:
           OMP_NUM_THREADS: "1"
           MKL_NUM_THREADS: "1"
         run: |
-          python -m pytest -q tests/test_pri_neural_engine_experiments.py tests/test_pri_neural_engine_torch.py
+          python -m pytest -q tests/test_pri_neural_engine_experiments.py tests/test_pri_neural_engine_torch.py tests/test_pri_neural_engine_demand_training.py tests/test_pri_neural_engine_csv_trainer.py tests/test_pri_neural_engine_model_lifecycle.py tests/test_pri_neural_engine_analytical_adapter.py tests/test_pri_intelligence_analysis_bundle.py
 
       - name: Execute reproducible PyTorch experiment
         env:
@@ -59,3 +62,13 @@ jobs:
         run: |
           python tools/pri_neural_engine/run_torch_experiment.py --days 120 --horizon 7 --epochs 250 --seed 42 --output /tmp/pri-neural-torch.json
           python -m json.tool /tmp/pri-neural-torch.json > /dev/null
+
+
+      - name: Execute synthetic candidate lifecycle demonstration
+        env:
+          OMP_NUM_THREADS: "1"
+          MKL_NUM_THREADS: "1"
+        run: |
+          python tools/pri_neural_engine/run_synthetic_demand_demo.py --days 140 --horizon 7 --epochs 150 --output /tmp/pri-neural-demo.json --registry /tmp/pri-neural-registry.jsonl
+          python -m json.tool /tmp/pri-neural-demo.json > /dev/null
+          python -m json.tool /tmp/pri-neural-registry.jsonl > /dev/null
