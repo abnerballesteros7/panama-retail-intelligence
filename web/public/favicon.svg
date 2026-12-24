@@ -1,5 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <rect width="64" height="64" rx="14" fill="#0B1523"/>
-  <path d="M32 7 53 15v15c0 13-8.5 22-21 28C19.5 52 11 43 11 30V15L32 7Z" fill="none" stroke="#20D6C5" stroke-width="3.8" stroke-linejoin="round"/>
-  <text x="32" y="37" text-anchor="middle" fill="#F5FAFF" font-family="Arial,sans-serif" font-size="18" font-style="italic" font-weight="800" letter-spacing="-1.2">PRI</text>
+  <path d="M12 28C19 13 39 8 53 17" fill="none" stroke="#20D6C5" stroke-width="4.2" stroke-linecap="round"/>
+  <path d="M52 36C44 51 25 56 11 47" fill="none" stroke="#20D6C5" stroke-width="4.2" stroke-linecap="round"/>
+  <text x="32" y="39" text-anchor="middle" fill="#F5FAFF" font-family="Arial,sans-serif" font-size="20" font-style="italic" font-weight="800" letter-spacing="-1.5">PRI</text>
 </svg>
