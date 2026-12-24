@@ -46,7 +46,41 @@ export function PriAIPage({ principal, organizationName, organizationId, branche
     if (!question || busy) return;
     if (!supabase) { setError("La conexión de PRI no está disponible."); return; }
     const next: Message[] = [...messages, { role: "user" as const, content: question }].slice(-24);
-    setMessages(next); setPrompt(""); setError(""); setBusy(true);
+    setMessages(next); setPrompt(""); setError("");
+
+    const accessIntent = /\\b(mis accesos|a qu[eé] organizaciones|qu[eé] organizaciones|qu[eé] sucursales|sucursales tengo acceso|mi perfil de acceso|mis permisos|qu[eé] permisos tengo)\\b/i.test(question);
+    if (accessIntent) {
+      const accessLines = principal.organizations.map(org => {
+        const role = principal.organization_roles.find(item => item.organization_id === org.id);
+        const orgBranches = principal.branches.filter(branch => branch.organization_id === org.id);
+        const branchLines = orgBranches.length
+          ? orgBranches.map(branch => {
+              const permissions = principal.permissions_by_branch[String(branch.id)] ?? [];
+              return `  - **${branch.name}** — ${principal.is_super_admin ? "Acceso global (Super Admin)" : permissions.length ? permissions.join(", ") : "Acceso visible en la sesión; permisos de módulo sujetos a autorización del servidor"}`;
+            }).join("\\n")
+          : "  - Sin sucursales asignadas.";
+        const orgPermissions = principal.permissions_by_organization[String(org.id)] ?? [];
+        return [
+          `**${org.name}**`,
+          principal.is_super_admin ? "Rol: Super Admin" : role ? `Rol: ${role.role_name}` : "",
+          !principal.is_super_admin && orgPermissions.length ? `Permisos organizacionales: ${orgPermissions.join(", ")}` : "",
+          "**Sucursales:**",
+          branchLines
+        ].filter(Boolean).join("\\n");
+      });
+      const accessReply = [
+        "**Este es el alcance que figura en tu sesión actual de PRI:**",
+        `Organizaciones: **${principal.organizations.length}** · Sucursales visibles: **${principal.branches.length}**`,
+        accessLines.length ? accessLines.join("\\n\\n") : "No hay organizaciones visibles en la sesión.",
+        principal.is_super_admin ? "Tu sesión tiene perfil Super Admin." : "La disponibilidad final de cada operación también se valida en el servidor según sus permisos y el módulo correspondiente.",
+        "Información tomada del perfil autenticado; no se modificó ningún dato."
+      ].join("\\n\\n");
+      const answer: Message = { role: "assistant", content: accessReply, diagnostics: "Perfil de acceso de la sesión PRI" };
+      setMessages([...next, answer].slice(-24));
+      return;
+    }
+
+    setBusy(true);
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session?.access_token) throw new Error("Tu sesión expiró. Inicia sesión nuevamente.");
