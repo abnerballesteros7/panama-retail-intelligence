@@ -34,7 +34,7 @@ async function rpc<T>(baseUrl: string, name: string, args: Record<string, unknow
 type SalesRow = { quantity_sold: string | number; total_amount: string | number };
 async function restRows<T>(baseUrl: string, path: string, headers: Record<string,string>): Promise<T[]> {
   const response = await fetch(`${baseUrl}/rest/v1/${path}`, { headers: { ...headers, Accept: "application/json" } });
-  if (!response.ok) throw new Error("No se pudo verificar el alcance de lectura de ventas.");
+  if (!response.ok) throw new Error("No se pudieron consultar los datos autorizados. Verifica tus permisos y la disponibilidad del servicio.");
   return await response.json() as T[];
 }
 function isoDate(date: Date): string { return date.toISOString().slice(0, 10); }
@@ -89,6 +89,16 @@ async function readSalesSummary(baseUrl: string, headers: Record<string,string>,
   ].join("\n\n");
 }
 
+
+async function requireEnabledModule(baseUrl: string, headers: Record<string,string>, organizationId: number, moduleKey: "retail_core" | "foodtrace"): Promise<void> {
+  const rows = await restRows<{module_key:string}>(baseUrl,
+    `organization_modules?select=module_key&organization_id=eq.${organizationId}&module_key=eq.${moduleKey}&is_enabled=eq.true&limit=1`, headers);
+  if (!rows.some(row => row.module_key === moduleKey)) {
+    throw new Error(moduleKey === "foodtrace"
+      ? "FoodTrace no está habilitado para esta organización."
+      : "El módulo Retail no está habilitado para esta organización.");
+  }
+}
 
 async function hasReadPermission(baseUrl: string, headers: Record<string,string>, userId: string,
   organizationId: number, permissionKey: string): Promise<boolean> {
