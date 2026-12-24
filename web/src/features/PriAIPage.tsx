@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { Bot, RefreshCw, Send, ShieldCheck, Sparkles, User, ChevronDown, Building2, KeyRound } from "lucide-react";
+import { Bot, RefreshCw, Send, ShieldCheck, Sparkles, User, ChevronDown, Building2, KeyRound, Minus, Plus } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import type { Principal } from "../lib/workspace";
 
@@ -30,6 +30,7 @@ export function PriAIPage({ principal, organizationName, organizationId, branche
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [scopeOpen, setScopeOpen] = useState(false);
+  const [fontSize, setFontSize] = useState(12);
   const selectableOrganizations = principal.organizations.filter(org => principal.enabled_modules_by_organization[String(org.id)]?.includes("pri_intelligence"));
   const defaultOrganizationId = organizationId ?? (selectableOrganizations.length === 1 ? selectableOrganizations[0].id : "");
   const [selectedOrganizationId, setSelectedOrganizationId] = useState<number | "">(defaultOrganizationId);
@@ -166,6 +167,12 @@ export function PriAIPage({ principal, organizationName, organizationId, branche
         </select>
         <small>{selectedOrganization ? selectedOrganization.name + (selectedBranch ? " · " + selectedBranch.name : "") : "Selecciona una organización y sucursal para consultar datos operativos."}</small>
       </div>
+      <div className="pri-ai-font-controls" aria-label="Tamaño de fuente del chat">
+        <span>Tamaño del texto</span>
+        <button type="button" onClick={() => setFontSize(size => Math.max(10, size - 1))} disabled={fontSize <= 10} aria-label="Reducir tamaño de fuente">A− <Minus size={12}/></button>
+        <small>{fontSize}px</small>
+        <button type="button" onClick={() => setFontSize(size => Math.min(18, size + 1))} disabled={fontSize >= 18} aria-label="Aumentar tamaño de fuente">A+ <Plus size={12}/></button>
+      </div>
       <div className="pri-ai-messages" aria-live="polite">
         {!messages.length && <div className="pri-ai-empty">
           <div className="pri-ai-empty-icon">✧</div><h2>¿En qué puedo ayudarte?</h2>
@@ -174,7 +181,7 @@ export function PriAIPage({ principal, organizationName, organizationId, branche
         </div>}
         {messages.map((message, index) => <div className={"pri-ai-message " + message.role} key={index}>
           <span className="pri-ai-message-avatar">{message.role === "assistant" ? <Bot size={17}/> : <User size={16}/>}</span>
-          <div className="pri-ai-message-body"><p>{formatChatText(message.content)}</p>{message.diagnostics && <small>{message.diagnostics}</small>}</div>
+          <div className="pri-ai-message-body"><p style={{ fontSize: `${fontSize}px` }}>{formatChatText(message.content)}</p>{message.diagnostics && <small>{message.diagnostics}</small>}</div>
         </div>)}
         {busy && <div className="pri-ai-thinking"><span/><span/><span/> PRI AI está preparando tu respuesta…</div>}
       </div>
