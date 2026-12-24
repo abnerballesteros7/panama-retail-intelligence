@@ -8,7 +8,52 @@ type Props = { principal: Principal; organizationName: string; organizationId: n
 type Message = { role: "user" | "assistant"; content: string; diagnostics?: string };
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 function formatChatText(content: string): ReactNode {
-  return content.split(/\r?\n/).map((line, index) => <span key={index}>{line.split(/(\*\*.*?\*\*)/g).map((part, partIndex) => part.startsWith("**") && part.endsWith("**") ? <strong key={partIndex}>{part.slice(2, -2)}</strong> : <span key={partIndex}>{part}</span>)}{index < content.split(/\r?\n/).length - 1 ? <br/> : null}</span>);
+  const normalized = content.replace(/\\\r?\n/g, "\n").replace(/&#x20;/gi, " ").replace(/\\([#>*_-])/g, "$1").replace(/(\d+)\\\./g, "$1.");
+  const inline = (value: string, prefix: string) => value.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g).filter(Boolean).map((part, index) => {
+    if (part.startsWith("**") && part.endsWith("**")) return <strong key={prefix + index}>{part.slice(2, -2)}</strong>;
+    if (part.startsWith("*") && part.endsWith("*")) return <em key={prefix + index}>{part.slice(1, -1)}</em>;
+    return <span key={prefix + index}>{part}</span>;
+  });
+  const blocks: ReactNode[] = [];
+  let list: { ordered: boolean; items: string[] } | null = null;
+  let paragraph: string[] = [];
+  const flushList = () => {
+    if (!list) return;
+    const List = list.ordered ? "ol" : "ul";
+    blocks.push(<List className="pri-ai-rich-list" key={"list-" + blocks.length}>{list.items.map((item, i) => <li key={i}>{inline(item, "li-" + i + "-")}</li>)}</List>);
+    list = null;
+  };
+  const flushParagraph = () => {
+    if (!paragraph.length) return;
+    blocks.push(<p className="pri-ai-rich-paragraph" key={"p-" + blocks.length}>{paragraph.map((line, i) => <span key={i}>{i > 0 ? " " : ""}{inline(line, "p-" + blocks.length + "-" + i)}</span>)}</p>);
+    paragraph = [];
+  };
+  for (const rawLine of normalized.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) { flushParagraph(); flushList(); continue; }
+    const heading = line.match(/^(#{1,3})\s+(.+)$/);
+    const unordered = line.match(/^[-*]\s+(.+)$/);
+    const ordered = line.match(/^\d+[.)]\s+(.+)$/);
+    if (heading) {
+      flushParagraph(); flushList();
+      const Heading = heading[1].length === 1 ? "h3" : "h4";
+      blocks.push(<Heading className="pri-ai-rich-heading" key={"h-" + blocks.length}>{inline(heading[2], "h-" + blocks.length + "-")}</Heading>);
+    } else if (unordered || ordered) {
+      flushParagraph();
+      const isOrdered = Boolean(ordered);
+      if (list && list.ordered !== isOrdered) flushList();
+      if (!list) list = { ordered: isOrdered, items: [] };
+      list.items.push((unordered ?? ordered)![1]);
+    } else if (/^---+$/.test(line)) {
+      flushParagraph(); flushList();
+      blocks.push(<hr className="pri-ai-rich-divider" key={"hr-" + blocks.length}/>);
+    } else {
+      flushList();
+      paragraph.push(line.replace(/^>\s?/, ""));
+    }
+  }
+  flushParagraph(); flushList();
+  return <>{blocks}</>;
 }
 
 const suggestions = [
