@@ -43,7 +43,7 @@ export function PriAIPage({ principal, organizationName, organizationId, branche
     setSelectedOrganizationId(defaultOrganizationId);
   }, [organizationId, defaultOrganizationId]);
   useEffect(() => {
-    const nextBranch = allowedBranches.some(branch => branch.id === initialBranchId) ? initialBranchId : allowedBranches.length === 1 ? allowedBranches[0].id : "";
+    const nextBranch = allowedBranches.some(branch => branch.id === initialBranchId) ? (initialBranchId ?? "") : allowedBranches.length === 1 ? allowedBranches[0].id : "";
     setSelectedBranchId(nextBranch);
   }, [activeOrganizationId, initialBranchId, branches]);
 
