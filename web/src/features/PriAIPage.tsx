@@ -1,67 +1,140 @@
-import { useState } from "react";
-import { Bot, Send, ShieldCheck, Sparkles, User } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Bot, RefreshCw, Send, ShieldCheck, Sparkles, User, ChevronDown, Building2, KeyRound } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import type { Principal } from "../lib/workspace";
 
 type Props = { principal: Principal; organizationName: string; organizationId: number | null; branches: Principal["branches"]; initialBranchId: number | null };
-type Message = { role: "user" | "assistant"; content: string };
-
+type Message = { role: "user" | "assistant"; content: string; diagnostics?: string };
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
-
 const suggestions = [
-  "¿Qué funciones tiene PRI y cómo puedo aprovecharlas?",
-  "Explícame cómo interpretar los indicadores de inventario.",
-  "¿Cómo preparo mis datos para analizarlos en PRI?",
+  { label: "Mis accesos", prompt: "¿A qué organizaciones y sucursales tengo acceso?" },
+  { label: "Ventas", prompt: "¿Qué información de ventas puedes consultar?" },
+  { label: "Ayuda", prompt: "¿Cómo puedes ayudarme dentro de PRI?" },
 ];
 
 export function PriAIPage({ principal, organizationName, organizationId, branches, initialBranchId }: Props) {
+  const storageKey = useMemo(() => "pri-ai-chat:" + principal.user_id, [principal.user_id]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [prompt, setPrompt] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const allowedSalesBranches = branches.filter(branch => principal.is_super_admin || ["sales.read", "inventory.read", "products.read"].some(permission => principal.permissions_by_branch[String(branch.id)]?.includes(permission)) || principal.enabled_modules_by_organization[String(branch.organization_id)]?.includes("foodtrace"));
-  const initialAllowedBranch = allowedSalesBranches.some(branch => branch.id === initialBranchId) ? initialBranchId : null;
-  const [selectedSalesBranchId, setSelectedSalesBranchId] = useState<number | "">(initialAllowedBranch ?? (allowedSalesBranches.length === 1 ? allowedSalesBranches[0].id : ""));
+  const [scopeOpen, setScopeOpen] = useState(false);
+  const allowedBranches = branches.filter(branch => principal.is_super_admin ||
+    ["sales.read", "inventory.read", "products.read"].some(permission => principal.permissions_by_branch[String(branch.id)]?.includes(permission)) ||
+    principal.enabled_modules_by_organization[String(branch.organization_id)]?.includes("foodtrace"));
+  const initialAllowedBranch = allowedBranches.some(branch => branch.id === initialBranchId) ? initialBranchId : null;
+  const [selectedBranchId, setSelectedBranchId] = useState<number | "">(initialAllowedBranch ?? (allowedBranches.length === 1 ? allowedBranches[0].id : ""));
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(storageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved) as Message[];
+        if (Array.isArray(parsed)) setMessages(parsed.filter(item => item && (item.role === "user" || item.role === "assistant") && typeof item.content === "string").slice(-24));
+      }
+    } catch { /* Ignore damaged local history. */ }
+  }, [storageKey]);
+  useEffect(() => {
+    try { window.localStorage.setItem(storageKey, JSON.stringify(messages.slice(-24))); }
+    catch { /* Chat remains usable if storage is unavailable. */ }
+  }, [messages, storageKey]);
+
+  const permissionCount = useMemo(() => new Set([...Object.values(principal.permissions_by_branch).flat(), ...Object.values(principal.permissions_by_organization).flat()]).size, [principal.permissions_by_branch, principal.permissions_by_organization]);
 
   async function send(value = prompt) {
     const question = value.trim();
     if (!question || busy) return;
     if (!supabase) { setError("La conexión de PRI no está disponible."); return; }
-    const next = [...messages, { role: "user" as const, content: question }];
-    setMessages(next);
-    setPrompt("");
-    setError("");
-    setBusy(true);
+    const next = [...messages, { role: "user" as const, content: question }].slice(-24);
+    setMessages(next); setPrompt(""); setError(""); setBusy(true);
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session?.access_token) throw new Error("Tu sesión expiró. Inicia sesión nuevamente.");
       const response = await fetch("/api/pri-ai", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}`, ...(anonKey ? { apikey: anonKey } : {}) },
-        body: JSON.stringify({ messages: next.slice(-12), organizationId, branchId: selectedSalesBranchId === "" ? null : selectedSalesBranchId }),
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token, ...(anonKey ? { apikey: anonKey } : {}) },
+        body: JSON.stringify({ messages: next.slice(-12), organizationId, branchId: selectedBranchId === "" ? null : selectedBranchId }),
       });
-      const payload = await response.json() as { reply?: string; error?: string };
+      const payload = await response.json() as { reply?: string; error?: string; model?: string };
       if (!response.ok) throw new Error(payload.error || "PRI AI no pudo procesar la consulta.");
-      setMessages([...next, { role: "assistant", content: payload.reply || "No se recibió una respuesta." }]);
+      const reply = payload.reply || "No se recibió una respuesta.";
+      setMessages([...next, { role: "assistant", content: reply, ...(payload.model ? { diagnostics: "Generada con " + payload.model } : {}) }].slice(-24));
     } catch (cause) {
       setMessages(messages);
       setError(cause instanceof Error ? cause.message : "No se pudo conectar con PRI AI.");
     } finally { setBusy(false); }
   }
 
+  const roleLabel = principal.is_super_admin ? "SUPER ADMIN" : principal.role_label.toUpperCase();
+  const selectedBranch = allowedBranches.find(branch => branch.id === selectedBranchId);
   return <div className="content pri-ai-page">
-    <div className="welcome-row"><div><div className="eyebrow">PRI INTELLIGENCE</div><h1>PRI AI</h1><p>Asistente inteligente para ayudarte a trabajar con PRI.</p></div><div className="pri-ai-model"><Sparkles size={15}/> Qwen · Workers AI</div></div>
-    <section className="pri-ai-shell">
-      <div className="pri-ai-branch-scope"><label htmlFor="pri-ai-branch">Sucursal para consultas de PRI AI y FoodTrace</label><select id="pri-ai-branch" value={selectedSalesBranchId} onChange={event => setSelectedSalesBranchId(event.target.value ? Number(event.target.value) : "")}><option value="">Seleccionar sucursal…</option>{allowedSalesBranches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></div>
-      <header className="pri-ai-header"><div className="pri-ai-avatar"><Bot size={21}/></div><div><b>PRI AI · Asistente inteligente</b><small>{organizationName} · {principal.role_label}</small></div><span><i/> Sesión autenticada</span></header>
-      <div className="pri-ai-messages">
-        {!messages.length && <div className="pri-ai-empty"><div className="pri-ai-orb"><Sparkles size={25}/></div><h2>¿En qué puedo ayudarte?</h2><p>Consulta cómo utilizar PRI, entiende sus módulos y recibe orientación para organizar tus operaciones. No inventaré métricas ni afirmaré haber consultado datos que no he consultado.</p><div className="pri-ai-suggestions">{suggestions.map(s=><button key={s} onClick={()=>void send(s)}>{s}</button>)}</div></div>}
-        {messages.map((m,i)=><div className={`pri-ai-message ${m.role}`} key={i}><span>{m.role==="assistant"?<Bot size={16}/>:<User size={16}/>}</span><p>{m.content}</p></div>)}
-        {busy && <div className="pri-ai-thinking"><span/><span/><span/> PRI AI está pensando…</div>}
+    <div className="pri-ai-page-heading">
+      <div className="eyebrow">PRI AI / INTELIGENCIA ASISTIDA</div>
+      <h1>Tu asistente PRI</h1>
+      <p>Un asistente central que respeta tu identidad, organización, sucursales y permisos dentro de Panama Retail Intelligence.</p>
+    </div>
+    <div className="pri-ai-context">
+      <div className="pri-ai-greeting">
+        <div><b>Hola, {principal.full_name || "Usuario PRI"}</b><small>Sesión verificada · {roleLabel}</small></div>
+        <button type="button" className="pri-ai-refresh" onClick={() => window.location.reload()}><RefreshCw size={14}/> Actualizar permisos</button>
       </div>
-      {error && <div className="error-banner pri-ai-error">{error}</div>}
-      <form className="pri-ai-compose" onSubmit={e=>{e.preventDefault();void send();}}><textarea value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder="Escribe tu pregunta…" rows={2} maxLength={4000} disabled={busy}/><button disabled={busy||!prompt.trim()} aria-label="Enviar pregunta"><Send size={17}/></button></form>
-      <div className="pri-ai-foot"><ShieldCheck size={14}/> Acceso autenticado. PRI AI no ejecuta cambios ni operaciones de escritura.</div>
+      <div className="pri-ai-metrics">
+        <div><span>Organizaciones</span><b>{principal.organizations.length}</b></div>
+        <div><span>Sucursales accesibles</span><b>{principal.branches.length}</b></div>
+        <div><span>{principal.is_super_admin ? "Alcance" : "Permisos disponibles"}</span><b>{principal.is_super_admin ? "Global" : permissionCount}</b></div>
+      </div>
+      <button type="button" className="pri-ai-scope-toggle" onClick={() => setScopeOpen(value => !value)} aria-expanded={scopeOpen}>
+        <span><KeyRound size={15}/> Ver mi alcance y permisos</span><ChevronDown size={16} className={scopeOpen ? "rotated" : ""}/>
+      </button>
+      {scopeOpen && <div className="pri-ai-scope-details">
+        {principal.organizations.map(org => {
+          const orgRole = principal.organization_roles.find(role => role.organization_id === org.id);
+          const orgBranches = principal.branches.filter(branch => branch.organization_id === org.id);
+          return <div className="pri-ai-scope-org" key={org.id}>
+            <b><Building2 size={14}/>{org.name}</b>
+            {!principal.is_super_admin && orgRole && <small>Rol organizacional: {orgRole.role_name}</small>}
+            {!principal.is_super_admin && (principal.permissions_by_organization[String(org.id)]?.length ?? 0) > 0 && <small>Permisos de organización: {principal.permissions_by_organization[String(org.id)].join(", ")}</small>}
+            {orgBranches.length ? orgBranches.map(branch => <div className="pri-ai-scope-branch" key={branch.id}>
+              <span>{branch.name}</span><small>{principal.is_super_admin ? "Acceso global" : (principal.permissions_by_branch[String(branch.id)]?.join(", ") || "Sin permisos asignados")}</small>
+            </div>) : <small>No hay sucursales accesibles en esta organización.</small>}
+          </div>;
+        })}
+      </div>}
+    </div>
+    <section className="pri-ai-shell">
+      <header className="pri-ai-header">
+        <div className="pri-ai-orb"><Sparkles size={20}/></div>
+        <div className="pri-ai-header-copy"><b>PRI AI · Asistente inteligente</b><small>Panama Retail Intelligence</small></div>
+        <span className="pri-ai-status"><i/> Sesión autenticada</span>
+      </header>
+      <div className="pri-ai-intro">Conversa con tu asistente. Las respuestas y consultas de datos respetan tu organización, tus sucursales y los permisos de tu cuenta.</div>
+      <div className="pri-ai-chat-toolbar">
+        <label htmlFor="pri-ai-branch">Sucursal de consulta</label>
+        <select id="pri-ai-branch" value={selectedBranchId} onChange={event => setSelectedBranchId(event.target.value ? Number(event.target.value) : "")}>
+          <option value="">Seleccionar sucursal…</option>
+          {allowedBranches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
+        </select>
+        <small>{selectedBranch ? selectedBranch.name : "Selecciona una sucursal para consultar datos operativos."}</small>
+      </div>
+      <div className="pri-ai-messages" aria-live="polite">
+        {!messages.length && <div className="pri-ai-empty">
+          <div className="pri-ai-empty-icon">✧</div><h2>¿En qué puedo ayudarte?</h2>
+          <p>Pregunta sobre PRI, solicita orientación o analiza la información de las sucursales a las que tienes acceso.</p>
+          <div className="pri-ai-suggestions">{suggestions.map(item => <button type="button" key={item.label} onClick={() => void send(item.prompt)}><span>{item.label}</span><small>{item.prompt}</small></button>)}</div>
+        </div>}
+        {messages.map((message, index) => <div className={"pri-ai-message " + message.role} key={index}>
+          <span className="pri-ai-message-avatar">{message.role === "assistant" ? <Bot size={17}/> : <User size={16}/>}</span>
+          <div className="pri-ai-message-body"><p>{message.content}</p>{message.diagnostics && <small>{message.diagnostics}</small>}</div>
+        </div>)}
+        {busy && <div className="pri-ai-thinking"><span/><span/><span/> PRI AI está preparando tu respuesta…</div>}
+      </div>
+      {error && <div className="error-banner pri-ai-error" role="alert">{error}</div>}
+      <form className="pri-ai-compose" onSubmit={event => { event.preventDefault(); void send(); }}>
+        <textarea value={prompt} onChange={event => setPrompt(event.target.value)} placeholder="Escribe tu pregunta aquí…" rows={2} maxLength={4000} disabled={busy}/>
+        <button type="submit" disabled={busy || !prompt.trim()} aria-label="Enviar pregunta"><Send size={18}/></button>
+      </form>
+      <div className="pri-ai-foot"><ShieldCheck size={14}/> Consultas autorizadas de solo lectura · PRI AI no ejecuta cambios ni operaciones de escritura.</div>
     </section>
+    <div className="pri-ai-footnote">PRI AI puede equivocarse. Verifica los datos importantes antes de tomar decisiones.</div>
   </div>;
 }
