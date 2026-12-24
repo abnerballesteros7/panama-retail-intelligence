@@ -96,7 +96,7 @@ export function PriAIPage({ principal, organizationName, organizationId, branche
     if (!activeOrganizationId) { setError("Selecciona una organización con PRI Intelligence habilitado para continuar."); return; }
     setBusy(true);
     try {
-      const { data: { session } = await supabase.auth.getSession();
+      const { data: { session } } = await supabase.auth.getSession();
       if (!session?.access_token) throw new Error("Tu sesión expiró. Inicia sesión nuevamente.");
       const response = await fetch("/api/pri-ai", {
         method: "POST",
