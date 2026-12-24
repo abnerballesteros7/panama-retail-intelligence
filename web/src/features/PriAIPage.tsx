@@ -36,7 +36,7 @@ export function PriAIPage({ principal, organizationName, organizationId, branche
   const activeOrganizationId = selectedOrganizationId === "" ? null : selectedOrganizationId;
   const allowedBranches = branches.filter(branch => branch.organization_id === activeOrganizationId && (principal.is_super_admin ||
     ["sales.read", "inventory.read", "products.read"].some(permission => principal.permissions_by_branch[String(branch.id)]?.includes(permission)) ||
-    principal.enabled_modules_by_organization[String(branch.organization_id)]?.includes("foodtrace")));
+    (principal.enabled_modules_by_organization[String(branch.organization_id)]?.includes("foodtrace") && principal.permissions_by_branch[String(branch.id)]?.includes("inventory.read"))));
   const initialAllowedBranch = allowedBranches.some(branch => branch.id === initialBranchId) ? initialBranchId : null;
   const [selectedBranchId, setSelectedBranchId] = useState<number | "">(initialAllowedBranch ?? (allowedBranches.length === 1 ? allowedBranches[0].id : ""));
   useEffect(() => {
