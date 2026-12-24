@@ -3,7 +3,7 @@ import { Bot, Send, ShieldCheck, Sparkles, User } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import type { Principal } from "../lib/workspace";
 
-type Props = { principal: Principal; organizationName: string; organizationId: number | null };
+type Props = { principal: Principal; organizationName: string; organizationId: number | null; branches: Principal["branches"]; initialBranchId: number | null };
 type Message = { role: "user" | "assistant"; content: string };
 
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -14,11 +14,11 @@ const suggestions = [
   "¿Cómo preparo mis datos para analizarlos en PRI?",
 ];
 
-export function PriAIPage({ principal, organizationName, organizationId }: Props) {
+export function PriAIPage({ principal, organizationName, organizationId, branches, initialBranchId }: Props) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [prompt, setPrompt] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState("");\n  const allowedSalesBranches = branches.filter(branch => principal.is_super_admin || principal.permissions_by_branch[String(branch.id)]?.includes("sales.read"));\n  const [selectedSalesBranchId, setSelectedSalesBranchId] = useState<number | "">(initialBranchId ?? (allowedSalesBranches.length === 1 ? allowedSalesBranches[0].id : ""));
 
   async function send(value = prompt) {
     const question = value.trim();
@@ -35,7 +35,7 @@ export function PriAIPage({ principal, organizationName, organizationId }: Props
       const response = await fetch("/api/pri-ai", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}`, ...(anonKey ? { apikey: anonKey } : {}) },
-        body: JSON.stringify({ messages: next.slice(-12), organizationId }),
+        body: JSON.stringify({ messages: next.slice(-12), organizationId, branchId: selectedSalesBranchId === "" ? null : selectedSalesBranchId }),
       });
       const payload = await response.json() as { reply?: string; error?: string };
       if (!response.ok) throw new Error(payload.error || "PRI AI no pudo procesar la consulta.");
