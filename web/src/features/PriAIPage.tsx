@@ -30,7 +30,6 @@ export function PriAIPage({ principal, organizationName, organizationId, branche
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [scopeOpen, setScopeOpen] = useState(false);
-  const [historyLoaded, setHistoryLoaded] = useState(false);
   const [selectedOrganizationId, setSelectedOrganizationId] = useState<number | "">(organizationId ?? (principal.organizations.length === 1 ? principal.organizations[0].id : ""));
   const selectableOrganizations = principal.organizations.filter(org => principal.enabled_modules_by_organization[String(org.id)]?.includes("pri_intelligence"));
   const activeOrganizationId = selectedOrganizationId === "" ? null : selectedOrganizationId;
@@ -48,20 +47,9 @@ export function PriAIPage({ principal, organizationName, organizationId, branche
   }, [activeOrganizationId, initialBranchId, branches]);
 
   useEffect(() => {
-    try {
-      const saved = window.sessionStorage.getItem(storageKey);
-      if (saved) {
-        const parsed = JSON.parse(saved) as Message[];
-        if (Array.isArray(parsed)) setMessages(parsed.filter(item => item && (item.role === "user" || item.role === "assistant") && typeof item.content === "string").slice(-24));
-      }
-    } catch { /* Ignore damaged session history. */ }
-    finally { setHistoryLoaded(true); }
-  }, [storageKey]);
-  useEffect(() => {
-    if (!historyLoaded) return;
     try { window.sessionStorage.setItem(storageKey, JSON.stringify(messages.slice(-24))); }
     catch { /* Chat remains usable if session storage is unavailable. */ }
-  }, [messages, storageKey, historyLoaded]);
+  }, [messages, storageKey]);
 
   const permissionCount = useMemo(() => new Set([...Object.values(principal.permissions_by_branch).flat(), ...Object.values(principal.permissions_by_organization).flat()]).size, [principal.permissions_by_branch, principal.permissions_by_organization]);
 
@@ -71,7 +59,7 @@ export function PriAIPage({ principal, organizationName, organizationId, branche
     const next: Message[] = [...messages, { role: "user" as const, content: question }].slice(-24);
     setMessages(next); setPrompt(""); setError("");
 
-    const accessIntent = /\b(mis accesos|a qu[eé] organizaciones|qu[eé] organizaciones|qu[eé] sucursales|sucursales tengo acceso|mi perfil de acceso|mis permisos|qu[eé] permisos tengo)\b/i.test(question);
+    const accessIntent = /\b(mis accesos|mis sucursales|mis permisos|mi perfil de acceso|mi rol|mi organizaci[oó]n|a d[oó]nde tengo acceso|a qu[eé] (?:organizaciones|empresas|sucursales)|qu[eé] (?:organizaciones|empresas|sucursales|permisos|accesos|rol) (?:tengo|tiene|me corresponden|est[aá]n asignad[oa]s)|sucursales (?:tengo|puedo) acceso)\b/i.test(question);
     if (accessIntent) {
       const accessLines = principal.organizations.map(org => {
         const role = principal.organization_roles.find(item => item.organization_id === org.id);
