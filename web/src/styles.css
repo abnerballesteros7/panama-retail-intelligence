@@ -2084,9 +2084,9 @@ body{font-size:var(--pri-type-body);line-height:1.65}
 
 
 /* PRI AI · chat font size controls */
-.pri-ai-font-controls{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin:12px 21px 0;color:#8da8b9;font-size:10px}
+.pri-ai-font-controls{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 21px 0;color:#8da8b9;font-size:10px}
 .pri-ai-font-controls button{display:inline-flex;align-items:center;gap:4px;padding:6px 9px;border:1px solid rgba(89,190,183,.24);border-radius:8px;background:rgba(17,49,62,.72);color:#a9e4dc;font-size:11px;font-weight:750;cursor:pointer}
-.pri-ai-font-controls button:hover:not(:disabled){border-color:rgba(89,211,193,.6);background:rgba(24,67,75,.7)}
+.pri-ai-font-controls .pri-ai-new-chat{margin-right:auto;border-color:rgba(89,190,183,.34);background:rgba(17,49,62,.48);color:#b8e9e2}\n.pri-ai-font-controls .pri-ai-new-chat:hover:not(:disabled){border-color:rgba(89,211,193,.7);background:rgba(24,67,75,.78)}\n.pri-ai-font-controls button:hover:not(:disabled){border-color:rgba(89,211,193,.6);background:rgba(24,67,75,.7)}
 .pri-ai-font-controls button:disabled{opacity:.35;cursor:not-allowed}
 .pri-ai-font-controls small{min-width:30px;color:#d6e7ed;text-align:center;font-variant-numeric:tabular-nums}
 @media(max-width:720px){.pri-ai-font-controls{margin:11px 13px 0}}
