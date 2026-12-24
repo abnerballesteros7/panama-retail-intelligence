@@ -48,7 +48,8 @@ function salesPeriod(message: string): { start: string; end: string } {
 }
 async function readSalesSummary(baseUrl: string, headers: Record<string,string>, userId: string,
   organizationId: number, branchId: number, message: string, isSuperAdmin: boolean): Promise<string> {
-  if (!isSuperAdmin) {\n  const memberships = await restRows<{role_id:number}>(baseUrl,
+  if (!isSuperAdmin) {
+  const memberships = await restRows<{role_id:number}>(baseUrl,
     `organization_members?select=role_id&user_id=eq.${encodeURIComponent(userId)}&organization_id=eq.${organizationId}&is_active=eq.true&limit=10`, headers);
   const roleIds = [...new Set(memberships.map(row => Number(row.role_id)).filter(Number.isSafeInteger))];
   if (!roleIds.length) throw new Error("No tienes una membresía activa en esta organización.");
@@ -58,7 +59,8 @@ async function readSalesSummary(baseUrl: string, headers: Record<string,string>,
   if (!permissionIds.length) throw new Error("Tu rol no tiene el permiso de lectura de ventas.");
   const permissions = await restRows<{permission_key:string}>(baseUrl,
     `permissions?select=permission_key&id=in.(${permissionIds.join(",")})&limit=500`, headers);
-  if (!permissions.some(row => row.permission_key === "sales.read")) throw new Error("Tu rol no tiene el permiso de lectura de ventas.");\n  }
+  if (!permissions.some(row => row.permission_key === "sales.read")) throw new Error("Tu rol no tiene el permiso de lectura de ventas.");
+  }
   const branches = await restRows<{id:number;name:string}>(baseUrl,
     `Supermarkets?select=id,name&id=eq.${branchId}&organization_id=eq.${organizationId}&is_active=eq.true&limit=2`, headers);
   const branch = branches[0];
