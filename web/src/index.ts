@@ -75,19 +75,51 @@ async function readSalesSummary(baseUrl: string, headers: Record<string,string>,
     if (batch.length < 1000) break;
     if (offset === 5000) throw new Error("La consulta supera el límite seguro de 5,000 registros. Reduce el período.");
   }
-  const sum = (field: "quantity_sold" | "total_amount") => rows.reduce((total, row) => {
-    const value = Number(row[field]); return total + (Number.isFinite(value) ? value : 0);
-  }, 0);
+
+  // daily_sales is an analytical branch/product/day aggregate, not a ticket ledger.
+  // Count individual transactions only from the sales table.
+  const transactionRows: Array<{ id: number; total_amount: string | number }> = [];
+  let transactionsAvailable = true;
+  const exclusiveEnd = new Date(`${period.end}T00:00:00.000Z`);
+  exclusiveEnd.setUTCDate(exclusiveEnd.getUTCDate() + 1);
+  const exclusiveEndIso = exclusiveEnd.toISOString();
+  try {
+    for (let offset = 0; offset <= 5000; offset += 1000) {
+      const batch = await restRows<{ id: number; total_amount: string | number }>(baseUrl,
+        `sales?select=id,total_amount&supermarket_id=eq.${branchId}&sold_at=gte.${period.start}T00:00:00.000Z&sold_at=lt.${exclusiveEndIso}&order=sold_at.asc&limit=1000&offset=${offset}`, headers);
+      transactionRows.push(...batch);
+      if (batch.length < 1000) break;
+      if (offset === 5000) throw new Error("La consulta supera el límite seguro de 5,000 transacciones.");
+    }
+  } catch {
+    transactionsAvailable = false;
+  }
+
+  const sum = (source: Array<{ quantity_sold?: string | number; total_amount: string | number }>, field: "quantity_sold" | "total_amount") =>
+    source.reduce((total, row) => {
+      const value = Number(row[field]); return total + (Number.isFinite(value) ? value : 0);
+    }, 0);
   const money = new Intl.NumberFormat("es-PA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const quantity = new Intl.NumberFormat("es-PA", { maximumFractionDigits: 2 });
+  const aggregateTotal = sum(rows, "total_amount");
+  const transactionTotal = sum(transactionRows, "total_amount");
+  const totalSales = rows.length ? aggregateTotal : transactionTotal;
   return [
     `**Resumen de ventas · ${branch.name}**`,
     `Período: ${period.start} al ${period.end}.`,
-    `Registros de venta: **${rows.length.toLocaleString("es-PA")}**.`,
-    `Unidades vendidas: **${quantity.format(sum("quantity_sold"))}**.`,
-    `Venta total registrada: **${money.format(sum("total_amount"))}**.`,
-    rows.length ? "Consulta directa de solo lectura sobre registros autorizados. Los datos comerciales no se enviaron a Qwen." : "No se encontraron registros de venta para esta sucursal y período."
-  ].join("\n\n");
+    `Venta total registrada: **${money.format(totalSales)}**.`,
+    `Unidades vendidas (registros agregados): **${quantity.format(sum(rows, "quantity_sold"))}**.`,
+    transactionsAvailable
+      ? `Transacciones individuales registradas: **${transactionRows.length.toLocaleString("es-PA")}**.`
+      : "Transacciones individuales: no fue posible verificar la tabla de tickets con los permisos actuales.",
+    `Registros analíticos producto/día: **${rows.length.toLocaleString("es-PA")}**.`,
+    rows.length && transactionRows.length && Math.abs(aggregateTotal - transactionTotal) > 0.01
+      ? "Nota: el total agregado de daily_sales y el total de tickets individuales no coinciden; se muestran las fuentes por separado para evitar mezclar métricas."
+      : "",
+    rows.length || transactionRows.length
+      ? "Consulta de solo lectura. El conteo de transacciones proviene exclusivamente de tickets individuales; los registros diarios no se cuentan como transacciones."
+      : "No hay ventas ni tickets individuales registrados para este período en la sucursal seleccionada."
+  ].filter(Boolean).join("\n\n");
 }
 
 
@@ -365,7 +397,7 @@ export default {
         }
       }
 
-      const salesIntent = /\b(ventas?|vendid[oa]s?|facturaci[oó]n|ingresos?|recaudaci[oó]n)\b/i.test(lastUserMessage);
+      const salesIntent = /\b(ventas?|vendid[oa]s?|vendieron|facturaci[oó]n|ingresos?|recaudaci[oó]n|transacciones?|tickets?|ticket\s+promedio)\b/i.test(lastUserMessage);
       if (salesIntent) {
         if (branchId === null) {
           const finalized = await rpc<RpcFinish>(env.SUPABASE_URL, "pri_ai_finish_request", {
