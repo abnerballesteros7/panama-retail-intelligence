@@ -19,7 +19,13 @@ const suggestions = [
 
 export function PriAIPage({ principal, organizationName, organizationId, branches, initialBranchId }: Props) {
   const storageKey = useMemo(() => "pri-ai-chat:" + principal.user_id, [principal.user_id]);
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState<Message[]>(() => {
+    try {
+      const saved = window.sessionStorage.getItem(storageKey);
+      const parsed = saved ? JSON.parse(saved) as Message[] : [];
+      return Array.isArray(parsed) ? parsed.filter(item => item && (item.role === "user" || item.role === "assistant") && typeof item.content === "string").slice(-24) : [];
+    } catch { return []; }
+  });
   const [prompt, setPrompt] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -158,7 +164,7 @@ export function PriAIPage({ principal, organizationName, organizationId, branche
     <section className="pri-ai-shell">
       <header className="pri-ai-header">
         <div className="pri-ai-orb"><Sparkles size={20}/></div>
-        <div className="pri-ai-header-copy"><b>PRI AI · Asistente inteligente</b><small>{organizationName} · {roleLabel}</small></div>
+        <div className="pri-ai-header-copy"><b>PRI AI · Asistente inteligente</b><small>{selectedOrganization?.name ?? organizationName} · {roleLabel}</small></div>
         <span className="pri-ai-status"><i/> Sesión autenticada</span>
       </header>
       <div className="pri-ai-intro">Conversa con tu asistente. Las respuestas y consultas de datos respetan tu organización, tus sucursales y los permisos de tu cuenta.</div>
