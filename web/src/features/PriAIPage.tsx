@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import { Bot, RefreshCw, Send, ShieldCheck, Sparkles, User, ChevronDown, Building2, KeyRound } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import type { Principal } from "../lib/workspace";
@@ -6,6 +7,10 @@ import type { Principal } from "../lib/workspace";
 type Props = { principal: Principal; organizationName: string; organizationId: number | null; branches: Principal["branches"]; initialBranchId: number | null };
 type Message = { role: "user" | "assistant"; content: string; diagnostics?: string };
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+function formatChatText(content: string): ReactNode {
+  return content.split(/\\r?\\n/).map((line, index) => <span key={index}>{line.split(/(\\*\\*.*?\\*\\*)/g).map((part, partIndex) => part.startsWith("**") && part.endsWith("**") ? <strong key={partIndex}>{part.slice(2, -2)}</strong> : <span key={partIndex}>{part}</span>)}{index < content.split(/\\r?\\n/).length - 1 ? <br/> : null}</span>);
+}
+
 const suggestions = [
   { label: "Mis accesos", prompt: "¿A qué organizaciones y sucursales tengo acceso?" },
   { label: "Ventas", prompt: "¿Qué información de ventas puedes consultar?" },
@@ -19,32 +24,44 @@ export function PriAIPage({ principal, organizationName, organizationId, branche
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [scopeOpen, setScopeOpen] = useState(false);
-  const allowedBranches = branches.filter(branch => principal.is_super_admin ||
+  const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [selectedOrganizationId, setSelectedOrganizationId] = useState<number | "">(organizationId ?? (principal.organizations.length === 1 ? principal.organizations[0].id : ""));
+  const selectableOrganizations = principal.organizations.filter(org => principal.enabled_modules_by_organization[String(org.id)]?.includes("pri_intelligence"));
+  const activeOrganizationId = selectedOrganizationId === "" ? null : selectedOrganizationId;
+  const allowedBranches = branches.filter(branch => branch.organization_id === activeOrganizationId && (principal.is_super_admin ||
     ["sales.read", "inventory.read", "products.read"].some(permission => principal.permissions_by_branch[String(branch.id)]?.includes(permission)) ||
-    principal.enabled_modules_by_organization[String(branch.organization_id)]?.includes("foodtrace"));
+    principal.enabled_modules_by_organization[String(branch.organization_id)]?.includes("foodtrace")));
   const initialAllowedBranch = allowedBranches.some(branch => branch.id === initialBranchId) ? initialBranchId : null;
   const [selectedBranchId, setSelectedBranchId] = useState<number | "">(initialAllowedBranch ?? (allowedBranches.length === 1 ? allowedBranches[0].id : ""));
+  useEffect(() => {
+    setSelectedOrganizationId(organizationId ?? (principal.organizations.length === 1 ? principal.organizations[0].id : ""));
+  }, [organizationId, principal.organizations]);
+  useEffect(() => {
+    const nextBranch = allowedBranches.some(branch => branch.id === initialBranchId) ? initialBranchId : allowedBranches.length === 1 ? allowedBranches[0].id : "";
+    setSelectedBranchId(nextBranch);
+  }, [activeOrganizationId, initialBranchId, branches]);
 
   useEffect(() => {
     try {
-      const saved = window.localStorage.getItem(storageKey);
+      const saved = window.sessionStorage.getItem(storageKey);
       if (saved) {
         const parsed = JSON.parse(saved) as Message[];
         if (Array.isArray(parsed)) setMessages(parsed.filter(item => item && (item.role === "user" || item.role === "assistant") && typeof item.content === "string").slice(-24));
       }
-    } catch { /* Ignore damaged local history. */ }
+    } catch { /* Ignore damaged session history. */ }
+    finally { setHistoryLoaded(true); }
   }, [storageKey]);
   useEffect(() => {
-    try { window.localStorage.setItem(storageKey, JSON.stringify(messages.slice(-24))); }
-    catch { /* Chat remains usable if storage is unavailable. */ }
-  }, [messages, storageKey]);
+    if (!historyLoaded) return;
+    try { window.sessionStorage.setItem(storageKey, JSON.stringify(messages.slice(-24))); }
+    catch { /* Chat remains usable if session storage is unavailable. */ }
+  }, [messages, storageKey, historyLoaded]);
 
   const permissionCount = useMemo(() => new Set([...Object.values(principal.permissions_by_branch).flat(), ...Object.values(principal.permissions_by_organization).flat()]).size, [principal.permissions_by_branch, principal.permissions_by_organization]);
 
   async function send(value = prompt) {
     const question = value.trim();
     if (!question || busy) return;
-    if (!supabase) { setError("La conexión de PRI no está disponible."); return; }
     const next: Message[] = [...messages, { role: "user" as const, content: question }].slice(-24);
     setMessages(next); setPrompt(""); setError("");
 
@@ -80,14 +97,16 @@ export function PriAIPage({ principal, organizationName, organizationId, branche
       return;
     }
 
+    if (!supabase) { setError("La conexión de PRI no está disponible."); return; }
+    if (!activeOrganizationId) { setError("Selecciona una organización con PRI Intelligence habilitado para continuar."); return; }
     setBusy(true);
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } = await supabase.auth.getSession();
       if (!session?.access_token) throw new Error("Tu sesión expiró. Inicia sesión nuevamente.");
       const response = await fetch("/api/pri-ai", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token, ...(anonKey ? { apikey: anonKey } : {}) },
-        body: JSON.stringify({ messages: next.slice(-12), organizationId, branchId: selectedBranchId === "" ? null : selectedBranchId }),
+        body: JSON.stringify({ messages: next.slice(-12), organizationId: activeOrganizationId, branchId: selectedBranchId === "" ? null : selectedBranchId }),
       });
       const payload = await response.json() as { reply?: string; error?: string; model?: string };
       if (!response.ok) throw new Error(payload.error || "PRI AI no pudo procesar la consulta.");
@@ -95,13 +114,13 @@ export function PriAIPage({ principal, organizationName, organizationId, branche
       const answer: Message = { role: "assistant", content: reply, ...(payload.model ? { diagnostics: "Generada con " + payload.model } : {}) };
       setMessages([...next, answer].slice(-24));
     } catch (cause) {
-      setMessages(messages);
       setError(cause instanceof Error ? cause.message : "No se pudo conectar con PRI AI.");
     } finally { setBusy(false); }
   }
 
   const roleLabel = principal.is_super_admin ? "SUPER ADMIN" : principal.role_label.toUpperCase();
   const selectedBranch = allowedBranches.find(branch => branch.id === selectedBranchId);
+  const selectedOrganization = principal.organizations.find(org => org.id === activeOrganizationId);
   return <div className="content pri-ai-page">
     <div className="pri-ai-page-heading">
       <div className="eyebrow">PRI AI / INTELIGENCIA ASISTIDA</div>
@@ -144,12 +163,13 @@ export function PriAIPage({ principal, organizationName, organizationId, branche
       </header>
       <div className="pri-ai-intro">Conversa con tu asistente. Las respuestas y consultas de datos respetan tu organización, tus sucursales y los permisos de tu cuenta.</div>
       <div className="pri-ai-chat-toolbar">
+        {selectableOrganizations.length > 1 && <><label htmlFor="pri-ai-organization">Organización</label><select id="pri-ai-organization" value={selectedOrganizationId} onChange={event => setSelectedOrganizationId(event.target.value ? Number(event.target.value) : "")}><option value="">Seleccionar organización…</option>{selectableOrganizations.map(org => <option key={org.id} value={org.id}>{org.name}</option>)}</select></>}
         <label htmlFor="pri-ai-branch">Sucursal de consulta</label>
         <select id="pri-ai-branch" value={selectedBranchId} onChange={event => setSelectedBranchId(event.target.value ? Number(event.target.value) : "")}>
           <option value="">Seleccionar sucursal…</option>
           {allowedBranches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
         </select>
-        <small>{selectedBranch ? selectedBranch.name : "Selecciona una sucursal para consultar datos operativos."}</small>
+        <small>{selectedOrganization ? selectedOrganization.name + (selectedBranch ? " · " + selectedBranch.name : "") : "Selecciona una organización y sucursal para consultar datos operativos."}</small>
       </div>
       <div className="pri-ai-messages" aria-live="polite">
         {!messages.length && <div className="pri-ai-empty">
@@ -159,7 +179,7 @@ export function PriAIPage({ principal, organizationName, organizationId, branche
         </div>}
         {messages.map((message, index) => <div className={"pri-ai-message " + message.role} key={index}>
           <span className="pri-ai-message-avatar">{message.role === "assistant" ? <Bot size={17}/> : <User size={16}/>}</span>
-          <div className="pri-ai-message-body"><p>{message.content}</p>{message.diagnostics && <small>{message.diagnostics}</small>}</div>
+          <div className="pri-ai-message-body"><p>{formatChatText(message.content)}</p>{message.diagnostics && <small>{message.diagnostics}</small>}</div>
         </div>)}
         {busy && <div className="pri-ai-thinking"><span/><span/><span/> PRI AI está preparando tu respuesta…</div>}
       </div>
