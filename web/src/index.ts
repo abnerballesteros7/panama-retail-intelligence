@@ -138,8 +138,14 @@ async function readProductsSummary(baseUrl: string, headers: Record<string,strin
     `Supermarkets?select=id,name&id=eq.${branchId}&organization_id=eq.${organizationId}&is_active=eq.true&limit=2`,headers);
   const branch=branchRows[0];
   if(!branch) throw new Error("La sucursal no está disponible dentro de tu alcance autorizado.");
-  const rows=await restRows<{name:string;sku:string|null;category:string|null;brand:string|null;unit:string|null}>(baseUrl,
-    `products?select=name,sku,category,brand,unit&supermarket_id=eq.${branchId}&is_active=eq.true&order=name.asc&limit=1000`,headers);
+  const rows: Array<{name:string;sku:string|null;category:string|null;brand:string|null;unit:string|null}> = [];
+  for(let offset=0; offset<=5000; offset+=1000) {
+    const batch=await restRows<{name:string;sku:string|null;category:string|null;brand:string|null;unit:string|null}>(baseUrl,
+      `products?select=name,sku,category,brand,unit&supermarket_id=eq.${branchId}&is_active=eq.true&order=name.asc&limit=1000&offset=${offset}`,headers);
+    rows.push(...batch);
+    if(batch.length<1000) break;
+    if(offset===5000) throw new Error("El catálogo supera el límite seguro de 5,000 productos.");
+  }
   const sample=rows.slice(0,25).map(r=>`• ${r.name}${r.sku?` · SKU ${r.sku}`:""}${r.category?` · ${r.category}`:""}`).join("\n");
   return [`**Catálogo de productos · ${branch.name}**`,
     `Productos activos consultados: **${rows.length.toLocaleString("es-PA")}**.`,
