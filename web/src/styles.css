@@ -2090,3 +2090,15 @@ body{font-size:var(--pri-type-body);line-height:1.65}
 .pri-ai-font-controls button:disabled{opacity:.35;cursor:not-allowed}
 .pri-ai-font-controls small{min-width:30px;color:#d6e7ed;text-align:center;font-variant-numeric:tabular-nums}
 @media(max-width:720px){.pri-ai-font-controls{margin:11px 13px 0}}
+
+
+/* PRI AI · presentación profesional de respuestas Markdown */
+.pri-ai-message-body .pri-ai-rich-paragraph{margin:0 0 11px;color:#d9e6ed;font-size:inherit;line-height:1.75;white-space:normal;overflow-wrap:anywhere}
+.pri-ai-message-body .pri-ai-rich-paragraph:last-child{margin-bottom:0}
+.pri-ai-message-body .pri-ai-rich-heading{margin:17px 0 8px;color:#eef7fa;font:750 1.02em Manrope,sans-serif;line-height:1.4}
+.pri-ai-message-body .pri-ai-rich-heading:first-child{margin-top:2px}
+.pri-ai-message-body .pri-ai-rich-list{display:grid;gap:7px;margin:7px 0 13px;padding-left:22px;color:#d3e2e9;font-size:inherit;line-height:1.7}
+.pri-ai-message-body .pri-ai-rich-list li{padding-left:3px}
+.pri-ai-message-body .pri-ai-rich-list li::marker{color:#70d3c4}
+.pri-ai-message-body strong{color:#f0f8fa;font-weight:750}
+.pri-ai-message-body .pri-ai-rich-divider{height:1px;margin:14px 0;border:0;background:rgba(125,165,185,.16)}
