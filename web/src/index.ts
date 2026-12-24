@@ -89,6 +89,66 @@ async function readSalesSummary(baseUrl: string, headers: Record<string,string>,
   ].join("\n\n");
 }
 
+
+async function hasReadPermission(baseUrl: string, headers: Record<string,string>, userId: string,
+  organizationId: number, permissionKey: string): Promise<boolean> {
+  const memberships = await restRows<{role_id:number}>(baseUrl,
+    `organization_members?select=role_id&user_id=eq.${encodeURIComponent(userId)}&organization_id=eq.${organizationId}&is_active=eq.true&limit=10`, headers);
+  const roleIds = [...new Set(memberships.map(row => Number(row.role_id)).filter(Number.isSafeInteger))];
+  if (!roleIds.length) return false;
+  const assignments = await restRows<{permission_id:number}>(baseUrl,
+    `role_permissions?select=permission_id&role_id=in.(${roleIds.join(",")})&limit=500`, headers);
+  const permissionIds = [...new Set(assignments.map(row => Number(row.permission_id)).filter(Number.isSafeInteger))];
+  if (!permissionIds.length) return false;
+  const permissions = await restRows<{permission_key:string}>(baseUrl,
+    `permissions?select=permission_key&id=in.(${permissionIds.join(",")})&limit=500`, headers);
+  return permissions.some(row => row.permission_key === permissionKey);
+}
+async function readInventorySummary(baseUrl: string, headers: Record<string,string>, userId: string,
+  organizationId: number, branchId: number, isSuperAdmin: boolean): Promise<string> {
+  if (!isSuperAdmin && !(await hasReadPermission(baseUrl, headers, userId, organizationId, "inventory.read")))
+    throw new Error("Tu rol no tiene permiso para consultar inventario.");
+  const branchRows = await restRows<{id:number;name:string}>(baseUrl,
+    `Supermarkets?select=id,name&id=eq.${branchId}&organization_id=eq.${organizationId}&is_active=eq.true&limit=2`, headers);
+  const branch = branchRows[0];
+  if (!branch) throw new Error("La sucursal no está disponible dentro de tu alcance autorizado.");
+  const rows: Array<{stock_quantity:string|number;minimum_stock:string|number}> = [];
+  for (let offset=0; offset<=5000; offset+=1000) {
+    const batch=await restRows<{stock_quantity:string|number;minimum_stock:string|number}>(baseUrl,
+      `inventory?select=stock_quantity,minimum_stock&supermarket_id=eq.${branchId}&order=id.asc&limit=1000&offset=${offset}`,headers);
+    rows.push(...batch);
+    if(batch.length<1000) break;
+    if(offset===5000) throw new Error("El inventario supera el límite seguro de 5,000 registros.");
+  }
+  const total=rows.reduce((s,r)=>s+(Number.isFinite(Number(r.stock_quantity))?Number(r.stock_quantity):0),0);
+  const low=rows.filter(r=>Number(r.stock_quantity)<=Number(r.minimum_stock)).length;
+  const fmt=new Intl.NumberFormat("es-PA",{maximumFractionDigits:2});
+  return [`**Resumen de inventario · ${branch.name}**`,
+    `Registros de inventario: **${rows.length.toLocaleString("es-PA")}**.`,
+    `Unidades en existencia (suma de cantidades registradas): **${fmt.format(total)}**.`,
+    `Registros en nivel mínimo o por debajo: **${low.toLocaleString("es-PA")}**.`,
+    "Consulta de solo lectura dentro de tu sucursal autorizada; no se modificó inventario."
+  ].join("\n\n");
+}
+async function readProductsSummary(baseUrl: string, headers: Record<string,string>, userId: string,
+  organizationId: number, branchId: number, isSuperAdmin: boolean): Promise<string> {
+  if (!isSuperAdmin && !(await hasReadPermission(baseUrl, headers, userId, organizationId, "products.read")))
+    throw new Error("Tu rol no tiene permiso para consultar el catálogo de productos.");
+  const branchRows=await restRows<{id:number;name:string}>(baseUrl,
+    `Supermarkets?select=id,name&id=eq.${branchId}&organization_id=eq.${organizationId}&is_active=eq.true&limit=2`,headers);
+  const branch=branchRows[0];
+  if(!branch) throw new Error("La sucursal no está disponible dentro de tu alcance autorizado.");
+  const rows=await restRows<{name:string;sku:string|null;category:string|null;brand:string|null;unit:string|null}>(baseUrl,
+    `products?select=name,sku,category,brand,unit&supermarket_id=eq.${branchId}&is_active=eq.true&order=name.asc&limit=1000`,headers);
+  const sample=rows.slice(0,25).map(r=>`• ${r.name}${r.sku?` · SKU ${r.sku}`:""}${r.category?` · ${r.category}`:""}`).join("\n");
+  return [`**Catálogo de productos · ${branch.name}**`,
+    `Productos activos consultados: **${rows.length.toLocaleString("es-PA")}**.`,
+    rows.length ? "Primeros productos del catálogo:" : "No hay productos activos registrados en esta sucursal.",
+    sample || "",
+    rows.length>25 ? `Se muestran 25 de ${rows.length} productos.` : "",
+    "Consulta de solo lectura; no se modificó el catálogo ni se consultaron costos."
+  ].filter(Boolean).join("\n\n");
+}
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -191,6 +251,37 @@ export default {
 
 
       const lastUserMessage = messages[messages.length - 1].content;
+
+      const inventoryIntent = /\b(inventario|existencias?|stock|bajo[s]?\s+stock|agotad[oa]s?)\b/i.test(lastUserMessage);
+      const productsIntent = /\b(productos?|cat[aá]logo|sku|c[oó]digo[s]?\s+de\s+barras)\b/i.test(lastUserMessage);
+      const readIntent = inventoryIntent ? "inventory" : productsIntent ? "products" : null;
+      if (readIntent) {
+        if (branchId === null) {
+          await rpc<RpcFinish>(env.SUPABASE_URL, "pri_ai_finish_request", {
+            p_request_id: requestId, p_status: "succeeded", p_http_status: 200, p_latency_ms: Date.now() - startedAt
+          }, headers);
+          requestId = null;
+          return json({ reply: "Para consultar inventario o productos, selecciona primero una sucursal autorizada en el selector de PRI.", model: "PRI read-only data engine" });
+        }
+        try {
+          const reply = readIntent === "inventory"
+            ? await readInventorySummary(env.SUPABASE_URL, headers, user.id, selectedId, branchId, isSuperAdmin)
+            : await readProductsSummary(env.SUPABASE_URL, headers, user.id, selectedId, branchId, isSuperAdmin);
+          const finalized = await rpc<RpcFinish>(env.SUPABASE_URL, "pri_ai_finish_request", {
+            p_request_id: requestId, p_status: "succeeded", p_http_status: 200, p_latency_ms: Date.now() - startedAt
+          }, headers);
+          requestId = null;
+          if (finalized !== true) return json({ error: "La consulta terminó, pero no pudo confirmarse su registro de auditoría." }, 503);
+          return json({ reply, model: "PRI read-only data engine" });
+        } catch (readError) {
+          await rpc<RpcFinish>(env.SUPABASE_URL, "pri_ai_finish_request", {
+            p_request_id: requestId, p_status: "failed", p_http_status: 403, p_latency_ms: Date.now() - startedAt
+          }, headers);
+          requestId = null;
+          return json({ error: readError instanceof Error ? readError.message : "No se pudo completar la consulta." }, 403);
+        }
+      }
+
       const salesIntent = /\b(ventas?|vendid[oa]s?|facturaci[oó]n|ingresos?|recaudaci[oó]n)\b/i.test(lastUserMessage);
       if (salesIntent) {
         if (branchId === null) {
