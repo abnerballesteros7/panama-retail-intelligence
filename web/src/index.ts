@@ -314,8 +314,9 @@ export default {
       const foodTraceIntent = /\b(foodtrace|trazabilidad|lotes?|caducidad|vencimiento|vence[n]?|expira[n]?|calidad|rechazad[oa]s?|retenid[oa]s?|liberad[oa]s?|bloquead[oa]s?|despach|producci[oó]n|fabricaci[oó]n|merma|rendimiento)\b/i.test(lastUserMessage);
       if (foodTraceIntent) {
         if (branchId === null) {
-          await rpc<RpcFinish>(env.SUPABASE_URL, "pri_ai_finish_request", { p_request_id: requestId, p_status: "succeeded", p_http_status: 200, p_latency_ms: Date.now() - startedAt }, headers);
+          const finalized = await rpc<RpcFinish>(env.SUPABASE_URL, "pri_ai_finish_request", { p_request_id: requestId, p_status: "succeeded", p_http_status: 200, p_latency_ms: Date.now() - startedAt }, headers);
           requestId = null;
+          if (finalized !== true) return json({ error: "No se pudo confirmar el registro de auditoría de PRI AI." }, 503);
           return json({ reply: "Para consultar FoodTrace, selecciona primero una sucursal autorizada que tenga FoodTrace habilitado.", model: "PRI FoodTrace read-only engine" });
         }
         try {
@@ -336,10 +337,11 @@ export default {
       const readIntent = inventoryIntent ? "inventory" : productsIntent ? "products" : null;
       if (readIntent) {
         if (branchId === null) {
-          await rpc<RpcFinish>(env.SUPABASE_URL, "pri_ai_finish_request", {
+          const finalized = await rpc<RpcFinish>(env.SUPABASE_URL, "pri_ai_finish_request", {
             p_request_id: requestId, p_status: "succeeded", p_http_status: 200, p_latency_ms: Date.now() - startedAt
           }, headers);
           requestId = null;
+          if (finalized !== true) return json({ error: "No se pudo confirmar el registro de auditoría de PRI AI." }, 503);
           return json({ reply: "Para consultar inventario o productos, selecciona primero una sucursal autorizada en el selector de PRI.", model: "PRI read-only data engine" });
         }
         try {
