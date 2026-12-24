@@ -104,7 +104,7 @@ export function PriAIPage({ principal, organizationName, organizationId, branche
     <section className="pri-ai-shell">
       <header className="pri-ai-header">
         <div className="pri-ai-orb"><Sparkles size={20}/></div>
-        <div className="pri-ai-header-copy"><b>PRI AI · Asistente inteligente</b><small>Panama Retail Intelligence</small></div>
+        <div className="pri-ai-header-copy"><b>PRI AI · Asistente inteligente</b><small>Panama Retail {organizationName} · {roleLabel}</small></div>
         <span className="pri-ai-status"><i/> Sesión autenticada</span>
       </header>
       <div className="pri-ai-intro">Conversa con tu asistente. Las respuestas y consultas de datos respetan tu organización, tus sucursales y los permisos de tu cuenta.</div>
