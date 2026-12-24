@@ -8,7 +8,7 @@ type Props = { principal: Principal; organizationName: string; organizationId: n
 type Message = { role: "user" | "assistant"; content: string; diagnostics?: string };
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 function formatChatText(content: string): ReactNode {
-  return content.split(/\\r?\\n/).map((line, index) => <span key={index}>{line.split(/(\\*\\*.*?\\*\\*)/g).map((part, partIndex) => part.startsWith("**") && part.endsWith("**") ? <strong key={partIndex}>{part.slice(2, -2)}</strong> : <span key={partIndex}>{part}</span>)}{index < content.split(/\\r?\\n/).length - 1 ? <br/> : null}</span>);
+  return content.split(/\r?\n/).map((line, index) => <span key={index}>{line.split(/(\*\*.*?\*\*)/g).map((part, partIndex) => part.startsWith("**") && part.endsWith("**") ? <strong key={partIndex}>{part.slice(2, -2)}</strong> : <span key={partIndex}>{part}</span>)}{index < content.split(/\r?\n/).length - 1 ? <br/> : null}</span>);
 }
 
 const suggestions = [
@@ -65,7 +65,7 @@ export function PriAIPage({ principal, organizationName, organizationId, branche
     const next: Message[] = [...messages, { role: "user" as const, content: question }].slice(-24);
     setMessages(next); setPrompt(""); setError("");
 
-    const accessIntent = /\\b(mis accesos|a qu[eé] organizaciones|qu[eé] organizaciones|qu[eé] sucursales|sucursales tengo acceso|mi perfil de acceso|mis permisos|qu[eé] permisos tengo)\\b/i.test(question);
+    const accessIntent = /\b(mis accesos|a qu[eé] organizaciones|qu[eé] organizaciones|qu[eé] sucursales|sucursales tengo acceso|mi perfil de acceso|mis permisos|qu[eé] permisos tengo)\b/i.test(question);
     if (accessIntent) {
       const accessLines = principal.organizations.map(org => {
         const role = principal.organization_roles.find(item => item.organization_id === org.id);
@@ -74,7 +74,7 @@ export function PriAIPage({ principal, organizationName, organizationId, branche
           ? orgBranches.map(branch => {
               const permissions = principal.permissions_by_branch[String(branch.id)] ?? [];
               return `  - **${branch.name}** — ${principal.is_super_admin ? "Acceso global (Super Admin)" : permissions.length ? permissions.join(", ") : "Acceso visible en la sesión; permisos de módulo sujetos a autorización del servidor"}`;
-            }).join("\\n")
+            }).join("\n")
           : "  - Sin sucursales asignadas.";
         const orgPermissions = principal.permissions_by_organization[String(org.id)] ?? [];
         return [
@@ -83,15 +83,15 @@ export function PriAIPage({ principal, organizationName, organizationId, branche
           !principal.is_super_admin && orgPermissions.length ? `Permisos organizacionales: ${orgPermissions.join(", ")}` : "",
           "**Sucursales:**",
           branchLines
-        ].filter(Boolean).join("\\n");
+        ].filter(Boolean).join("\n");
       });
       const accessReply = [
         "**Este es el alcance que figura en tu sesión actual de PRI:**",
         `Organizaciones: **${principal.organizations.length}** · Sucursales visibles: **${principal.branches.length}**`,
-        accessLines.length ? accessLines.join("\\n\\n") : "No hay organizaciones visibles en la sesión.",
+        accessLines.length ? accessLines.join("\n\n") : "No hay organizaciones visibles en la sesión.",
         principal.is_super_admin ? "Tu sesión tiene perfil Super Admin." : "La disponibilidad final de cada operación también se valida en el servidor según sus permisos y el módulo correspondiente.",
         "Información tomada del perfil autenticado; no se modificó ningún dato."
-      ].join("\\n\\n");
+      ].join("\n\n");
       const answer: Message = { role: "assistant", content: accessReply, diagnostics: "Perfil de acceso de la sesión PRI" };
       setMessages([...next, answer].slice(-24));
       return;
