@@ -30,8 +30,9 @@ export function PriAIPage({ principal, organizationName, organizationId, branche
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [scopeOpen, setScopeOpen] = useState(false);
-  const [selectedOrganizationId, setSelectedOrganizationId] = useState<number | "">(organizationId ?? (principal.organizations.length === 1 ? principal.organizations[0].id : ""));
   const selectableOrganizations = principal.organizations.filter(org => principal.enabled_modules_by_organization[String(org.id)]?.includes("pri_intelligence"));
+  const defaultOrganizationId = organizationId ?? (selectableOrganizations.length === 1 ? selectableOrganizations[0].id : "");
+  const [selectedOrganizationId, setSelectedOrganizationId] = useState<number | "">(defaultOrganizationId);
   const activeOrganizationId = selectedOrganizationId === "" ? null : selectedOrganizationId;
   const allowedBranches = branches.filter(branch => branch.organization_id === activeOrganizationId && (principal.is_super_admin ||
     ["sales.read", "inventory.read", "products.read"].some(permission => principal.permissions_by_branch[String(branch.id)]?.includes(permission)) ||
@@ -39,8 +40,8 @@ export function PriAIPage({ principal, organizationName, organizationId, branche
   const initialAllowedBranch = allowedBranches.some(branch => branch.id === initialBranchId) ? initialBranchId : null;
   const [selectedBranchId, setSelectedBranchId] = useState<number | "">(initialAllowedBranch ?? (allowedBranches.length === 1 ? allowedBranches[0].id : ""));
   useEffect(() => {
-    setSelectedOrganizationId(organizationId ?? (principal.organizations.length === 1 ? principal.organizations[0].id : ""));
-  }, [organizationId, principal.organizations]);
+    setSelectedOrganizationId(defaultOrganizationId);
+  }, [organizationId, defaultOrganizationId]);
   useEffect(() => {
     const nextBranch = allowedBranches.some(branch => branch.id === initialBranchId) ? initialBranchId : allowedBranches.length === 1 ? allowedBranches[0].id : "";
     setSelectedBranchId(nextBranch);
