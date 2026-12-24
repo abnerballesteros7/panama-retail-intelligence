@@ -46,7 +46,6 @@ export default {
     if (bodyBytes > MAX_BODY_BYTES) return json({ error: "La solicitud supera el tamaño permitido." }, 413);
 
     let requestId: string | null = null;
-    let organizationId: number | null = null;
     const startedAt = Date.now();
 
     try {
@@ -70,7 +69,6 @@ export default {
       if (!Number.isSafeInteger(selectedId) || selectedId <= 0) {
         return json({ error: "Selecciona una organización válida para continuar." }, 400);
       }
-      organizationId = selectedId;
 
       const profileUrl = new URL("/rest/v1/profiles", env.SUPABASE_URL);
       profileUrl.searchParams.set("select", "role,is_active");
