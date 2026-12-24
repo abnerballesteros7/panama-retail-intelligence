@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { Bot, RefreshCw, Send, ShieldCheck, Sparkles, User, ChevronDown, Building2, KeyRound, Minus, Plus } from "lucide-react";
+import { Bot, RefreshCw, Send, ShieldCheck, Sparkles, User, ChevronDown, Building2, KeyRound, Minus, Plus, MessageSquarePlus } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import type { Principal } from "../lib/workspace";
 
@@ -159,7 +159,7 @@ export function PriAIPage({ principal, organizationName, organizationId, branche
     } finally { setBusy(false); }
   }
 
-  const roleLabel = principal.is_super_admin ? "SUPER ADMIN" : principal.role_label.toUpperCase();
+  function startNewChat() {\n    if (busy) return;\n    setMessages([]);\n    setPrompt("");\n    setError("");\n  }\n\n  const roleLabel = principal.is_super_admin ? "SUPER ADMIN" : principal.role_label.toUpperCase();
   const selectedBranch = allowedBranches.find(branch => branch.id === selectedBranchId);
   const selectedOrganization = principal.organizations.find(org => org.id === activeOrganizationId);
   return <div className="content pri-ai-page">
