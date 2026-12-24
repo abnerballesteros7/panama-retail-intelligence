@@ -47,8 +47,8 @@ function salesPeriod(message: string): { start: string; end: string } {
   return { start: isoDate(start), end: isoDate(end) };
 }
 async function readSalesSummary(baseUrl: string, headers: Record<string,string>, userId: string,
-  organizationId: number, branchId: number, message: string): Promise<string> {
-  const memberships = await restRows<{role_id:number}>(baseUrl,
+  organizationId: number, branchId: number, message: string, isSuperAdmin: boolean): Promise<string> {
+  if (!isSuperAdmin) {\n  const memberships = await restRows<{role_id:number}>(baseUrl,
     `organization_members?select=role_id&user_id=eq.${encodeURIComponent(userId)}&organization_id=eq.${organizationId}&is_active=eq.true&limit=10`, headers);
   const roleIds = [...new Set(memberships.map(row => Number(row.role_id)).filter(Number.isSafeInteger))];
   if (!roleIds.length) throw new Error("No tienes una membresía activa en esta organización.");
@@ -58,7 +58,7 @@ async function readSalesSummary(baseUrl: string, headers: Record<string,string>,
   if (!permissionIds.length) throw new Error("Tu rol no tiene el permiso de lectura de ventas.");
   const permissions = await restRows<{permission_key:string}>(baseUrl,
     `permissions?select=permission_key&id=in.(${permissionIds.join(",")})&limit=500`, headers);
-  if (!permissions.some(row => row.permission_key === "sales.read")) throw new Error("Tu rol no tiene el permiso de lectura de ventas.");
+  if (!permissions.some(row => row.permission_key === "sales.read")) throw new Error("Tu rol no tiene el permiso de lectura de ventas.");\n  }
   const branches = await restRows<{id:number;name:string}>(baseUrl,
     `Supermarkets?select=id,name&id=eq.${branchId}&organization_id=eq.${organizationId}&is_active=eq.true&limit=2`, headers);
   const branch = branches[0];
@@ -198,7 +198,7 @@ async function readSalesSummary(baseUrl: string, headers: Record<string,string>,
           return json({ reply: "Para consultar ventas, selecciona primero una sucursal autorizada en el selector de PRI y vuelve a hacer la pregunta.", model: "PRI read-only sales engine" });
         }
         try {
-          const reply = await readSalesSummary(env.SUPABASE_URL, headers, user.id, selectedId, branchId, lastUserMessage);
+          const reply = await readSalesSummary(env.SUPABASE_URL, headers, user.id, selectedId, branchId, lastUserMessage, isSuperAdmin);
           const finalized = await rpc<RpcFinish>(env.SUPABASE_URL, "pri_ai_finish_request", {
             p_request_id: requestId, p_status: "succeeded", p_http_status: 200, p_latency_ms: Date.now() - startedAt
           }, headers);
