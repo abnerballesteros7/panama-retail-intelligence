@@ -48,6 +48,7 @@ function salesPeriod(message: string): { start: string; end: string } {
 }
 async function readSalesSummary(baseUrl: string, headers: Record<string,string>, userId: string,
   organizationId: number, branchId: number, message: string, isSuperAdmin: boolean): Promise<string> {
+  await requireEnabledModule(baseUrl, headers, organizationId, "retail_core");
   if (!isSuperAdmin) {
   const memberships = await restRows<{role_id:number}>(baseUrl,
     `organization_members?select=role_id&user_id=eq.${encodeURIComponent(userId)}&organization_id=eq.${organizationId}&is_active=eq.true&limit=10`, headers);
@@ -116,6 +117,7 @@ async function hasReadPermission(baseUrl: string, headers: Record<string,string>
 }
 async function readInventorySummary(baseUrl: string, headers: Record<string,string>, userId: string,
   organizationId: number, branchId: number, isSuperAdmin: boolean): Promise<string> {
+  await requireEnabledModule(baseUrl, headers, organizationId, "retail_core");
   if (!isSuperAdmin && !(await hasReadPermission(baseUrl, headers, userId, organizationId, "inventory.read")))
     throw new Error("Tu rol no tiene permiso para consultar inventario.");
   const branchRows = await restRows<{id:number;name:string}>(baseUrl,
@@ -142,6 +144,7 @@ async function readInventorySummary(baseUrl: string, headers: Record<string,stri
 }
 async function readProductsSummary(baseUrl: string, headers: Record<string,string>, userId: string,
   organizationId: number, branchId: number, isSuperAdmin: boolean): Promise<string> {
+  await requireEnabledModule(baseUrl, headers, organizationId, "retail_core");
   if (!isSuperAdmin && !(await hasReadPermission(baseUrl, headers, userId, organizationId, "products.read")))
     throw new Error("Tu rol no tiene permiso para consultar el catálogo de productos.");
   const branchRows=await restRows<{id:number;name:string}>(baseUrl,
@@ -168,6 +171,7 @@ async function readProductsSummary(baseUrl: string, headers: Record<string,strin
 
 async function readFoodTraceSummary(baseUrl: string, headers: Record<string,string>,
   organizationId: number, branchId: number, message: string): Promise<string> {
+  await requireEnabledModule(baseUrl, headers, organizationId, "foodtrace");
   const branchRows=await restRows<{id:number;name:string}>(baseUrl,
     `Supermarkets?select=id,name&id=eq.${branchId}&organization_id=eq.${organizationId}&is_active=eq.true&limit=2`,headers);
   const branch=branchRows[0];
