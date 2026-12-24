@@ -159,7 +159,14 @@ export function PriAIPage({ principal, organizationName, organizationId, branche
     } finally { setBusy(false); }
   }
 
-  function startNewChat() {\n    if (busy) return;\n    setMessages([]);\n    setPrompt("");\n    setError("");\n  }\n\n  const roleLabel = principal.is_super_admin ? "SUPER ADMIN" : principal.role_label.toUpperCase();
+  function startNewChat() {
+    if (busy) return;
+    setMessages([]);
+    setPrompt("");
+    setError("");
+  }
+
+  const roleLabel = principal.is_super_admin ? "SUPER ADMIN" : principal.role_label.toUpperCase();
   const selectedBranch = allowedBranches.find(branch => branch.id === selectedBranchId);
   const selectedOrganization = principal.organizations.find(org => org.id === activeOrganizationId);
   return <div className="content pri-ai-page">
