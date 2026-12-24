@@ -18,7 +18,10 @@ export function PriAIPage({ principal, organizationName, organizationId, branche
   const [messages, setMessages] = useState<Message[]>([]);
   const [prompt, setPrompt] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");\n  const allowedSalesBranches = branches.filter(branch => principal.is_super_admin || principal.permissions_by_branch[String(branch.id)]?.includes("sales.read"));\n  const [selectedSalesBranchId, setSelectedSalesBranchId] = useState<number | "">(initialBranchId ?? (allowedSalesBranches.length === 1 ? allowedSalesBranches[0].id : ""));
+  const [error, setError] = useState("");
+  const allowedSalesBranches = branches.filter(branch => principal.is_super_admin || principal.permissions_by_branch[String(branch.id)]?.includes("sales.read"));
+  const initialAllowedBranch = allowedSalesBranches.some(branch => branch.id === initialBranchId) ? initialBranchId : null;
+  const [selectedSalesBranchId, setSelectedSalesBranchId] = useState<number | "">(initialAllowedBranch ?? (allowedSalesBranches.length === 1 ? allowedSalesBranches[0].id : ""));
 
   async function send(value = prompt) {
     const question = value.trim();
@@ -49,6 +52,7 @@ export function PriAIPage({ principal, organizationName, organizationId, branche
   return <div className="content pri-ai-page">
     <div className="welcome-row"><div><div className="eyebrow">PRI INTELLIGENCE</div><h1>PRI AI</h1><p>Asistente inteligente para ayudarte a trabajar con PRI.</p></div><div className="pri-ai-model"><Sparkles size={15}/> Qwen · Workers AI</div></div>
     <section className="pri-ai-shell">
+      <div className="pri-ai-branch-scope"><label htmlFor="pri-ai-branch">Sucursal para consultas de ventas</label><select id="pri-ai-branch" value={selectedSalesBranchId} onChange={event => setSelectedSalesBranchId(event.target.value ? Number(event.target.value) : "")}><option value="">Seleccionar sucursal…</option>{allowedSalesBranches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></div>
       <header className="pri-ai-header"><div className="pri-ai-avatar"><Bot size={21}/></div><div><b>PRI AI · Asistente inteligente</b><small>{organizationName} · {principal.role_label}</small></div><span><i/> Sesión autenticada</span></header>
       <div className="pri-ai-messages">
         {!messages.length && <div className="pri-ai-empty"><div className="pri-ai-orb"><Sparkles size={25}/></div><h2>¿En qué puedo ayudarte?</h2><p>Consulta cómo utilizar PRI, entiende sus módulos y recibe orientación para organizar tus operaciones. No inventaré métricas ni afirmaré haber consultado datos que no he consultado.</p><div className="pri-ai-suggestions">{suggestions.map(s=><button key={s} onClick={()=>void send(s)}>{s}</button>)}</div></div>}
