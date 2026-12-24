@@ -169,9 +169,11 @@ async function readProductsSummary(baseUrl: string, headers: Record<string,strin
   ].filter(Boolean).join("\n\n");
 }
 
-async function readFoodTraceSummary(baseUrl: string, headers: Record<string,string>,
-  organizationId: number, branchId: number, message: string): Promise<string> {
+async function readFoodTraceSummary(baseUrl: string, headers: Record<string,string>, userId: string,
+  organizationId: number, branchId: number, message: string, isSuperAdmin: boolean): Promise<string> {
   await requireEnabledModule(baseUrl, headers, organizationId, "foodtrace");
+  if (!isSuperAdmin && !(await hasReadPermission(baseUrl, headers, userId, organizationId, "inventory.read")))
+    throw new Error("Tu rol no tiene permiso para consultar FoodTrace.");
   const branchRows=await restRows<{id:number;name:string}>(baseUrl,
     `Supermarkets?select=id,name&id=eq.${branchId}&organization_id=eq.${organizationId}&is_active=eq.true&limit=2`,headers);
   const branch=branchRows[0];
@@ -320,7 +322,7 @@ export default {
           return json({ reply: "Para consultar FoodTrace, selecciona primero una sucursal autorizada que tenga FoodTrace habilitado.", model: "PRI FoodTrace read-only engine" });
         }
         try {
-          const reply = await readFoodTraceSummary(env.SUPABASE_URL, headers, selectedId, branchId, lastUserMessage);
+          const reply = await readFoodTraceSummary(env.SUPABASE_URL, headers, user.id, selectedId, branchId, lastUserMessage, isSuperAdmin);
           const finalized = await rpc<RpcFinish>(env.SUPABASE_URL, "pri_ai_finish_request", { p_request_id: requestId, p_status: "succeeded", p_http_status: 200, p_latency_ms: Date.now() - startedAt }, headers);
           requestId = null;
           if (finalized !== true) return json({ error: "La consulta terminó, pero no pudo confirmarse su registro de auditoría." }, 503);
