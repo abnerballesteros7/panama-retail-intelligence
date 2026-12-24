@@ -366,10 +366,11 @@ export default {
       const salesIntent = /\b(ventas?|vendid[oa]s?|facturaci[oó]n|ingresos?|recaudaci[oó]n)\b/i.test(lastUserMessage);
       if (salesIntent) {
         if (branchId === null) {
-          await rpc<RpcFinish>(env.SUPABASE_URL, "pri_ai_finish_request", {
+          const finalized = await rpc<RpcFinish>(env.SUPABASE_URL, "pri_ai_finish_request", {
             p_request_id: requestId, p_status: "succeeded", p_http_status: 200, p_latency_ms: Date.now() - startedAt
           }, headers);
           requestId = null;
+          if (finalized !== true) return json({ error: "No se pudo confirmar el registro de auditoría de PRI AI." }, 503);
           return json({ reply: "Para consultar ventas, selecciona primero una sucursal autorizada en el selector de PRI y vuelve a hacer la pregunta.", model: "PRI read-only sales engine" });
         }
         try {
