@@ -219,7 +219,8 @@ export function PriAIPage({ principal, organizationName, organizationId, branche
         </select>
         <small>{selectedOrganization ? selectedOrganization.name + (selectedBranch ? " · " + selectedBranch.name : "") : "Selecciona una organización y sucursal para consultar datos operativos."}</small>
       </div>
-      <div className="pri-ai-font-controls" aria-label="Tamaño de fuente del chat">
+      <div className="pri-ai-font-controls" aria-label="Controles del chat">
+        <button type="button" className="pri-ai-new-chat" onClick={startNewChat} disabled={busy || (!messages.length && !prompt && !error)} aria-label="Crear un nuevo chat" title="Limpiar la conversación actual y comenzar otra"><MessageSquarePlus size={14}/> Nuevo chat</button>
         <span>Tamaño del texto</span>
         <button type="button" onClick={() => setFontSize(size => Math.max(10, size - 1))} disabled={fontSize <= 10} aria-label="Reducir tamaño de fuente">A− <Minus size={12}/></button>
         <small>{fontSize}px</small>
