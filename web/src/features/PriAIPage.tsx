@@ -45,7 +45,7 @@ export function PriAIPage({ principal, organizationName, organizationId, branche
     const question = value.trim();
     if (!question || busy) return;
     if (!supabase) { setError("La conexión de PRI no está disponible."); return; }
-    const next = [...messages, { role: "user" as const, content: question }].slice(-24);
+    const next: Message[] = [...messages, { role: "user", content: question }].slice(-24);
     setMessages(next); setPrompt(""); setError(""); setBusy(true);
     try {
       const { data: { session } } = await supabase.auth.getSession();
