@@ -1982,3 +1982,102 @@ body{font-size:var(--pri-type-body);line-height:1.65}
 .inventory-history-note,.inventory-readonly-note,.inventory-ledger-note{display:flex;align-items:center;gap:7px;margin:0;color:#91a5b7;font-size:11px;line-height:1.6}
 .inventory-negative{color:#f0a0a0!important;font-weight:700}.inventory-positive{color:#70d5b8!important;font-weight:700}
 @media(max-width:720px){.inventory-operations{padding:14px}.inventory-ops-heading{align-items:stretch;flex-direction:column}.inventory-branch-select{min-width:0}.inventory-ops-metrics{grid-template-columns:1fr}.inventory-form-grid{grid-template-columns:1fr}.inventory-form-wide{grid-column:auto}.inventory-form-footer{align-items:stretch;flex-direction:column}.inventory-history-heading{align-items:flex-start;flex-direction:column}}
+
+/* PRI AI · Restored original premium assistant workspace */
+.pri-ai-page{max-width:1180px;padding-top:30px}
+.pri-ai-page-heading{margin-bottom:20px}
+.pri-ai-page-heading h1{font:800 31px Manrope,sans-serif;letter-spacing:-.8px;color:#f0f7fb;margin:9px 0 6px}
+.pri-ai-page-heading p{max-width:760px;color:#91aabd;font-size:13px;line-height:1.65;margin:0}
+.pri-ai-context{margin:0 0 18px;padding:17px 19px;border:1px solid rgba(83,190,202,.18);border-radius:17px;background:linear-gradient(145deg,rgba(15,34,52,.96),rgba(10,23,39,.96));box-shadow:0 12px 34px rgba(0,0,0,.12)}
+.pri-ai-greeting{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.pri-ai-greeting b,.pri-ai-greeting small{display:block}
+.pri-ai-greeting b{font-size:14px;color:#edf6fa}
+.pri-ai-greeting small{font-size:10px;color:#8da8b9;margin-top:4px;letter-spacing:.35px}
+.pri-ai-refresh{display:inline-flex;align-items:center;gap:7px;border:1px solid rgba(91,196,186,.25);border-radius:9px;background:rgba(35,89,91,.2);padding:8px 11px;color:#9bded3;font-size:11px}
+.pri-ai-refresh:hover{background:rgba(48,126,125,.28);border-color:rgba(91,196,186,.5)}
+.pri-ai-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 12px}
+.pri-ai-metrics>div{padding:12px 14px;border:1px solid rgba(125,165,185,.12);border-radius:11px;background:rgba(7,20,34,.38)}
+.pri-ai-metrics span,.pri-ai-metrics b{display:block}
+.pri-ai-metrics span{font-size:10px;color:#8ca5b8}
+.pri-ai-metrics b{font:750 19px Manrope,sans-serif;color:#eaf5f7;margin-top:5px}
+.pri-ai-scope-toggle{width:100%;display:flex;align-items:center;justify-content:space-between;padding:10px 2px 0;border:0;border-top:1px solid rgba(125,165,185,.12);background:transparent;color:#a9c3d0;font-size:11px}
+.pri-ai-scope-toggle span{display:flex;align-items:center;gap:8px}
+.pri-ai-scope-toggle svg{color:#69cdbf;transition:transform .18s}
+.pri-ai-scope-toggle svg.rotated{transform:rotate(180deg)}
+.pri-ai-scope-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.pri-ai-scope-org{min-width:0;padding:12px;border:1px solid rgba(125,165,185,.12);border-radius:10px;background:rgba(5,17,30,.35)}
+.pri-ai-scope-org>b{display:flex;align-items:center;gap:7px;color:#dcebf0;font-size:11px}
+.pri-ai-scope-org>b svg{color:#62cabb}
+.pri-ai-scope-org>small{display:block;color:#8da5b6;font-size:10px;line-height:1.5;margin-top:7px;overflow-wrap:anywhere}
+.pri-ai-scope-branch{display:flex;justify-content:space-between;gap:10px;padding:8px 0 0;margin-top:8px;border-top:1px solid rgba(125,165,185,.1);font-size:10px}
+.pri-ai-scope-branch span{color:#d2e1e9}
+.pri-ai-scope-branch small{color:#7895a8;text-align:right;overflow-wrap:anywhere}
+.pri-ai-shell{overflow:hidden;border:1px solid rgba(83,190,202,.25);border-radius:22px;background:linear-gradient(145deg,rgba(12,29,48,.98),rgba(8,20,36,.98));box-shadow:0 18px 48px rgba(0,0,0,.2)}
+.pri-ai-header{display:flex;align-items:center;gap:13px;padding:18px 22px;border-bottom:1px solid rgba(130,170,190,.14);background:linear-gradient(100deg,rgba(25,66,83,.45),rgba(17,37,61,.18))}
+.pri-ai-orb{width:43px;height:43px;display:flex;align-items:center;justify-content:center;flex-shrink:0;border-radius:15px;color:#06252b;background:linear-gradient(135deg,#66e0cf,#36a9d5);box-shadow:0 0 24px rgba(69,205,187,.25)}
+.pri-ai-header-copy{min-width:0;flex:1}
+.pri-ai-header-copy b,.pri-ai-header-copy small{display:block}
+.pri-ai-header-copy b{color:#f0f7fb;font-size:14px;font-weight:800}
+.pri-ai-header-copy small{color:#91aabd;font-size:10px;margin-top:4px}
+.pri-ai-status{display:flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid rgba(86,207,177,.22);border-radius:999px;background:rgba(48,145,124,.1);color:#8fdcc9;font-size:9px;font-weight:800;letter-spacing:.55px;white-space:nowrap}
+.pri-ai-status i{width:7px;height:7px;border-radius:50%;background:#55d6ad;box-shadow:0 0 10px rgba(85,214,173,.7)}
+.pri-ai-intro{padding:14px 22px 4px;color:#a8bdcb;font-size:11px;line-height:1.65}
+.pri-ai-chat-toolbar{display:flex;align-items:center;gap:12px;margin:10px 20px 0;padding:11px 13px;border:1px solid rgba(125,165,185,.13);border-radius:11px;background:rgba(7,20,34,.45)}
+.pri-ai-chat-toolbar label{color:#a8bdcb;font-size:10px;font-weight:700;white-space:nowrap}
+.pri-ai-chat-toolbar select{min-width:210px;max-width:45%;padding:8px 10px;border:1px solid #29465a;border-radius:8px;background:#0b192a;color:#e8f3f7;font:inherit;font-size:11px}
+.pri-ai-chat-toolbar small{min-width:0;color:#718da1;font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pri-ai-messages{min-height:300px;max-height:560px;overflow-y:auto;padding:18px 21px 12px;scrollbar-color:#315264 transparent;scrollbar-width:thin}
+.pri-ai-empty{margin:4px 0 12px;padding:24px 20px 20px;text-align:center;border:1px dashed rgba(115,174,191,.25);border-radius:18px;background:radial-gradient(ellipse at 50% 0%,rgba(48,126,144,.14),transparent 68%)}
+.pri-ai-empty-icon{font-size:28px;color:#73d8ca;text-shadow:0 0 22px rgba(69,205,187,.4);margin-bottom:7px}
+.pri-ai-empty h2{font:800 19px Manrope,sans-serif;color:#edf6fa;margin:0 0 7px}
+.pri-ai-empty>p{max-width:530px;margin:0 auto;color:#91aabd;font-size:11px;line-height:1.65}
+.pri-ai-suggestions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:20px}
+.pri-ai-suggestions button{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:13px;border:1px solid rgba(89,173,177,.2);border-radius:12px;background:rgba(15,42,58,.62);text-align:left;transition:border-color .18s,background .18s}
+.pri-ai-suggestions button:hover{border-color:rgba(89,211,193,.55);background:rgba(24,67,75,.55)}
+.pri-ai-suggestions button span{color:#a9e4dc;font-size:11px;font-weight:800}
+.pri-ai-suggestions button small{color:#8ba6b7;font-size:10px;line-height:1.45}
+.pri-ai-message{display:flex;align-items:flex-start;gap:10px;margin:11px 0;padding:12px 14px;border:1px solid rgba(125,165,185,.11);border-radius:15px;background:rgba(14,31,49,.54)}
+.pri-ai-message.user{background:rgba(24,66,83,.36);border-color:rgba(69,205,187,.18)}
+.pri-ai-message-avatar{width:28px;height:28px;display:grid;place-items:center;flex-shrink:0;border-radius:9px;background:rgba(55,111,119,.24);color:#78d6c8}
+.pri-ai-message.user .pri-ai-message-avatar{background:rgba(62,117,145,.22);color:#a7c9e4}
+.pri-ai-message-body{min-width:0;flex:1}
+.pri-ai-message-body p{margin:3px 0 0;color:#d9e6ed;font-size:12px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
+.pri-ai-message-body small{display:block;margin-top:7px;color:#7898a9;font-size:9px}
+.pri-ai-thinking{display:flex;align-items:center;gap:6px;padding:12px 14px;color:#8db5b8;font-size:11px}
+.pri-ai-thinking span{width:5px;height:5px;border-radius:50%;background:#62cabb;animation:pri-ai-pulse 1s infinite ease-in-out}
+.pri-ai-thinking span:nth-child(2){animation-delay:.15s}.pri-ai-thinking span:nth-child(3){animation-delay:.3s}
+@keyframes pri-ai-pulse{0%,80%,100%{opacity:.3;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+.pri-ai-compose{display:flex;align-items:flex-end;gap:10px;margin:0 20px;padding:6px;border:1px solid rgba(78,190,190,.34);border-radius:16px;background:rgba(8,22,38,.96);box-shadow:0 0 0 3px rgba(69,205,187,.045),0 12px 30px rgba(0,0,0,.15)}
+.pri-ai-compose:focus-within{border-color:rgba(69,205,187,.75);box-shadow:0 0 0 3px rgba(69,205,187,.12),0 12px 30px rgba(0,0,0,.18)}
+.pri-ai-compose textarea{flex:1;min-width:0;resize:vertical;min-height:48px;max-height:140px;padding:10px 12px;border:0;outline:0;background:transparent;color:#edf6fa;font:inherit;font-size:13px;line-height:1.5}
+.pri-ai-compose textarea::placeholder{color:#7893a7}
+.pri-ai-compose button{width:42px;height:42px;display:grid;place-items:center;flex-shrink:0;border:0;border-radius:12px;background:linear-gradient(135deg,#55d7c3,#369fc7);color:#06252b;transition:opacity .18s,transform .18s}
+.pri-ai-compose button:hover:not(:disabled){transform:translateY(-1px)}
+.pri-ai-compose button:disabled{opacity:.38;cursor:not-allowed}
+.pri-ai-foot{display:flex;align-items:center;justify-content:center;gap:7px;padding:13px 16px 15px;color:#718da1;font-size:9px;text-align:center}
+.pri-ai-foot svg{flex-shrink:0;color:#69cdbf}
+.pri-ai-footnote{margin:11px 0 0;text-align:center;color:#718da1;font-size:10px}
+.pri-ai-error{margin:10px 20px 0}
+@media(max-width:720px){
+ .pri-ai-page{padding:22px 13px}
+ .pri-ai-page-heading h1{font-size:26px}
+ .pri-ai-context{padding:14px}
+ .pri-ai-greeting{align-items:flex-start;flex-direction:column}
+ .pri-ai-refresh{align-self:flex-start}
+ .pri-ai-metrics{gap:7px}
+ .pri-ai-metrics>div{padding:10px 8px}
+ .pri-ai-metrics span{font-size:9px}
+ .pri-ai-metrics b{font-size:16px}
+ .pri-ai-scope-details{grid-template-columns:1fr}
+ .pri-ai-header{padding:14px}
+ .pri-ai-status{font-size:8px;padding:6px 8px}
+ .pri-ai-intro{padding:12px 15px 3px}
+ .pri-ai-chat-toolbar{align-items:stretch;flex-direction:column;margin:10px 12px 0;gap:7px}
+ .pri-ai-chat-toolbar select{max-width:none;width:100%;min-width:0}
+ .pri-ai-messages{min-height:280px;max-height:58vh;padding:13px 12px}
+ .pri-ai-empty{padding:19px 12px}
+ .pri-ai-suggestions{grid-template-columns:1fr;gap:8px;margin-top:15px}
+ .pri-ai-suggestions button{padding:11px}
+ .pri-ai-compose{margin:0 12px}
+ .pri-ai-foot{align-items:flex-start;line-height:1.5}
+}
