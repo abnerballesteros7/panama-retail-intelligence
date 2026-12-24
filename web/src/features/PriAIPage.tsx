@@ -45,7 +45,7 @@ export function PriAIPage({ principal, organizationName, organizationId, branche
     const question = value.trim();
     if (!question || busy) return;
     if (!supabase) { setError("La conexión de PRI no está disponible."); return; }
-    const next: Message[] = [...messages, { role: "user", content: question }].slice(-24);
+    const next: Message[] = [...messages, { role: "user" as const, content: question }].slice(-24);
     setMessages(next); setPrompt(""); setError(""); setBusy(true);
     try {
       const { data: { session } } = await supabase.auth.getSession();
@@ -58,7 +58,8 @@ export function PriAIPage({ principal, organizationName, organizationId, branche
       const payload = await response.json() as { reply?: string; error?: string; model?: string };
       if (!response.ok) throw new Error(payload.error || "PRI AI no pudo procesar la consulta.");
       const reply = payload.reply || "No se recibió una respuesta.";
-      setMessages([...next, { role: "assistant", content: reply, ...(payload.model ? { diagnostics: "Generada con " + payload.model } : {}) }].slice(-24));
+      const answer: Message = { role: "assistant", content: reply, ...(payload.model ? { diagnostics: "Generada con " + payload.model } : {}) };
+      setMessages([...next, answer].slice(-24));
     } catch (cause) {
       setMessages(messages);
       setError(cause instanceof Error ? cause.message : "No se pudo conectar con PRI AI.");
