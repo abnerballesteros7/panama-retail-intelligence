@@ -199,8 +199,8 @@ SELECT is(
 
 SELECT is(
     private.has_permission(930001, 'intelligence.evaluations.write'),
-    false,
-    'Analyst cannot write intelligence evaluation artifacts'
+    true,
+    'Analyst can write append-only intelligence evaluation artifacts through the authorized RPC'
 );
 
 SELECT is(
