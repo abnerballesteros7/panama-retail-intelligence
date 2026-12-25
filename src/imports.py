@@ -355,7 +355,8 @@ def _deduplicate_valid_rows(
     """Reject repeated business keys inside one file, preserving the first row."""
     if import_type == "products":
         seen_skus: set[str] = set()
-        seen_barcodes: set[str] = set()        unique: list[dict] = []
+        seen_barcodes: set[str] = set()
+        unique: list[dict] = []
         errors: list[dict] = []
         for record in valid:
             values = record["values"]
@@ -367,7 +368,8 @@ def _deduplicate_valid_rows(
             if barcode and barcode in seen_barcodes:
                 errors.append({"row": record["row_number"], "error": "Código de barras duplicado dentro del archivo; se conserva la primera aparición."})
                 continue
-            if sku:                seen_skus.add(sku)
+            if sku:
+                seen_skus.add(sku)
             if barcode:
                 seen_barcodes.add(barcode)
             unique.append(record)
