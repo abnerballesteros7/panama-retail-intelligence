@@ -698,14 +698,16 @@ def _write_daily_sales_with_provenance(
             }).execute()
             data = getattr(response, "data", None)
             if isinstance(data, list) and data:
-                data = data[0]            if not isinstance(data, dict) or data.get("accepted") is not True:
+                data = data[0]
+            if not isinstance(data, dict) or data.get("accepted") is not True:
                 raise RuntimeError("La función de importación devolvió una respuesta no válida.")
             processed += 1
         except Exception:
             outcome = _reconcile_rpc_outcome(
                 supabase, import_id, [record["row_number"]], "daily_sales"
             )
-            if outcome == "committed":                processed += 1
+            if outcome == "committed":
+                processed += 1
             else:
                 errors.append({
                     "row": record["row_number"],
@@ -1745,11 +1747,13 @@ def recover_csv_import(
     and lets PostgreSQL derive the terminal state from the complete child ledger.
     """
     original_import_id = int(original_import_id)
-    branch_id = int(branch_id)    metadata_response = (
+    branch_id = int(branch_id)
+    metadata_response = (
         supabase.table("csv_imports")
         .select("id,import_type,coverage_start,coverage_end")
         .eq("id", original_import_id)
-        .eq("supermarket_id", branch_id)        .single()
+        .eq("supermarket_id", branch_id)
+        .single()
         .execute()
     )
     original = getattr(metadata_response, "data", None)
@@ -1761,7 +1765,8 @@ def recover_csv_import(
     if import_type == "daily_sales":
         start = original.get("coverage_start")
         end = original.get("coverage_end")
-        if not start or not end:            raise ValueError("La importación original no tiene un período verificable.")
+        if not start or not end:
+            raise ValueError("La importación original no tiene un período verificable.")
         outside = [
             row["row_number"] for row in valid
             if not start <= row["values"]["sale_date"] <= end
