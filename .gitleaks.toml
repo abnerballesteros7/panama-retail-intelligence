@@ -2,5 +2,6 @@
 useDefault = true
 
 [allowlist]
-description = "The Qwen tool-cycle unit-test file contains only a fixed, non-secret test credential fixture."
-paths = ['''tests/test_pri_ai_qwen_tool_cycle\.py''']
+description = "Allow only the exact non-secret test-key placeholder in the Qwen tool-cycle unit-test fixture."
+paths = ['''^tests/test_pri_ai_qwen_tool_cycle\.py$''']
+regexes = ['''(?i)^test-key$''']
