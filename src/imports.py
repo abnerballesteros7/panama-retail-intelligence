@@ -355,7 +355,8 @@ def _deduplicate_valid_rows(
     """Reject repeated business keys inside one file, preserving the first row."""
     if import_type == "products":
         seen_skus: set[str] = set()
-        seen_barcodes: set[str] = set()        unique: list[dict] = []
+        seen_barcodes: set[str] = set()
+        unique: list[dict] = []
         errors: list[dict] = []
         for record in valid:
             values = record["values"]
@@ -367,7 +368,8 @@ def _deduplicate_valid_rows(
             if barcode and barcode in seen_barcodes:
                 errors.append({"row": record["row_number"], "error": "Código de barras duplicado dentro del archivo; se conserva la primera aparición."})
                 continue
-            if sku:                seen_skus.add(sku)
+            if sku:
+                seen_skus.add(sku)
             if barcode:
                 seen_barcodes.add(barcode)
             unique.append(record)
@@ -696,14 +698,16 @@ def _write_daily_sales_with_provenance(
             }).execute()
             data = getattr(response, "data", None)
             if isinstance(data, list) and data:
-                data = data[0]            if not isinstance(data, dict) or data.get("accepted") is not True:
+                data = data[0]
+            if not isinstance(data, dict) or data.get("accepted") is not True:
                 raise RuntimeError("La función de importación devolvió una respuesta no válida.")
             processed += 1
         except Exception:
             outcome = _reconcile_rpc_outcome(
                 supabase, import_id, [record["row_number"]], "daily_sales"
             )
-            if outcome == "committed":                processed += 1
+            if outcome == "committed":
+                processed += 1
             else:
                 errors.append({
                     "row": record["row_number"],
@@ -1394,12 +1398,14 @@ def _record_import_row_outcomes(
                 "error_code": error_code,
             }
             previous = outcomes.get(value)
-            if previous is None or status == "unknown":                outcomes[value] = candidate
+            if previous is None or status == "unknown":
+                outcomes[value] = candidate
 
     for item in validation_errors:
         if isinstance(item, dict):
             add_rows(item, "rejected", "VALIDATION_ERROR")
-    for item in write_errors:        if not isinstance(item, dict):
+    for item in write_errors:
+        if not isinstance(item, dict):
             continue
         if item.get("outcome_unknown"):
             add_rows(item, "unknown", "UNKNOWN_RPC_OUTCOME")
@@ -1743,7 +1749,8 @@ def recover_csv_import(
     and lets PostgreSQL derive the terminal state from the complete child ledger.
     """
     original_import_id = int(original_import_id)
-    branch_id = int(branch_id)    metadata_response = (
+    branch_id = int(branch_id)
+    metadata_response = (
         supabase.table("csv_imports")
         .select("id,import_type,coverage_start,coverage_end")
         .eq("id", original_import_id)
@@ -1759,7 +1766,8 @@ def recover_csv_import(
     if import_type == "daily_sales":
         start = original.get("coverage_start")
         end = original.get("coverage_end")
-        if not start or not end:            raise ValueError("La importación original no tiene un período verificable.")
+        if not start or not end:
+            raise ValueError("La importación original no tiene un período verificable.")
         outside = [
             row["row_number"] for row in valid
             if not start <= row["values"]["sale_date"] <= end
@@ -2095,7 +2103,8 @@ def _execute_import(
             _record_import_row_outcomes(                supabase, int(import_id), branch_id,
                 validation_errors, write_errors,
             )
-        except Exception:            pass
+        except Exception:
+            pass
         failure_details = (
             validation_errors
             + write_errors
