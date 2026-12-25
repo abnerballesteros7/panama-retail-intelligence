@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, CheckCircle2, Download, FileUp, ShieldCheck, X, Package as PackageIcon, Warehouse as WarehouseIcon, ChevronDown, Building2 } from "lucide-react";
 import type { Branch, Principal } from "../lib/workspace";
 import { can } from "../lib/workspace";
+import { supabase, supabaseConfigured } from "../lib/supabase";
 
 type ImportRow = {
   line: number;
@@ -20,6 +21,7 @@ type ImportRow = {
 
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const MAX_ROWS = 100000;
+const IMPORT_BATCH_SIZE = 250;
 const PRODUCT_TEMPLATE = "sku,barcode,name,brand,category,unit,cost_price,sale_price\nSKU-001,7450000000012,Producto de ejemplo,Marca,Categoría,unidad,1.25,2.50\n";
 const INVENTORY_TEMPLATE = "sku,barcode,stock_quantity,minimum_stock\nSKU-001,7450000000012,100,10\n";
 
@@ -111,6 +113,8 @@ export function ImportCenter({ principal, branches, selectedBranchId }: {
   const [mode, setMode] = useState<"products" | "inventory">("products");
   const writableBranches = useMemo(() => branches.filter(branch =>
     can(principal, "imports.read", { branchId: branch.id }) &&
+    can(principal, "imports.create", { branchId: branch.id }) &&
+    can(principal, "inventory.update", { branchId: branch.id }) &&
     (mode === "products"
       ? can(principal, "products.create", { branchId: branch.id }) && can(principal, "prices.create", { branchId: branch.id })
       : can(principal, "inventory.update", { branchId: branch.id }))
@@ -120,6 +124,13 @@ export function ImportCenter({ principal, branches, selectedBranchId }: {
   const [branchId, setBranchId] = useState(initialBranch);
   useEffect(() => { if (!writableBranches.some(branch => String(branch.id) === branchId)) setBranchId(initialBranch); }, [writableBranches, branchId, initialBranch]);
   const [fileName, setFileName] = useState("");
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [importProgress, setImportProgress] = useState(0);
+  const [importProcessed, setImportProcessed] = useState(0);
+  const [importFailed, setImportFailed] = useState(0);
+  const [importJobId, setImportJobId] = useState("");
+  const [importStatus, setImportStatus] = useState("");
+  const [importMessage, setImportMessage] = useState("");
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [fileErrors, setFileErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -128,7 +139,8 @@ export function ImportCenter({ principal, branches, selectedBranchId }: {
   const validCount = rows.length - invalidCount;
 
   async function handleFile(file?: File) {
-    setRows([]); setFileErrors([]); setFileName("");
+    setRows([]); setFileErrors([]); setFileName(""); setSelectedFile(null);
+    setImportProgress(0); setImportProcessed(0); setImportFailed(0); setImportJobId(""); setImportStatus(""); setImportMessage("");
     if (!file) return;
     if (!file.name.toLocaleLowerCase().endsWith(".csv")) {
       setFileErrors(["En esta primera etapa se admite CSV UTF-8. La lectura de Excel y la importación histórica se incorporarán en la siguiente fase."]);
@@ -141,11 +153,87 @@ export function ImportCenter({ principal, branches, selectedBranchId }: {
     setBusy(true);
     try {
       const parsed = readCsv(await file.text(), mode);
-      setFileName(file.name); setRows(parsed.rows); setFileErrors(parsed.errors);
+      setFileName(file.name); setSelectedFile(file); setRows(parsed.rows); setFileErrors(parsed.errors);
       if (!parsed.errors.length && !parsed.rows.length) setFileErrors(["No se encontraron filas de datos para validar."]);
     } catch {
       setFileErrors(["No se pudo leer el archivo. Comprueba que sea un CSV UTF-8 válido."]);
     } finally { setBusy(false); }
+  }
+
+  async function startCatalogImport() {
+    if (mode !== "products" || !selectedFile || !branchId || !supabaseConfigured || !supabase || busy || invalidCount > 0 || !rows.length || importStatus === "completed") return;
+    const supermarketId = Number(branchId);
+    if (!Number.isSafeInteger(supermarketId) || supermarketId <= 0) {
+      setFileErrors(["La sucursal seleccionada no es válida."]);
+      return;
+    }
+    setBusy(true);
+    setFileErrors([]);
+    setImportProgress(0);
+    setImportProcessed(0);
+    setImportFailed(0);
+    setImportMessage("Calculando la huella del archivo y preparando el trabajo seguro...");
+    try {
+      const digest = await crypto.subtle.digest("SHA-256", await selectedFile.arrayBuffer());
+      const fileHash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+      const { data: createdJob, error: createError } = await supabase.rpc("pri_create_catalog_import_job", {
+        p_supermarket_id: supermarketId,
+        p_file_name: selectedFile.name,
+        p_file_size_bytes: selectedFile.size,
+        p_file_sha256: fileHash,
+      });
+      if (createError) throw createError;
+      if (!createdJob) throw new Error("El servidor no devolvió el identificador del trabajo.");
+      const currentJobId = String(createdJob);
+      setImportJobId(currentJobId);
+      setImportMessage("Procesando el catálogo por lotes. Puedes reintentar con el mismo archivo si la conexión se interrumpe.");
+      let processed = 0;
+      let failed = 0;
+      for (let offset = 0; offset < rows.length; offset += IMPORT_BATCH_SIZE) {
+        const batch = rows.slice(offset, offset + IMPORT_BATCH_SIZE).map(row => ({
+          source_row_number: row.line,
+          sku: row.sku,
+          barcode: row.barcode || null,
+          name: row.name,
+          brand: row.brand || null,
+          category: row.category || null,
+          unit: row.unit || "unidad",
+          cost_price: row.cost === null ? null : String(row.cost),
+          sale_price: String(row.price),
+          stock_quantity: row.stock === null ? "0" : String(row.stock),
+          minimum_stock: row.minimum === null ? "0" : String(row.minimum),
+        }));
+        const { data, error } = await supabase.rpc("pri_process_catalog_import_batch", {
+          p_job_id: currentJobId,
+          p_rows: batch,
+        });
+        if (error) throw error;
+        const summary = (data ?? {}) as { rows_processed?: number; rows_failed?: number; processed?: number; failed?: number };
+        processed = summary.rows_processed ?? processed + (summary.processed ?? 0);
+        failed = summary.rows_failed ?? failed + (summary.failed ?? 0);
+        setImportProcessed(processed);
+        setImportFailed(failed);
+        setImportProgress(Math.min(99, Math.round(((offset + batch.length) / rows.length) * 99)));
+      }
+      const { data: finalized, error: finalizeError } = await supabase.rpc("pri_finalize_catalog_import_job", {
+        p_job_id: currentJobId,
+        p_total_rows: rows.length,
+      });
+      if (finalizeError) throw finalizeError;
+      const result = (finalized ?? {}) as { processed?: number; failed?: number; status?: string };
+      processed = result.processed ?? processed;
+      failed = result.failed ?? failed;
+      setImportProcessed(processed);
+      setImportFailed(failed);
+      setImportProgress(100);
+      setImportStatus(result.status ?? (failed ? "partial" : "completed"));
+      setImportMessage("Importación del catálogo finalizada. Los resultados quedaron registrados en PRI.");
+    } catch (error) {
+      setFileErrors([error instanceof Error ? error.message : "No se pudo completar la importación."]);
+      setImportMessage("El trabajo permanece protegido por huella de archivo e idempotencia por fila. Reintenta con el mismo archivo para continuar sin duplicar registros.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   function downloadTemplate() {
@@ -195,11 +283,24 @@ export function ImportCenter({ principal, branches, selectedBranchId }: {
           {rows.slice(0,100).map(row=><tr key={row.line}><td>{row.line}</td><td>{row.sku || "—"}</td>{mode === "products" ? <><td>{row.name || "—"}</td><td>{row.brand || "—"}</td><td>{row.category || "—"}</td><td>{row.barcode || "—"}</td><td>{row.cost ?? "—"}</td><td>{row.price ?? "—"}</td></> : <><td>{row.barcode || "—"}</td><td>{row.stock ?? "—"}</td><td>{row.minimum ?? "—"}</td></>}<td>{row.errors.length ? <span className="import-row-error" title={row.errors.join("; ")}><AlertCircle size={14}/>{row.errors.join("; ")}</span> : <span className="import-row-valid"><CheckCircle2 size={14}/> Válida</span>}</td></tr>)}
         </tbody></table></div>
         <button type="button" className="outline-btn" onClick={()=>{setRows([]);setFileName("");setFileErrors([]);}}><X size={15}/> Quitar archivo</button>
+        {mode === "products" && <div className="import-validation">
+          <div className="import-validation-title"><h3>Incorporación segura al catálogo</h3><span>{importStatus || "Lista para iniciar"}</span></div>
+          <button type="button" className="primary-btn" disabled={busy || !selectedFile || invalidCount > 0 || !branchId || importStatus === "completed"} onClick={() => void startCatalogImport()}>
+            {busy ? "Procesando importación..." : importStatus === "completed" ? "Importación completada" : "Iniciar importación"}
+          </button>
+          {importMessage && <p>{importMessage}</p>}
+          {importJobId && <p>Trabajo: {importJobId}</p>}
+          {(importProgress > 0 || importStatus) && <div className="import-summary">
+            <div><small>PROGRESO</small><strong>{importProgress}%</strong></div>
+            <div><small>PROCESADAS</small><strong className="import-good">{importProcessed.toLocaleString("es-PA")}</strong></div>
+            <div><small>RECHAZADAS</small><strong className={importFailed ? "import-bad" : "import-good"}>{importFailed.toLocaleString("es-PA")}</strong></div>
+          </div>}
+        </div>}
       </div>}
       {!writableBranches.length && <div className="notice">Tu cuenta no tiene una sucursal con todos los permisos necesarios para preparar una importación de catálogo e inventario.</div>}
     </section>
     <section className="import-next-stage">
-      <div><span className="import-step">SIGUIENTE ETAPA</span><h2>{mode === "products" ? "Confirmación e incorporación al catálogo maestro" : "Confirmación y actualización de existencias"}</h2><p>La validación previa está disponible. La incorporación definitiva requiere el procesador seguro por lotes, staging persistente y operaciones idempotentes en el servidor. Esta pantalla todavía no modifica datos.</p></div>
+      <div><span className="import-step">SIGUIENTE ETAPA</span><h2>{mode === "products" ? "Confirmación e incorporación al catálogo maestro" : "Confirmación y actualización de existencias"}</h2><p>{mode === "products" ? "Los productos se incorporan mediante trabajos persistentes, lotes transaccionales, validación de permisos y protección idempotente por archivo y fila." : "La validación local de inventario está disponible; la aplicación de saldos por lote se mantiene deshabilitada hasta integrar el flujo de snapshot con su línea base y control de concurrencia."}</p></div>
       <span className="import-stage-status">Procesamiento backend pendiente</span>
     </section>
   </div>;
