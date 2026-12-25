@@ -250,8 +250,8 @@ export function ImportCenter({ principal, branches, selectedBranchId }: {
     <section className={`import-workspace panel import-workspace--${mode}`}>
       <div className="import-workspace-head"><div><span className="import-step">01 · PREPARAR</span><h2>Prepara la información que vas a incorporar</h2><p>Productos e inventario son operaciones independientes conectadas al catálogo central de PRI.</p></div></div>
       <div className="import-mode-switch" role="tablist" aria-label="Tipo de importación">
-        <button type="button" role="tab" aria-selected={mode === "products"} className={mode === "products" ? "active" : ""} onClick={()=>{setMode("products");setRows([]);setFileName("");setFileErrors([]);}}><span className="import-mode-icon"><PackageIcon size={21}/></span><span><strong>Productos</strong><small>Crear o actualizar catálogo maestro</small></span></button>
-        <button type="button" role="tab" aria-selected={mode === "inventory"} className={mode === "inventory" ? "active" : ""} onClick={()=>{setMode("inventory");setRows([]);setFileName("");setFileErrors([]);}}><span className="import-mode-icon"><WarehouseIcon size={21}/></span><span><strong>Inventario</strong><small>Cargar existencias por sucursal</small></span></button>
+        <button type="button" role="tab" aria-selected={mode === "products"} className={mode === "products" ? "active" : ""} onClick={()=>{setMode("products");setRows([]);setFileName("");setSelectedFile(null);setFileErrors([]);setImportStatus("");setImportMessage("");}}><span className="import-mode-icon"><PackageIcon size={21}/></span><span><strong>Productos</strong><small>Crear o actualizar catálogo maestro</small></span></button>
+        <button type="button" role="tab" aria-selected={mode === "inventory"} className={mode === "inventory" ? "active" : ""} onClick={()=>{setMode("inventory");setRows([]);setFileName("");setSelectedFile(null);setFileErrors([]);setImportStatus("");setImportMessage("");}}><span className="import-mode-icon"><WarehouseIcon size={21}/></span><span><strong>Inventario</strong><small>Cargar existencias por sucursal</small></span></button>
       </div>
       <div className={`import-mode-intro import-mode-intro--${mode}`}>
         <div className="import-mode-intro__icon">{mode === "products" ? <PackageIcon size={25}/> : <WarehouseIcon size={25}/>}</div>
@@ -285,8 +285,8 @@ export function ImportCenter({ principal, branches, selectedBranchId }: {
         <button type="button" className="outline-btn" onClick={()=>{setRows([]);setFileName("");setFileErrors([]);}}><X size={15}/> Quitar archivo</button>
         {mode === "products" && <div className="import-validation">
           <div className="import-validation-title"><h3>Incorporación segura al catálogo</h3><span>{importStatus || "Lista para iniciar"}</span></div>
-          <button type="button" className="primary-btn" disabled={busy || !selectedFile || invalidCount > 0 || !branchId || importStatus === "completed"} onClick={() => void startCatalogImport()}>
-            {busy ? "Procesando importación..." : importStatus === "completed" ? "Importación completada" : "Iniciar importación"}
+          <button type="button" className="primary-btn" disabled={busy || !selectedFile || invalidCount > 0 || !branchId || !!importStatus} onClick={() => void startCatalogImport()}>
+            {busy ? "Procesando importación..." : importStatus ? "Importación finalizada" : "Iniciar importación"}
           </button>
           {importMessage && <p>{importMessage}</p>}
           {importJobId && <p>Trabajo: {importJobId}</p>}
