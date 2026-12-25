@@ -19,7 +19,11 @@ VALUES
     ('97000000-0000-0000-0000-000000000001', 'Availability Manager A', 'manager', true),
     ('97000000-0000-0000-0000-000000000002', 'Availability Owner A', 'owner', true),
     ('97000000-0000-0000-0000-000000000003', 'Availability Employee A', 'employee', true),
-    ('97000000-0000-0000-0000-000000000004', 'Availability Owner B', 'owner', true);
+    ('97000000-0000-0000-0000-000000000004', 'Availability Owner B', 'owner', true)
+ON CONFLICT (id) DO UPDATE
+SET full_name = EXCLUDED.full_name,
+    role = EXCLUDED.role,
+    is_active = EXCLUDED.is_active;
 
 INSERT INTO public.organization_members (organization_id, user_id, role_id, is_active)
 SELECT 970001, u.user_id, r.id, true
