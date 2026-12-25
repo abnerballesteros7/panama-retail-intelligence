@@ -6,6 +6,7 @@ import type { Branch, Principal } from "../lib/workspace";
 
 type PriceRow = { id:number; supermarket_id:number; product_id:number; price:number; recorded_at:string; source:string|null };
 type ProductRow = { id:number; supermarket_id:number; name:string; sku:string|null; barcode:string|null; is_active:boolean };
+const localDateInput=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
 const money=(value:number)=>new Intl.NumberFormat("es-PA",{style:"currency",currency:"USD"}).format(value);
 const dateLabel=(value:string)=>new Intl.DateTimeFormat("es-PA",{dateStyle:"medium",timeStyle:"short"}).format(new Date(value));
 
@@ -17,16 +18,16 @@ export function PricesPage({principal,branches}:{principal:Principal;branches:Br
   const [products,setProducts]=useState<ProductRow[]>([]);
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState("");
-  const [fromDate,setFromDate]=useState(()=>{const d=new Date();d.setDate(d.getDate()-30);return d.toISOString().slice(0,10)});
-  const [toDate,setToDate]=useState(()=>new Date().toISOString().slice(0,10));
+  const [fromDate,setFromDate]=useState(()=>{const d=new Date();d.setDate(d.getDate()-30);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`});
+  const [toDate,setToDate]=useState(()=>localDateInput());
   const ids=useMemo(()=>allowed.filter(b=>branchId==="all"||String(b.id)===branchId).map(b=>b.id),[allowed,branchId]);
   const branchNames=useMemo(()=>new Map(allowed.map(b=>[b.id,b.name])),[allowed]);
   async function load(){
     if(!supabase){setError("La conexión de PRI no está configurada.");setRows([]);setProducts([]);setLoading(false);return}
     if(!ids.length){setRows([]);setProducts([]);setLoading(false);return}
     setLoading(true);setError("");
-    const start=new Date(fromDate+"T00:00:00.000Z").toISOString();
-    const end=new Date(toDate+"T23:59:59.999Z").toISOString();
+    const start=new Date(fromDate+"T00:00:00").toISOString();
+    const end=new Date(toDate+"T23:59:59.999").toISOString();
     if(start>end){setError("El período seleccionado no es válido.");setLoading(false);return}
     const [history,catalog]=await Promise.all([
       supabase.from("price_history").select("id,supermarket_id,product_id,price,recorded_at,source").in("supermarket_id",ids).gte("recorded_at",start).lte("recorded_at",end).order("recorded_at",{ascending:false}).limit(5000),
