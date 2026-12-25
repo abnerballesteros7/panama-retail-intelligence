@@ -2327,3 +2327,20 @@ body{font-size:var(--pri-type-body);line-height:1.65}
  .pri-ai-float-panel{right:-2px;bottom:65px;width:calc(100vw - 24px);height:min(620px,calc(100dvh - 95px))}
  .pri-ai-float-launcher{height:50px;padding:0 16px}
 }
+
+
+/* PRI POS · terminal layout */
+.pos-page .pos-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:16px}
+.pos-page .pos-field{display:flex;flex-direction:column;gap:7px;color:var(--pri-muted,#9eb6c6);font-size:14px}
+.pos-page .pos-field input,.pos-page .pos-field select,.pos-page> .panel>input{width:100%;min-height:42px;padding:9px 11px;border:1px solid var(--pri-border,#315368);border-radius:9px;background:rgba(4,17,29,.55);color:var(--pri-text,#e8f2f7)}
+.pos-page .pos-table-wrap{width:100%;overflow:auto;margin-top:14px}
+.pos-page table{width:100%;border-collapse:collapse}
+.pos-page th,.pos-page td{padding:11px 9px;border-bottom:1px solid rgba(125,165,187,.14);text-align:left;vertical-align:middle}
+.pos-page th{color:var(--pri-muted,#9eb6c6);font-size:12px;font-weight:650;text-transform:uppercase;letter-spacing:.05em}
+.pos-page td small{display:block;margin-top:3px;color:var(--pri-muted,#9eb6c6);font-size:12px}
+.pos-page .pos-row-actions{display:flex;align-items:center;gap:7px}
+.pos-page .panel-head h2{margin:0;color:var(--pri-text,#e8f2f7)}
+.pos-page .pos-error{border-color:rgba(232,112,112,.4);color:#ffb2b2}
+.pos-page .pos-success{border-color:rgba(91,197,166,.4);color:#a7ead6}
+.pos-page .primary-btn{width:100%;margin:12px 0}
+@media(max-width:760px){.pos-page .pos-form-grid{grid-template-columns:1fr}.pos-page .dashboard-grid{grid-template-columns:1fr}}
