@@ -66,19 +66,19 @@ VALUES
 -- Verify tenant user administration uses the organization Owner membership,
 -- even though every global profile remains the Auth bootstrap role employee.
 SELECT lives_ok(
-    $$SELECT private.assert_org_user_admin('93000000-0000-0000-0000-000000000001'::uuid, 930001)$$,
+    'private.assert_org_user_admin(''93000000-0000-0000-0000-000000000001''::uuid, 930001)',
     'Owner with global employee profile can administer its own organization'
 );
 
 SELECT throws_ok(
-    $$SELECT private.assert_org_user_admin('93000000-0000-0000-0000-000000000002'::uuid, 930001)$$,
+    'private.assert_org_user_admin(''93000000-0000-0000-0000-000000000002''::uuid, 930001)',
     '42501',
     NULL,
     'Manager cannot administer organization users'
 );
 
 SELECT throws_ok(
-    $$SELECT private.assert_org_user_admin('93000000-0000-0000-0000-000000000001'::uuid, 930002)$$,
+    'private.assert_org_user_admin(''93000000-0000-0000-0000-000000000001''::uuid, 930002)',
     '42501',
     NULL,
     'Owner cannot administer a different organization'
