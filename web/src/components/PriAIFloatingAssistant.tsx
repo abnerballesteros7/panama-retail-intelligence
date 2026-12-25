@@ -161,7 +161,7 @@ export function PriAIFloatingAssistant({ principal }: Props) {
       </div>
       {error && <p className="pri-ai-float-error" role="alert">{error}</p>}
       <form className="pri-ai-float-compose" onSubmit={event => { event.preventDefault(); void send(); }}>
-        <textarea value={prompt} onChange={event => setPrompt(event.target.value)} placeholder="Escribe o dicta tu pregunta…" rows={1} maxLength={4000} disabled={busy}/>
+        <textarea value={prompt} onChange={event => setPrompt(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); if (!busy && prompt.trim()) void send(); } }} placeholder="Escribe o dicta tu pregunta…" rows={1} maxLength={4000} disabled={busy}/>
         <button type="button" className={listening ? "active" : ""} onClick={toggleListening} aria-label={listening ? "Detener micrófono" : "Dictar pregunta"} title={listening ? "Detener micrófono" : "Dictar pregunta"}>{listening ? <MicOff size={17}/> : <Mic size={17}/>}</button>
         <button type="submit" disabled={busy || !prompt.trim()} aria-label="Enviar pregunta"><Send size={17}/></button>
       </form>
