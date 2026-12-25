@@ -28,7 +28,11 @@ VALUES
     ('94000000-0000-0000-0000-000000000002', 'PRI Table Manager', 'manager', true),
     ('94000000-0000-0000-0000-000000000003', 'PRI Table Analyst', 'analyst', true),
     ('94000000-0000-0000-0000-000000000004', 'PRI Table Employee', 'employee', true),
-    ('94000000-0000-0000-0000-000000000005', 'PRI Table Super Admin', 'super_admin', true);
+    ('94000000-0000-0000-0000-000000000005', 'PRI Table Super Admin', 'super_admin', true)
+ON CONFLICT (id) DO UPDATE
+SET full_name = EXCLUDED.full_name,
+    role = EXCLUDED.role,
+    is_active = true;
 
 INSERT INTO public.organization_members (
     organization_id, user_id, role_id, is_active
