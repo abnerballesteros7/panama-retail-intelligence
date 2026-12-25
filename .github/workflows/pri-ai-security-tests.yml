@@ -93,10 +93,8 @@ jobs:
           scan_status=$?
           set -e
           if [[ -f "$report" ]]; then
-            echo "Redacted finding report structure:"
-            jq 'if type == "array" then {report_type: type, first_finding_keys: (.[0] // {} | keys)} else {report_type: type, keys: keys} end' "$report"
             echo "Finding locations only (secret values are never printed):"
-            jq -r '(.findings // .Findings // (if type == "array" then . else [] end))[] | "rule=\(.RuleID // .ruleID // .rule_id // "unknown") file=\(.File // .file // "unknown"):\(.StartLine // .startLine // "unknown") commit=\(.Commit // .commit // "unknown")"' "$report"
+            jq -r 'if type == "array" then .[] else (.findings // .Findings // [])[] end | "rule=\(.RuleID // .ruleID // .rule_id // "unknown") file=\(.File // .file // "unknown"):\(.StartLine // .startLine // "unknown") commit=\(.Commit // .commit // "unknown")"' "$report"
           else
             echo "Gitleaks did not produce a report; scan status: $scan_status"
           fi
