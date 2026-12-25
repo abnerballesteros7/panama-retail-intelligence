@@ -1403,7 +1403,8 @@ def _record_import_row_outcomes(
     for item in validation_errors:
         if isinstance(item, dict):
             add_rows(item, "rejected", "VALIDATION_ERROR")
-    for item in write_errors:        if not isinstance(item, dict):
+    for item in write_errors:
+        if not isinstance(item, dict):
             continue
         if item.get("outcome_unknown"):
             add_rows(item, "unknown", "UNKNOWN_RPC_OUTCOME")
