@@ -98,6 +98,7 @@ COPY migrations/20261212050000_owner_self_service_organization_creation.sql /doc
 # the latest regression tests. Keep their initdb filenames lexically ordered.
 COPY migrations/20261215034000_pri_onboarding_validation_hardening.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-70-pri-onboarding-validation.sql
 COPY supabase/migrations/20261215035000_pri_tenant_permission_and_billing_guard.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-80-pri-tenant-permission-billing-guard.sql
+COPY migrations/20261215181000_enable_pri_intelligence_for_new_organizations.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-90-pri-intelligence-org-defaults.sql
 COPY tests/database/61_onboarding_contact_email_validation.sql /tests/61_onboarding_contact_email_validation.sql
 COPY tests/database/62_tenant_permission_and_billing_guard.sql /tests/62_tenant_permission_and_billing_guard.sql
 # Apply the final least-privilege sequence ACL migration after all schema migrations.
