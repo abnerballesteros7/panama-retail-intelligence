@@ -85,7 +85,7 @@ jobs:
             -v "$PWD:/repo" \
             -v "${RUNNER_TEMP}:/out" \
             zricethezav/gitleaks:v8.24.2 \
-            detect --source=/repo --redact --report-format json --report-path /out/gitleaks.json --exit-code=1
+            detect --source=/repo --config=/repo/.gitleaks.toml --redact --report-format json --report-path /out/gitleaks.json --exit-code=1
           scan_status=$?
           if [ -f "${RUNNER_TEMP}/gitleaks.json" ]; then
             python - <<'PY'
