@@ -84,12 +84,14 @@ jobs:
         run: |
           set -uo pipefail
           report="$RUNNER_TEMP/gitleaks-report.json"
+          set +e
           docker run --rm \
             -v "$PWD:/repo" \
             -v "$RUNNER_TEMP:/reports" \
             zricethezav/gitleaks:v8.24.2 \
             detect --source=/repo --redact --report-format=json --report-path=/reports/gitleaks-report.json --exit-code=1
           scan_status=$?
+          set -e
           if [[ -f "$report" ]]; then
             echo "Redacted finding report structure:"
             jq 'if type == "array" then {type, first_finding_keys: (.[0] // {} | keys)} else {type, keys: keys} end' "$report"
