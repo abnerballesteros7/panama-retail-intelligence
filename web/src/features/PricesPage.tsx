@@ -40,7 +40,7 @@ export function PricesPage({principal,branches}:{principal:Principal;branches:Br
   const filtered=useMemo(()=>{const q=search.trim().toLocaleLowerCase();return rows.filter(r=>{const p=productMap.get(r.supermarket_id+":"+r.product_id);return !q||[p?.name,p?.sku,p?.barcode,r.source].some(v=>String(v??"").toLocaleLowerCase().includes(q))})},[rows,productMap,search]);
   const latest=new Map<string,PriceRow>();for(const row of rows){const key=row.supermarket_id+":"+row.product_id;if(!latest.has(key))latest.set(key,row)}
   return <section className="content products-page">
-    <div className="welcome-row"><div><div className="eyebrow">OPERACIONES · RETAIL CORE</div><h1>Precios</h1><p>Consulta el precio vigente y el historial de cambios por sucursal.</p></div><div className="date-chip">{latest.size.toLocaleString("es-PA")} productos con precio</div></div>
+    <div className="welcome-row"><div><div className="eyebrow">OPERACIONES · RETAIL CORE</div><h1>Precios</h1><p>Consulta los cambios de precio registrados por sucursal y período.</p></div><div className="date-chip">{latest.size.toLocaleString("es-PA")} productos con cambios</div></div>
     <div className="security-strip"><ShieldCheck size={17}/><span>Consulta autenticada</span><b>·</b><span>Permiso prices.read</span><b>·</b><span>Alcance por sucursal</span></div>
     <div className="products-controls">
       <label className="branch-select-label"><span>Sucursal</span><select value={branchId} onChange={e=>setBranchId(e.target.value)}><option value="all">Todas las sucursales autorizadas</option>{allowed.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
