@@ -24,6 +24,7 @@ import { FoodTracePage } from "./features/FoodTracePage";
 import { SuperAdminExtended } from "./components/SuperAdminExtended";
 import { OrganizationOnboarding } from "./components/OrganizationOnboarding";
 import { PriAIPage } from "./features/PriAIPage";
+import { PriAIFloatingAssistant } from "./components/PriAIFloatingAssistant";
 import { IntelligencePage } from "./features/IntelligencePage";
 import { ImportCenter } from "./features/ImportCenter";
 
@@ -534,7 +535,12 @@ function App() {
         <div className="footer-note"><LockKeyhole size={14}/> PRI protege los datos mediante autenticación y políticas de acceso de la base de datos.</div>
       </div>}
     </main>
+    {organizationsForFloatingAssistant(profile) && <PriAIFloatingAssistant principal={profile}/>}
   </div>;
+}
+
+function organizationsForFloatingAssistant(profile: Profile): boolean {
+  return profile.organizations.some(org => profile.enabled_modules_by_organization[String(org.id)]?.includes("pri_intelligence"));
 }
 
 export default App;
