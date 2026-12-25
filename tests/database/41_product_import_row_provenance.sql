@@ -2,7 +2,8 @@ BEGIN;
 SELECT plan(13);
 INSERT INTO auth.users(id,email) VALUES('99100000-0000-0000-0000-000000000001','product-row.owner@example.test');
 INSERT INTO public.organizations(id,name,slug,is_active,subscription_plan) VALUES(991001,'Product Row Tenant','product-row-tenant',true,'free');
-INSERT INTO public.profiles(id,full_name,role,is_active) VALUES('99100000-0000-0000-0000-000000000001','Product Row Owner','owner',true);
+INSERT INTO public.profiles(id,full_name,role,is_active) VALUES('99100000-0000-0000-0000-000000000001','Product Row Owner','owner',true)
+ON CONFLICT (id) DO UPDATE SET full_name = EXCLUDED.full_name, role = EXCLUDED.role, is_active = EXCLUDED.is_active;
 INSERT INTO public.organization_members(organization_id,user_id,role_id,is_active) SELECT 991001,'99100000-0000-0000-0000-000000000001'::uuid,r.id,true FROM public.roles r WHERE r.organization_id=991001 AND r.slug='owner';
 INSERT INTO public."Supermarkets"(id,organization_id,name,slug,is_active) VALUES(991001,991001,'Product Row Branch','product-row-branch',true);
 SET LOCAL ROLE authenticated;
