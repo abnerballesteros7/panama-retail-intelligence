@@ -5,11 +5,11 @@ SELECT plan(29);
 -- Isolated tenants, identities, roles, branches and products.
 INSERT INTO auth.users (id, email)
 VALUES
-    ('95000000-0000-0000-0000-000000000001', 'evidence.owner.a@example.test'),
-    ('95000000-0000-0000-0000-000000000002', 'evidence.manager.a@example.test'),
-    ('95000000-0000-0000-0000-000000000003', 'evidence.analyst.a@example.test'),
-    ('95000000-0000-0000-0000-000000000004', 'evidence.employee.a@example.test'),
-    ('95000000-0000-0000-0000-000000000005', 'evidence.owner.b@example.test');
+    ('95300000-0000-0000-0000-000000000001', 'evidence.owner.a@example.test'),
+    ('95300000-0000-0000-0000-000000000002', 'evidence.manager.a@example.test'),
+    ('95300000-0000-0000-0000-000000000003', 'evidence.analyst.a@example.test'),
+    ('95300000-0000-0000-0000-000000000004', 'evidence.employee.a@example.test'),
+    ('95300000-0000-0000-0000-000000000005', 'evidence.owner.b@example.test');
 
 INSERT INTO public.organizations (id, name, slug, is_active, subscription_plan)
 VALUES
@@ -18,27 +18,31 @@ VALUES
 
 INSERT INTO public.profiles (id, full_name, role, is_active)
 VALUES
-    ('95000000-0000-0000-0000-000000000001', 'Evidence Owner A', 'owner', true),
-    ('95000000-0000-0000-0000-000000000002', 'Evidence Manager A', 'manager', true),
-    ('95000000-0000-0000-0000-000000000003', 'Evidence Analyst A', 'analyst', true),
-    ('95000000-0000-0000-0000-000000000004', 'Evidence Employee A', 'employee', true),
-    ('95000000-0000-0000-0000-000000000005', 'Evidence Owner B', 'owner', true);
+    ('95300000-0000-0000-0000-000000000001', 'Evidence Owner A', 'owner', true),
+    ('95300000-0000-0000-0000-000000000002', 'Evidence Manager A', 'manager', true),
+    ('95300000-0000-0000-0000-000000000003', 'Evidence Analyst A', 'analyst', true),
+    ('95300000-0000-0000-0000-000000000004', 'Evidence Employee A', 'employee', true),
+    ('95300000-0000-0000-0000-000000000005', 'Evidence Owner B', 'owner', true)
+ON CONFLICT (id) DO UPDATE
+SET full_name = EXCLUDED.full_name,
+    role = EXCLUDED.role,
+    is_active = EXCLUDED.is_active;
 
 INSERT INTO public.organization_members (organization_id, user_id, role_id, is_active)
 SELECT 950001, u.user_id, r.id, true
 FROM (
     VALUES
-      ('95000000-0000-0000-0000-000000000001'::uuid, 'owner'::text),
-      ('95000000-0000-0000-0000-000000000002'::uuid, 'manager'::text),
-      ('95000000-0000-0000-0000-000000000003'::uuid, 'analyst'::text),
-      ('95000000-0000-0000-0000-000000000004'::uuid, 'employee'::text)
+      ('95300000-0000-0000-0000-000000000001'::uuid, 'owner'::text),
+      ('95300000-0000-0000-0000-000000000002'::uuid, 'manager'::text),
+      ('95300000-0000-0000-0000-000000000003'::uuid, 'analyst'::text),
+      ('95300000-0000-0000-0000-000000000004'::uuid, 'employee'::text)
 ) AS u(user_id, role_slug)
 JOIN public.roles r
   ON r.organization_id = 950001
  AND r.slug = u.role_slug;
 
 INSERT INTO public.organization_members (organization_id, user_id, role_id, is_active)
-SELECT 950002, '95000000-0000-0000-0000-000000000005'::uuid, r.id, true
+SELECT 950002, '95300000-0000-0000-0000-000000000005'::uuid, r.id, true
 FROM public.roles r
 WHERE r.organization_id = 950002
   AND r.slug = 'owner';
@@ -50,9 +54,9 @@ VALUES
 
 INSERT INTO public.user_supermarket_access (user_id, supermarket_id, is_active)
 VALUES
-    ('95000000-0000-0000-0000-000000000002', 950001, true),
-    ('95000000-0000-0000-0000-000000000003', 950001, true),
-    ('95000000-0000-0000-0000-000000000004', 950001, true);
+    ('95300000-0000-0000-0000-000000000002', 950001, true),
+    ('95300000-0000-0000-0000-000000000003', 950001, true),
+    ('95300000-0000-0000-0000-000000000004', 950001, true);
 
 INSERT INTO public.products (id, supermarket_id, sku, name, is_active)
 VALUES
@@ -172,7 +176,7 @@ SELECT is(
 SET LOCAL ROLE authenticated;
 SELECT set_config(
     'request.jwt.claim.sub',
-    '95000000-0000-0000-0000-000000000001',
+    '95300000-0000-0000-0000-000000000001',
     true
 );
 
@@ -223,7 +227,7 @@ SELECT is(
 -- Manager submits a second batch and its normalized calendar assertion.
 SELECT set_config(
     'request.jwt.claim.sub',
-    '95000000-0000-0000-0000-000000000002',
+    '95300000-0000-0000-0000-000000000002',
     true
 );
 
@@ -269,7 +273,7 @@ SELECT throws_ok(
 -- Owner A reviews Manager's batch. Self-review remains prohibited.
 SELECT set_config(
     'request.jwt.claim.sub',
-    '95000000-0000-0000-0000-000000000001',
+    '95300000-0000-0000-0000-000000000001',
     true
 );
 
@@ -304,7 +308,7 @@ SELECT is(
 -- Tenant B's evidence is invisible to Tenant A and cannot be inserted into A.
 SELECT set_config(
     'request.jwt.claim.sub',
-    '95000000-0000-0000-0000-000000000005',
+    '95300000-0000-0000-0000-000000000005',
     true
 );
 
@@ -323,7 +327,7 @@ SELECT lives_ok(
 
 SELECT set_config(
     'request.jwt.claim.sub',
-    '95000000-0000-0000-0000-000000000001',
+    '95300000-0000-0000-0000-000000000001',
     true
 );
 

@@ -6,7 +6,7 @@ VALUES ('98300000-0000-0000-0000-000000000001','inventory-recovery.owner@example
 INSERT INTO public.organizations(id,name,slug,is_active,subscription_plan)
 VALUES (983001,'Inventory Recovery Tenant','inventory-recovery-tenant',true,'free');
 INSERT INTO public.profiles(id,full_name,role,is_active)
-VALUES ('98300000-0000-0000-0000-000000000001','Inventory Recovery Owner','owner',true);
+VALUES ('98300000-0000-0000-0000-000000000001','Inventory Recovery Owner','owner',true) ON CONFLICT (id) DO UPDATE SET full_name = EXCLUDED.full_name, role = EXCLUDED.role, is_active = EXCLUDED.is_active;
 INSERT INTO public.organization_members(organization_id,user_id,role_id,is_active)
 SELECT 983001,'98300000-0000-0000-0000-000000000001'::uuid,r.id,true
 FROM public.roles r WHERE r.organization_id=983001 AND r.slug='owner';

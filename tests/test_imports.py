@@ -247,7 +247,8 @@ class ImportCsvTests(unittest.TestCase):
         self.assertEqual(frame.iloc[0].to_dict(), {
             "sku": "A-1", "name": "Arroz", "category": "Abarrotes",
         })
-    def test_parses_semicolon_csv_and_bom(self):        frame = parse_csv_bytes(
+    def test_parses_semicolon_csv_and_bom(self):
+        frame = parse_csv_bytes(
             "\ufeffCódigo;Fecha;Cantidad;Total\nA-1;2026-11-30;2;5.00\n".encode("utf-8")
         )
         self.assertEqual(list(frame.columns), ["sku", "sale_date", "quantity_sold", "total_amount"])
@@ -510,8 +511,10 @@ class ProductRowProvenanceTests(unittest.TestCase):
 class InventoryRowProvenanceTests(unittest.TestCase):
     def test_inventory_snapshot_uses_atomic_rpc_and_counts_duplicate_as_processed(self):
         supabase = Mock()
-        supabase.rpc.return_value.execute.return_value = SimpleNamespace(            data={"accepted": True, "duplicate": True, "target_record_id": 801}
-        )        records = [{
+        supabase.rpc.return_value.execute.return_value = SimpleNamespace(
+            data={"accepted": True, "duplicate": True, "target_record_id": 801}
+        )
+        records = [{
             "row_number": 9,
             "values": {"sku": "A-1", "stock_quantity": "12", "minimum_stock": "3"},
         }]
@@ -791,6 +794,7 @@ class ImportCoveragePeriodTests(unittest.TestCase):
             )
 
 
+
 class ImportIdempotencyTests(unittest.TestCase):
     def test_completed_same_file_is_classified_as_duplicate(self):
         result = _duplicate_import_result({
@@ -809,3 +813,17 @@ class ImportIdempotencyTests(unittest.TestCase):
             with self.subTest(previous_status=previous_status):
                 result = _duplicate_import_result({
                     "id": 92, "status": previous_status,
+                    "rows_processed": 7, "rows_failed": 2,
+                })
+                self.assertEqual(result["status"], "recovery_required")
+                self.assertEqual(result["previous_status"], previous_status)
+                self.assertTrue(result["writes_skipped"])
+
+    def test_unknown_or_processing_same_file_requires_manual_intervention(self):
+        for previous_status in ("processing", "unknown", ""):
+            with self.subTest(previous_status=previous_status):
+                result = _duplicate_import_result({
+                    "id": 93, "status": previous_status,
+                })
+                self.assertEqual(result["status"], "manual_intervention")
+                self.assertTrue(result["writes_skipped"])

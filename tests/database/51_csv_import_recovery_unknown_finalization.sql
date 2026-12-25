@@ -6,7 +6,7 @@ VALUES ('99700000-0000-0000-0000-000000000051','recovery-finalize.owner@example.
 INSERT INTO public.organizations(id,name,slug,is_active,subscription_plan)
 VALUES (997051,'Recovery Finalize Tenant','recovery-finalize-tenant',true,'free');
 INSERT INTO public.profiles(id,full_name,role,is_active)
-VALUES ('99700000-0000-0000-0000-000000000051','Recovery Finalize Owner','owner',true);
+VALUES ('99700000-0000-0000-0000-000000000051','Recovery Finalize Owner','owner',true) ON CONFLICT (id) DO UPDATE SET full_name = EXCLUDED.full_name, role = EXCLUDED.role, is_active = EXCLUDED.is_active;
 INSERT INTO public.organization_members(organization_id,user_id,role_id,is_active)
 SELECT 997051,'99700000-0000-0000-0000-000000000051'::uuid,r.id,true
 FROM public.roles r WHERE r.organization_id=997051 AND r.slug='owner';

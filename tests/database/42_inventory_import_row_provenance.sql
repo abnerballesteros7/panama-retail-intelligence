@@ -6,7 +6,8 @@ VALUES ('99200000-0000-0000-0000-000000000001','inventory-row.owner@example.test
 INSERT INTO public.organizations(id,name,slug,is_active,subscription_plan)
 VALUES (992001,'Inventory Row Tenant','inventory-row-tenant',true,'free');
 INSERT INTO public.profiles(id,full_name,role,is_active)
-VALUES ('99200000-0000-0000-0000-000000000001','Inventory Row Owner','owner',true);
+VALUES ('99200000-0000-0000-0000-000000000001','Inventory Row Owner','owner',true)
+ON CONFLICT (id) DO UPDATE SET full_name = EXCLUDED.full_name, role = EXCLUDED.role, is_active = EXCLUDED.is_active;
 INSERT INTO public.organization_members(organization_id,user_id,role_id,is_active)
 SELECT 992001,'99200000-0000-0000-0000-000000000001'::uuid,r.id,true
 FROM public.roles r WHERE r.organization_id=992001 AND r.slug='owner';

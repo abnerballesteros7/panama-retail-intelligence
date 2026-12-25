@@ -29,8 +29,10 @@ SELECT ok(
 );
 
 SELECT ok(
-  position('p.role = ''owner''' in pg_get_functiondef('public.create_owner_organization(text,text,text)'::regprocedure)) = 0
-  AND position('om.role = ''owner''' in pg_get_functiondef('public.create_owner_organization(text,text,text)'::regprocedure)) > 0,
+  pg_get_functiondef('public.create_owner_organization(text,text,text)'::regprocedure)
+    !~ 'p[.]role[[:space:]]*=[[:space:]]*''owner'''
+  AND pg_get_functiondef('public.create_owner_organization(text,text,text)'::regprocedure)
+    ~ 'om[.]role[[:space:]]*=[[:space:]]*''owner''',
   'self-service organization creation checks the organization Owner membership'
 );
 

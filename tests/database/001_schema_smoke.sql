@@ -4,28 +4,28 @@ SELECT plan(29);
 
 SELECT is(
   (SELECT count(*)::int FROM pg_tables WHERE schemaname = 'public'),
-  28,
-  'PRI contiene las 28 tablas esperadas'
+  44,
+  'PRI contiene las 44 tablas del esquema restaurado'
 );
 
 SELECT is(
   (SELECT count(*)::int FROM pg_policies WHERE schemaname = 'public'),
-  76,
-  'PRI conserva las 76 politicas RLS'
+  113,
+  'PRI conserva las 113 politicas RLS del esquema restaurado'
 );
 
 SELECT is(
   (SELECT count(*)::int FROM pg_trigger WHERE NOT tgisinternal),
-  33,
-  'PRI conserva los 33 triggers, incluidos los tres nuevos de integridad de inventario'
+  39,
+  'PRI conserva los 39 triggers del esquema restaurado'
 );
 
 SELECT is(
   (SELECT count(*)::int FROM pg_constraint c
    JOIN pg_namespace n ON n.oid = c.connamespace
    WHERE n.nspname = 'public' AND c.contype <> 'n'),
-  195,
-  'PRI conserva las 195 restricciones públicas distintas de NOT NULL'
+  305,
+  'PRI conserva las 305 restricciones públicas distintas de NOT NULL'
 );
 
 SELECT is(
@@ -38,8 +38,8 @@ SELECT is(
      AND a.attnum > 0
      AND NOT a.attisdropped
      AND a.attnotnull),
-  208,
-  'PRI conserva las 208 columnas NOT NULL'
+  328,
+  'PRI conserva las 328 columnas NOT NULL'
 );
 
 SELECT is(
@@ -47,8 +47,8 @@ SELECT is(
    WHERE relkind = 'r'
      AND relnamespace = 'public'::regnamespace
      AND relrowsecurity),
-  28,
-  'Las 28 tablas tienen RLS habilitado'
+  44,
+  'Las 44 tablas tienen RLS habilitado'
 );
 
 SELECT ok(

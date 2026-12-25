@@ -53,7 +53,7 @@ No se debe cambiar esta matriz por intuición. Antes de una migración se debe r
 ### Analyst — lectura e inteligencia
 
 - Dashboard analítico para sucursales autorizadas.
-- Reportes, ventas, productos, inventario, precios y análisis/PRI Intelligence de solo lectura.
+- Reportes, ventas, productos, inventario, precios y análisis/PRI Intelligence de solo lectura. Excepción acotada: puede guardar artefactos de evaluación de inteligencia mediante la RPC autenticada `persist_intelligence_evaluation_artifact`, que exige `intelligence.evaluations.write`, acceso activo a la sucursal y validación del servidor. La capacidad es append-only e idempotente; no concede INSERT directo ni permite editar ventas, productos, inventario o precios.
 - Exportaciones solo cuando exista permiso explícito.
 - No registra ventas, modifica inventario/productos/precios, administra usuarios ni modifica configuración.
 

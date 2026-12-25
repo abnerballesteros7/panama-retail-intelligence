@@ -28,7 +28,11 @@ VALUES
     ('94000000-0000-0000-0000-000000000002', 'PRI Table Manager', 'manager', true),
     ('94000000-0000-0000-0000-000000000003', 'PRI Table Analyst', 'analyst', true),
     ('94000000-0000-0000-0000-000000000004', 'PRI Table Employee', 'employee', true),
-    ('94000000-0000-0000-0000-000000000005', 'PRI Table Super Admin', 'super_admin', true);
+    ('94000000-0000-0000-0000-000000000005', 'PRI Table Super Admin', 'super_admin', true)
+ON CONFLICT (id) DO UPDATE
+SET full_name = EXCLUDED.full_name,
+    role = EXCLUDED.role,
+    is_active = true;
 
 INSERT INTO public.organization_members (
     organization_id, user_id, role_id, is_active
@@ -88,7 +92,7 @@ VALUES (
 );
 
 INSERT INTO public.pri_ai_settings (id, model, updated_by)
-VALUES (1, 'gemini-3.8-flash', '94000000-0000-0000-0000-000000000005');
+VALUES (1, '@cf/qwen/qwen3.8-27b', '94000000-0000-0000-0000-000000000005');
 
 -- =========================================================
 -- MANAGER: lectura y escritura operativa dentro de su sucursal
@@ -538,7 +542,7 @@ SELECT is(
 
 WITH changed AS (
     UPDATE public.pri_ai_settings
-       SET model = 'gemini-3.5-flash-lite',
+       SET model = '@cf/qwen/qwen3.8-27b',
            updated_by = auth.uid()
     RETURNING id
 )
@@ -717,7 +721,7 @@ SELECT ok(
 
 WITH changed AS (
     UPDATE public.pri_ai_settings
-       SET model = 'gemini-3.5-flash-lite',
+       SET model = '@cf/qwen/qwen3.8-27b',
            updated_by = auth.uid()
     RETURNING id
 )

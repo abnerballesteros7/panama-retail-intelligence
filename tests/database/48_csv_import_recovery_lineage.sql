@@ -6,7 +6,7 @@ VALUES ('99800000-0000-0000-0000-000000000001','recovery-lineage.owner@example.t
 INSERT INTO public.organizations(id,name,slug,is_active,subscription_plan)
 VALUES (998001,'Recovery Lineage Tenant','recovery-lineage-tenant',true,'free');
 INSERT INTO public.profiles(id,full_name,role,is_active)
-VALUES ('99800000-0000-0000-0000-000000000001','Recovery Lineage Owner','owner',true);
+VALUES ('99800000-0000-0000-0000-000000000001','Recovery Lineage Owner','owner',true) ON CONFLICT (id) DO UPDATE SET full_name = EXCLUDED.full_name, role = EXCLUDED.role, is_active = EXCLUDED.is_active;
 INSERT INTO public.organization_members(organization_id,user_id,role_id,is_active)
 SELECT 998001,'99800000-0000-0000-0000-000000000001'::uuid,r.id,true
 FROM public.roles r WHERE r.organization_id=998001 AND r.slug='owner';

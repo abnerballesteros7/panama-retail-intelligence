@@ -17,7 +17,11 @@ INSERT INTO public.profiles (id, full_name, role, is_active)
 VALUES
     ('96000000-0000-0000-0000-000000000001', 'Submission Owner A', 'owner', true),
     ('96000000-0000-0000-0000-000000000002', 'Submission Manager A', 'manager', true),
-    ('96000000-0000-0000-0000-000000000003', 'Submission Employee A', 'employee', true);
+    ('96000000-0000-0000-0000-000000000003', 'Submission Employee A', 'employee', true)
+ON CONFLICT (id) DO UPDATE
+SET full_name = EXCLUDED.full_name,
+    role = EXCLUDED.role,
+    is_active = EXCLUDED.is_active;
 
 INSERT INTO public.organization_members (organization_id, user_id, role_id, is_active)
 SELECT 960001, u.user_id, r.id, true

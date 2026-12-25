@@ -9,7 +9,8 @@ CREATE SCHEMA auth;
 
 CREATE TABLE auth.users (
     id uuid PRIMARY KEY,
-    email text UNIQUE
+    email text UNIQUE,
+    raw_user_meta_data jsonb NOT NULL DEFAULT '{}'::jsonb
 );
 
 -- Simulación local de auth.uid()
