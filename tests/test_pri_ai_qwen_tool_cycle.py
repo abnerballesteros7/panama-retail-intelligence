@@ -1,4 +1,5 @@
 # Security scanner fixture: test-key is a deliberately fake value, not a credential.
+# The repository Gitleaks configuration allowlists only this exact test fixture.
 """Offline tests for the complete Qwen tool-calling cycle in PRI AI."""
 import unittest
 from unittest.mock import Mock, patch
