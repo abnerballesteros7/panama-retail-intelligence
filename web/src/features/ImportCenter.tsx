@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, CheckCircle2, Download, FileUp, ShieldCheck, X, Package as PackageIcon, Warehouse as WarehouseIcon, ChevronDown, Building2 } from "lucide-react";
 import type { Branch, Principal } from "../lib/workspace";
 import { can } from "../lib/workspace";
+import { supabase, supabaseConfigured } from "../lib/supabase";
 
 type ImportRow = {
   line: number;
@@ -20,6 +21,7 @@ type ImportRow = {
 
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const MAX_ROWS = 100000;
+const IMPORT_BATCH_SIZE = 250;
 const PRODUCT_TEMPLATE = "sku,barcode,name,brand,category,unit,cost_price,sale_price\nSKU-001,7450000000012,Producto de ejemplo,Marca,Categoría,unidad,1.25,2.50\n";
 const INVENTORY_TEMPLATE = "sku,barcode,stock_quantity,minimum_stock\nSKU-001,7450000000012,100,10\n";
 
@@ -69,7 +71,8 @@ function readCsv(text: string, mode: "products" | "inventory"): { rows: ImportRo
   const requiredMissing = (mode === "products" ? ["sku", "name", "sale_price"] : ["sku", "stock_quantity"]).filter(field => index[field] < 0);
   if (requiredMissing.length) return { rows: [], errors: [`Faltan columnas obligatorias: ${requiredMissing.join(", ")}.`] };
   if (new Set(headers).size !== headers.length) return { rows: [], errors: ["Hay encabezados duplicados. Corrige los nombres de columnas y vuelve a cargar el archivo."] };
-  if (lines.length - 1 > MAX_ROWS) return { rows: [], errors: [`El archivo supera el máximo de ${MAX_ROWS.toLocaleString("es-PA")} filas por archivo en esta etapa.`] };
+  const rowLimit = mode === "inventory" ? 10000 : MAX_ROWS;
+  if (lines.length - 1 > rowLimit) return { rows: [], errors: [`El archivo supera el máximo de ${rowLimit.toLocaleString("es-PA")} filas para esta modalidad.`] };
   const rows: ImportRow[] = lines.slice(1).map((line, offset) => {
     const cells = parseCsvLine(line, delimiter);
     const get = (field: string) => index[field] >= 0 ? (cells[index[field]] ?? "") : "";
@@ -111,6 +114,8 @@ export function ImportCenter({ principal, branches, selectedBranchId }: {
   const [mode, setMode] = useState<"products" | "inventory">("products");
   const writableBranches = useMemo(() => branches.filter(branch =>
     can(principal, "imports.read", { branchId: branch.id }) &&
+    can(principal, "imports.create", { branchId: branch.id }) &&
+    can(principal, "inventory.update", { branchId: branch.id }) &&
     (mode === "products"
       ? can(principal, "products.create", { branchId: branch.id }) && can(principal, "prices.create", { branchId: branch.id })
       : can(principal, "inventory.update", { branchId: branch.id }))
@@ -120,6 +125,13 @@ export function ImportCenter({ principal, branches, selectedBranchId }: {
   const [branchId, setBranchId] = useState(initialBranch);
   useEffect(() => { if (!writableBranches.some(branch => String(branch.id) === branchId)) setBranchId(initialBranch); }, [writableBranches, branchId, initialBranch]);
   const [fileName, setFileName] = useState("");
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [importProgress, setImportProgress] = useState(0);
+  const [importProcessed, setImportProcessed] = useState(0);
+  const [importFailed, setImportFailed] = useState(0);
+  const [importJobId, setImportJobId] = useState("");
+  const [importStatus, setImportStatus] = useState("");
+  const [importMessage, setImportMessage] = useState("");
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [fileErrors, setFileErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -128,7 +140,8 @@ export function ImportCenter({ principal, branches, selectedBranchId }: {
   const validCount = rows.length - invalidCount;
 
   async function handleFile(file?: File) {
-    setRows([]); setFileErrors([]); setFileName("");
+    setRows([]); setFileErrors([]); setFileName(""); setSelectedFile(null);
+    setImportProgress(0); setImportProcessed(0); setImportFailed(0); setImportJobId(""); setImportStatus(""); setImportMessage("");
     if (!file) return;
     if (!file.name.toLocaleLowerCase().endsWith(".csv")) {
       setFileErrors(["En esta primera etapa se admite CSV UTF-8. La lectura de Excel y la importación histórica se incorporarán en la siguiente fase."]);
@@ -141,11 +154,222 @@ export function ImportCenter({ principal, branches, selectedBranchId }: {
     setBusy(true);
     try {
       const parsed = readCsv(await file.text(), mode);
-      setFileName(file.name); setRows(parsed.rows); setFileErrors(parsed.errors);
+      setFileName(file.name); setSelectedFile(file); setRows(parsed.rows); setFileErrors(parsed.errors);
       if (!parsed.errors.length && !parsed.rows.length) setFileErrors(["No se encontraron filas de datos para validar."]);
     } catch {
       setFileErrors(["No se pudo leer el archivo. Comprueba que sea un CSV UTF-8 válido."]);
     } finally { setBusy(false); }
+  }
+
+  async function startCatalogImport() {
+    if (mode !== "products" || !selectedFile || !branchId || !supabaseConfigured || !supabase || busy || invalidCount > 0 || !rows.length || importStatus === "completed") return;
+    const supermarketId = Number(branchId);
+    if (!Number.isSafeInteger(supermarketId) || supermarketId <= 0) {
+      setFileErrors(["La sucursal seleccionada no es válida."]);
+      return;
+    }
+    setBusy(true);
+    setFileErrors([]);
+    setImportProgress(0);
+    setImportProcessed(0);
+    setImportFailed(0);
+    setImportMessage("Calculando la huella del archivo y preparando el trabajo seguro...");
+    try {
+      const digest = await crypto.subtle.digest("SHA-256", await selectedFile.arrayBuffer());
+      const fileHash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+      const { data: createdJob, error: createError } = await supabase.rpc("pri_create_catalog_import_job", {
+        p_supermarket_id: supermarketId,
+        p_file_name: selectedFile.name,
+        p_file_size_bytes: selectedFile.size,
+        p_file_sha256: fileHash,
+      });
+      if (createError) throw createError;
+      if (!createdJob) throw new Error("El servidor no devolvió el identificador del trabajo.");
+      const currentJobId = String(createdJob);
+      setImportJobId(currentJobId);
+      const { data: existingJob } = await supabase.from("pri_catalog_import_jobs")
+        .select("status,rows_processed,rows_failed")
+        .eq("id", currentJobId)
+        .maybeSingle();
+      if (existingJob && !["processing", "pending"].includes(String(existingJob.status))) {
+        setImportProcessed(Number(existingJob.rows_processed ?? 0));
+        setImportFailed(Number(existingJob.rows_failed ?? 0));
+        setImportProgress(100);
+        setImportStatus(String(existingJob.status));
+        setImportMessage("Este archivo ya tiene un trabajo finalizado en esta sucursal. No se volverán a insertar sus filas.");
+        return;
+      }
+      setImportMessage("Procesando el catálogo por lotes. Puedes reintentar con el mismo archivo si la conexión se interrumpe.");
+      let processed = 0;
+      let failed = 0;
+      for (let offset = 0; offset < rows.length; offset += IMPORT_BATCH_SIZE) {
+        const batch = rows.slice(offset, offset + IMPORT_BATCH_SIZE).map(row => ({
+          source_row_number: row.line,
+          sku: row.sku,
+          barcode: row.barcode || null,
+          name: row.name,
+          brand: row.brand || null,
+          category: row.category || null,
+          unit: row.unit || "unidad",
+          cost_price: row.cost === null ? null : String(row.cost),
+          sale_price: String(row.price),
+          stock_quantity: row.stock === null ? "0" : String(row.stock),
+          minimum_stock: row.minimum === null ? "0" : String(row.minimum),
+        }));
+        const { data, error } = await supabase.rpc("pri_process_catalog_import_batch", {
+          p_job_id: currentJobId,
+          p_rows: batch,
+        });
+        if (error) throw error;
+        const summary = (data ?? {}) as { rows_processed?: number; rows_failed?: number; processed?: number; failed?: number };
+        processed = summary.rows_processed ?? processed + (summary.processed ?? 0);
+        failed = summary.rows_failed ?? failed + (summary.failed ?? 0);
+        setImportProcessed(processed);
+        setImportFailed(failed);
+        setImportProgress(Math.min(99, Math.round(((offset + batch.length) / rows.length) * 99)));
+      }
+      const { data: finalized, error: finalizeError } = await supabase.rpc("pri_finalize_catalog_import_job", {
+        p_job_id: currentJobId,
+        p_total_rows: rows.length,
+      });
+      if (finalizeError) throw finalizeError;
+      const result = (finalized ?? {}) as { processed?: number; failed?: number; status?: string };
+      processed = result.processed ?? processed;
+      failed = result.failed ?? failed;
+      setImportProcessed(processed);
+      setImportFailed(failed);
+      setImportProgress(100);
+      setImportStatus(result.status ?? (failed ? "partial" : "completed"));
+      setImportMessage("Importación del catálogo finalizada. Los resultados quedaron registrados en PRI.");
+    } catch (error) {
+      setFileErrors([error instanceof Error ? error.message : "No se pudo completar la importación."]);
+      setImportMessage("El trabajo permanece protegido por huella de archivo e idempotencia por fila. Reintenta con el mismo archivo para continuar sin duplicar registros.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function startInventoryImport() {
+    if (mode !== "inventory" || !selectedFile || !branchId || !supabaseConfigured || !supabase || busy || invalidCount > 0 || !rows.length || !!importStatus) return;
+    const supermarketId = Number(branchId);
+    if (!Number.isSafeInteger(supermarketId) || supermarketId <= 0 || rows.length > 10000) {
+      setFileErrors(["Selecciona una sucursal válida y un archivo de hasta 10.000 filas."]); return;
+    }
+    setBusy(true); setFileErrors([]); setImportProgress(0); setImportProcessed(0); setImportFailed(0);
+    setImportMessage("Preparando el inventario y verificando que el archivo no se haya aplicado antes.");
+    let currentImportId: number | null = null;
+    try {
+      const digest = await crypto.subtle.digest("SHA-256", await selectedFile.arrayBuffer());
+      const fileHash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+      const { data: existing, error: lookupError } = await supabase.from("csv_imports")
+        .select("id,status,rows_processed,rows_failed")
+        .eq("supermarket_id", supermarketId).eq("import_type", "inventory").eq("file_hash", fileHash).maybeSingle();
+      if (lookupError) throw lookupError;
+      if (existing) {
+        currentImportId = Number(existing.id); setImportJobId(String(existing.id));
+        setImportProcessed(Number(existing.rows_processed ?? 0)); setImportFailed(Number(existing.rows_failed ?? 0));
+        setImportProgress(100); setImportStatus(String(existing.status));
+        setImportMessage(existing.status === "completed"
+          ? "Este archivo ya fue aplicado en esta sucursal. No se volverán a modificar las existencias."
+          : "Este archivo ya tiene un intento previo. PRI bloquea su repetición automática para evitar sobrescribir cambios posteriores; requiere conciliación.");
+        return;
+      }
+      const { data: created, error: createError } = await supabase.from("csv_imports").insert({
+        supermarket_id: supermarketId, uploaded_by: principal.user_id, file_name: selectedFile.name.slice(0,255),
+        import_type: "inventory", status: "processing", rows_processed: 0, rows_failed: 0, file_hash: fileHash,
+      }).select("id").single();
+      if (createError) {
+        const { data: raced } = await supabase.from("csv_imports").select("id,status,rows_processed,rows_failed")
+          .eq("supermarket_id", supermarketId).eq("import_type", "inventory").eq("file_hash", fileHash).maybeSingle();
+        if (raced) {
+          setImportJobId(String(raced.id)); setImportStatus(String(raced.status)); setImportProgress(100);
+          setImportMessage("Otro intento registró este archivo primero. PRI no repetirá su aplicación."); return;
+        }
+        throw createError;
+      }
+      currentImportId = Number(created.id); setImportJobId(String(currentImportId));
+      setImportMessage("Validando los SKU contra el catálogo de esta sucursal...");
+      const { data: catalog, error: catalogError } = await supabase.from("products")
+        .select("id,sku").eq("supermarket_id", supermarketId).limit(50000);
+      if (catalogError) throw catalogError;
+      const productBySku = new Map<string,number>();
+      for (const product of catalog ?? []) {
+        const key = String(product.sku ?? "").trim().toLocaleLowerCase();
+        if (!key || productBySku.has(key)) throw new Error("El catálogo contiene SKU duplicados; se detuvo la importación para evitar asignar existencias al producto equivocado.");
+        productBySku.set(key,Number(product.id));
+      }
+      const matched = rows.map(row=>({row,productId:productBySku.get(row.sku.trim().toLocaleLowerCase())??null}));
+      const productIds = [...new Set(matched.flatMap(item=>item.productId?[item.productId]:[]))].sort((a,b)=>a-b);
+      if (productIds.length) {
+        const args={p_import_id:currentImportId,p_supermarket_id:supermarketId,p_product_ids:productIds};
+        let baseline=await supabase.rpc("pri_capture_csv_inventory_baseline",args);
+        if (baseline.error) baseline=await supabase.rpc("pri_capture_csv_inventory_baseline",args);
+        if (baseline.error || !(baseline.data as {accepted?:boolean}|null)?.accepted) throw baseline.error??new Error("PRI no confirmó la línea base de inventario.");
+      }
+      setImportMessage("Aplicando saldos con control de concurrencia e idempotencia por fila...");
+      const outcomes:Array<{source_row_number:number;status:"rejected"|"unknown";error_code:string}>=[];
+      const details:string[]=[];
+      for(let index=0;index<matched.length;index++){
+        const item=matched[index];
+        if(!item.productId){
+          outcomes.push({source_row_number:item.row.line,status:"rejected",error_code:"MISSING_PRODUCT"});
+          details.push("Fila "+item.row.line+": SKU no encontrado en esta sucursal.");
+        } else {
+          const args={p_import_id:currentImportId,p_supermarket_id:supermarketId,p_product_id:item.productId,
+            p_stock_quantity:item.row.stock??0,p_minimum_stock:item.row.minimum??0,p_source_row_number:item.row.line};
+          let result=await supabase.rpc("pri_import_inventory_snapshot",args);
+          if(result.error) result=await supabase.rpc("pri_import_inventory_snapshot",args);
+          if(result.error || !(result.data as {accepted?:boolean}|null)?.accepted){
+            const {data:ledger}=await supabase.from("csv_import_rows").select("status,target_table,target_record_id")
+              .eq("import_id",currentImportId).eq("supermarket_id",supermarketId).eq("source_row_number",item.row.line).maybeSingle();
+            if(ledger?.status==="committed"&&ledger.target_table==="inventory"&&Number(ledger.target_record_id)>0) {
+              // The server committed the snapshot even though the response was lost.
+            } else if(ledger?.status==="rejected") {
+              outcomes.push({source_row_number:item.row.line,status:"rejected",error_code:"WRITE_REJECTED"});
+            } else {
+              const code=String((result.error as {code?:string}|null)?.code??"");
+              const rejected=["22023","42501","23503","55000","22003"].includes(code);
+              outcomes.push({source_row_number:item.row.line,status:rejected?"rejected":"unknown",error_code:rejected?"WRITE_REJECTED":"UNKNOWN_RPC_OUTCOME"});
+              if(!rejected) details.push("Fila "+item.row.line+": resultado no confirmado; requiere conciliación.");
+            }
+          }
+        }
+        if((index+1)%10===0||index===matched.length-1) setImportProgress(Math.min(95,Math.round((index+1)/matched.length*95)));
+      }
+      if(outcomes.length){
+        const {data:recorded,error:outcomeError}=await supabase.rpc("pri_record_import_row_outcomes",{
+          p_import_id:currentImportId,p_supermarket_id:supermarketId,p_outcomes:outcomes,
+        });
+        if(outcomeError||!(recorded as {accepted?:boolean}|null)?.accepted) throw outcomeError??new Error("No se pudieron registrar los resultados de las filas.");
+      }
+      const {data:ledgerRows,error:ledgerError}=await supabase.from("csv_import_rows")
+        .select("source_row_number,status,target_table,target_record_id").eq("import_id",currentImportId)
+        .eq("supermarket_id",supermarketId).order("source_row_number").limit(10000);
+      if(ledgerError) throw ledgerError;
+      const ledgerByRow=new Map<number,{status:string;target_table:string|null;target_record_id:number|null}>();
+      for(const entry of ledgerRows??[]) ledgerByRow.set(Number(entry.source_row_number),entry as {status:string;target_table:string|null;target_record_id:number|null});
+      let committed=0,rejected=0,unresolved=0;
+      for(const row of rows){
+        const entry=ledgerByRow.get(row.line);
+        if(entry?.status==="committed"&&entry.target_table==="inventory"&&Number(entry.target_record_id)>0) committed++;
+        else if(entry?.status==="rejected") rejected++;
+        else unresolved++;
+      }
+      const status=unresolved>0?"processing":committed>0&&rejected>0?"partial":committed>0?"completed":rejected>0?"failed":"processing";
+      const {error:updateError}=await supabase.from("csv_imports").update({
+        status,rows_processed:committed,rows_failed:rejected,error_details:details.length?details.slice(0,100).map(error=>({error})):null,
+      }).eq("id",currentImportId).eq("supermarket_id",supermarketId);
+      if(updateError) throw updateError;
+      setImportProcessed(committed);setImportFailed(rejected);setImportProgress(status==="processing"?95:100);setImportStatus(status);
+      setImportMessage(status==="processing"?"Hay filas cuyo resultado no pudo confirmarse. No vuelvas a cargar el archivo; requiere conciliación."
+        :status==="partial"?"Inventario aplicado parcialmente. Los rechazos quedaron registrados; revisa el resultado antes de preparar otro archivo."
+        :status==="completed"?"Inventario actualizado. Cada ajuste quedó registrado en el historial de movimientos."
+        :"No se aplicaron ajustes válidos. Revisa los SKU y los permisos de la sucursal.");
+    } catch(error) {
+      setFileErrors([error instanceof Error?error.message:"No se pudo completar la importación de inventario."]);
+      setImportMessage(currentImportId?"El trabajo conserva su registro. No repitas el archivo hasta revisar su estado y conciliación."
+        :"No se creó ningún trabajo de importación.");
+    } finally {setBusy(false);}
   }
 
   function downloadTemplate() {
@@ -162,8 +386,8 @@ export function ImportCenter({ principal, branches, selectedBranchId }: {
     <section className={`import-workspace panel import-workspace--${mode}`}>
       <div className="import-workspace-head"><div><span className="import-step">01 · PREPARAR</span><h2>Prepara la información que vas a incorporar</h2><p>Productos e inventario son operaciones independientes conectadas al catálogo central de PRI.</p></div></div>
       <div className="import-mode-switch" role="tablist" aria-label="Tipo de importación">
-        <button type="button" role="tab" aria-selected={mode === "products"} className={mode === "products" ? "active" : ""} onClick={()=>{setMode("products");setRows([]);setFileName("");setFileErrors([]);}}><span className="import-mode-icon"><PackageIcon size={21}/></span><span><strong>Productos</strong><small>Crear o actualizar catálogo maestro</small></span></button>
-        <button type="button" role="tab" aria-selected={mode === "inventory"} className={mode === "inventory" ? "active" : ""} onClick={()=>{setMode("inventory");setRows([]);setFileName("");setFileErrors([]);}}><span className="import-mode-icon"><WarehouseIcon size={21}/></span><span><strong>Inventario</strong><small>Cargar existencias por sucursal</small></span></button>
+        <button type="button" role="tab" aria-selected={mode === "products"} className={mode === "products" ? "active" : ""} onClick={()=>{setMode("products");setRows([]);setFileName("");setSelectedFile(null);setFileErrors([]);setImportProgress(0);setImportProcessed(0);setImportFailed(0);setImportJobId("");setImportStatus("");setImportMessage("");}}><span className="import-mode-icon"><PackageIcon size={21}/></span><span><strong>Productos</strong><small>Crear o actualizar catálogo maestro</small></span></button>
+        <button type="button" role="tab" aria-selected={mode === "inventory"} className={mode === "inventory" ? "active" : ""} onClick={()=>{setMode("inventory");setRows([]);setFileName("");setSelectedFile(null);setFileErrors([]);setImportProgress(0);setImportProcessed(0);setImportFailed(0);setImportJobId("");setImportStatus("");setImportMessage("");}}><span className="import-mode-icon"><WarehouseIcon size={21}/></span><span><strong>Inventario</strong><small>Cargar existencias por sucursal</small></span></button>
       </div>
       <div className={`import-mode-intro import-mode-intro--${mode}`}>
         <div className="import-mode-intro__icon">{mode === "products" ? <PackageIcon size={25}/> : <WarehouseIcon size={25}/>}</div>
@@ -194,13 +418,26 @@ export function ImportCenter({ principal, branches, selectedBranchId }: {
         <div className="import-preview-scroll"><table><thead><tr><th>Línea</th><th>SKU</th>{mode === "products" ? <><th>Producto</th><th>Marca</th><th>Categoría</th><th>Código de barras</th><th>Costo</th><th>Precio de venta</th></> : <><th>Código de barras</th><th>Existencia nueva</th><th>Stock mínimo</th></>}<th>Resultado</th></tr></thead><tbody>
           {rows.slice(0,100).map(row=><tr key={row.line}><td>{row.line}</td><td>{row.sku || "—"}</td>{mode === "products" ? <><td>{row.name || "—"}</td><td>{row.brand || "—"}</td><td>{row.category || "—"}</td><td>{row.barcode || "—"}</td><td>{row.cost ?? "—"}</td><td>{row.price ?? "—"}</td></> : <><td>{row.barcode || "—"}</td><td>{row.stock ?? "—"}</td><td>{row.minimum ?? "—"}</td></>}<td>{row.errors.length ? <span className="import-row-error" title={row.errors.join("; ")}><AlertCircle size={14}/>{row.errors.join("; ")}</span> : <span className="import-row-valid"><CheckCircle2 size={14}/> Válida</span>}</td></tr>)}
         </tbody></table></div>
-        <button type="button" className="outline-btn" onClick={()=>{setRows([]);setFileName("");setFileErrors([]);}}><X size={15}/> Quitar archivo</button>
+        <button type="button" className="outline-btn" onClick={()=>{setRows([]);setFileName("");setSelectedFile(null);setFileErrors([]);setImportProgress(0);setImportProcessed(0);setImportFailed(0);setImportJobId("");setImportStatus("");setImportMessage("");}}><X size={15}/> Quitar archivo</button>
+        <div className="import-validation">
+          <div className="import-validation-title"><h3>{mode === "products" ? "Incorporación segura al catálogo" : "Actualización segura de existencias"}</h3><span>{importStatus || "Lista para iniciar"}</span></div>
+          <button type="button" className="primary-btn" disabled={busy || !selectedFile || invalidCount > 0 || !branchId || !!importStatus} onClick={() => void (mode === "products" ? startCatalogImport() : startInventoryImport())}>
+            {busy ? "Procesando importación..." : importStatus ? "Importación finalizada" : "Iniciar importación"}
+          </button>
+          {importMessage && <p>{importMessage}</p>}
+          {importJobId && <p>Trabajo: {importJobId}</p>}
+          {(importProgress > 0 || importStatus) && <div className="import-summary">
+            <div><small>PROGRESO</small><strong>{importProgress}%</strong></div>
+            <div><small>PROCESADAS</small><strong className="import-good">{importProcessed.toLocaleString("es-PA")}</strong></div>
+            <div><small>RECHAZADAS</small><strong className={importFailed ? "import-bad" : "import-good"}>{importFailed.toLocaleString("es-PA")}</strong></div>
+          </div>}
+        </div>
       </div>}
       {!writableBranches.length && <div className="notice">Tu cuenta no tiene una sucursal con todos los permisos necesarios para preparar una importación de catálogo e inventario.</div>}
     </section>
     <section className="import-next-stage">
-      <div><span className="import-step">SIGUIENTE ETAPA</span><h2>{mode === "products" ? "Confirmación e incorporación al catálogo maestro" : "Confirmación y actualización de existencias"}</h2><p>La validación previa está disponible. La incorporación definitiva requiere el procesador seguro por lotes, staging persistente y operaciones idempotentes en el servidor. Esta pantalla todavía no modifica datos.</p></div>
-      <span className="import-stage-status">Procesamiento backend pendiente</span>
+      <div><span className="import-step">SIGUIENTE ETAPA</span><h2>{mode === "products" ? "Confirmación e incorporación al catálogo maestro" : "Confirmación y actualización de existencias"}</h2><p>{mode === "products" ? "Los productos se incorporan mediante trabajos persistentes, lotes transaccionales, validación de permisos y protección idempotente por archivo y fila." : "Las existencias se aplican como snapshots absolutos, con línea base, control de concurrencia y ledger idempotente por fila."}</p></div>
+      <span className="import-stage-status">Procesamiento backend protegido</span>
     </section>
   </div>;
 }
