@@ -297,7 +297,7 @@ export function PriAIPage({ principal, organizationName, organizationId, branche
       </div>
       {error && <div className="error-banner pri-ai-error" role="alert">{error}</div>}
       <form className="pri-ai-compose" onSubmit={event => { event.preventDefault(); void send(); }}>
-        <textarea value={prompt} onChange={event => setPrompt(event.target.value)} placeholder="Escribe o dicta tu pregunta aquí…" rows={2} maxLength={4000} disabled={busy}/>
+        <textarea value={prompt} onChange={event => setPrompt(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); if (!busy && prompt.trim()) void send(); } }} placeholder="Escribe o dicta tu pregunta aquí…" rows={2} maxLength={4000} disabled={busy}/>
         <button type="button" className={listening ? "active" : ""} onClick={toggleListening} aria-label={listening ? "Detener micrófono" : "Dictar pregunta"} title={listening ? "Detener micrófono" : "Dictar pregunta"}>{listening ? <MicOff size={17}/> : <Mic size={17}/>}</button>
         <button type="submit" disabled={busy || !prompt.trim()} aria-label="Enviar pregunta"><Send size={18}/></button>
       </form>
