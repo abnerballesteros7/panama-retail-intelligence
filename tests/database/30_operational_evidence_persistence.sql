@@ -22,7 +22,11 @@ VALUES
     ('95000000-0000-0000-0000-000000000002', 'Evidence Manager A', 'manager', true),
     ('95000000-0000-0000-0000-000000000003', 'Evidence Analyst A', 'analyst', true),
     ('95000000-0000-0000-0000-000000000004', 'Evidence Employee A', 'employee', true),
-    ('95000000-0000-0000-0000-000000000005', 'Evidence Owner B', 'owner', true);
+    ('95000000-0000-0000-0000-000000000005', 'Evidence Owner B', 'owner', true)
+ON CONFLICT (id) DO UPDATE
+SET full_name = EXCLUDED.full_name,
+    role = EXCLUDED.role,
+    is_active = EXCLUDED.is_active;
 
 INSERT INTO public.organization_members (organization_id, user_id, role_id, is_active)
 SELECT 950001, u.user_id, r.id, true
