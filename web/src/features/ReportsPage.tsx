@@ -5,18 +5,19 @@ import { can } from "../lib/workspace";
 import type { Branch, Principal } from "../lib/workspace";
 
 type Sale={id:number;supermarket_id:number;external_id:string|null;sold_at:string;total_amount:number;source:string|null};
+const localDateInput=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
 const money=(v:number)=>new Intl.NumberFormat("es-PA",{style:"currency",currency:"USD"}).format(v);
 const day=(v:string)=>new Intl.DateTimeFormat("es-PA",{day:"2-digit",month:"short",year:"numeric"}).format(new Date(v));
 function csvCell(v:unknown){const s=String(v??"");return '"'+s.replace(/"/g,'""')+'"'}
 export function ReportsPage({principal,branches}:{principal:Principal;branches:Branch[]}){
  const allowed=useMemo(()=>branches.filter(b=>can(principal,"reports.read",{branchId:b.id})&&can(principal,"sales.read",{branchId:b.id})),[branches,principal]);
  const [branchId,setBranchId]=useState("all");const [rows,setRows]=useState<Sale[]>([]);const [loading,setLoading]=useState(true);const [error,setError]=useState("");
- const [fromDate,setFromDate]=useState(()=>{const d=new Date();d.setDate(d.getDate()-30);return d.toISOString().slice(0,10)});
- const [toDate,setToDate]=useState(()=>new Date().toISOString().slice(0,10));
+ const [fromDate,setFromDate]=useState(()=>{const d=new Date();d.setDate(d.getDate()-30);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`});
+ const [toDate,setToDate]=useState(()=>localDateInput());
  const ids=useMemo(()=>allowed.filter(b=>branchId==="all"||String(b.id)===branchId).map(b=>b.id),[allowed,branchId]);
  const names=useMemo(()=>new Map(allowed.map(b=>[b.id,b.name])),[allowed]);
  async function load(){if(!supabase){setError("La conexión de PRI no está configurada.");setRows([]);setLoading(false);return}if(!ids.length){setRows([]);setLoading(false);return}
-  const start=new Date(fromDate+"T00:00:00.000Z").toISOString(),end=new Date(toDate+"T23:59:59.999Z").toISOString();
+  const start=new Date(fromDate+"T00:00:00").toISOString(),end=new Date(toDate+"T23:59:59.999").toISOString();
   if(start>end){setError("El período seleccionado no es válido.");setLoading(false);return}
   setLoading(true);setError("");
   const {data,error:queryError}=await supabase.from("sales").select("id,supermarket_id,external_id,sold_at,total_amount,source").in("supermarket_id",ids).gte("sold_at",start).lte("sold_at",end).order("sold_at",{ascending:false}).limit(10000);
