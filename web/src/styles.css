@@ -2277,3 +2277,46 @@ body{font-size:var(--pri-type-body);line-height:1.65}
   .pri-ai-compose textarea,.pri-ai-compose textarea:focus{min-height:40px}
   .pri-ai-compose button{width:40px;height:40px;flex-basis:40px}
 }
+
+
+/* PRI AI · burbuja flotante y voz del Workspace */
+.pri-ai-float{position:fixed;right:26px;bottom:24px;z-index:1200;font-family:Manrope,system-ui,sans-serif}
+.pri-ai-float-launcher{display:flex;align-items:center;gap:9px;height:54px;padding:0 19px;border:0;border-radius:28px;background:#55c5b4;color:#09232b;font-size:13px;font-weight:800;box-shadow:0 12px 34px rgba(0,0,0,.34);cursor:pointer;transition:background .18s,transform .18s}
+.pri-ai-float-launcher:hover{background:#70d8c8;transform:translateY(-2px)}
+.pri-ai-float-panel{position:absolute;right:0;bottom:68px;display:flex;flex-direction:column;width:min(390px,calc(100vw - 28px));height:min(590px,calc(100dvh - 120px));overflow:hidden;border:1px solid rgba(137,174,190,.18);border-radius:16px;background:#0b1523;box-shadow:0 22px 70px rgba(0,0,0,.48)}
+.pri-ai-float-header{display:flex;align-items:center;gap:10px;padding:13px 14px;border-bottom:1px solid rgba(137,174,190,.13)}
+.pri-ai-float-mark{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:rgba(85,197,180,.12);color:#70d8c8}
+.pri-ai-float-title{display:flex;flex:1;flex-direction:column;gap:2px}
+.pri-ai-float-title b{color:#edf6fa;font-size:13px}
+.pri-ai-float-title small{color:#829aab;font-size:10px}
+.pri-ai-float-header>button{display:grid;place-items:center;width:30px;height:30px;border:0;background:transparent;color:#9bb0bd;cursor:pointer}
+.pri-ai-float-header>button:hover{color:#70d8c8}
+.pri-ai-float-scope{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:10px 13px;border-bottom:1px solid rgba(137,174,190,.1)}
+.pri-ai-float-scope select{min-width:0;width:100%;padding:8px 7px;border:1px solid rgba(137,174,190,.16);border-radius:7px;background:#101f30;color:#c7d8e1;font:inherit;font-size:10px}
+.pri-ai-float-messages{display:flex;flex:1;flex-direction:column;gap:12px;overflow-y:auto;padding:14px 13px;scrollbar-color:#294253 transparent}
+.pri-ai-float-empty{display:flex;flex:1;align-items:center;justify-content:center;flex-direction:column;gap:9px;min-height:170px;color:#70d8c8;text-align:center}
+.pri-ai-float-empty b{color:#e6f0f4;font-size:14px}
+.pri-ai-float-empty span{max-width:250px;color:#879eae;font-size:11px;line-height:1.6}
+.pri-ai-float-message{display:flex;align-items:flex-start;gap:8px;max-width:92%;color:#dce8ed;font-size:12px;line-height:1.65;overflow-wrap:anywhere}
+.pri-ai-float-message.user{align-self:flex-end;padding:9px 11px;border-radius:12px 12px 3px 12px;background:#1c3446;color:#e6f1f5}
+.pri-ai-float-message.assistant{align-self:flex-start;padding:2px 0}
+.pri-ai-float-message.assistant span{flex:1;white-space:pre-wrap}
+.pri-ai-float-message.assistant button{display:grid;place-items:center;flex:0 0 27px;width:27px;height:27px;border:0;border-radius:50%;background:rgba(85,197,180,.1);color:#70d8c8;cursor:pointer}
+.pri-ai-float-thinking{color:#83b8b1;font-size:11px}
+.pri-ai-float-error{margin:0;padding:8px 13px;color:#f0a8a8;font-size:10px;line-height:1.5}
+.pri-ai-float-compose{display:flex;align-items:center;gap:5px;margin:0 11px;padding:6px 7px 6px 12px;border:1px solid rgba(137,174,190,.2);border-radius:24px;background:#101f30}
+.pri-ai-float-compose:focus-within{border-color:rgba(85,197,180,.55)}
+.pri-ai-float-compose textarea{flex:1;min-width:0;max-height:90px;resize:none;border:0;outline:0;background:transparent;color:#edf6fa;font:inherit;font-size:12px;line-height:1.5}
+.pri-ai-float-compose textarea::placeholder{color:#7893a7}
+.pri-ai-float-compose button{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border:0;border-radius:50%;background:transparent;color:#a9c3ce;cursor:pointer}
+.pri-ai-float-compose button.active{background:rgba(224,105,105,.14);color:#ffaaa8}
+.pri-ai-float-compose button[type=submit]{background:#55c5b4;color:#09232b}
+.pri-ai-float-compose button:disabled{opacity:.35;cursor:not-allowed}
+.pri-ai-float-foot{display:flex;align-items:center;justify-content:center;gap:5px;padding:9px;color:#718da1;font-size:9px}
+.pri-ai-float-foot svg{color:#70d8c8}
+.pri-ai-float-minimized{position:absolute;right:0;bottom:66px;padding:10px 14px;border:1px solid rgba(137,174,190,.2);border-radius:10px;background:#101f30;color:#dce8ed;font:inherit;font-size:11px;cursor:pointer}
+@media(max-width:600px){
+ .pri-ai-float{right:14px;bottom:14px}
+ .pri-ai-float-panel{right:-2px;bottom:65px;width:calc(100vw - 24px);height:min(620px,calc(100dvh - 95px))}
+ .pri-ai-float-launcher{height:50px;padding:0 16px}
+}
