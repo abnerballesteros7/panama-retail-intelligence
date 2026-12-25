@@ -186,6 +186,18 @@ export function ImportCenter({ principal, branches, selectedBranchId }: {
       if (!createdJob) throw new Error("El servidor no devolvió el identificador del trabajo.");
       const currentJobId = String(createdJob);
       setImportJobId(currentJobId);
+      const { data: existingJob } = await supabase.from("pri_catalog_import_jobs")
+        .select("status,rows_processed,rows_failed")
+        .eq("id", currentJobId)
+        .maybeSingle();
+      if (existingJob && !["processing", "pending"].includes(String(existingJob.status))) {
+        setImportProcessed(Number(existingJob.rows_processed ?? 0));
+        setImportFailed(Number(existingJob.rows_failed ?? 0));
+        setImportProgress(100);
+        setImportStatus(String(existingJob.status));
+        setImportMessage("Este archivo ya tiene un trabajo finalizado en esta sucursal. No se volverán a insertar sus filas.");
+        return;
+      }
       setImportMessage("Procesando el catálogo por lotes. Puedes reintentar con el mismo archivo si la conexión se interrumpe.");
       let processed = 0;
       let failed = 0;
