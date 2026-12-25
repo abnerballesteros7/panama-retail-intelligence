@@ -102,3 +102,5 @@ COPY tests/database/61_onboarding_contact_email_validation.sql /tests/61_onboard
 COPY tests/database/62_tenant_permission_and_billing_guard.sql /tests/62_tenant_permission_and_billing_guard.sql
 # Apply the final least-privilege sequence ACL migration after all schema migrations.
 COPY migrations/20261225190000_revoke_authenticated_sequence_privileges.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-100-revoke-authenticated-sequence-privileges.sql
+# Final pass after every schema migration so late-added foreign keys are indexed.
+COPY migrations/20261225200000_index_all_public_foreign_keys_final.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-200-final-public-foreign-key-indexes.sql
