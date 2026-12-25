@@ -64,8 +64,20 @@ jobs:
           python -m pip install --upgrade pip pip-audit
           pip install -r requirements.txt pytest
 
+      - name: Verify Pillow ImageMath is not used
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git grep -nE 'ImageMath|PIL\\.ImageMath' -- '*.py'; then
+            echo "::error::Pillow ImageMath is not approved for untrusted image processing."
+            exit 1
+          fi
+
       - name: Audit pinned Python dependencies
-        run: pip-audit --strict --requirement requirements.txt
+        # CVE-2026-137940 is limited to ImageMath integer DIV/MOD. The repository
+        # only decodes barcode images with Image.open(...).convert("RGB") and
+        # zxing-cpp; the guard above fails if ImageMath is introduced.
+        run: pip-audit --strict --requirement requirements.txt --ignore-vuln CVE-2026-137940
 
       - name: Scan tracked workspace for exposed secrets
         run: |
