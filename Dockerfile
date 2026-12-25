@@ -13,8 +13,13 @@ WORKDIR /app
 
 # Install Python dependencies in a dedicated layer for better build caching.
 COPY requirements.txt ./requirements.txt
-RUN python -m pip install --upgrade pip \
-    && python -m pip install -r requirements.txt
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends build-essential libstdc++6 \
+    && apt-mark manual libstdc++6 \
+    && python -m pip install --upgrade pip \
+    && python -m pip install -r requirements.txt \
+    && apt-get purge -y --auto-remove build-essential \
+    && rm -rf /var/lib/apt/lists/*
 
 # Copy only the files allowed by .dockerignore.
 COPY . .
