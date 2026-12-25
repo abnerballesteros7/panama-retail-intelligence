@@ -81,6 +81,7 @@ COPY tests/database/56_branch_product_barcode_uniqueness.sql /tests/56_branch_pr
 COPY migrations/20261207213300_pri_ai_qwen_only.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-10-pri-ai-qwen-only.sql
 COPY migrations/20261211050000_organization_module_entitlements.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-20-organization-module-entitlements.sql
 COPY migrations/20261211060000_foodtrace_core.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-30-foodtrace-core.sql
+COPY migrations/20261225193000_foodtrace_foreign_key_indexes.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-35-foodtrace-foreign-key-indexes.sql
 COPY tests/database/57_foodtrace_module_entitlements.sql /tests/57_foodtrace_module_entitlements.sql
 COPY tests/database/58_invited_user_profile_bootstrap.sql /tests/58_invited_user_profile_bootstrap.sql
 
