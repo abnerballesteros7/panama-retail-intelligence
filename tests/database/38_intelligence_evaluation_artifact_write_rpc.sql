@@ -23,7 +23,11 @@ VALUES
     ('98000000-0000-0000-0000-000000000013', 'Evaluation Analyst', 'analyst', true),
     ('98000000-0000-0000-0000-000000000014', 'Evaluation Employee', 'employee', true),
     ('98000000-0000-0000-0000-000000000015', 'Other Tenant Owner', 'owner', true),
-    ('98000000-0000-0000-0000-000000000016', 'Evaluation Super Admin', 'super_admin', true);
+    ('98000000-0000-0000-0000-000000000016', 'Evaluation Super Admin', 'super_admin', true)
+ON CONFLICT (id) DO UPDATE
+SET full_name = EXCLUDED.full_name,
+    role = EXCLUDED.role,
+    is_active = EXCLUDED.is_active;
 
 INSERT INTO public.organization_members (organization_id, user_id, role_id, is_active)
 SELECT 980011, u.user_id, r.id, true
