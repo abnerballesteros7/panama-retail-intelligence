@@ -25,10 +25,15 @@ export function SalesPage({ principal, branches, selectedBranchId }: {
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
-    if (selectedBranchId !== "all") {
-      setBranchId(selectedBranchId);
+    if (selectedBranchId === "all") {
+      setBranchId("");
+      setProducts([]);
       setCart([]);
+      return;
     }
+    setBranchId(selectedBranchId);
+    setCart([]);
+    void loadProducts(selectedBranchId);
   }, [selectedBranchId]);
 
   const branch = branches.find(item => item.id === branchId);
