@@ -1,0 +1,7 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Explicit non-secret test fixture used by the Qwen tool-cycle unit tests."
+paths = ['''^tests/test_pri_ai_qwen_tool_cycle\.py$''']
+regexes = ['''(?i)test-key''']
