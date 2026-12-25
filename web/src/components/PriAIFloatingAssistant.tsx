@@ -110,7 +110,7 @@ export function PriAIFloatingAssistant({ principal }: Props) {
     if (!question || busy) return;
     if (!supabase) { setError("La conexión de PRI no está disponible."); return; }
     if (!organizationId) { setError("Selecciona una organización con PRI Intelligence habilitado."); return; }
-    const next: Message[] = [...messages, { role: "user", content: question }].slice(-12);
+    const next: Message[] = [...messages, { role: "user" as const, content: question }].slice(-12);
     setMessages(previous => [...previous, { role: "user", content: question }].slice(-24));
     setPrompt("");
     setError("");
@@ -125,7 +125,7 @@ export function PriAIFloatingAssistant({ principal }: Props) {
       });
       const payload = await response.json() as { reply?: string; error?: string };
       if (!response.ok) throw new Error(payload.error || "PRI AI no pudo procesar la consulta.");
-      setMessages(previous => [...previous, { role: "assistant", content: payload.reply || "No se recibió una respuesta." }].slice(-24));
+      setMessages(previous => [...previous, { role: "assistant" as const, content: payload.reply || "No se recibió una respuesta." }].slice(-24));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo conectar con PRI AI.");
     } finally { setBusy(false); }
