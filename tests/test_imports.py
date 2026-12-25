@@ -511,8 +511,10 @@ class ProductRowProvenanceTests(unittest.TestCase):
 class InventoryRowProvenanceTests(unittest.TestCase):
     def test_inventory_snapshot_uses_atomic_rpc_and_counts_duplicate_as_processed(self):
         supabase = Mock()
-        supabase.rpc.return_value.execute.return_value = SimpleNamespace(            data={"accepted": True, "duplicate": True, "target_record_id": 801}
-        )        records = [{
+        supabase.rpc.return_value.execute.return_value = SimpleNamespace(
+            data={"accepted": True, "duplicate": True, "target_record_id": 801}
+        )
+        records = [{
             "row_number": 9,
             "values": {"sku": "A-1", "stock_quantity": "12", "minimum_stock": "3"},
         }]
