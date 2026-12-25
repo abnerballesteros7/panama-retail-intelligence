@@ -7,7 +7,8 @@ import type { Branch, Principal } from "../lib/workspace";
 type Sale={id:number;supermarket_id:number;external_id:string|null;sold_at:string;total_amount:number;source:string|null};
 const localDateInput=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
 const money=(v:number)=>new Intl.NumberFormat("es-PA",{style:"currency",currency:"USD"}).format(v);
-const day=(v:string)=>new Intl.DateTimeFormat("es-PA",{day:"2-digit",month:"short",year:"numeric"}).format(new Date(v));
+const day=(v:string)=>new Intl.DateTimeFormat("es-PA",{day:"2-digit",month:"short",year:"numeric"}).format(new Date(v.length===10?v+"T12:00:00":v));
+const localDayKey=(v:string)=>{const d=new Date(v);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
 function csvCell(v:unknown){const s=String(v??"");return '"'+s.replace(/"/g,'""')+'"'}
 export function ReportsPage({principal,branches}:{principal:Principal;branches:Branch[]}){
  const allowed=useMemo(()=>branches.filter(b=>can(principal,"reports.read",{branchId:b.id})&&can(principal,"sales.read",{branchId:b.id})),[branches,principal]);
@@ -26,7 +27,7 @@ export function ReportsPage({principal,branches}:{principal:Principal;branches:B
  }
  useEffect(()=>{void load()},[ids.join(","),fromDate,toDate]);
  const total=rows.reduce((s,r)=>s+Number(r.total_amount||0),0);
- const daily=useMemo(()=>{const map=new Map<string,number>();for(const r of rows){const k=r.sold_at.slice(0,10);map.set(k,(map.get(k)??0)+Number(r.total_amount||0))}return [...map.entries()].sort((a,b)=>b[0].localeCompare(a[0]))},[rows]);
+ const daily=useMemo(()=>{const map=new Map<string,number>();for(const r of rows){const k=localDayKey(r.sold_at);map.set(k,(map.get(k)??0)+Number(r.total_amount||0))}return [...map.entries()].sort((a,b)=>b[0].localeCompare(a[0]))},[rows]);
  function exportCsv(){const lines=[["Fecha","Sucursal","Ticket","Origen","Total USD"],...rows.map(r=>[r.sold_at,names.get(r.supermarket_id)??r.supermarket_id,r.external_id??r.id,r.source??"",Number(r.total_amount).toFixed(2)])];const blob=new Blob(["\uFEFF"+lines.map(row=>row.map(csvCell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="pri-reporte-ventas-"+fromDate+"-"+toDate+".csv";a.click();URL.revokeObjectURL(url)}
  return <section className="content products-page">
   <div className="welcome-row"><div><div className="eyebrow">INTELIGENCIA · RETAIL CORE</div><h1>Reportes</h1><p>Resumen de ventas registradas en las sucursales autorizadas.</p></div><button className="outline-btn" onClick={exportCsv} disabled={!rows.length||loading}><Download size={15}/> Exportar CSV</button></div>
