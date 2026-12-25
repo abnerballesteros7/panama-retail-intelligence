@@ -2184,3 +2184,32 @@ body{font-size:var(--pri-type-body);line-height:1.65}
   .pri-ai-header,.pri-ai-intro,.pri-ai-chat-toolbar,.pri-ai-font-controls,.pri-ai-messages,.pri-ai-compose,.pri-ai-foot,.pri-ai-footnote{max-width:100%}
   .pri-ai-messages{padding-left:2px;padding-right:2px}
 }
+
+
+/* PRI AI · bienvenida centrada */
+.pri-ai-empty{
+  width:100%;
+  max-width:820px;
+  box-sizing:border-box;
+  margin:8px auto 14px;
+  text-align:center;
+}
+.pri-ai-empty>p{
+  margin-left:auto;
+  margin-right:auto;
+  text-align:center;
+}
+.pri-ai-suggestions{
+  width:100%;
+  max-width:740px;
+  margin:20px auto 0;
+  justify-content:center;
+}
+.pri-ai-suggestions button{
+  align-items:center;
+  text-align:center;
+}
+@media(max-width:720px){
+  .pri-ai-empty{max-width:100%;padding-left:8px;padding-right:8px}
+  .pri-ai-suggestions{max-width:100%}
+}
