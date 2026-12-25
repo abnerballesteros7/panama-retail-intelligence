@@ -80,11 +80,23 @@ jobs:
         run: pip-audit --strict --requirement requirements.txt --ignore-vuln CVE-2026-137940
 
       - name: Scan tracked workspace for exposed secrets
+        shell: bash
         run: |
+          set -uo pipefail
+          report="$RUNNER_TEMP/gitleaks-report.json"
           docker run --rm \
             -v "$PWD:/repo" \
+            -v "$RUNNER_TEMP:/reports" \
             zricethezav/gitleaks:v8.24.2 \
-            detect --source=/repo --redact --exit-code=1
+            detect --source=/repo --redact --report-format=json --report-path=/reports/gitleaks-report.json --exit-code=1
+          scan_status=$?
+          if [[ -f "$report" ]]; then
+            echo "Redacted finding metadata (secret values are never printed):"
+            jq -r '.[] | "rule=\(.RuleID) file=\(.File):\(.StartLine) commit=\(.Commit)"' "$report"
+          else
+            echo "Gitleaks did not produce a report; scan status: $scan_status"
+          fi
+          exit "$scan_status"
 
       - name: Run Python test suite
         run: python -m pytest -q
