@@ -38,8 +38,8 @@ SELECT is(
      AND a.attnum > 0
      AND NOT a.attisdropped
      AND a.attnotnull),
-  327,
-  'PRI conserva las 327 columnas NOT NULL'
+  328,
+  'PRI conserva las 328 columnas NOT NULL'
 );
 
 SELECT is(
