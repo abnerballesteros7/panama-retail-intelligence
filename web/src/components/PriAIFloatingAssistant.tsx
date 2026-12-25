@@ -111,7 +111,7 @@ export function PriAIFloatingAssistant({ principal }: Props) {
     if (!supabase) { setError("La conexión de PRI no está disponible."); return; }
     if (!organizationId) { setError("Selecciona una organización con PRI Intelligence habilitado."); return; }
     const next: Message[] = [...messages, { role: "user" as const, content: question }].slice(-12);
-    setMessages(previous => [...previous, { role: "user", content: question }].slice(-24));
+    setMessages(previous => [...previous, { role: "user" as const, content: question }].slice(-24));
     setPrompt("");
     setError("");
     setBusy(true);
