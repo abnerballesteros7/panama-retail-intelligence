@@ -794,6 +794,7 @@ class ImportCoveragePeriodTests(unittest.TestCase):
             )
 
 
+
 class ImportIdempotencyTests(unittest.TestCase):
     def test_completed_same_file_is_classified_as_duplicate(self):
         result = _duplicate_import_result({
@@ -812,3 +813,17 @@ class ImportIdempotencyTests(unittest.TestCase):
             with self.subTest(previous_status=previous_status):
                 result = _duplicate_import_result({
                     "id": 92, "status": previous_status,
+                    "rows_processed": 7, "rows_failed": 2,
+                })
+                self.assertEqual(result["status"], "recovery_required")
+                self.assertEqual(result["previous_status"], previous_status)
+                self.assertTrue(result["writes_skipped"])
+
+    def test_unknown_or_processing_same_file_requires_manual_intervention(self):
+        for previous_status in ("processing", "unknown", ""):
+            with self.subTest(previous_status=previous_status):
+                result = _duplicate_import_result({
+                    "id": 93, "status": previous_status,
+                })
+                self.assertEqual(result["status"], "manual_intervention")
+                self.assertTrue(result["writes_skipped"])
