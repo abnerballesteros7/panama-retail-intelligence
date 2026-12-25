@@ -431,7 +431,7 @@ export function ImportCenter({ principal, branches, selectedBranchId }: {
             <div><small>PROCESADAS</small><strong className="import-good">{importProcessed.toLocaleString("es-PA")}</strong></div>
             <div><small>RECHAZADAS</small><strong className={importFailed ? "import-bad" : "import-good"}>{importFailed.toLocaleString("es-PA")}</strong></div>
           </div>
-        </div>}
+        </div>
       </div>}
       {!writableBranches.length && <div className="notice">Tu cuenta no tiene una sucursal con todos los permisos necesarios para preparar una importación de catálogo e inventario.</div>}
     </section>
