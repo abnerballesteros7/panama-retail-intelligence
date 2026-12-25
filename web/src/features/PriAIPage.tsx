@@ -1,11 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { Bot, RefreshCw, Send, ShieldCheck, Sparkles, User, ChevronDown, Building2, KeyRound, Minus, Plus, MessageSquarePlus } from "lucide-react";
+import { Bot, RefreshCw, Send, ShieldCheck, Sparkles, User, ChevronDown, Building2, KeyRound, Minus, Plus, MessageSquarePlus, Mic, MicOff, Volume2, VolumeX } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import type { Principal } from "../lib/workspace";
 
 type Props = { principal: Principal; organizationName: string; organizationId: number | null; branches: Principal["branches"]; initialBranchId: number | null };
 type Message = { role: "user" | "assistant"; content: string; diagnostics?: string };
+type SpeechResult = { isFinal: boolean; 0: { transcript: string } };
+type SpeechEvent = { resultIndex: number; results: ArrayLike<SpeechResult> };
+type Recognition = {
+  lang: string; interimResults: boolean; continuous: boolean;
+  onresult: ((event: SpeechEvent) => void) | null;
+  onerror: (() => void) | null; onend: (() => void) | null;
+  start(): void; stop(): void;
+};
+type SpeechWindow = Window & { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition };
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 function formatChatText(content: string): ReactNode {
   const normalized = content.replace(/\\\r?\n/g, "\n").replace(/&#x20;/gi, " ").replace(/\\([#>*_-])/g, "$1").replace(/(\d+)\\\./g, "$1.");
@@ -73,9 +82,16 @@ export function PriAIPage({ principal, organizationName, organizationId, branche
   });
   const [prompt, setPrompt] = useState("");
   const [busy, setBusy] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const recognitionRef = useRef<Recognition | null>(null);
   const [error, setError] = useState("");
   const [scopeOpen, setScopeOpen] = useState(false);
   const [fontSize, setFontSize] = useState(12);
+  useEffect(() => () => {
+    recognitionRef.current?.stop();
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  }, []);
   const selectableOrganizations = principal.organizations.filter(org => principal.enabled_modules_by_organization[String(org.id)]?.includes("pri_intelligence"));
   const defaultOrganizationId = organizationId ?? (selectableOrganizations.length === 1 ? selectableOrganizations[0].id : "");
   const [selectedOrganizationId, setSelectedOrganizationId] = useState<number | "">(defaultOrganizationId);
@@ -99,6 +115,47 @@ export function PriAIPage({ principal, organizationName, organizationId, branche
   }, [messages, storageKey]);
 
   const permissionCount = useMemo(() => new Set([...Object.values(principal.permissions_by_branch).flat(), ...Object.values(principal.permissions_by_organization).flat()]).size, [principal.permissions_by_branch, principal.permissions_by_organization]);
+
+  function toggleListening() {
+    if (listening) {
+      recognitionRef.current?.stop();
+      setListening(false);
+      return;
+    }
+    const speechWindow = window as SpeechWindow;
+    const RecognitionConstructor = speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition;
+    if (!RecognitionConstructor) { setError("El reconocimiento de voz no está disponible en este navegador. Puedes escribir tu pregunta."); return; }
+    setError("");
+    const recognition = new RecognitionConstructor();
+    recognition.lang = "es-PA";
+    recognition.continuous = false;
+    recognition.interimResults = true;
+    recognition.onresult = event => {
+      let transcript = "";
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        if (event.results[i].isFinal) transcript += event.results[i][0].transcript;
+      }
+      if (transcript.trim()) setPrompt(current => (current ? current + " " : "") + transcript.trim());
+    };
+    recognition.onerror = () => { setListening(false); setError("No se pudo capturar el audio. Comprueba el permiso del micrófono e inténtalo otra vez."); };
+    recognition.onend = () => setListening(false);
+    recognitionRef.current = recognition;
+    try { recognition.start(); setListening(true); }
+    catch { setListening(false); setError("No se pudo iniciar el micrófono. Inténtalo nuevamente."); }
+  }
+
+  function speak(text: string) {
+    if (!("speechSynthesis" in window)) { setError("La lectura en voz alta no está disponible en este navegador."); return; }
+    if (speaking) { window.speechSynthesis.cancel(); setSpeaking(false); return; }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = "es-PA";
+    utterance.rate = 1;
+    utterance.onend = () => setSpeaking(false);
+    utterance.onerror = () => setSpeaking(false);
+    setSpeaking(true);
+    window.speechSynthesis.speak(utterance);
+  }
 
   async function send(value = prompt) {
     const question = value.trim();
@@ -234,13 +291,14 @@ export function PriAIPage({ principal, organizationName, organizationId, branche
         </div>}
         {messages.map((message, index) => <div className={"pri-ai-message " + message.role} key={index}>
           <span className="pri-ai-message-avatar">{message.role === "assistant" ? <Bot size={17}/> : <User size={16}/>}</span>
-          <div className="pri-ai-message-body"><p style={{ fontSize: `${fontSize}px` }}>{formatChatText(message.content)}</p>{message.diagnostics && <small>{message.diagnostics}</small>}</div>
+          <div className="pri-ai-message-body"><p style={{ fontSize: `${fontSize}px` }}>{formatChatText(message.content)}</p>{message.diagnostics && <small>{message.diagnostics}</small>}{message.role === "assistant" && <button type="button" className="pri-ai-message-speak" onClick={() => speak(message.content)} aria-label={speaking ? "Detener lectura" : "Escuchar respuesta"} title={speaking ? "Detener lectura" : "Escuchar respuesta"}>{speaking ? <VolumeX size={14}/> : <Volume2 size={14}/>}</button>}</div>
         </div>)}
         {busy && <div className="pri-ai-thinking"><span/><span/><span/> PRI AI está preparando tu respuesta…</div>}
       </div>
       {error && <div className="error-banner pri-ai-error" role="alert">{error}</div>}
       <form className="pri-ai-compose" onSubmit={event => { event.preventDefault(); void send(); }}>
-        <textarea value={prompt} onChange={event => setPrompt(event.target.value)} placeholder="Escribe tu pregunta aquí…" rows={2} maxLength={4000} disabled={busy}/>
+        <textarea value={prompt} onChange={event => setPrompt(event.target.value)} placeholder="Escribe o dicta tu pregunta aquí…" rows={2} maxLength={4000} disabled={busy}/>
+        <button type="button" className={listening ? "active" : ""} onClick={toggleListening} aria-label={listening ? "Detener micrófono" : "Dictar pregunta"} title={listening ? "Detener micrófono" : "Dictar pregunta"}>{listening ? <MicOff size={17}/> : <Mic size={17}/>}</button>
         <button type="submit" disabled={busy || !prompt.trim()} aria-label="Enviar pregunta"><Send size={18}/></button>
       </form>
       <div className="pri-ai-foot"><ShieldCheck size={14}/> Consultas autorizadas de solo lectura · PRI AI no ejecuta cambios ni operaciones de escritura.</div>
