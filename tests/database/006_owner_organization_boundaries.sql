@@ -18,7 +18,7 @@ INSERT INTO public.profiles (id, full_name, role, is_active)
 VALUES
     ('96000000-0000-0000-0000-000000000001', 'PRI Owner A', 'owner', true),
     ('96000000-0000-0000-0000-000000000002', 'PRI Owner B', 'owner', true),
-    ('96000000-0000-0000-0000-000000000003', 'PRI Super Admin', 'super_admin', true);
+    ('96000000-0000-0000-0000-000000000003', 'PRI Super Admin', 'super_admin', true)
 ON CONFLICT (id) DO UPDATE SET
     full_name = EXCLUDED.full_name,
     role = EXCLUDED.role,
