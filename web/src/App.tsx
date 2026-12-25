@@ -458,6 +458,7 @@ function App() {
     // Catálogo e Inventario unifica las antiguas entradas de Productos e Inventario.
     // Debe mostrarse si el usuario puede consultar cualquiera de las dos áreas.
     if (item.name === "Catálogo e Inventario") return (hasPermission("products.read") || hasPermission("inventory.read")) && moduleEnabled("retail_core");
+    if (item.name === "Reportes") return hasPermission("reports.read") && hasPermission("sales.read") && moduleEnabled("retail_core");
     const required: Record<string, string> = { Inventario: "inventory.read", Productos: "products.read", Ventas: "sales.read", Precios: "prices.read", Importaciones: "imports.read", FoodTrace: "inventory.read", Análisis: "intelligence.evaluations.read", Reportes: "reports.read" };
     const module = ["Análisis","PRI AI"].includes(item.name) ? "pri_intelligence" : item.name === "FoodTrace" ? "foodtrace" : ["Inventario","Productos","Ventas","Precios","Importaciones","Reportes"].includes(item.name) ? "retail_core" : null;
     if (item.name === "PRI AI") return moduleEnabled("pri_intelligence");
