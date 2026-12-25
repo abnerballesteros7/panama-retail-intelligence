@@ -78,11 +78,33 @@ jobs:
         run: pip-audit --strict --requirement requirements.txt --ignore-vuln CVE-2026-137940
 
       - name: Scan tracked workspace for exposed secrets
+        shell: bash
         run: |
+          set +e
           docker run --rm \
             -v "$PWD:/repo" \
+            -v "${RUNNER_TEMP}:/out" \
             zricethezav/gitleaks:v8.24.2 \
-            detect --source=/repo --redact --exit-code=1
+            detect --source=/repo --redact --report-format json --report-path /out/gitleaks.json --exit-code=1
+          scan_status=$?
+          if [ -f "${RUNNER_TEMP}/gitleaks.json" ]; then
+            python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          report = json.loads((Path(os.environ["RUNNER_TEMP"]) / "gitleaks.json").read_text())
+          for finding in report:
+              print("Gitleaks finding metadata: " + json.dumps({
+                  "file": finding.get("File"),
+                  "line": finding.get("StartLine"),
+                  "rule": finding.get("RuleID"),
+                  "description": finding.get("Description"),
+                  "commit": finding.get("Commit"),
+              }, ensure_ascii=False))
+          PY
+          fi
+          exit "$scan_status"
 
       - name: Run Python test suite
         run: python -m pytest -q
