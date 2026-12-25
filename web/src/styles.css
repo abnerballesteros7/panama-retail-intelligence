@@ -2213,3 +2213,66 @@ body{font-size:var(--pri-type-body);line-height:1.65}
   .pri-ai-empty{max-width:100%;padding-left:8px;padding-right:8px}
   .pri-ai-suggestions{max-width:100%}
 }
+
+
+/* PRI AI · compositor minimalista, estilo chat */
+.pri-ai-compose{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  min-height:62px;
+  padding:8px 10px 8px 20px;
+  border:1px solid rgba(148,163,184,.2);
+  border-radius:24px;
+  background:rgba(20,31,46,.92);
+  box-shadow:0 8px 28px rgba(0,0,0,.12);
+  transition:border-color .18s ease,background .18s ease,box-shadow .18s ease;
+}
+.pri-ai-compose:focus-within{
+  border-color:rgba(85,197,180,.48);
+  background:rgba(22,35,51,.98);
+  box-shadow:0 0 0 3px rgba(85,197,180,.055),0 8px 28px rgba(0,0,0,.12);
+}
+.pri-ai-compose textarea,
+.pri-ai-compose textarea:focus{
+  display:block;
+  flex:1;
+  min-width:0;
+  min-height:42px;
+  max-height:140px;
+  margin:0;
+  padding:10px 0;
+  resize:none;
+  border:0!important;
+  border-radius:0!important;
+  outline:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  color:#edf6fa;
+  font:inherit;
+  font-size:13px;
+  line-height:1.55;
+}
+.pri-ai-compose textarea:focus-visible{
+  outline:0!important;
+  box-shadow:none!important;
+}
+.pri-ai-compose button{
+  width:42px;
+  height:42px;
+  flex:0 0 42px;
+  border:0;
+  border-radius:50%;
+  background:#55c5b4;
+  color:#09232b;
+  box-shadow:none;
+}
+.pri-ai-compose button:hover:not(:disabled){
+  transform:translateY(-1px);
+  background:#70d8c8;
+}
+@media(max-width:720px){
+  .pri-ai-compose{min-height:58px;padding:7px 8px 7px 16px;border-radius:22px}
+  .pri-ai-compose textarea,.pri-ai-compose textarea:focus{min-height:40px}
+  .pri-ai-compose button{width:40px;height:40px;flex-basis:40px}
+}
