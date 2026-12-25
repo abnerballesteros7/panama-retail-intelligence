@@ -99,3 +99,5 @@ COPY migrations/20261215034000_pri_onboarding_validation_hardening.sql /docker-e
 COPY supabase/migrations/20261215035000_pri_tenant_permission_and_billing_guard.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-80-pri-tenant-permission-billing-guard.sql
 COPY tests/database/61_onboarding_contact_email_validation.sql /tests/61_onboarding_contact_email_validation.sql
 COPY tests/database/62_tenant_permission_and_billing_guard.sql /tests/62_tenant_permission_and_billing_guard.sql
+# Apply the final least-privilege sequence ACL migration after all schema migrations.
+COPY migrations/20261225190000_revoke_authenticated_sequence_privileges.sql /docker-entrypoint-initdb.d/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-100-revoke-authenticated-sequence-privileges.sql
