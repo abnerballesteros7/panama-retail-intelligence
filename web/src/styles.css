@@ -2279,6 +2279,13 @@ body{font-size:var(--pri-type-body);line-height:1.65}
 }
 
 
+
+/* PRI AI · controles de voz en el chat principal */
+.pri-ai-compose button[type="button"]{background:rgba(85,197,180,.12);color:#79d9cb;border:1px solid rgba(85,197,180,.22)}
+.pri-ai-compose button[type="button"].active{background:rgba(85,197,180,.24);color:#a4f3e7;border-color:rgba(85,197,180,.55)}
+.pri-ai-message-speak{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;margin-top:8px;border:1px solid rgba(85,197,180,.2);border-radius:9px;background:rgba(85,197,180,.08);color:#79d9cb;cursor:pointer}
+.pri-ai-message-speak:hover{background:rgba(85,197,180,.16)}
+
 /* PRI AI · burbuja flotante y voz del Workspace */
 .pri-ai-float{position:fixed;right:26px;bottom:24px;z-index:1200;font-family:Manrope,system-ui,sans-serif}
 .pri-ai-float-launcher{display:flex;align-items:center;gap:9px;height:54px;padding:0 19px;border:0;border-radius:28px;background:#55c5b4;color:#09232b;font-size:13px;font-weight:800;box-shadow:0 12px 34px rgba(0,0,0,.34);cursor:pointer;transition:background .18s,transform .18s}
