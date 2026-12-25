@@ -29,6 +29,7 @@ on:
       - ".dockerignore"
       - "docker/**"
       - ".github/workflows/pri-ai-security-tests.yml"
+      - ".gitleaks.toml"
   pull_request:
     branches:
       - main
