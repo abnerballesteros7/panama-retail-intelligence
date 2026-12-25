@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Bot, RefreshCw, Send, ShieldCheck, Sparkles, User, ChevronDown, Building2, KeyRound, Minus, Plus, MessageSquarePlus, Mic, MicOff, Volume2, VolumeX } from "lucide-react";
 import { supabase } from "../lib/supabase";
