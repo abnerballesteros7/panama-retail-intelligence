@@ -1,6 +1,15 @@
 name: PRI Web Build (manual)
 
 on:
+  push:
+    paths:
+      - "web/**"
+      - ".github/workflows/pri-web-build.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "web/**"
+      - ".github/workflows/pri-web-build.yml"
   workflow_dispatch:
 
 permissions:
