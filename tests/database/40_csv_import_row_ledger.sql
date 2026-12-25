@@ -15,7 +15,11 @@ VALUES
 INSERT INTO public.profiles (id, full_name, role, is_active)
 VALUES
     ('99000000-0000-0000-0000-000000000001', 'Row Ledger Owner A', 'owner', true),
-    ('99000000-0000-0000-0000-000000000002', 'Row Ledger Owner B', 'owner', true);
+    ('99000000-0000-0000-0000-000000000002', 'Row Ledger Owner B', 'owner', true)
+ON CONFLICT (id) DO UPDATE
+SET full_name=EXCLUDED.full_name,
+    role=EXCLUDED.role,
+    is_active=EXCLUDED.is_active;
 
 INSERT INTO public.organization_members (organization_id, user_id, role_id, is_active)
 SELECT 990001, '99000000-0000-0000-0000-000000000001'::uuid, r.id, true
